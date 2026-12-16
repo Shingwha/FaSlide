@@ -82,7 +82,7 @@ export default defineDeck(
 | Formulas | `formula(latex, opts)`; inline `formulaRun`/`inlineFormula`/`\(latex\)`; native OMML; token/hex color; invalid input reports `FORMULA_INVALID`. |
 | Charts | `chart(spec, opts)`: 16 types: 11 native incl. `combo` (editable data); `waterfall` approximation; 4 schematic (`heatmap`, `treemap`, `sunburst`, `sankey`) native-shape diagrams, not data charts. Series/flow colors: token, hex, or theme `chart` palette. |
 | Motion | `motion(target, effect, opts?)`/`animate`; slide `animations`/`transition`; 14 effects, 6 transitions. |
-| Helpers | `metricCard`, `footer` (returns node array), `tone` (public token names), `pt()`, `createStarterDeck(title?)` neutral starter. |
+| Helpers | `metricCard`, `footer` (returns node array), `tone` (readable token aliases for public tokens), `pt()`, `createStarterDeck(title?)` neutral starter. |
 
 ## 6. CLI
 
