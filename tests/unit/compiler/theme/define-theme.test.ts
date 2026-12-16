@@ -238,6 +238,7 @@ describe("author colors and fonts flow through compiler and PPTX", () => {
           text([p("Title text", { role: "display" })], { id: "display", box: [80, 60, 900, 120], align: "start" }),
           text([p("Body text with ", strong("bold emphasis"), { role: "body" })], { id: "body", box: [80, 220, 1000, 80], align: "start" }),
           text([p(run("Code", ["code"]), { role: "body" })], { id: "code", box: [80, 320, 400, 60], align: "start" }),
+          shape({ id: "hex-ppt-shape", box: [80, 420, 160, 80], geometry: { kind: "rect" }, fill: "#12AB34", stroke: stroke("#ABCDEF", 2) }),
         ]),
       ]),
     ]);
@@ -261,6 +262,9 @@ describe("author colors and fonts flow through compiler and PPTX", () => {
     expect(slideXml).toContain("bold emphasis");
     expect(slideXml).not.toContain("Alimama");
     expect(slideXml).not.toContain("Source Han");
+    // Direct #RRGGBB fills/strokes survive compiler + PPTX serialization as native a:srgbClr values.
+    expect(slideXml).toContain('<a:srgbClr val="12AB34"/>');
+    expect(slideXml).toContain('<a:srgbClr val="ABCDEF"/>');
     expect(zip["ppt/presentation.xml"]).toBeDefined();
     expect(zip["ppt/fonts/font1.fntdata"]).toBeDefined();
     expect(Object.keys(zip).filter((p) => p.startsWith("ppt/fonts/") && p.endsWith(".fntdata"))).toHaveLength(1);
