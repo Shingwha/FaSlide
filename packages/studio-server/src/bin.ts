@@ -41,20 +41,20 @@ if (typeof __FASLIDE_BUNDLE__ !== "undefined" && __FASLIDE_BUNDLE__) {
   register();
 }
 
-const HELP = `FaSlide 0.1 · 用代码制作原生可编辑 PPTX
+const HELP = `FaSlide 0.1 · Code-driven native editable PPTX
 
-用法:
-  faslide build <deck.ts> [-o <out.pptx>]  校验并生成 PPTX（默认输出到入口同目录）
-  faslide studio [dir] [--port <n>] [--no-open]   打开本地预览与编辑工作台
-  faslide fonts [name...]                  查看字体缓存，或按 key / family / file 预热字体
-  faslide skill install [--dir <skills目录>] 把内置 SKILL 安装到 Agent 目录（默认 ~/.agents/skills）
-  faslide --help                           显示本帮助
+Usage:
+  faslide build <deck.ts> [-o <out.pptx>]        Validate and generate a PPTX (defaults to the entry directory)
+  faslide studio [dir] [--port <n>] [--no-open]  Open the local preview and editing studio
+  faslide fonts [name...]                        Inspect font cache status, or prewarm fonts by key / family / file
+  faslide skill install [--dir <skills-dir>]     Install the bundled SKILL into an agent directory (default ~/.agents/skills)
+  faslide --help                                 Show this help
 
-说明:
-  - 入口 deck.ts 默认导出 faslide SDK 的 defineDeck(...)。
-  - build 先校验；发现错误时不写文件，通过后原子写出。
-  - studio 仅监听 127.0.0.1；默认自动打开浏览器，按 Ctrl+C 退出。
-  - fonts 不带参数时只读查看状态；带名称时按需下载到用户字体缓存。
+Notes:
+  - The entry deck.ts default-exports defineDeck(...) from the FaSlide SDK.
+  - build validates first; on errors it writes no file, and on success it writes atomically.
+  - studio listens only on 127.0.0.1; it opens the browser by default and stops on Ctrl+C.
+  - fonts with no names only reads status; with names it downloads on demand into the user font cache.
 `;
 
 function openBrowser(url: string): void {
@@ -67,7 +67,7 @@ function openBrowser(url: string): void {
       spawn("xdg-open", [url], { detached: true, stdio: "ignore" }).unref();
     }
   } catch (error) {
-    process.stderr.write(`无法自动打开浏览器：${(error as Error).message}\n`);
+    process.stderr.write(`Failed to open the browser automatically: ${(error as Error).message}\n`);
   }
 }
 
@@ -84,14 +84,14 @@ function parseBuildArgs(args: string[]): { entry?: string; output?: string } {
     const arg = args[i]!;
     if (arg === "-o" || arg === "--output") {
       const value = args[++i];
-      if (!value) throw new Error(`${arg} 需要一个输出路径`);
+      if (!value) throw new Error(`${arg} requires an output path`);
       output = value;
     } else if (arg.startsWith("--output=")) {
       output = arg.slice("--output=".length);
-      if (!output) throw new Error("--output= 需要一个输出路径");
-    } else if (arg.startsWith("-")) throw new Error(`未知选项：${arg}`);
+      if (!output) throw new Error("--output= requires an output path");
+    } else if (arg.startsWith("-")) throw new Error(`Unknown option: ${arg}`);
     else if (!entry) entry = arg;
-    else throw new Error(`多余的参数：${arg}`);
+    else throw new Error(`Unexpected argument: ${arg}`);
   }
   return { entry, output };
 }
@@ -102,37 +102,37 @@ function parseStudioArgs(args: string[]): StudioOptions {
     const arg = args[i]!;
     if (arg === "--port") {
       const value = args[++i];
-      if (!value || !Number.isInteger(Number(value)) || Number(value) < 0 || Number(value) > 65535) throw new Error("--port 需要 0–65535 的整数");
+      if (!value || !Number.isInteger(Number(value)) || Number(value) < 0 || Number(value) > 65535) throw new Error("--port requires an integer between 0 and 65535");
       options.port = Number(value);
     } else if (arg === "--no-open") options.noOpen = true;
-    else if (arg.startsWith("-")) throw new Error(`未知选项：${arg}`);
+    else if (arg.startsWith("-")) throw new Error(`Unknown option: ${arg}`);
     else if (!options.dir) options.dir = arg;
-    else throw new Error(`多余的参数：${arg}`);
+    else throw new Error(`Unexpected argument: ${arg}`);
   }
   return options;
 }
 
 function parseFontsArgs(args: string[]): string[] {
-  for (const arg of args) if (arg.startsWith("-")) throw new Error(`未知选项：${arg}`);
+  for (const arg of args) if (arg.startsWith("-")) throw new Error(`Unknown option: ${arg}`);
   return args;
 }
 
 function parseSkillArgs(args: string[]): { dir: string } {
   const rest = [...args];
   const action = rest.shift();
-  if (action !== "install") throw new Error("用法：faslide skill install [--dir <skills目录>]");
+  if (action !== "install") throw new Error("Usage: faslide skill install [--dir <skills-dir>]");
   let dir: string | undefined;
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i]!;
     if (arg === "--dir") {
       const value = rest[++i];
-      if (!value) throw new Error("--dir 需要一个 skills 目录");
+      if (!value) throw new Error("--dir requires a skills directory");
       dir = value;
     } else if (arg.startsWith("--dir=")) {
       dir = arg.slice("--dir=".length);
-      if (!dir) throw new Error("--dir= 需要一个 skills 目录");
-    } else if (arg.startsWith("-")) throw new Error(`未知选项：${arg}`);
-    else throw new Error(`多余的参数：${arg}`);
+      if (!dir) throw new Error("--dir= requires a skills directory");
+    } else if (arg.startsWith("-")) throw new Error(`Unknown option: ${arg}`);
+    else throw new Error(`Unexpected argument: ${arg}`);
   }
   const home = homedir();
   let target = dir ?? join(home, ".agents", "skills");
@@ -145,7 +145,7 @@ function parseSkillArgs(args: string[]): { dir: string } {
 function runSkillInstall(options: { dir: string }): RunOutcome {
   try {
     const root = findInstallRoot(join("skill", "faslide", "SKILL.md"));
-    if (!root) throw new Error("当前安装中找不到内置 skill/faslide；请重新安装完整的 FaSlide CLI");
+    if (!root) throw new Error("Bundled skill/faslide was not found in this installation; reinstall the full FaSlide CLI");
     const source = join(root, "skill", "faslide");
     mkdirSync(options.dir, { recursive: true });
     const destination = join(options.dir, "faslide");
@@ -163,9 +163,9 @@ function runSkillInstall(options: { dir: string }): RunOutcome {
       if (existsSync(staged)) rmSync(staged, { recursive: true, force: true });
       throw error;
     }
-    return { exitCode: 0, stdout: `✓ FaSlide Skill 已安装：${destination}\n`, stderr: "" };
+    return { exitCode: 0, stdout: `✓ FaSlide skill installed: ${destination}\n`, stderr: "" };
   } catch (error) {
-    return { exitCode: 1, stdout: "", stderr: `Skill 安装失败：${error instanceof Error ? error.message : String(error)}\n` };
+    return { exitCode: 1, stdout: "", stderr: `Skill installation failed: ${error instanceof Error ? error.message : String(error)}\n` };
   }
 }
 
@@ -176,7 +176,7 @@ async function run(): Promise<RunOutcome> {
   try {
     if (command === "build") {
       const parsed = parseBuildArgs(argv);
-      if (!parsed.entry) return { exitCode: 1, stdout: "", stderr: `缺少入口文件 <deck.ts>\n\n${HELP}` };
+      if (!parsed.entry) return { exitCode: 1, stdout: "", stderr: `Missing entry file <deck.ts>\n\n${HELP}` };
       return buildDeck(parsed.entry, { output: parsed.output });
     }
     if (command === "studio") return runStudio(parseStudioArgs(argv));
@@ -186,9 +186,9 @@ async function run(): Promise<RunOutcome> {
     }
     if (command === "skill") return runSkillInstall(parseSkillArgs(argv));
   } catch (error) {
-    return { exitCode: 1, stdout: "", stderr: `参数错误：${error instanceof Error ? error.message : String(error)}\n\n${HELP}` };
+    return { exitCode: 1, stdout: "", stderr: `Argument error: ${error instanceof Error ? error.message : String(error)}\n\n${HELP}` };
   }
-  return { exitCode: 1, stdout: "", stderr: `未知命令：${command}\n\n${HELP}` };
+  return { exitCode: 1, stdout: "", stderr: `Unknown command: ${command}\n\n${HELP}` };
 }
 
 async function runStudio(options: StudioOptions): Promise<RunOutcome> {
@@ -197,9 +197,9 @@ async function runStudio(options: StudioOptions): Promise<RunOutcome> {
     studio = await startStudioServer({ projectDir: options.dir, port: options.port });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    return { exitCode: 1, stdout: "", stderr: `Studio 启动失败：${message}\n` };
+    return { exitCode: 1, stdout: "", stderr: `Failed to start Studio: ${message}\n` };
   }
-  process.stderr.write(`FaSlide Studio 已启动：${studio.url}\n按 Ctrl+C 停止。\n`);
+  process.stderr.write(`FaSlide Studio started: ${studio.url}\nPress Ctrl+C to stop.\n`);
   if (!options.noOpen) openBrowser(studio.url);
   await new Promise<void>((resolveStop) => {
     const stop = () => resolveStop();
