@@ -8,7 +8,7 @@
 |---|---|
 | `npm run typecheck` | Passed with 0 TypeScript errors. |
 | Diagnostics | Layout overlap, contrast, horizontal shape/table overflow, and theme-contrast heuristics no longer emit warnings. The overlap-text fixture builds with no warnings; blocking errors such as layout overflow still fail the build. |
-| `npm test` / `npm run check` | Passed: 38 test files, 377 tests under `tests/unit` and `tests/integration`; the bundled CLI and Studio builds completed. |
+| `npm test` / `npm run check` | Passed: 38 test files, 383 tests under `tests/unit` and `tests/integration`; the bundled CLI and Studio builds completed. |
 | `npm run test:e2e` | 8 real-Chrome CDP checks passed with no uncaught JavaScript exceptions, using a temporary fixture code project and a temporary managed project. |
 
 ## Bundled CLI and SDK
@@ -17,7 +17,7 @@
 - `faslide fonts` with the bundled CLI lists status read-only, and preloads fonts when given names.
 - SDK contract regressions pass: `solid`/`gradient` reject raw hex colors and invalid angles early; explicit `null` on `presetShape`/`metricCard` keeps no-fill/no-stroke semantics; group animations work; formula-bearing groups and tables are rejected as animation targets.
 - `faslide build` with the bundled CLI produces valid PPTX for the smoke fixture; the formula fixture opens and renders as 3 pages in real PowerPoint 16.
-- Installed skill: `faslide skill install --dir <tmp>` installs 9 files, matching the bundled `skill/faslide`. Installed skill content contains no legacy-brand strings.
+- Installed skill: `faslide skill install --dir <tmp>` installs the bundled `skill/faslide` (three Markdown files: SKILL.md, references/api.md, references/design.md). Installed skill and README/docs are English; CLI help/status/error wrappers are English.
 
 ## Runtime, installers, and release
 
