@@ -51,11 +51,11 @@ After unzipping a source release, run `npm ci` and then `npm exec -- faslide <co
 
 | Path | Responsibility |
 |---|---|
-| `packages/core/src` | DeckDoc/Scene types, units, diagnostics, themes/colors, validation, Node-zlib ZIP; `./zip` subpath |
+| `packages/core/src` | DeckDoc/Scene types, units, diagnostics, deck theme token types, color validation, Node-zlib ZIP; `./zip` subpath |
 | `packages/fonts/src` | Font registry, cache, on-demand downloads, fontkit/HarfBuzz parsing and shaping, TTF subsetting, EOT/OTF embedding |
-| `packages/compiler/src` | Project loading and asset boundaries, theme and layout, chart models, LaTeX -> MathML -> OMML, motion compilation, Scene generation |
+| `packages/compiler/src` | Project loading and asset boundaries, theme token and font resolution, layout, chart models derived from the deck theme, LaTeX -> MathML -> OMML, motion compilation, Scene generation |
 | `packages/pptx/src` | Scene -> native OOXML writer: shapes, lines, groups, tables, images, charts, formulas, transitions, timing, fonts, notes |
-| `packages/sdk/src` | Author SDK: nodes, style helpers, layout and groups, motion, preset shapes, Lucide icon exports |
+| `packages/sdk/src` | Author SDK: `defineTheme`, `defineDeck`, nodes, style helpers, layout and groups, motion, preset shapes, Lucide icon exports |
 | `packages/scene-web/src` | Read-only DOM/SVG/MathML browser projection of the Scene |
 | `packages/studio-server/src` | HTTP/SSE server, managed-document transactions, font-library API, PPTX export, CLI |
 | `apps/studio/src` | React 19 + esbuild Studio workbench; no bundled `examples/` directory (open a managed project or pass a code project directory) |
@@ -75,10 +75,10 @@ Core invariants from [ARCHITECTURE.md](ARCHITECTURE.md): layout is computed once
 tests/
   unit/
     fonts/          subsetting, EOT, OTF, registry, cache downloads, shaping, mini fixtures
-    compiler/       compiler, elements, layout, project/assets, theme, formulas, charts (incl. XML helpers)
+    compiler/       compiler, elements, layout, project/assets, theme tokens and fonts, formulas, charts (incl. XML helpers)
     pptx/           writer, elements, formulas
     scene-web/      browser projection with DOM stub
-    sdk/            SDK, elements, icons, presets
+    sdk/            SDK, defineTheme/defineDeck, elements, icons, preset shapes
     studio-server/  HTTP/SSE, managed documents, read-only/hot reload/conflicts/export
   integration/
     cli.test.ts               CLI behavior and subprocess checks of dist/cli/faslide.mjs
@@ -86,17 +86,15 @@ tests/
     motion.test.ts            MotionSpec parsing, validation, native timing XML and boundaries
     motion-safety.test.ts     group animation targets; formula-bearing nodes/groups rejected
     editor-pure.test.ts, rich-text.test.ts, font-library-editor.test.ts
-                              Studio pure helpers and frontend logic
+                              Studio pure helpers and frontend logic, including palette/font editing
   e2e/
     smoke.ts, cdp.ts          built-in WebSocket CDP against real Chrome; fixture code project + temporary managed project
   helpers/
     motion-fixtures.ts        motion fixtures shared by tests and manual PowerPoint acceptance
   fixtures/
     decks/broken.ts           expected compile-error fixture
-    projects/smoke/           minimal fixture shared by CLI/compiler/pptx/scene-web (with PNG asset)
-    projects/signal-review/   rich code project for server and browser acceptance
-    projects/atelier-proposal/ image assets and cross-theme server acceptance fixture
-    projects/formula/         formula fixture
+    projects/smoke/           minimal deck with a local theme, shared by CLI/compiler/pptx/scene-web (with PNG asset)
+    projects/<fixture>/       richer local-theme decks for server/browser, image-asset, and formula acceptance
   manual/
     motion-powerpoint.ts      generates real-PowerPoint motion acceptance decks into tmp/ or a target directory
     fonts/verify.ts           manual font-embedding checks; fonts/tools/ holds PowerShell/PPTF helper scripts
@@ -108,7 +106,8 @@ Conventions:
 - Tests import internal source by relative path to `packages/.../src`; public packages are imported as `@faslide/*`. Shared helpers live in the relevant test directory or `tests/helpers`.
 - Real Chrome and real PowerPoint checks live in `tests/e2e` and `tests/manual`, not in unit tests.
 - Browser E2E temporary code projects must stay under repo-local ignored `tmp/`, otherwise the fixture cannot resolve `@faslide/sdk` from the workspace. Clean them up on exit.
-- Font and theme tests use fonts pre-warmed in `~/.faslide/assets/fonts` or small in-memory fixtures. On a cold cache, preload the theme fonts with `faslide fonts` first.
+- Theme tests cover the deck-local `defineTheme` contract: palette validation for `#RRGGBB` values, MiSans defaults for every font role, per-role selection across the registered fonts, direct `#RRGGBB` overrides on nodes and style helpers, chart colors derived from the palette, and Studio's neutral default with local palette and font editing. Every test deck defines its own theme; there are no built-in theme presets to test.
+- Font and theme tests use fonts pre-warmed in `~/.faslide/assets/fonts` or small in-memory fixtures. On a cold cache, preload the fonts each test deck references with `faslide fonts` first.
 - Run desktop PowerPoint acceptance serially, with no leftover `POWERPNT` processes:
 
 ```powershell
@@ -118,7 +117,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/verify-pptx.ps1 
 
 ## 5. Fonts and cache
 
-- `assets/fonts/registry.json` lists built-in fonts plus system reference fonts. Font bytes are resolved on first use from `$FASLIDE_HOME/assets/fonts` (default `~/.faslide/assets/fonts`) or downloaded from the registry's `url`/`mirrors` and cached.
+- `assets/fonts/registry.json` lists the 27 selectable fonts plus system reference fonts. Theme font roles (`heading`, `body`, `emphasis`, `mono`) name registered families and all default to MiSans; all selectable fonts are valid choices. Alimama faces are explicit, optional display selections only and are never assigned by default. Font bytes are resolved on first use from `$FASLIDE_HOME/assets/fonts` (default `~/.faslide/assets/fonts`) or downloaded from the registry's `url`/`mirrors` and cached.
 - `faslide fonts` without arguments is read-only and reports `cached` / `downloadable` / `missing`. `faslide fonts <name...>` warms the cache. Cold-cache builds and tests may access the network, so preload before going offline and reuse the same `FASLIDE_HOME` on offline machines.
 - Never commit font binaries or bundle them into the CLI or runtime archive. Embedding writes font data into the PPTX, but PowerPoint may not apply every embedded face; the limits are recorded in [VERIFICATION.md](VERIFICATION.md) and the SKILL.
 
@@ -144,6 +143,7 @@ The root `dist/` directory is temporary build output and may be removed before h
 ## 7. Pitfalls
 
 - Path logic tied to `import.meta.url` in `packages/fonts/src/library.ts` and `packages/studio-server/src/index.ts` behaves differently in `dist/` and source. Re-run the bundled-CLI integration tests after changing it.
-- The public CLI is `build`, `studio`, `fonts`, and one-shot `skill install`. `build` is blocked only by errors and prints readable diagnostics; layout overlap, contrast, and horizontal overflow heuristics are no longer emitted as warnings. Judge visual quality from previews and real PowerPoint. `--strict`, `--json`, `check`, and `scene` are not public CLI commands; `checkDeck`/`sceneDeck` are internal debugging APIs.
+- The public CLI is `build`, `studio`, `fonts`, and one-shot `skill install`. `build` is blocked only by errors and prints readable English diagnostics; layout, contrast, overflow, and theme heuristics are not emitted as warnings. Judge visual quality from previews and real PowerPoint. `--strict`, `--json`, `check`, and `scene` are not public CLI commands; `checkDeck`/`sceneDeck` are internal debugging APIs.
+- Themes are local design tokens: `defineTheme` supplies the deck's palette and font roles. Do not add built-in theme identifiers, color-scheme catalogs, or theme presets to source, fixtures, Studio, or docs; code projects define their own theme and managed decks start from the neutral Studio default. Color properties use bare palette keys (`primary`, `onPrimary`, `accent`, `onAccent`, `muted`, `border`, and so on) or direct `#RRGGBB` values. Authors choose font families explicitly; MiSans is the default for every role, and Alimama faces are opt-in display choices only.
 - Use `npm ci` to check that `package-lock.json` matches `package.json`, and update the lockfile whenever bins, scripts, or dependencies change.
 - Checked-in skill docs, CLI help, and user-facing messages should stay consistent when commands or behavior change.

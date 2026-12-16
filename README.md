@@ -38,19 +38,29 @@ faslide fonts                          # show cached and available fonts
 faslide fonts "Source Han Serif CN"    # preload a font into the local cache
 ```
 
-`build` lists errors and blocks writing when validation fails; a successful build writes the PPTX atomically. Without `-o`, the output is `deck.pptx` next to the entry file.
+`build` blocks only on errors and writes the PPTX atomically after validation. Without `-o`, the output is `deck.pptx` next to the entry file. CLI output is English.
 
 A minimal `deck.ts`:
 
 ```ts
-import { atelierTheme, defineDeck, rect, section, slide, text } from "@faslide/sdk";
+import { defineDeck, defineTheme, rect, section, slide, text } from "@faslide/sdk";
 
-export default defineDeck({ title: "Launch Review", theme: atelierTheme, language: "en-US" }, [
+const theme = defineTheme({
+  colors: {
+    background: "#F7F3EA", surface: "#FFFFFF", text: "#1B2726", muted: "#5C6A65",
+    primary: "#1D5C63", onPrimary: "#FFFFFF", accent: "#B4532A", onAccent: "#FFFFFF",
+    border: "#D9D3C5", positive: "#176149", warning: "#8A5A00", danger: "#A12832",
+    info: "#1D587A", chart: "#2B6B78",
+  },
+  fonts: { heading: "Source Han Serif CN", body: "MiSans", emphasis: "Source Han Serif CN", mono: "MiSans" },
+});
+
+export default defineDeck({ title: "Launch Review", theme, language: "en-US" }, [
   section("opening", {}, [
     slide({ id: "cover" }, [
       text("Launch Review", { id: "title", box: [88, 180, 900, 120], role: "display" }),
-      text("What we learned, and what comes next.", { id: "lead", box: [88, 320, 900, 56], role: "lead" }),
-      rect({ id: "rule", box: [88, 420, 120, 6], fill: "accent.base" }),
+      text("What we learned, and what comes next.", { id: "lead", box: [88, 320, 900, 56], role: "lead", color: "#4F5F5B" }),
+      rect({ id: "rule", box: [88, 420, 120, 6], fill: "accent" }),
     ]),
   ]),
 ]);
@@ -76,8 +86,9 @@ npm run test:e2e         # real-Chrome smoke test
 - Block and inline formulas as native OMML.
 - Native column, bar, line, area, pie, doughnut, scatter, bubble, radar, candlestick, and combo charts; waterfall via stacked bars; heatmap, treemap, sunburst, and sankey as editable schematic shapes.
 - Slide transitions and object animations as native PowerPoint effects.
-- Semantic theme roles for color; fonts download on demand into a local cache.
-- Studio: local preview, live reload for code projects, visual editing for managed decks, and PPTX export.
+- Custom deck themes through `defineTheme`: a semantic color palette for theme tokens or direct `#RRGGBB` color overrides on nodes.
+- Fonts default to MiSans, with per-role choices from the registered fonts; Alimama faces are opt-in display choices, and fonts download on demand into a local cache.
+- Studio: local preview, live reload for code projects, visual editing for managed decks with a neutral default theme, local palette and font controls, and PPTX export.
 
 ## Documentation
 
