@@ -3,9 +3,9 @@ dist/
 coverage/
 *.tsbuildinfo
 .DS_Store
-out/
-tmp/
+/out/
+/tmp/
 __pycache__/
 *.pyc
-projects/
+/projects/
 .faslide/
