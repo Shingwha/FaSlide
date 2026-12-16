@@ -1,47 +1,58 @@
 ---
 name: faslide
-description: 用 FaSlide TypeScript SDK 编写 deck.ts，通过 faslide CLI 校验并生成原生可编辑 PPTX，在 Studio 中预览与本地编辑。
+description: Author presentations as code with the FaSlide TypeScript SDK: write deck.ts, validate and export native editable PPTX with the faslide CLI, and preview and edit locally in Studio. Use for creating or revising slides, decks, charts, diagrams, and data-driven presentations.
 ---
 
-# FaSlide 制作手册
+# FaSlide Authoring Guide
 
-FaSlide 用 `@faslide/sdk` 的 TypeScript SDK 描述演示稿，由 `faslide` CLI 编译为原生可编辑 PPTX。本页是主入口；签名、字段与选型细节按需读 `references/`。
+FaSlide turns a TypeScript deck that uses `@faslide/sdk` into a native, editable `.pptx` through the `faslide` CLI. This page is the entry point: setup, workflow, CLI, asset/font/Studio boundaries, and hard rules. Read the references as needed: [api.md](references/api.md) for signatures, fields, defaults, limits, chart types, preset shapes, icons, and diagnostics; [design.md](references/design.md) for visual design, page archetypes, data visualization, and the visual QA checklist.
 
-## 1. 适用范围
+## 1. Setup and installation check
 
-用 `@faslide/sdk` 描述演示稿，由 `faslide` CLI 编译为原生可编辑 PPTX；适合制作原生文字与图文排版、预置形状与 Lucide 图标、表格、图片、块级/行内公式、16 类图表、整页切换与对象动画，并在 Studio 中本地预览与编辑。
+1. **Check first**: run `faslide --help`. If it prints usage, the CLI is already installed; skip installation.
+2. **Install the CLI only if the command is unavailable or not found**:
+   - Windows PowerShell:
+     ```powershell
+     irm https://raw.githubusercontent.com/Shingwha/FaSlide/main/install.ps1 | iex
+     ```
+   - Linux/macOS:
+     ```sh
+     curl -fsSL https://raw.githubusercontent.com/Shingwha/FaSlide/main/install.sh | sh
+     ```
+3. **Reload and verify**: open a new terminal (or reload `PATH` in the current one), then run `faslide --help` again and confirm it prints usage.
+4. **Install this skill if it is not yet installed (optional)**: run `faslide skill install`. It copies the skill bundled with the current CLI to `~/.agents/skills/faslide` by default; pass `--dir <skills-parent>` for another parent directory. Re-running upgrades that copy. The CLI installer installs only the CLI; it does not install the skill, fonts, or projects.
 
-## 2. 交付约定
+## 2. Deliverables
 
-- 代码项目交付 **`deck.ts` + 项目内 `assets/` + `.pptx`**，使用 `@faslide/sdk` 与内置 `atelierTheme` / `signalTheme`。
-- 只用打包的 `faslide` CLI；`scene` 仅调试非交付；Studio 预览或自动保存成功不等于验收。
-- 以目标 PowerPoint 打开实际 `.pptx` 验收版式、字体、图片、公式与动画；如实区分已验与未验项。
+- Deliver the source project **`deck.ts` + project-local `assets/` + generated `.pptx`**. Use `@faslide/sdk` and the built-in `atelierTheme` or `signalTheme`.
+- Use only the bundled `faslide` CLI for production builds. Treat `scene` output as non-deliverable debugging data.
+- Studio preview or a saved autosave is not acceptance. Open the actual `.pptx` in the target PowerPoint to verify layout, fonts, images, formulas, and motion; state clearly what was and was not verified.
 
-## 3. 推荐步骤
+## 3. Workflow
 
-1. **受众与场景**：谁看、多久、要记住或决定什么；选一个主场景（[design.md](references/design.md)、[scenarios.md](references/scenarios.md)）。
-2. **页面地图**：一行一页；判断句 + 主要证据 + 来源/口径，删掉不服务论证的页。
-3. **主题**：只用 `atelierTheme`（`paper`/`midnight`）或 `signalTheme`（`daylight`/`navy`），一稿一套。
-4. **写 `deck.ts`**：`export default defineDeck(...)`；先骨架与唯一 `id`，再逐页实现；坐标用 1280×720 画布 px（[api.md](references/api.md)）。
-5. **资产/字体**：图片只放项目内 PNG/JPEG/GIF，路径相对入口；离线/跨机前用 `faslide fonts <字体名>` 预热缓存（§7）。
-6. **构建**：运行 `faslide build deck.ts -o deck.pptx`。若有错误会清楚列出并阻止写出；修复后重跑同一条命令。报错查 [troubleshooting.md](references/troubleshooting.md)。
-7. **预览验收**：`faslide studio <dir>` 看真实字体、排版与基础动效；可视化改稿只用 Studio 新建的托管演示；最终用目标 PowerPoint 验收。
+1. **Audience and purpose**: identify who watches, for how long, and what they should remember or decide.
+2. **Page map**: one line per page: assertion title, main evidence, source/measurement basis. Delete pages that do not serve the argument.
+3. **Theme**: use `atelierTheme` (`paper`/`midnight`) or `signalTheme` (`daylight`/`navy`); one theme per deck. See [design.md](references/design.md).
+4. **Write `deck.ts`**: `export default defineDeck(...)`; establish the skeleton and unique ids first, then implement pages. Coordinates use the 1280x720 canvas in px ([api.md](references/api.md)).
+5. **Assets and fonts**: keep images as project-local PNG/JPEG/GIF referenced relative to the entry file. Warm the font cache with `faslide fonts <name>` before offline or cross-machine builds (Section 6).
+6. **Build**: run `faslide build deck.ts -o deck.pptx`. Errors are listed and block writing; fix and rerun the same command. See diagnostics in [api.md](references/api.md).
+7. **Preview and accept**: `faslide studio <dir>` shows real fonts, layout, and basic motion. Visual editing applies only to a Studio-managed deck created in Studio. Final acceptance is in the target PowerPoint.
 
-## 4. 最小可运行示例
+## 4. Minimal runnable example
 
-保存为项目中的 `deck.ts`（如 `decks/kickoff/deck.ts`），用 §6 的 `build` 运行；首次运行按需缓存主题字体：
+Save as `deck.ts` in the project (for example `decks/kickoff/deck.ts`) and run `build` from Section 6. Theme fonts are cached on demand at first build.
 
 ```ts
 import { atelierTheme, defineDeck, rect, section, slide, text } from "@faslide/sdk";
 
 export default defineDeck(
-  { title: "2026 启动会", theme: atelierTheme, language: "zh-CN" },
+  { title: "2026 Kickoff", theme: atelierTheme, language: "en-US" },
   [
     section("opening", {}, [
       slide({ id: "cover" }, [
-        text("KICKOFF / 启动会", { id: "cover-eyebrow", box: [88, 112, 720, 32], role: "eyebrow" }),
-        text("把复杂的事，\n讲清楚。", { id: "cover-title", box: [88, 176, 900, 200], role: "display" }),
-        text("一页一判断，让证据服务判断。", { id: "cover-lead", box: [88, 408, 780, 56], role: "lead" }),
+        text("KICKOFF / 2026", { id: "cover-eyebrow", box: [88, 112, 720, 32], role: "eyebrow" }),
+        text("Make the complex\nfeel clear.", { id: "cover-title", box: [88, 176, 900, 200], role: "display" }),
+        text("One judgment per page. Evidence serves the judgment.", { id: "cover-lead", box: [88, 408, 900, 56], role: "lead" }),
         rect({ id: "cover-rule", box: [88, 520, 120, 6], fill: "accent.base" }),
       ]),
     ]),
@@ -49,81 +60,79 @@ export default defineDeck(
 );
 ```
 
-## 5. 能力地图
+## 5. Capability map
 
-| 能力（链接为详情） | 常用入口（均从 `@faslide/sdk` 导入）与关键边界 |
+| Area | Entry points (all from `@faslide/sdk`) and key limits |
 |---|---|
-| [文档/分节/页面](references/api.md) | `defineDeck`、`section`、`slide`/`defineSlide`；`title`/`theme` 必填，默认 1280×720（`"4:3"` 或自定义），各 `id` 唯一；`notes` 按需。 |
-| [文本/marks](references/api.md) | `text`、`p`、`textBody`、`run`、`strong/em/accent/muted/code`、`formulaRun`；颜色仅来自 `role`/marks（无 `text.color`）；固定高度装不下报错，`fit:"growShape"` 仅增高自身；文字优先内嵌承载 Shape。 |
-| [形状/路径/线条](references/api.md) | `rect`、`roundRect`、`ellipse`、`shape`、`path`、`line`、`connector`；原生几何；`line` 仅直线，箭头只对线生效。 |
-| [预置形状](references/shapes.md) | `presetShape`、`PRESET_SHAPE_NAMES`、`PRESET_SHAPE_GROUPS`；81 个原生路径六组；`null` 语义见 §9。 |
-| [图标](references/icons.md) | `libraryIcon`、`LIBRARY_ICON_NAMES`（`@faslide/sdk/icons` 或根入口）；仅 Lucide 394 个 kebab-case 原生描边路径；同页重复使用给唯一 `id`。 |
-| [布局/组合](references/api.md) | `stack`/`row`/`grid` 透明容器，展开为独立对象；`group(id, box, children)` 原生组合，子节点用相对组左上角的局部坐标，只可含自由定位可视节点。 |
-| [图片/背景](references/api.md) | `image(asset, opts)`、`background`、`gradient`；仅项目内 PNG/JPEG/GIF（§7）；`fit` 默认 `cover`、可 `contain`；信息性图片写 `alt`。 |
-| [表格](references/api.md) | `table`、`cell`、`tableBorder`；原生可编辑；`rowHeights` 为最小行高，内容会撑高行。 |
-| [公式](references/api.md) | 块级 `formula(latex, opts)`；行内 `formulaRun`/`inlineFormula` 或文字里的 `\(latex\)`；LaTeX→OMML 原生公式；`color` 用角色名；非法报 `FORMULA_INVALID`。 |
-| [图表](references/charts.md) | `chart(spec, opts)`；16 类：11 类原生/组合可改数据，`waterfall` 近似，4 类 schematic 为形状示意、非数据图表（§9）。 |
-| [动效/切换](references/api.md) | `motion(target, effect, opts?)`/`animate`；`slide({ animations, transition })`；14 种对象效果、6 种切换，严格校验参数；目标见 §9。 |
-| [辅助组件](references/api.md) | `metricCard` 单 Shape 指标卡；`footer` 返回节点数组；`pt()` 点数→px；`tone` 角色别名。 |
+| Document, sections, slides | `defineDeck`, `section`, `slide`/`defineSlide`; `title` and `theme` required; default 1280x720 (`"4:3"` or custom); every id unique; `notes` only when wanted. |
+| Text and marks | `text`, `p`, `textBody`, `run`, `strong`/`em`/`accent`/`muted`/`code`, `formulaRun`; color only from `role`/marks (there is no `text.color`); fixed height that cannot fit reports `LAYOUT_OVERFLOW`; `fit:"growShape"` grows only its own height; prefer text embedded in its carrying Shape. |
+| Shapes, paths, lines | `rect`, `roundRect`, `ellipse`, `shape`, `path`, `line`, `connector`; native geometry; `line` is straight only and arrows apply to lines only. |
+| Preset shapes | `presetShape`, `PRESET_SHAPE_NAMES`, `PRESET_SHAPE_GROUPS`; 81 native paths in six groups; `null` semantics in Section 9. |
+| Icons | `libraryIcon`, `LIBRARY_ICON_NAMES` (root or `@faslide/sdk/icons`); only 394 Lucide kebab-case native stroke paths; repeated same-name icons on one page need unique ids. |
+| Layout and groups | `stack`/`row`/`grid` are transparent containers that expand to independent objects; `group(id, box, children)` is a native group whose children use local coordinates relative to the group's top-left; groups accept only freely positioned visual nodes. |
+| Images and backgrounds | `image(asset, opts)`, `background`, `gradient`; project-local PNG/JPEG/GIF only (Section 7); `fit` defaults to `cover`, `contain` optional; write `alt` for informative images. |
+| Tables | `table`, `cell`, `tableBorder`; native and editable; `rowHeights` are minimum heights and content grows rows taller. |
+| Formulas | Block `formula(latex, opts)`; inline `formulaRun`/`inlineFormula` or `\(latex\)` inside text; LaTeX to native OMML; `color` uses role names; invalid input reports `FORMULA_INVALID`. |
+| Charts | `chart(spec, opts)`; 16 types: 11 `native` charts (incl. `combo`) with editable data, `waterfall` as a `native-approx` stacked-bar approximation, and 4 `schematic` types (`heatmap`, `treemap`, `sunburst`, `sankey`) that are native-shape diagrams, not data charts (Section 9). |
+| Motion and transitions | `motion(target, effect, opts?)`/`animate`; `slide({ animations, transition })`; 14 object effects and 6 transitions with strict parameter validation; targets in Section 9. |
+| Helpers | `metricCard` single-Shape metric card; `footer` returns a node array; `pt()` converts points to px; `tone` holds role aliases. |
 
-## 6. CLI 速查
+## 6. CLI
 
 ```text
-faslide build <deck.ts> [-o <out.pptx>]   校验并生成原生 PPTX
-faslide studio [dir] [--port <n>] [--no-open]   本地预览与编辑
-faslide fonts [name...]                   查看缓存；带名称则预热字体
-faslide skill install [--dir <skills目录>] 一次性：把内置 SKILL 安装到 Agent 目录（默认 ~/.agents/skills）
+faslide build <deck.ts> [-o <out.pptx>]      validate and generate native PPTX
+faslide studio [dir] [--port <n>] [--no-open] local preview and editing studio
+faslide fonts [name...]                      show font cache; warm fonts when names are given
+faslide skill install [--dir <skills-dir>]   install bundled skill into an agent directory (default ~/.agents/skills)
+faslide --help                               show the command summary
 ```
 
-- `build` 是制作入口：先校验，**任何 error 都阻止写出**；通过后原子写入 PPTX。`-o` 可省（默认入口同目录同名 `.pptx`）；路径相对 cwd；失败不写新文件也不删除旧产物。
-- 成功退出码 `0`，失败 `1`；错误、修复提示与输出路径直接打印在终端，无需额外参数。诊断包含 `code/severity/message/pageId/nodeId`。
-- `fonts` 不带参数列出 27 款状态（`cached/downloadable/missing`）与缓存路径；带 key/family/file 名称时按需下载到 `$FASLIDE_HOME/assets/fonts`（默认 `~/.faslide/assets/fonts`）。
-- `studio` 默认自动打开浏览器；`--port`、`--no-open` 按需使用。`skill install` 仅用于首次配置/升级 Agent 中的手册，`--dir` 指定 skills 父目录；详见 [cli.md](references/cli.md)。
+- **`build`** is the production command. The entry is resolved relative to cwd and must default-export `defineDeck(...)`. `-o <path>`, `--output <path>`, and `--output=<path>` choose the output; if omitted, write a sibling `.pptx` with the entry's name (`deck.ts` -> `deck.pptx`). Parent directories are created. Validation runs first: any error blocks writing; on failure no new file is written and an existing output is not deleted. A successful build writes atomically (same-directory temp file, then rename), exits `0`, and prints the generated path, page count, and file size. Validation or runtime failure exits `1` and prints diagnostics or a readable error to the terminal. Diagnostics include code, severity, message, page/node id where applicable; there is no extra flag needed to see them. Fix all reported problems and rerun the same command. Errors block; do not ignore warnings.
+- **`studio`** launches a local workbench on `127.0.0.1` only: no args opens the managed/blank workspace; `studio <dir>` previews an external code project read-only. Options: `--port <0-65535>` (`0` lets the OS choose) and `--no-open` (do not launch a browser). It is long-running until `Ctrl+C`; startup failure exits `1`. See Section 8.
+- **`fonts`** with no arguments only reads and lists cache state: 27 bundled downloadable fonts (`cached`/`downloadable`/`missing`) and 12 system reference fonts that are not embedded; it does not use the network or write files. With names (key, family, or file; several allowed), it downloads, verifies, and caches them on demand into `$FASLIDE_HOME/assets/fonts`, defaulting to `~/.faslide/assets/fonts` when `FASLIDE_HOME` is unset or empty. Unknown names, system-reference-only names, or download failure exit `1`. For offline builds, warm the three theme fonts on a networked machine:
+  ```sh
+  faslide fonts SourceHanSerifCN.ttf LXGWXinXiHei.ttf AlimamaShuHeiTi-Bold.ttf
+  ```
+  Then reuse the same `FASLIDE_HOME` on the offline machine. Cache hits need no network; missing fonts or failed downloads block the build.
+- **`skill install`** is one-time environment setup, not part of deck production. `--dir` or `--dir=<path>` names the parent directory of skills and installs to `<dir>/faslide`. It copies the skill bundled in the installed CLI, so it needs no network and matches the CLI version. Re-running replaces the target atomically and restores the previous copy on failure. Success exits `0` and prints the install path; bad arguments or missing bundled files exit `1`.
 
-## 7. 文件、资产与字体规则
+## 7. Project, assets, fonts, and managed documents
 
-- **入口/路径**：`deck.ts` 必须 `export default defineDeck(...)`；图片相对入口文件目录解析（非 cwd），与 `assets/` 同目录存放。
-- **图片**：仅 PNG/JPEG/GIF（按字节/尺寸识别，不看扩展名）；SVG/WebP/EMF 等不可用，矢量用原生 `path`/预置/图标。必须真实位于项目目录内，`../`、目录外绝对路径或越界符号链接均被拒绝。
-- **字体**：不随包分发。两套内置主题共用 `SourceHanSerifCN.ttf`、`LXGWXinXiHei.ttf`、`AlimamaShuHeiTi-Bold.ttf`；27 款可缓存 + 12 款仅对照系统字体。缓存 `$FASLIDE_HOME/assets/fonts`（非空优先）或 `~/.faslide/assets/fonts`。
-- **离线缓存**：冷缓存编译或 Studio 选字体时按需下载、校验并缓存，命中不联网。离线前联网运行 `faslide fonts SourceHanSerifCN.ttf LXGWXinXiHei.ttf AlimamaShuHeiTi-Bold.ttf`，离线机复用同一 `FASLIDE_HOME`；缺失或下载失败阻断构建。
-- **托管文档**：`projects/<name>/deck.doc.json` 由 Studio「新建演示」创建维护（`schema=1`，内含完整 Theme）；勿手写，不是 `deck.ts` 替代，两者不同步。
+- **Entry and paths**: `deck.ts` must default-export `defineDeck(...)` and import `@faslide/sdk`. Resolve images relative to the entry file's directory, not cwd; keep them in the project beside `assets/` and move both together.
+- **Images**: only PNG, JPEG, and GIF, identified by bytes and dimensions rather than extension. SVG, WebP, EMF, and other formats are rejected; draw vectors with native `path`, preset shapes, or icons. The asset must lie inside the project directory; `../`, absolute paths outside, and escaping symlinks are rejected. Missing/unsupported assets report `ASSET_MISSING`/`ASSET_UNSUPPORTED`. GIFs are handled as static images.
+- **Fonts**: fonts are not distributed inside packages. Both built-in themes share `SourceHanSerifCN.ttf`, `LXGWXinXiHei.ttf`, and `AlimamaShuHeiTi-Bold.ttf`; there are 27 cacheable fonts and 12 system-only reference fonts. Cache location is `$FASLIDE_HOME/assets/fonts` (non-empty value wins) or `~/.faslide/assets/fonts`. A cold cache downloads on demand during compile or Studio font selection; cache hits stay offline. Missing or failed downloads block the build. Export embeds font subsets, but PowerPoint does not always adopt embedded outlines: leave 10-15% width slack for fallback and verify on the target machine. Custom fonts must be static TTF/OTF files inside the project.
+- **Managed documents**: `projects/<name>/deck.doc.json` is created and maintained by Studio's New Deck action (`schema=1`, contains the full Theme). Do not hand-write it. It is not a replacement for `deck.ts` and the two never sync. Keep fonts, caches, and `projects/` out of the delivered deck project.
 
-## 8. Studio 边界
+## 8. Studio boundaries
 
-- **代码项目只读**：`faslide studio <目录>` 实时预览并自动重编译；失败保留上次成功画面与诊断；Studio 不写源码/资产，改稿直接改 `deck.ts`。
-- **托管文档可编辑**：Home「新建演示」生成 `deck.doc.json` 后可基础可视化编辑；保存经预检原子写盘，版本冲突保留本地草稿。waterfall/combo/schematic、复杂公式/动画仍用 SDK；无时间线编辑器。
-- **本地工具**：仅 `127.0.0.1`、无鉴权，勿暴露公网；只导出 PPTX 到项目 `out/`，无 PNG/ZIP/PDF/HTML 导出；Studio 导出只拦 error；需要严格质量门禁时以 `faslide build` 为准。
+- **Code projects are read-only**: `faslide studio <dir>` previews and recompiles live; on failure it keeps the last successful frame and shows diagnostics. Studio never writes source or assets; edit `deck.ts` directly. Read-only HTTP responses (`READ_ONLY_PROJECT`) are intentional.
+- **Managed documents are editable**: Home > New Deck creates `deck.doc.json` for basic visual editing. Saves run validation first and write atomically; version conflicts keep the local draft and undo history so nothing is lost. Chart dialogs edit only 10 native types (`column`, `bar`, `line`, `area`, `pie`, `doughnut`, `scatter`, `bubble`, `radar`, `candlestick`); `waterfall`, `combo`, `heatmap`, `treemap`, `sunburst`, and `sankey` are authored through the SDK source or the managed document's `spec`. Complex formulas and animations stay in SDK code. There is no timeline editor.
+- **Local tool**: listens only on `127.0.0.1` with no authentication; never expose it publicly. Export writes PPTX only, into the project's `out/`. There is no PNG, ZIP, PDF, HTML, or full-slide image export. Studio export blocks errors only; use `faslide build` as the stricter final gate. Studio uploads apply to managed projects only (max 10 MB).
 
-## 9. 核心误区与硬规则
+## 9. Hard rules and common mistakes
 
-- **颜色只用语义角色，禁 hex**：`fill:"accent.base"`、`solid("accent.base",0.12)`、`stroke("border.subtle",1)`；传 `#...` 报 `THEME_UNKNOWN_ROLE`，`solid`/`gradient` 构造即抛错（角色见 design.md）。
-- **helper 形态**：`stroke()` 第三参是对象（`{ dash:"dash", endArrow:"triangle" }`），`shadow()` 第二参也是对象或直接 `shadow:"soft"|"lifted"`；`tableBorder()` 第三参才是字符串。
-- **文字无颜色参数**：颜色由 `role` 或 marks 决定（如 `accent("关键词")`）；只改 `background:"surface.inverse"` 不反色，应整页/整节换 `colorScheme`。
-- **null 语义**：`presetShape` 的 `fill`/`stroke` 省略用默认（`accent.soft`/细描边），显式 `null` 为无填充/描边；`metricCard` 显式 `fill:null` 透明、省略用 `surface.raised`。
-- **组合**：混入 `stack/row/grid` 报 `GROUP_UNSUPPORTED_CHILD`；组 `opacity<1` 含原生 table/chart/formula 时写出会被拒绝（CLI 报错退出 / Studio `ERR_EXPORT_UNSUPPORTED`）；保持这些节点所在组及祖先透明度为 1。经典图表 `opacity` 仅能为 1。
-- **动画目标**：`target` 须为同页可视节点非空 `id`；`stack/row/grid` 不可做目标（展开后带显式 `id` 的可视子节点可）；`group` 只能整组做目标，组内子项不可单独动画。**公式禁区**：`formula` 节点、含行内公式的 Shape、含公式单元格的 Table 及任一后代含这些的 `group`，均被递归检查并在编译期以 `MOTION_TARGET_UNSUPPORTED` 拒绝，避免生成 PowerPoint 拒开的坏 PPTX；改为动画普通对象或移除即可，公式静态导出正常。
-- **图表**：定量数据用原生图表，不用形状或截图冒充。11 类原生/组合写 ChartML+xlsx 可改数据；`waterfall` 是单系列 stacked bar 近似（`values` 为带符号增量、从 0 累计，无 `total`）；`heatmap/treemap/sunburst/sankey` 是原生形状示意图，**非数据图表**，无内嵌数据表/图例/色标。`combo` 仅主坐标轴；不支持的类型报 `CHART_UNSUPPORTED_TYPE`。
-- **嵌入≠保真，预览≠验收**：嵌入字体不保证被 PowerPoint 采用；未在真实 PowerPoint 打开过就只能陈述 CLI/Studio 结果。无 PNG/PDF/HTML/ZIP/整页截图导出；截图不能替代原生对象；`scene.json`/`deck.doc.json` 不能冒充 PPTX；Studio 非发布服务器。
-- **内容真实、克制设计**：不编造数据、来源、案例、证言、logo 或评价；缺失标假设/待补，预测显式标注；避免卡片墙、彩虹渐变、光球、emoji、满页动画（[design.md](references/design.md)）。
+- **Color roles only, never hex in author code**: `fill:"accent.base"`, `solid("accent.base", 0.12)`, `stroke("border.subtle", 1)`. Passing `#...` reports `THEME_UNKNOWN_ROLE`; `solid`/`gradient` throw at construction. Hex values are legal only inside a Theme definition. Roles are listed in [design.md](references/design.md).
+- **Helper shapes**: `stroke()` takes an options object as its third argument (`{ dash:"dash", endArrow:"triangle" }`); `shadow()` takes an object as its second argument, or pass `shadow:"soft"`/`"lifted"` directly; `tableBorder()` takes dash as its third argument string.
+- **Text has no color parameter**: color comes from `role` or marks such as `accent("keyword")`. Setting only `background:"surface.inverse"` does not invert text; switch `colorScheme` for the page or section. Use `h1`/`display`/`metric`, not a nonexistent `title` role.
+- **`null` semantics**: omitted `fill`/`stroke` on `presetShape` uses defaults (`accent.soft` / thin border); explicit `null` means no fill/stroke. `metricCard` with explicit `fill:null` is transparent; omitted uses `surface.raised`.
+- **Groups**: putting `stack`/`row`/`grid` in a group reports `GROUP_UNSUPPORTED_CHILD`. A group with `opacity < 1` that contains a native table, native chart, or formula is rejected at write time (CLI error exit; Studio `ERR_EXPORT_UNSUPPORTED`); keep those nodes and all ancestors at opacity 1. Native charts and native tables allow opacity 1 only; schematic charts and ordinary shapes, images, and groups may be transparent.
+- **Animation targets**: `target` must be a non-empty `id` of a visual node on the same slide. `stack`/`row`/`grid` cannot be targets, but their expanded visual children with explicit ids can. A `group` animates only as a whole; inner children cannot animate separately. **Formula restriction**: a `formula` node, a Shape with inline formulas, a Table with any formula cell, and any group with such a descendant are rejected at compile time with `MOTION_TARGET_UNSUPPORTED`. This prevents PowerPoint from refusing the file; animate an ordinary object or remove that animation instead. Static formula export is unaffected.
+- **Charts**: use native charts for quantitative data; never draw shapes or paste screenshots to fake charts. Standard native charts and `combo` write ChartML plus an embedded workbook with editable data; `waterfall` is a single-series stacked-bar approximation of signed deltas accumulated from zero (no `total` field); `heatmap`, `treemap`, `sunburst`, and `sankey` are native-shape schematics, not data charts, with no embedded data sheet, legend, color bar, or exact value labels. `combo` supports the primary axis only; unsupported types report `CHART_UNSUPPORTED_TYPE`. See [api.md](references/api.md) for all 16 types.
+- **Embedding is not fidelity; preview is not acceptance**: embedded fonts are not guaranteed to be adopted by PowerPoint. Without opening the deck in real PowerPoint, report only CLI/Studio results. There is no PNG/PDF/HTML/ZIP or whole-slide screenshot export; screenshots cannot replace native objects; `scene.json` or `deck.doc.json` is not a `.pptx`; Studio is not a publishing server.
+- **Truthful content, restrained design**: never invent data, sources, cases, testimonials, logos, or ratings. Mark missing material as an assumption or TBD and label forecasts/estimates. Avoid card walls, rainbow gradients, glow orbs, emoji, and animation on everything ([design.md](references/design.md)).
 
-## 10. 完成前自检
+## 10. Pre-delivery checklist
 
-- [ ] `faslide build deck.ts -o deck.pptx` 退出 0，打印生成路径、页数、大小；没有 error。
-- [ ] 一页一判断；无溢出/遮挡/截断；数字有单位、期间与来源；示例/预测/估算明确标注。
-- [ ] 图片在项目内且格式合规，信息性图片有 `alt`；字体已缓存，回退风险已知。
-- [ ] 原生对象非整页截图；图表匹配数据通道，schematic 未冒充数据图；公式经真实 PowerPoint 验证或标明未验。
-- [ ] 含动效时：目标 PowerPoint 放映验证通过，目标不含公式，无 `MOTION_*` 诊断。
-- [ ] Studio 托管改动可复现、无未解冲突；代码项目以 `deck.ts` 为唯一真相；未混入测试/草稿；交付附已验/未验说明。
+- [ ] `faslide build deck.ts -o deck.pptx` exits `0`, prints output path, page count, and size, with no errors.
+- [ ] One judgment per page; no overflow, overlap, or truncation; numbers carry units, period, and source; examples, forecasts, and estimates are labeled.
+- [ ] Images are project-local in valid formats; informative images have `alt`; fonts are cached and fallback risk is known.
+- [ ] Native objects, not a full-page screenshot; each chart fits its data channels; schematics never pose as data charts; formulas were verified in real PowerPoint or marked unverified.
+- [ ] With motion: verified in target PowerPoint slideshow, no formula targets, no `MOTION_*` diagnostics.
+- [ ] Studio-managed edits reproduce with no unresolved conflicts; for code projects `deck.ts` is the single source of truth; no scratch tests or drafts remain; delivery states what was verified and what was not.
 
-## 11. 参考文档地图
+## 11. Reference map
 
-| 文档 | 读它解决什么 |
+| Document | Use it for |
 |---|---|
-| [cli.md](references/cli.md) | build/studio/fonts 用法、路径、Studio、字体、验收、故障 |
-| [api.md](references/api.md) | SDK 签名、字段、默认值、样式、组合、公式、动效、限制 |
-| [charts.md](references/charts.md) | 16 类图表字段/示例、数据通道、schematic 边界与诊断 |
-| [design.md](references/design.md) | 主题/语义色、排版、页面模式、图表选型、克制、场景倾向 |
-| [shapes.md](references/shapes.md) | 81 个预置形状名称、语义、用法与限制 |
-| [icons.md](references/icons.md) | 394 个 Lucide 图标 API、线宽颜色规则、推荐与索引 |
-| [scenarios.md](references/scenarios.md) | 九类场景受众、叙事、页面地图、元素与避免 |
-| [troubleshooting.md](references/troubleshooting.md) | 诊断码、按症状修复、PowerPoint 打不开隔离 |
+| [references/api.md](references/api.md) | SDK signatures, fields, defaults, limits, theme roles, text, shapes and 81-preset catalog, 394-icon index, images, tables, layout, groups, formulas, 16 chart types, motion, components, diagnostics, and fixes. |
+| [references/design.md](references/design.md) | Optional built-in themes, semantic colors, typography, grid and whitespace, page archetypes, data-visualization choices, image/icon/table/formula/motion restraint, and the visual QA checklist. |

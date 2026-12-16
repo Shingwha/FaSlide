@@ -1,115 +1,129 @@
-# FaSlide 设计手册
+# FaSlide Visual Design Guide
 
-设计决策与版面指导；API 查 [api.md](api.md)，图表查 [charts.md](charts.md)，场景展开查 [scenarios.md](scenarios.md)。px 基于 1280×720（96 DPI），换尺寸等比换算。
+Generic visual design guidance for decks built with FaSlide. Theme, palette, typography, and page archetypes here are optional starting points, not mandates. For signatures, fields, defaults, and technical limits see [api.md](api.md); for setup and CLI see [SKILL.md](../SKILL.md). px values assume the default 1280x720 canvas at 96 DPI; scale proportionally for other sizes.
 
-## 1. 两套内置主题与语义色
+## 1. Built-in themes (optional)
 
-只有 `atelierTheme`、`signalTheme`；无自定义主题/模板库，勿改或仿造 Theme。
+The SDK ships two complete, validated themes. Pick one `theme` per deck and switch `colorScheme` by section or slide for contrast and pacing.
 
-| 主题 | 气质与适合 | 方案 | 字体与表头 |
+| Theme | Character | Schemes | Typography and table header |
 |---|---|---|---|
-| **Atelier** `atelierTheme` | 暖纸陶土橙、人文编辑感；品牌、文化、学术等 | `paper`（默认）、`midnight` | 标题思源宋体、正文霞鹜新晰黑、强调阿里妈妈数黑体；表头深墨底反白 |
-| **Signal** `signalTheme` | 冷白海军蓝、几何粗黑；复盘、董事会、SaaS、数据密集 | `daylight`（默认）、`navy` | 标题/读数/表头粗黑几何体，正文无衬线；表头蓝底 |
+| **Atelier** `atelierTheme` | Warm paper, terracotta accent, editorial and humanistic | `paper` (default), `midnight` | Serif display/headings, humanist sans body, bold display accent; dark ink table header with inverse text |
+| **Signal** `signalTheme` | Cool white and navy, bold geometric sans, crisp and analytical | `daylight` (default), `navy` | Bold geometric headings, metrics, and table headers; sans body; accent-blue table header |
 
-- `paper`/`daylight` 用于浅色正文；`midnight`/`navy` 用于封面、章节、关键结论、结尾等深色换气页，角色自动变浅。
-- `colorScheme` 设在 `section`/`slide`（子覆盖父；否则依次继承 section、deck defaults、主题默认）；不可跨主题用方案名。
-- 只改 `background:"surface.inverse"` 不反色；深底浅字要切到深色 scheme。两主题角色名镜像，切换后重核对比、宽度、表头。
+- Use the default light scheme (`paper`/`daylight`) for light content pages. Use the dark scheme (`midnight`/`navy`) for covers, section dividers, key conclusions, and closings; semantic roles automatically lighten for dark surfaces.
+- `colorScheme` may be set on a section or slide; children override parents, otherwise it inherits from section, deck defaults, then the theme default. Do not mix a scheme name from one theme into the other.
+- Changing only `background:"surface.inverse"` does not invert text. Deep background with light text requires switching to a dark `colorScheme`. When switching themes or schemes, recheck contrast, text widths, and table headers.
+- To go beyond the built-ins, supply a custom `Theme` that passes `validateTheme` ([api.md](api.md)); never mutate the built-in objects or write hex colors in author code.
 
-**语义颜色角色**（作者代码只写角色名，不写 hex；`#...` 会被拒绝或构造时抛错）：
+## 2. Semantic color roles
 
-| 角色 | 用途 |
+Author code uses role names only; hex literals live only inside a Theme definition. `solid()`/`gradient()` throw on hex and nodes report `THEME_UNKNOWN_ROLE`.
+
+| Role | Purpose |
 |---|---|
-| `surface.canvas/raised/subtle/inverse` | 页面底 / 抬升卡片 / 次级区块 / 反相强对比面；层次 1–2 层足够 |
-| `ink.primary/secondary/muted/inverse` | 标题与读数 / 正文 / 注释来源页脚 / 反相面上的字；`muted` 不写长正文 |
-| `accent.base/onBase/soft` | 强调色 / 写在实心强调底上的字 / 强调底（内用普通 ink） |
-| `border.subtle/strong` | 细分隔与卡片细边 / 强分隔、图表与几何线 |
-| `status.positive/caution/critical/info` 的 `.fg/.bg` | 成对表达增长、风险、负值、提示；不作装饰色或第二强调色 |
-| `data.categorical.N/sequential.N/diverging.*` | 分类 / 顺序量级 / 发散量级；同义同色并跨图一致 |
+| `surface.canvas`, `surface.raised`, `surface.subtle`, `surface.inverse` | Page ground / raised card / secondary block / inverse high-contrast surface; one or two depth levels are enough |
+| `ink.primary`, `ink.secondary`, `ink.muted`, `ink.inverse` | Headlines and key figures / body copy / captions, sources, footers / text on inverse surfaces; do not set long body copy in `muted` |
+| `accent.base`, `accent.onBase`, `accent.soft` | Emphasis / text on solid accent / soft accent wash (use normal ink on it) |
+| `border.subtle`, `border.strong` | Fine dividers and hairline card edges / strong dividers, chart and geometric lines |
+| `status.positive`, `status.caution`, `status.critical`, `status.info` with `.fg`/`.bg` | Paired foreground/background for growth, risk, negative values, notices; never decorative or a second accent |
+| `data.categorical.N`, `data.sequential.N`, `data.diverging.*` | Categories / ordered magnitude / diverging magnitude; same meaning uses the same color across charts |
 
-- 每页强调色通常一个、面积约 ≤10%；不要把所有标题染成强调色。
-- 对比度由预览图与真实 PowerPoint 判断：正文、图表文字及叠在渐变/图片上的文字应与底色有足够对比（参考大字 ≥3:1、常规 ≥4.5:1）。
-- 间距取 4/8/16/24/32/48/64；卡片圆角 18–24、标签 12–16；阴影仅 `soft`/`lifted` 且只给需抬起的卡片；渐变仅轻微同色系，避彩虹霓虹与装饰光球。
+- Usually one accent per page, covering roughly 10% or less of its area; do not color every heading with the accent.
+- Judge contrast on the preview and in real PowerPoint: body text, chart labels, and text over gradients or images need sufficient contrast against their actual background (reference: large text >= 3:1, regular text >= 4.5:1; theme validation already enforces core pairs).
+- Use the spacing scale 4/8/16/24/32/48/64. Card radii 18-24 and tag radii 12-16 are typical. Use only the `soft`/`lifted` shadows and only on cards that must lift. Gradients, if any, stay subtle within one color family; avoid rainbow/neon gradients and glowing decorative orbs.
+- Encode status with more than color: pair `status.*.fg` with its `.bg` and a label, shape, or icon. Do not use red/green alone. Reserve data roles for data; avoid `data.categorical.*` as random decoration.
 
-## 2. 网格、留白与密度
+## 3. Grid, whitespace, and density
 
-- **12 列网格**：左右边距 76–88px，内容区 x=76…1204（宽 1128）；3 列各约 360、间距 24；4 列各约 267、间距 20；两栏常用 690–730 / 360–396 或等宽 552 + 间距 24。标题、正文左缘对齐同一参考线。
-- **垂直节奏**：eyebrow 约 y=80–112，h1 约 132–200，主体约 230–610，页脚约 644–684；正文与页脚间留 24–48px。`text()` 无默认内边距，卡片用统一 `inset`（如 28–32）。
-- **一页一个视觉中心**：10 秒能抓住一个判断——标题 + 一句导语 + 一个主要证据 + 一个结论/来源。主焦点面积最大，证据第二，来源/页脚第三。
-- **留白不是缩小居中**：内容多就拆页或移入附录；不要全部缩到 60% 后四边空、中间挤。能用留白和对齐分组就不加装饰线、底色和边框。
+- **12-column grid**: side margins 76-88px; content spans x = 76 to 1204 (1128px wide). Three columns are about 360px each with 24px gaps; four columns about 267px each with 20px gaps; two columns commonly 690-730 / 360-396px or equal 552px with a 24px gap. Align title and body left edges to the same guide.
+- **Vertical rhythm**: eyebrow around y = 80-112, h1 around 132-200, main content around 230-610, footer around 644-684. Leave 24-48px between body content and footer. `text()` has no default padding; give cards a consistent `inset` (for example 28-32px).
+- **One visual focus per page**: a viewer should grasp one judgment in about 10 seconds: a title + one lead line + one main evidence element + one conclusion/source. The focal point gets the largest area, evidence second, sources/footer third.
+- **Whitespace is not shrink-to-center**: when content overflows, split the page or move detail to an appendix. Do not scale everything to 60% and leave wide empty margins around a crowded center. Prefer whitespace and alignment for grouping over extra rules, boxes, and background fills.
 
-## 3. 文字层级与段落
+## 4. Typography and paragraphs
 
-内置角色尺度（px，Atelier / Signal）：`display` 72/68（封面/章节/结尾主张，≤2 行，一页一次）；`h1` 48/46（判断句标题，通常一行）；`h2` 34/32（洞察/分区）；`h3` 24/23（卡片标题、节点、行动项）；`eyebrow` 14/14（眉标，每页约 1 个）；`lead` 26/25（副题/导语 1–2 行）；`body` 20/19（正文宽 600–900px，每段 2–3 行）；`small` 16/15（洞察正文、密列表）；`caption` 13/12（来源/脚注/页脚，不承载核心信息）；`metric` 50/52（关键读数+标签+单位+同比）；`tableHeader`/`tableBody` 15/14 与 15（跟随主题）。
+| Role | Atelier px | Signal px | Typical use |
+|---|---|---|---|
+| `display` | 72 | 68 | Cover/section/closing assertion, <= 2 lines, once per page |
+| `h1` | 48 | 46 | Assertion title, usually one line |
+| `h2` | 34 | 32 | Insight or section heading |
+| `h3` | 24 | 23 | Card title, node, action item |
+| `eyebrow` | 14 | 14 | Small kicker, about one per page |
+| `lead` | 26 | 25 | Subtitle/lead, 1-2 lines |
+| `body` | 20 | 19 | Body copy, measure about 600-900px wide, 2-3 lines per paragraph |
+| `small` | 16 | 15 | Dense insight copy or compact lists |
+| `caption` | 13 | 12 | Source, footnote, footer; not for core information |
+| `metric` | 50 | 52 | Key figure with label, unit, and comparison |
+| `tableHeader` / `tableBody` | 15 / 15 | 14 / 15 | Table header and body |
 
-- **标题写判断，不写栏目名**：“经营情况”改成“收入回升，但现金流仍是短板”。封面约 6–12 个汉字一行，h1 约 12–24 字；副标题只补范围/时间/口径。
-- **颜色只靠 `role` 与 marks**：`text` 无颜色参数，局部强调用 `strong`、`accent("关键词")`、`muted` 或 `marks`，只点关键词，不整段叠加。未知角色/标记报 `THEME_UNKNOWN_TYPE`/`THEME_UNKNOWN_MARK`。
-- **段落模型**：多角色/段距用 `textBody([p(...), p(...)])`，或内嵌于 `roundRect`/`shape` 的 `text`，让卡片只有一个原生 Shape。段距用 `spaceBefore`/`spaceAfter` 或 `list`，不用空段落堆层次。
-- **装得下比缩字号重要**：按真实字体整形测量，固定框装不下报 `LAYOUT_OVERFLOW` error。先精简文案、增宽增高、换角色（长洞察用 `small` 而非 `lead`）；`fit:"growShape"` 只增高自身不挪邻居，下方无空间别用。给 PowerPoint 回退留 10–15% 宽度余量。
-- **来源**：数据下方用 `caption` 写来源、口径、样本量与日期，不用极浅小字藏限定条件；单位与小数位全稿一致。
+- **Titles assert judgments**, not category labels: "Revenue rebounded, but cash flow remains the weak point" instead of "Business performance". Keep cover lines short (display is strongest at about one short phrase per line; one or two lines maximum) and h1 lines crisp. Subtitles only add scope, time, or measurement basis.
+- **Color through `role` and marks only**: `text()` has no color parameter. Emphasize locally with `strong`, `accent("keyword")`, `muted`, or marks; highlight only keywords, never whole paragraphs. Unknown roles/marks report `THEME_UNKNOWN_TYPE`/`THEME_UNKNOWN_MARK`.
+- **Paragraph model**: for multiple roles or spacing use `textBody([p(...), p(...)])` or embed `text` inside a `roundRect`/`shape` so a card is a single native Shape. Create rhythm with `spaceBefore`/`spaceAfter` or lists, not stacks of empty paragraphs.
+- **Fitting beats shrinking**: text is shaped with real fonts; a fixed box that cannot fit reports `LAYOUT_OVERFLOW`. Trim copy, widen or heighten the box, or switch role (long insights use `small`, not `lead`). `fit:"growShape"` only grows its own Shape and never moves neighbors; do not use it when space below is tight. Leave 10-15% width slack for PowerPoint font fallback.
+- **Sources and caveats**: place source, measurement basis, sample size, and date below data in `caption`. Never hide limiting conditions in very small, very pale text. Keep units and decimal precision consistent across the deck.
 
-## 4. 常用页面类型模式（构图配方，不是模板）
+## 5. Page archetypes (optional composition recipes)
 
-| 页面 | 目标与配方 |
+| Page | Goal and recipe |
 |---|---|
-| **封面** | 3 秒传达主题/场合/态度：大 `display` + eyebrow + 一句 `lead` + 短强调线/日期 caption；右侧可留白或放真实主视觉/原生几何组，装饰 ≤1/3 且不压字。 |
-| **目录/议程** | 3–5 条：编号 + 判断式短标题（h3）+ 可选解释；避免“背景/分析/方案/总结”式空栏目名。 |
-| **章节分隔** | 深色 scheme + 大 display 1–2 行 + 小眉标 + 一条短线，几乎不放正文；短稿可不设章节页。 |
-| **KPI 概览** | 结论型 h1 + 口径；3–4 张等宽 `metricCard`：label=口径、value=带单位数字、detail=同比/基准；核心读数 ≤4–5 个并强调主读数。 |
-| **方案对比** | 左右等宽或 55/45；对象名 + 2–3 个**同维度**对比点 + 优势/代价；用表面差和 accent 区分，不设稻草人选项或隐去取舍。 |
-| **时间线** | 3–4 节点：原生 `line` + 圆点/编号 + h3 + small 说明；或纵向日期列 + 事件。等距排并标注真实日期，每节点写“发生什么/意味着什么”。 |
-| **流程/步骤** | 3–5 个线性步骤，等宽等距，短动词标题 + 一句说明，简单线条连接；强调关键一步，复杂分支拆页，避免连线交叉。 |
-| **数据图表页** | 结论型 h1 + 口径；一个主图表占宽 60–70%（约 x≈76，y≈230–250，w≈650–730，h≈340–400）+ 右侧“so what”卡（h2/h3 + small + 至多一个关键读数）；忌塞 3 个同权重图表。 |
-| **表格页** | 标题给结论；4–6 列、≤7–8 行；首列文本左对齐，数值右对齐、同单位同精度，单位放表头；只高亮关键行，结论卡放表旁不盖表。 |
-| **图片页** | 左文右图（文 560–650px，图 w≈360–520、h≈500–560）；或全幅图 + 实色/深色遮罩 + 高对比大字；或 3–4 张同尺寸证据墙；一张强图胜过多张小图。 |
-| **引用/证言页** | 引用用 display/h2 2–4 行、大量留白，署名与身份用 small/caption；只 accent 一个关键词；引用须真实可授权，否则删页而不是伪造。 |
-| **结尾/行动页** | 深色 scheme 呼应封面；display 收束主张 + lead 邀请 + 明确下一步（日期、决策请求、联系人、讨论问题），不要只有“谢谢聆听”。 |
+| **Cover** | Convey topic, occasion, and stance in about 3 seconds: large `display` + eyebrow + one `lead` + a short accent rule or date caption. The right side may stay open or carry a real key visual or native geometric group; decoration covers at most about one third and never overlaps text. |
+| **Agenda / contents** | 3-5 entries: number + assertive short title (`h3`) + optional explanation. Avoid empty generic labels such as "Background / Analysis / Plan / Summary". |
+| **Section divider** | Dark scheme + large `display` across 1-2 lines + small eyebrow + one short rule; almost no body text. Short decks may omit dividers. |
+| **KPI overview** | Assertive `h1` + measurement basis; 3-4 equal-width `metricCard`s where label is the basis, value carries the unit, detail gives year-over-year/baseline. Keep 4-5 key figures at most and emphasize the primary reading. |
+| **Option comparison** | Equal columns or 55/45 split: option name + 2-3 comparison points on the **same dimensions** + advantages/trade-offs. Differentiate with surface and accent; no straw-man options, do not hide trade-offs. |
+| **Timeline** | 3-4 nodes: native `line` + dots/numbers + `h3` + `small` description; or a vertical date column + events. Space evenly but label real dates; each node says what happened and what it means. |
+| **Process / steps** | 3-5 linear steps, equal width and spacing, short verb title + one sentence, connected with simple lines. Emphasize the key step; split complex branching onto another page; avoid crossing connectors. |
+| **Data chart page** | Assertive `h1` + basis; one primary chart takes 60-70% of content width (around x 76, y 230-250, w 650-730, h 340-400) + a right-side "so what" card (`h2`/`h3` + `small` + at most one key figure). Avoid three equally weighted charts. |
+| **Table page** | Title states the conclusion; 4-6 columns, <= 7-8 rows. First text column left-aligned; numbers right-aligned with one unit and precision in headers; highlight only key rows; place the takeaway card beside the table, never over it. |
+| **Image page** | Text-left/image-right (text 560-650px, image w ~360-520, h ~500-560); or full-bleed image + solid/dark scrim + high-contrast large text; or a wall of 3-4 equal-size evidence images. One strong image beats many small ones. |
+| **Quote / testimonial** | Quote in `display`/`h2` across 2-4 lines with ample whitespace; attribution and role in `small`/`caption`; accent at most one keyword. Use only real, attributable, permitted quotes; otherwise delete the page rather than fabricate. |
+| **Closing / action** | Dark scheme echoing the cover; `display` restates the claim + `lead` invitation + concrete next step (date, decision requested, contact, discussion question). Never only "Thank you". |
 
-## 5. 图表选型与数据表达
+## 6. Data visualization
 
-| 信息任务 | 首选与提醒 |
+| Information task | Preferred type and cautions |
 |---|---|
-| 比较分类大小 | `column`（少而短）/`bar`（多或名称长）；除非自然/时间顺序否则排序 |
-| 随时间变化 | `line`（多期/多系列）或单系列 `column`；间隔均匀，预测须标注 |
-| 占比 | `pie`/`doughnut`，≤5–6 个非负部分且合计 100%；部分多或差距小改用排序 bar |
-| 累计随时间 | `area`；重叠易误读，通常 1–2 系列，不假设支持堆叠面积 |
-| 两量关系/离群 | `scatter`，每点需数值 X+Y（`xValues`+`values`）；相关不等于因果 |
-| 三个数值维度 | `bubble`，大小仅表粗略量级，点不宜多 |
-| 多维轮廓 | `radar`，5–8 个同尺度轴并标单位；少用 `filled`，不适合精确读数 |
-| 金融 OHLC/HLC | `candlestick`：`values`=close，必填 `highValues`/`lowValues`，`openValues` 可选，价格逻辑自洽 |
-| 柱线组合同轴 | `combo`，仅 `column`/`line`/`area` 且只有主坐标轴；量纲/量级不同请拆图或改表格 |
-| 增减桥/瀑布 | `waterfall`：单系列，`values` 为带符号增量，从 0 逐项累计；无合计字段，合计另写文字/KPI；属近似图表 |
-| 行×列强度 | `heatmap`：`data.sequential` 着色，无原生色标，量程含义写正文，精确值另给表格 |
-| 层级组成/面积 | `treemap`（单系列）或 `sunburst`（固定两级）；均为示意图，不适合精确读数 |
-| 阶段流量去向 | `sankey`：`categories` 是节点，`flows` 是正数有向流量；不显示流量值，转化率另用文字/指标卡补 |
+| Compare category magnitudes | `column` for few short labels, `bar` for many or long labels; sort unless there is a natural or temporal order |
+| Change over time | `line` for many periods/series or single-series `column`; keep intervals even and label forecasts |
+| Part-to-whole | `pie`/`doughnut` for <= 5-6 non-negative parts summing to 100%; use sorted `bar` when there are many parts or shares are close |
+| Cumulative change over time | `area`; overlap is easy to misread, usually 1-2 series; do not assume stacked areas are supported |
+| Relationship / outliers | `scatter` with numeric X and Y per point (`xValues` + `values`); correlation is not causation |
+| Three numeric dimensions | `bubble`; size only conveys coarse magnitude, keep point count low |
+| Multidimensional profile | `radar` with 5-8 same-scale axes and units; avoid `filled` for precise reading |
+| Financial OHLC/HLC | `candlestick`: `values` = close, required `highValues`/`lowValues`, optional `openValues`; prices must be internally consistent |
+| Same-axis column/line mix | `combo` with only `column`/`line`/`area` on the primary axis; split charts or use a table when units differ |
+| Bridge / waterfall | `waterfall`: single series of signed deltas accumulated from zero; no total field, write totals separately; approximate rendering |
+| Row x column intensity | `heatmap`: `data.sequential` coloring, no native color scale; explain the range in text and give exact values in a table |
+| Hierarchical composition / area | `treemap` (single series) or `sunburst` (fixed two levels); schematics, not for precise reading |
+| Stage flows | `sankey`: `categories` are nodes, `flows` are positive directed values; flow values are not printed, put conversion rates in text/metric cards |
 
-- **能力边界**：`column/bar/line/area/pie/doughnut/scatter/bubble/radar/candlestick/combo` 共 11 类写 ChartML+xlsx，可在 PowerPoint 改数据；`waterfall` 为 stacked bar 近似；`heatmap/treemap/sunburst/sankey` 是原生形状示意图，**不是数据图表**，无内嵌数据表、图例/色标或精确值标签，改数据需换原生类型或用表格。无 3D/funnel/map 或次坐标轴。
-- **标题即结论**：图表标题写清判断或口径单位（如“收入同比增量（亿元）”）；页面标题、图表、右侧结论须讲同一判断。
-- **诚实坐标**：柱/条从零基线；折线可调 `yAxis.min/max`，但截断不得夸大差异并要标注；不同量纲不挤同一轴；`yAxis.numberFormat` 只改显示。
-- **颜色与标注**：分类色顺序取用，同义同色贯穿全稿；强调某系列才显式 `color`（如 `accent.base`）；饼图通常不设 `series[0].color`，否则整圆同色。颜色须配图例/直接标签/文字；点少（约 ≤6）才开 `showDataLabels`，系列一般 ≤4–6 项。
-- **不编造数据**：无真实数据就用明确标注的假设示例或定性论证；不伪造来源、样本量或“调研显示”。预测/估算/示例在标题或 `caption` 标注（如 `2026E`、n、口径、期间）。
+- **Capability boundaries**: `column/bar/line/area/pie/doughnut/scatter/bubble/radar/candlestick/combo` (11 native types) write ChartML + an embedded workbook, so data is editable in PowerPoint. `waterfall` is a native stacked-bar approximation. `heatmap/treemap/sunburst/sankey` are native-shape schematics, **not data charts**: no embedded data sheet, legend/color bar, or precise value labels; to change their data use a native chart type or a table. There is no 3D, funnel, map, stacking, or secondary axis.
+- **Title = conclusion**: give the chart a clear judgment or basis/unit (for example "Year-over-year revenue change (USD m)"). Page title, chart, and side takeaway must express the same judgment.
+- **Honest axes**: columns/bars start at the zero baseline. Lines may tune `yAxis.min/max`, but truncation must not exaggerate differences and must be labeled. Never squeeze different units onto one axis; `yAxis.numberFormat` changes display only. `percent` inputs are decimals (0.26 = 26%).
+- **Color and labeling**: take categorical colors in order and keep the same meaning in the same color across the deck. Override a series color only to emphasize it (for example `accent.base`); for pie charts usually omit `series[0].color`, otherwise the whole pie becomes one color. Color must be backed by a legend, direct labels, or text. Use `showDataLabels` only with few points (about <= 6); typically keep <= 4-6 series. Put exact values in body copy, notes, or an appendix rather than relying only on area or color intensity.
+- **Sensible quantities**: column/bar 5-8 categories; line <= 12 points and <= 4 series; pie <= 5 slices (doughnut 2-4; do not stuff text into the center hole); radar 4-7 dimensions and <= 3 series; scatter/bubble few and well separated, bubble areas visibly different; candlestick usually one series; waterfall <= 6-8 steps; heatmap <= about 8x8; treemap <= about 8 items; sunburst <= about 4-5 items per level; sankey 6-12 nodes and <= 4 layers. Built-in chart text sizes are title 20 / label 13 / axis 12 / legend 13 px; a smaller box does not auto-shrink text. Long labels wrap, compress, or are hidden by schematic auto-layout. Verify font sizes, label overlap, approximation range, and hidden schematic labels in target PowerPoint.
+- **Do not fabricate data**: without real data, use a clearly labeled hypothetical example or a qualitative argument. Never invent sources, sample sizes, or "research shows". Label forecasts, estimates, and examples in the title or `caption` (for example `2026E`, n, basis, period).
 
-## 6. 图片、表格、公式、图标与动效的节制
+## 7. Restraint with images, icons, tables, formulas, shapes, and motion
 
-- **图片**：真实、相关、可授权的产品/人物/现场/截图优先于无关图库或伪 3D 插画。`cover` 等比居中裁满，可用 `crop` 微调，不切头/切产品；截图、logo 用 `contain`，不拉伸。全幅图叠字需实色遮罩或高对比卡（自动检查不管图片背景）。分辨率≥显示框 1.5–2 倍；GIF 仅静态处理。
-- **表格**：默认主题已处理表头对比、斑马纹、内边距与数值右对齐，仅按需覆盖填充/边框。列宽按内容分配，总宽不超容器；`rowHeights` 为最小行高，长内容会撑高，表下留空间。只留关键行，明细放附录；合计行用 `surface.subtle` 或加粗。
-- **公式**：块级独立成行，`fontSize` 与正文协调（正文 19–20px 时 26–36px 常见），给足框高与留白；行内只用于短表达式，长分式/矩阵/连乘改块级。先定义符号与假设再推导；TS 反斜杠用 `String.raw` 或双写；复杂公式在真实 PowerPoint 实测，不用 Unicode 乱码拼公式。
-- **图标与图形**：仅 Lucide 单色描边；同组统一尺寸、`strokeWidth`、颜色角色并对齐基线。图标只辅助识别，不必每标题都塞，数字序号常更清晰；不用 emoji、不堆皇冠/火箭/灯泡。预置形状与线条只服务真实流程、方向、关系；散落几何圆、星芒、贴纸是 AI 味重灾区。
-- **动效与切换**：只用于引导注意力或解释真实运动。入场约 500ms 足够；一组 3 项可 `onClick` 逐条出现，或其余 `withPrevious` 加 60–120ms 错峰，`afterPrevious` 自动接续。一页 ≤4–5 个对象动画，同一时刻同方向；`pulse`/`spin`/`grow` 克制；无循环/触发器/音效。切换仅 6 种内置效果，整稿统一一种克制切换或多数页无切换。公式相关节点不可动画（见 [SKILL.md](../SKILL.md)）；Studio 仅基础预览，以目标 PowerPoint 放映验收为准，优先静态可读。
+- **Images**: prefer real, relevant, licensed product/people/site/screenshots over irrelevant stock or fake 3D illustrations. `cover` crops proportionally around center; `crop` refines it without cutting heads or products. Screenshots and logos need `contain` and must never be stretched. Full-bleed text overlays need a solid scrim or high-contrast card because automated checks do not know the image background. Resolution should be >= 1.5-2x the display box; GIFs are static. Add `alt` for informative images. Never generate or restyle experimental figures, data charts, logos, real people, products, or archival documents; keep evidence figures complete, uncropped, high-resolution, and captioned with number, condition, source, and period.
+- **Icons**: Lucide only, monochrome stroke paths via `libraryIcon`. Use semantic roles: `ink.secondary` for ordinary notes (`ink.primary`/`accent.base` near headings), `ink.muted` for subtle aids, `accent.base` for the 1-3 focal points per screen. On `accent.soft` use `accent.base`; on solid `accent.base` badges use `accent.onBase`; on `surface.inverse` use `ink.inverse`. For status use `status.*.fg` with the matching `.bg` plus text or a distinct outline, never red/green alone; do not assign random `data.categorical.*` colors to icons. Sizes: default 28px for body/cards, inline no smaller than 16-18px, beside `h3` 24-28px, large-number badges 36-48px, cover hero icons 64-96px. `strokeWidth` 2 suits 24-32px, 1.75-2 for 18-22px, 1.5-1.75 above 48px; keep it uniform within a class. Leave 8-12px between icon and text, 16-24px card inner margin; a rounded/circular badge extends 12-16px beyond the icon box on every side and stays concentric (28px icon in a 56x56 badge, offset 14px). One primary icon per card, never competing with a large `metric`. Restraint: 0-1 concept icons on a cover, 0-4 semantic icons per inner page, at most one per infographic module; do not stamp every bullet, cell, or heading. Icons are aids, not sole carriers of meaning, and never replace native charts, data, buttons, or official logos. Avoid `sparkles` for an AI look, `rocket` implying high growth, or `award`/`medal` implying unearned honors. Names such as `github`/`figma`/`slack` are generic monochrome line symbols, not official color logos and do not imply partnership; use licensed images for real logos. Do not mix thin Lucide icons at the same level with blocky preset shapes; a shape may serve as the badge behind an icon.
+- **Tables**: the built-in theme already handles header contrast, zebra stripes, padding, and numeric right alignment; override fills/borders only when needed. Allocate column widths by content and keep their sum within the frame width; `rowHeights` are minimums and long content grows rows taller, so reserve space below. Keep only key rows and move detail to an appendix; set total rows apart with `surface.subtle` or bold. First column text left-aligned, numbers right-aligned with units in headers and consistent precision. Pair every table with a number, caption, measurement basis, and source.
+- **Formulas**: block formulas get their own line; match `fontSize` to body text (26-36px is common when body is 19-20px) and give generous box height and whitespace. Inline formulas are only for short expressions; long fractions, matrices, or products move to block `formula()`. Define symbols and assumptions before a derivation. Use `String.raw` or doubled backslashes in TS source. Complex formulas must be tested in real PowerPoint; never assemble formulas from garbled Unicode.
+- **Shapes and lines**: presets and lines serve real flows, direction, or relationships only. Do not put arrowheads on rectangles or other non-line strokes; `line()` is straight only. Scattered geometric circles, sparkles, stickers, and starbursts are common visual noise. Text inside a non-rectangular preset is still laid out in a rectangular inner area with fixed `inset`, so keep only one short label inside and put long explanations outside or in `rect`/`roundRect` cards. Use native charts for quantitative data, never preset shapes for fake trends or shares.
+- **Motion and transitions**: animate only to guide attention or explain real movement. About 500ms is enough for entrances; a group of three items can appear sequentially `onClick`, or share a click with `withPrevious` plus 60-120ms stagger; `afterPrevious` auto-chains. Keep <= 4-5 object animations per page, moving in the same direction at the same time; use `pulse`/`spin`/`grow` sparingly. No looping, triggers, or sound. There are six native transitions: use one restrained transition throughout the deck, or none on most pages. Formula-related nodes cannot be animated (see [api.md](api.md)). Studio previews only basic motion; accept animation in target PowerPoint slideshow. Prioritize static readability.
 
-## 7. 九类场景的设计倾向
+## 8. Visual QA checklist
 
-受众、叙事与页面地图细节见 [scenarios.md](scenarios.md)。
+- [ ] **Message**: one judgment per page, graspable in about 10 seconds; title states the conclusion, not just a category; the strongest evidence owns the largest area.
+- [ ] **Theme and roles**: one theme per deck; light/dark scheme fits the page; accent used sparingly (about one per page, <= ~10% area); no hex colors in author code; dark scheme used wherever text is light-on-dark.
+- [ ] **Grid and whitespace**: title and body edges align to consistent guides; spacing follows a 4/8/16/24/32/48/64 rhythm; cards share padding/radius; no overlap, clipping, or overflow; content is not shrunk into a crowded center; deliberate whitespace remains.
+- [ ] **Typography**: role hierarchy is obvious (display/h1/h2/h3/lead/body/small/caption/metric); body size is comfortable; captions are not carrying core information; sources and caveats are legible; units and decimals are consistent.
+- [ ] **Contrast and color accessibility**: body, chart labels, and overlays are readable against their real background (including images/gradients); large text >= 3:1, regular text >= 4.5:1 by reference; color is never the only signal; status pairs include text or shape.
+- [ ] **Data integrity**: chart type matches the information task; bars start at zero; truncated axes are labeled and not misleading; labels/legend readable and not overlapping; categorical colors mean the same thing across charts; exact values available in text or appendix; every chart has source and period; forecasts/estimates/hypothetical examples are labeled; no invented numbers, sources, or claims.
+- [ ] **Images, icons, tables**: images are relevant, undistorted, appropriately cropped, adequately resolved, and informative images have `alt`; icons are aligned, consistent in size/stroke width/role color, and few enough to aid scanning; tables have clear headers, units, consistent alignment, highlighted key rows only, and no clipped or overflowing content.
+- [ ] **Formulas and motion**: block formulas have enough height/width and whitespace; inline formulas are short; complex formulas and all motion were checked in real PowerPoint or marked unverified; no formula-bearing nodes are animation targets; transitions and effects are restrained.
+- [ ] **Build and delivery**: `faslide build deck.ts -o deck.pptx` exits 0 with no errors; the actual `.pptx` was opened in target desktop PowerPoint to check layout, fonts, images, formulas, and animation; font fallback risk is known (10-15% width slack); Studio preview or build success is not reported as final visual acceptance; delivery states what was verified and what remains unverified.
 
-| 场景（scenarios 键） | 主题与节奏 | 做 / 忌 |
-|---|---|---|
-| **经营复盘/董事会** `management-report` | Signal daylight（结论/结尾 navy） | 结论先行、KPI ≤4、口径来源、行动有负责人/时间/指标；忌情绪插画、堆数字无结论、预测当事实。 |
-| **分析决策/方案对比** `analysis-decision` | Signal daylight/navy | 同维度比较、明确推荐及成立条件、下一步决策；忌稻草人选项、只列优点、多套标准。 |
-| **科研/答辩/学术** `academic-research` | Atelier paper/midnight | 问题—方法—结果—局限闭环，样本/误差/来源齐，公式与结论一致；忌花哨转场、低对比、夸大结论。 |
-| **技术工程** `tech-engineering` | Signal 或 Atelier | 架构标清边界/协议/方向，性能数据带单位与测试条件，直说权衡；忌赛博荧光渐变、无向箭头、指标无口径。 |
-| **商业计划/客户提案** `business-plan` | Signal（B2B）/Atelier（品牌） | 量化问题、匹配方案、可验证 traction、单位经济、融资用途/下一步；忌空愿景、伪增长、假竞品。 |
-| **品牌/发布/营销** `brand-creative` | Atelier paper/midnight | 一句主张贯穿、真实产品图/主视觉、每页一个记忆点、可感知收益+证据、明确 CTA；忌模板空话、伪 3D、彩虹渐变、假评价。 |
-| **课程/培训** `education-training` | Signal 或 Atelier（按品牌） | 一页一个概念/动作、编号步骤、示例练习、小结、字略大；忌照读长段、炫技、泄露敏感信息。 |
-| **数据故事/专题** `data-story` | Signal 或 Atelier | 叙事弧（背景→冲突→证据→结论）、直接标注、口径与不确定性；忌图表墙、截断轴、无来源。 |
-| **海报/信息图** `poster-infographic` | 按场合选主题；原生形状/图标 | 单一焦点、清晰阅读顺序、有限配色、1–2 个核心数字/图；忌塞整份报告、微小字号、复杂特效。 |
-
-底线：**内容真实、判断清楚、主次分明、对齐一致、对比可读、交付实测**。若只能改一件事：删掉一半装饰与解释，把标题改成真正的结论，让最重要的证据占最大面积。
+Bottom line: **truthful content, a clear judgment, obvious hierarchy, consistent alignment, readable contrast, and real-device delivery**. If you can change only one thing, remove half the decoration and explanation, rewrite the title as the real conclusion, and give the most important evidence the most space.
