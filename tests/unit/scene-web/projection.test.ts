@@ -211,7 +211,7 @@ describe("scene-web projection of native lines, groups, styled tables/images", (
         ]),
       ]),
     ]);
-    const scene = await compileOrThrow(doc);
+    const scene = (await compileOrThrow(doc, { assets: new Map(), fonts: await loadThemeFonts(testTheme, new Map()) })).scene;
     expect(scene.pages[0]!.nodes[0]).toMatchObject({
       id: "hex-rect",
       fill: { kind: "solid", color: "#12ab34" },
