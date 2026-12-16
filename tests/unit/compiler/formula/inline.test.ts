@@ -1,10 +1,12 @@
+import { testTheme } from "../../../helpers/theme";
+
 import { describe, expect, it } from "vitest";
-import { atelierTheme, cell, createStarterDeck, defineDeck, defineSlide, formula, formulaRun, p, section, table, text } from "@faslide/sdk";
+import { cell, createStarterDeck, defineDeck, defineSlide, formula, formulaRun, p, section, table, text } from "@faslide/sdk";
 import { compileDeck, DeckDocumentValidationError, normalizeDeckDocument } from "../../../../packages/compiler/src";
 
 function mixedDeck() {
-  return defineDeck({ title: "行内公式测试", theme: atelierTheme, language: "zh-CN" }, [
-    section("s", { colorScheme: "paper" }, [
+  return defineDeck({ title: "行内公式测试", theme: testTheme, language: "zh-CN" }, [
+    section("s", { }, [
       defineSlide({ id: "page" }, [
         text([p("质能方程 ", formulaRun("E = mc^2"), " 与面积 \\(S = \\pi r^2\\)。")], {
           id: "mixed",
@@ -67,7 +69,7 @@ describe("inline formula layout", () => {
   });
 
   it("wraps text and formulas inside the shape width", async () => {
-    const doc = defineDeck({ title: "wrap", theme: atelierTheme }, [
+    const doc = defineDeck({ title: "wrap", theme: testTheme }, [
       section("s", {}, [
         defineSlide({ id: "p" }, [
           text([p("公式换行测试：", formulaRun("\\frac{a+b}{c+d}"), " 后面的正文继续排布，直到超过窄文本框的宽度后自然换行，公式整体不可拆分。", formulaRun("\\sqrt{x^2+y^2}"), " 结束。")], {
@@ -91,7 +93,7 @@ describe("inline formula layout", () => {
   });
 
   it("reports FORMULA_INVALID for an unparsable inline formula and keeps the literal fallback text", async () => {
-    const doc = defineDeck({ title: "bad inline", theme: atelierTheme }, [
+    const doc = defineDeck({ title: "bad inline", theme: testTheme }, [
       section("s", {}, [
         defineSlide({ id: "p" }, [
           text([p("坏公式 ", formulaRun("\\frac{1}{"), " 结束")], { id: "bad-inline", box: [72, 72, 700, 60], role: "body", fit: "growShape" }),
@@ -112,10 +114,10 @@ describe("inline formula layout", () => {
   });
 
   it("keeps block formula diagnostics and resolves requested fontSize/color/align", async () => {
-    const doc = defineDeck({ title: "block", theme: atelierTheme }, [
+    const doc = defineDeck({ title: "block", theme: testTheme }, [
       section("s", {}, [
         defineSlide({ id: "p" }, [
-          formula("\\frac{\\alpha}{\\beta}", { id: "ok-block", box: [72, 72, 500, 100], fontSize: 30, color: "accent.base", align: "end" }),
+          formula("\\frac{\\alpha}{\\beta}", { id: "ok-block", box: [72, 72, 500, 100], fontSize: 30, color: "primary", align: "end" }),
           formula("\\frac{1}{", { id: "bad-block", box: [72, 200, 500, 100], fontSize: 30 }),
         ]),
       ]),
@@ -135,8 +137,8 @@ describe("inline formula layout", () => {
 
 describe("inline formula tables and document normalization", () => {
   it("lays out formulas inside table cells and reports cell overflow node context", async () => {
-    const doc = defineDeck({ title: "table formula", theme: atelierTheme }, [
-      section("s", { colorScheme: "paper" }, [
+    const doc = defineDeck({ title: "table formula", theme: testTheme }, [
+      section("s", { }, [
         defineSlide({ id: "p" }, [
           table([200, 360, 300], [
             [cell("项目"), cell("公式"), cell("说明")],
@@ -164,7 +166,7 @@ describe("inline formula tables and document normalization", () => {
   });
 
   it("normalizes JSON formula runs that omit text, including table cells, without mutating the caller", () => {
-    const raw = JSON.parse(JSON.stringify(createStarterDeck("atelier"))) as any;
+    const raw = JSON.parse(JSON.stringify(createStarterDeck())) as any;
     const cover = raw.sections[0].slides[0].nodes.find((n: any) => n.id === "cover-lead");
     cover.text.paragraphs = [
       { runs: [{ text: "公式：" }, { kind: "formula", latex: "E = mc^2" }, { text: "。" }] },

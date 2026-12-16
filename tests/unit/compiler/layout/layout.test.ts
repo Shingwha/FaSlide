@@ -1,6 +1,8 @@
+import { testTheme, coolTestTheme } from "../../../helpers/theme";
+
 import { describe, expect, it } from "vitest";
 import { loadThemeFonts } from "@faslide/compiler";
-import { atelierTheme, signalTheme, metricCard, cell } from "@faslide/sdk";
+import { metricCard, cell } from "@faslide/sdk";
 import type { Diagnostic, TableNodeDef, Theme } from "@faslide/core";
 import { layoutTextBody, layoutNodes, layoutTable, type ComposeContext, type TextLayoutContext } from "../../../../packages/compiler/src/layout";
 
@@ -11,7 +13,7 @@ async function context(theme: Theme, schemeName = theme.defaultScheme, diagnosti
 
 describe("text layout", () => {
   it("shapes real glyph runs with HarfBuzz metrics and strong face mapping", async () => {
-    const ctx = await context(atelierTheme);
+    const ctx = await context(testTheme);
     const res = layoutTextBody(
       { role: "body", inset: { top: 0, left: 0, bottom: 0, right: 0 }, paragraphs: [{ runs: [{ text: "增长 " }, { text: "14.2%", marks: ["strong"] }] }] },
       { x: 0, y: 0, width: 600, height: 100 },
@@ -27,7 +29,7 @@ describe("text layout", () => {
   });
 
   it("wraps CJK without starting a line with closing punctuation and reports overflow separately", async () => {
-    const ctx = await context(signalTheme);
+    const ctx = await context(coolTestTheme);
     const res = layoutTextBody(
       {
         role: "body",
@@ -50,7 +52,7 @@ describe("text layout", () => {
   });
 
   it("supports alignment, vertical anchoring, growShape measurement and explicit insets", async () => {
-    const ctx = await context(atelierTheme);
+    const ctx = await context(testTheme);
     const res = layoutTextBody(
       { role: "h3", paragraphs: [{ runs: [{ text: "居中标题" }] }], align: "center", verticalAlign: "middle", inset: { top: 20, right: 16, bottom: 20, left: 16 } },
       { x: 0, y: 0, width: 300, height: 140 },
@@ -61,7 +63,7 @@ describe("text layout", () => {
     expect(line.top).toBeGreaterThan(20);
     expect(res.requiredHeight).toBeLessThan(140);
     // Missing glyphs and unknown roles never crash; they become structured diagnostics.
-    const badCtx = await context(atelierTheme, "paper", []);
+    const badCtx = await context(testTheme, "default", []);
     layoutTextBody({ role: "no-such-role", paragraphs: [{ runs: [{ text: "abc" }] }] }, { x: 0, y: 0, width: 200, height: 40 }, badCtx);
     expect(badCtx.diagnostics.map((d) => d.code)).toContain("THEME_UNKNOWN_TYPE");
   });
@@ -70,7 +72,7 @@ describe("text layout", () => {
 describe("flow layout and native table facts", () => {
   it("lays out metric cards inside a grid and drops transparent containers", async () => {
     const diagnostics: Diagnostic[] = [];
-    const textCtx = await context(atelierTheme, "paper", diagnostics);
+    const textCtx = await context(testTheme, "default", diagnostics);
     const ctx: ComposeContext = { ...textCtx, assets: new Map() };
     const nodes = layoutNodes(
       [{ kind: "grid", id: "g", frame: { x: 76, y: 200, width: 1128, height: 160 }, columns: 3, columnGap: 24, children: [metricCard({ label: "A", value: "1" }), metricCard({ label: "B", value: "2" }), metricCard({ label: "C", value: "3" })] }],
@@ -87,7 +89,7 @@ describe("flow layout and native table facts", () => {
 
   it("computes auto column widths, zebra fills and merged cell spans from one table model", async () => {
     const diagnostics: Diagnostic[] = [];
-    const ctx = await context(atelierTheme, "paper", diagnostics);
+    const ctx = await context(testTheme, "default", diagnostics);
     const tableNode: TableNodeDef = {
       kind: "table",
       id: "t",
@@ -110,9 +112,9 @@ describe("flow layout and native table facts", () => {
     expect(res.rowHeights.length).toBe(3);
     expect(res.totalHeight).toBeCloseTo(res.rowHeights.reduce((a, b) => a + b, 0), 6);
     // Headers use headerBackground; first body row uses cellBackground; second body row is striped.
-    expect(res.cells.find((c) => c.row === 0 && c.col === 0)!.fill).toEqual({ kind: "solid", color: "#1b2726" });
+    expect(res.cells.find((c) => c.row === 0 && c.col === 0)!.fill).toEqual({ kind: "solid", color: "#ae4229" });
     expect(res.cells.find((c) => c.row === 1 && c.col === 0)!.fill).toEqual({ kind: "solid", color: "#fffdf8" });
-    expect(res.cells.find((c) => c.row === 2 && c.col === 0)!.fill).toEqual({ kind: "solid", color: "#efe6d6" });
+    expect(res.cells.find((c) => c.row === 2 && c.col === 0)!.fill).toEqual({ kind: "solid", color: "#f7f2e8" });
     expect(res.borderWidth).toBe(1);
     expect(diagnostics.filter((d) => d.severity === "error")).toEqual([]);
   });

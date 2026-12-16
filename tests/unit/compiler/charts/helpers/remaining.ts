@@ -1,3 +1,5 @@
+import { testTheme } from "../../../../helpers/theme";
+
 import type { ChartSpecDef, ResolvedChartSpec } from "@faslide/core";
 import { unzipSync } from "@faslide/core/zip";
 import { chart, defineDeck, defineSlide, section } from "@faslide/sdk";
@@ -5,7 +7,7 @@ import { buildChartParts, resolveChartSpec } from "../../../../../packages/compi
 import { compileDeck, loadThemeFonts } from "../../../../../packages/compiler/src/index";
 import { writePptx } from "../../../../../packages/pptx/src/index";
 import { renderChartSvg } from "../../../../../packages/scene-web/src/chart";
-import { atelierTheme } from "./fixtures";
+
 
 export class FakeElement {
   tagName: string;
@@ -32,7 +34,7 @@ export function restoreDocument(): void {
 }
 
 export function resolveOk(spec: ChartSpecDef): ResolvedChartSpec {
-  const result = resolveChartSpec(spec, atelierTheme, "paper");
+  const result = resolveChartSpec(spec, testTheme, "default");
   if (!result.chart || result.diagnostics.length > 0) {
     throw new Error(`resolve failed: ${result.diagnostics.map((item) => item.message).join("; ")}`);
   }
@@ -69,9 +71,9 @@ export function allNodes(root: FakeElement): FakeElement[] {
 
 export async function buildDeckZip(spec: ChartSpecDef) {
   const doc = defineDeck(
-    { title: "Remaining charts", author: "FaSlide", language: "zh-CN", theme: atelierTheme },
+    { title: "Remaining charts", author: "FaSlide", language: "zh-CN", theme: testTheme },
     [
-      section("main", { colorScheme: "paper" }, [
+      section("main", { }, [
         defineSlide({ id: "page-1" }, [chart(spec, { id: "chart-1", box: [64, 80, 960, 560] })]),
       ]),
     ],

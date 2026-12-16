@@ -1,29 +1,25 @@
+
 import {
-  atelierTheme,
-  defineDeck,
-  defineSlide,
-  metricCard,
-  p,
-  pt,
-  rect,
-  roundRect,
-  section,
-  shape,
-  slide,
-  stack,
-  strong,
-  table,
-  cell,
-  image,
-  gradient,
-  background,
-  p as para,
-  text,
-  textBody,
-} from "@faslide/sdk";
+  defineTheme, defineDeck, defineSlide, metricCard, p, pt, rect, roundRect, section, shape, slide, stack, strong, table, cell, image, gradient, background, p as para, text, textBody } from "@faslide/sdk";
 import { grid } from "@faslide/sdk";
 
-const theme = atelierTheme;
+const theme = defineTheme({
+  name: "Warm test deck",
+  colors: {
+    background: "#F7F2E8",
+    surface: "#FFFDF8",
+    text: "#1B2726",
+    muted: "#5C6A65",
+    primary: "#AE4229",
+    onPrimary: "#FFF9F0",
+    border: "#DDD2BF",
+    positive: "#176149",
+    warning: "#6E4A00",
+    danger: "#97291F",
+    info: "#1D587A",
+    chart: ["#2B6B78", "#B56A28", "#6A5B8E", "#6B8738", "#B2475A", "#3F718F"],
+  },
+});
 
 export default defineDeck(
   {
@@ -35,12 +31,11 @@ export default defineDeck(
   [
     section(
       "opening",
-      { title: "开场", background: "surface.inverse" },
+      { title: "开场", background: "text" },
       [
         defineSlide(
           {
             id: "cover",
-            colorScheme: "midnight",
             notes: "这是第一页的演讲者备注。\n支持多段备注文字。",
           },
           [
@@ -48,8 +43,8 @@ export default defineDeck(
               id: "cover-card",
               box: [72, 96, 690, 486],
               radius: 28,
-              fill: "surface.raised",
-              stroke: { color: "border.subtle", width: 1 },
+              fill: "surface",
+              stroke: { color: "border", width: 1 },
               shadow: "lifted",
               text: textBody(
                 [
@@ -68,8 +63,8 @@ export default defineDeck(
               id: "cover-badge",
               box: [834, 150, 330, 142],
               geometry: { kind: "roundRect", radius: 26 },
-              fill: "surface.raised",
-              stroke: { color: "accent.base", width: 1.5 },
+              fill: "surface",
+              stroke: { color: "primary", width: 1.5 },
               text: textBody([p("70+ 元素", { role: "metric" }), p("纯原生对象", { role: "small" })], {
                 role: "small",
                 align: "center",
@@ -83,7 +78,7 @@ export default defineDeck(
               role: "small",
               opacity: 0.85,
             }),
-            rect({ box: [72, 638, 1136, 2], fill: "border.strong", opacity: 0.35, layer: "chrome", locked: true }),
+            rect({ box: [72, 638, 1136, 2], fill: "border", opacity: 0.35, layer: "chrome", locked: true }),
             text("FaSlide · 内核验证样例", { box: [72, 652, 600, 28], role: "caption", layer: "chrome" }),
             text("01 / 02", { box: [1088, 652, 120, 28], role: "caption", align: "end", layer: "chrome" }),
           ],
@@ -113,13 +108,13 @@ export default defineDeck(
             role: "body",
           }),
         ]),
-        rect({ box: [72, 646, 1136, 2], fill: "border.strong", opacity: 0.35, layer: "chrome", locked: true }),
+        rect({ box: [72, 646, 1136, 2], fill: "border", opacity: 0.35, layer: "chrome", locked: true }),
         text("FaSlide · 内核验证样例", { box: [72, 660, 600, 28], role: "caption", layer: "chrome" }),
         text("02 / 02", { box: [1088, 660, 120, 28], role: "caption", align: "end", layer: "chrome" }),
       ]),
     ]),
     section("data", { title: "数据" }, [
-      slide({ id: "table", background: "surface.canvas" }, [
+      slide({ id: "table", background: "background" }, [
         text("原生表格：营收与质量指标同步改善", {
           id: "table-title",
           box: [72, 64, 1136, 72],
@@ -140,14 +135,14 @@ export default defineDeck(
           id: "table-note",
           box: [72, 510, 1010, 74],
           geometry: { kind: "roundRect", radius: 16 },
-          fill: "surface.subtle",
+          fill: "background",
           text: textBody("表格为原生 a:tbl，可继续在 PowerPoint 中编辑与增删行列。", {
             role: "small",
             inset: { top: 16, right: 20, bottom: 16, left: 20 },
             verticalAlign: "middle",
           }),
         }),
-        rect({ box: [72, 646, 1136, 2], fill: "border.strong", opacity: 0.35, layer: "chrome", locked: true }),
+        rect({ box: [72, 646, 1136, 2], fill: "border", opacity: 0.35, layer: "chrome", locked: true }),
         text("FaSlide · 内核验证样例", { box: [72, 660, 600, 28], role: "caption", layer: "chrome" }),
         text("03 / 03", { box: [1088, 660, 120, 28], role: "caption", align: "end", layer: "chrome" }),
       ]),
@@ -156,12 +151,11 @@ export default defineDeck(
       slide(
         {
           id: "visual",
-          colorScheme: "paper",
           background: background({
             layers: [
               gradient(135, [
-                { position: 0, color: "surface.canvas" },
-                { position: 1, color: "surface.subtle" },
+                { position: 0, color: "background" },
+                { position: 1, color: "background" },
               ]),
             ],
           }),
@@ -176,7 +170,7 @@ export default defineDeck(
             id: "visual-rule",
             box: [72, 350, 92, 4],
             geometry: { kind: "rect" },
-            fill: "accent.base",
+            fill: "primary",
           }),
           image("assets/abstract-orbit.png", {
             id: "visual-art",
@@ -189,7 +183,7 @@ export default defineDeck(
             box: [660, 580, 548, 32],
             role: "caption",
           }),
-          rect({ box: [72, 646, 1136, 2], fill: "border.strong", opacity: 0.35, layer: "chrome", locked: true }),
+          rect({ box: [72, 646, 1136, 2], fill: "border", opacity: 0.35, layer: "chrome", locked: true }),
           text("FaSlide · 内核验证样例", { box: [72, 660, 600, 28], role: "caption", layer: "chrome" }),
           text("04 / 04", { box: [1088, 660, 120, 28], role: "caption", align: "end", layer: "chrome" }),
         ],

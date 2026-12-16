@@ -1,5 +1,5 @@
 import type { DeckDoc, DocNode, SectionDoc, Theme } from "@faslide/core";
-import { createStarterDeck, defineDeck, type StarterThemeKey } from "@faslide/sdk";
+import { createStarterDeck, defineDeck } from "@faslide/sdk";
 
 export class DeckDocumentValidationError extends Error {
   readonly code = "INVALID_DOCUMENT";
@@ -45,12 +45,15 @@ function validateRun(run: unknown, path: string): void {
   }
   if (run.kind !== undefined && run.kind !== "text") fail(`${path}.kind`, `不支持的 run 类型 ${String(run.kind)}`);
   if (typeof run.text !== "string") fail(path, "run 需要字符串 text");
+  if (run.color !== undefined && (typeof run.color !== "string" || !run.color.trim())) fail(`${path}.color`, "必须是非空颜色 token 或 #RRGGBB");
 }
 
 function validateTextBody(text: unknown, path: string): void {
   if (!isRecord(text) || !Array.isArray(text.paragraphs)) fail(path, "文本需要 paragraphs 数组");
+  if (text.color !== undefined && (typeof text.color !== "string" || !text.color.trim())) fail(`${path}.color`, "必须是非空颜色 token 或 #RRGGBB");
   text.paragraphs.forEach((paragraph, pi) => {
     if (!isRecord(paragraph) || !Array.isArray(paragraph.runs)) fail(`${path}.paragraphs[${pi}]`, "段落需要 runs 数组");
+    if (paragraph.color !== undefined && (typeof paragraph.color !== "string" || !paragraph.color.trim())) fail(`${path}.paragraphs[${pi}].color`, "必须是非空颜色 token 或 #RRGGBB");
     paragraph.runs.forEach((run, ri) => validateRun(run, `${path}.paragraphs[${pi}].runs[${ri}]`));
   });
 }
@@ -166,9 +169,8 @@ export function serializeDeckDocument(doc: DeckDoc): string {
   return JSON.stringify(doc, null, 2) + "\n";
 }
 
-export function createManagedDocument(themeKey: StarterThemeKey, title: string): DeckDoc {
+export function createManagedDocument(title: string): DeckDoc {
   const clean = title.trim();
   if (!clean) throw new DeckDocumentValidationError("title：项目标题不能为空");
-  if (themeKey !== "atelier" && themeKey !== "signal") throw new DeckDocumentValidationError("theme：仅支持 atelier / signal");
-  return normalizeDeckDocument(createStarterDeck(themeKey, clean));
+  return normalizeDeckDocument(createStarterDeck(clean));
 }

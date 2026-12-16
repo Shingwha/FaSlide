@@ -113,7 +113,7 @@ class SchematicBuilder {
         [role]: {
           font: this.chart.style.fontStack,
           size,
-          color: "ink.primary",
+          color: "text",
           lineHeight: 1.15,
         },
       },

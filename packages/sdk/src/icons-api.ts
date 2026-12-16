@@ -17,7 +17,7 @@ export function libraryIcon(name: LibraryIconName, options: IconOptions = {}): R
     name: options.name ?? `lucide:${name}`,
     box: options.box ?? [0, 0, 28, 28],
     fill: null,
-    stroke: stroke(options.color ?? "ink.primary", options.strokeWidth ?? 2, { dash: "solid" }),
+    stroke: stroke(options.color ?? "text", options.strokeWidth ?? 2, { dash: "solid" }),
     ...(options.opacity !== undefined ? { opacity: options.opacity } : {}),
   });
 }

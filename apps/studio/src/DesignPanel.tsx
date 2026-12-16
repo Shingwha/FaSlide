@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import type { DeckDoc, SlideTransitionType, Theme } from "@faslide/core";
-import { atelierTheme, signalTheme } from "@faslide/core";
 import { DESIGN_COLOR_GROUPS, readThemeColor } from "./editor";
 import { Icon } from "./icons";
 import type { FontLibraryEntryView } from "./types";
@@ -8,8 +7,6 @@ import type { FontLibraryEntryView } from "./types";
 interface DesignPanelProps {
   doc: DeckDoc;
   scheme: string;
-  onThemePreset: (key: "atelier" | "signal") => void;
-  onSchemeChange: (scheme: string) => void;
   onColorChange: (path: string, value: string) => void;
   onTypeRoleChange: (role: string, patch: { size?: number; lineHeight?: number; font?: string }) => void;
   fonts: FontLibraryEntryView[];
@@ -18,11 +15,6 @@ interface DesignPanelProps {
   transition: "none" | SlideTransitionType;
   onTransitionChange: (transition: "none" | SlideTransitionType) => void;
 }
-
-const PREVIEW_THEMES: Array<{ key: "atelier" | "signal"; label: string; theme: Theme; note: string }> = [
-  { key: "atelier", label: "Atelier", theme: atelierTheme, note: "暖纸 · 陶土橙 · 衬线标题" },
-  { key: "signal", label: "Signal", theme: signalTheme, note: "冷白 · 海军蓝 · 几何粗黑" },
-];
 
 function TypeRoleRow({ role, theme, fonts, onTypeRoleChange, onLibraryFontChange }: { role: string; theme: Theme; fonts: FontLibraryEntryView[]; onTypeRoleChange: DesignPanelProps["onTypeRoleChange"]; onLibraryFontChange: DesignPanelProps["onLibraryFontChange"] }) {
   const style = theme.type[role]!;
@@ -70,7 +62,7 @@ function TypeRoleRow({ role, theme, fonts, onTypeRoleChange, onLibraryFontChange
   };
   return (
     <div className="design-type-row editable">
-      <span className="design-type-sample" style={{ fontFamily: `"${stack?.latin ?? "sans-serif"}"`, fontSize: Math.min(22, Math.max(12, style.size * 0.34)) }}>Aa 字</span>
+      <span className="design-type-sample" style={{ fontFamily: `"${currentFace?.family ?? "MiSans"}", "MiSans", sans-serif`, fontSize: Math.min(22, Math.max(12, style.size * 0.34)) }}>Aa 字</span>
       <div className="design-type-controls">
         <div className="design-type-top"><strong>{role}</strong>
           <select value={currentFile ? `lib:${currentFile}` : style.font} disabled={applying} onChange={(event) => { void changeFont(event.target.value); }} aria-label={`${role} 字体`}>
@@ -91,39 +83,27 @@ function TypeRoleRow({ role, theme, fonts, onTypeRoleChange, onLibraryFontChange
   );
 }
 
-export function DesignPanel({ doc, scheme, onThemePreset, onSchemeChange, onColorChange, onTypeRoleChange, fonts, fontError, onLibraryFontChange, transition, onTransitionChange }: DesignPanelProps) {
+export function DesignPanel({ doc, scheme, onColorChange, onTypeRoleChange, fonts, fontError, onLibraryFontChange, transition, onTransitionChange }: DesignPanelProps) {
   const theme = doc.theme;
-  const activeThemeKey = theme.name.toLowerCase().includes("signal") ? "signal" : "atelier";
-  const schemes = Object.keys(theme.colors);
+  const palette = theme.colors[scheme]?.tokens ?? theme.colors[theme.defaultScheme]?.tokens;
+  const fontRoles = ["heading", "body", "emphasis", "mono"] as const;
+  const roleLabels: Record<string, string> = { heading: "标题 heading", body: "正文 body", emphasis: "强调 emphasis", mono: "等宽 mono" };
   const roleSamples = ["display", "h1", "h2", "h3", "body", "lead", "small", "caption"].filter((role) => theme.type[role]);
 
   return (
     <div className="design-panel">
       <div className="design-block">
-        <div className="inspect-section-title">主题预设<span>切换会替换整套字色角色</span></div>
-        <div className="design-theme-grid">
-          {PREVIEW_THEMES.map((preset) => {
-            const preview = preset.theme.colors[preset.theme.defaultScheme]!;
-            return (
-              <button
-                key={preset.key}
-                type="button"
-                className={`design-theme-card${activeThemeKey === preset.key ? " active" : ""}`}
-                onClick={() => onThemePreset(preset.key)}
-                aria-pressed={activeThemeKey === preset.key}
-              >
-                <span className="design-theme-swatches" aria-hidden="true">
-                  <i style={{ background: preview.surface.canvas }} />
-                  <i style={{ background: preview.ink.primary }} />
-                  <i style={{ background: preview.accent.base }} />
-                  <i style={{ background: preview.accent.soft }} />
-                </span>
-                <strong>{preset.label}</strong>
-                <small>{preset.note}</small>
-                {activeThemeKey === preset.key ? <span className="design-theme-check"><Icon name="check" size={11} /></span> : null}
-              </button>
-            );
-          })}
+        <div className="inspect-section-title">Deck theme<span>当前文档主题</span></div>
+        <div className="design-theme-card active" aria-label="当前文档主题">
+          <span className="design-theme-swatches" aria-hidden="true">
+            <i style={{ background: palette?.background }} />
+            <i style={{ background: palette?.surface }} />
+            <i style={{ background: palette?.text }} />
+            <i style={{ background: palette?.primary }} />
+            <i style={{ background: palette?.accent }} />
+          </span>
+          <strong>{theme.name}</strong>
+          <small>主题由本文档定义，配色与字体随文档保存</small>
         </div>
         <div className="design-transition-row">
           <label htmlFor="design-transition-select">页面切换效果</label>
@@ -141,19 +121,25 @@ export function DesignPanel({ doc, scheme, onThemePreset, onSchemeChange, onColo
       </div>
 
       <div className="design-block">
-        <div className="inspect-section-title">当前页配色方案<span>{theme.name}</span></div>
-        <div className="design-segment" role="radiogroup" aria-label="配色方案">
-          {schemes.map((name) => (
-            <button key={name} type="button" role="radio" aria-checked={name === scheme} className={name === scheme ? "active" : ""} onClick={() => onSchemeChange(name)}>
-              {name}
-            </button>
-          ))}
+        <div className="inspect-section-title">文档字体角色<span>{theme.name}</span></div>
+        <div className="design-font-roles" aria-label="文档字体角色">
+          {fontRoles.map((role) => {
+            const stack = theme.fontStacks[role];
+            const face = stack ? theme.fontFaces[stack.latin] : undefined;
+            return (
+              <div className="design-font-role-row" key={role}>
+                <span>{roleLabels[role]}</span>
+                <code>{face?.family ?? "—"}</code>
+              </div>
+            );
+          })}
         </div>
+        <p className="design-note"><Icon name="info" size={13} />主题通过 defineTheme 定义；未指定的字体角色默认 MiSans。下方可按文字角色调整字号、行高与字体库字体。</p>
       </div>
 
       {DESIGN_COLOR_GROUPS.map((group) => (
         <div className="design-block" key={group.title}>
-          <div className="inspect-section-title">{group.title}<span>{scheme}</span></div>
+          <div className="inspect-section-title">{group.title}<span>{theme.name}</span></div>
           <div className="design-color-list">
             {group.items.map((item) => {
               const value = readThemeColor(theme, scheme, item.path);
@@ -177,7 +163,7 @@ export function DesignPanel({ doc, scheme, onThemePreset, onSchemeChange, onColo
           {roleSamples.map((role) => <TypeRoleRow key={`${role}-${theme.name}`} role={role} theme={theme} fonts={fonts} onTypeRoleChange={onTypeRoleChange} onLibraryFontChange={onLibraryFontChange} />)}
         </div>
         {fontError ? <p className="design-note font-error" role="alert"><Icon name="alert" size={13} />{fontError}</p> : null}
-        <p className="design-note"><Icon name="info" size={13} />内置字体库与旧版一致共 {fonts.length} 款；未随包字体首次选择时下载到本机缓存，离线时需预置缓存。修改即时预检，对比度或排版错误会阻止写盘。</p>
+        <p className="design-note"><Icon name="info" size={13} />内置字体库共 {fonts.length} 款；字体字节首次使用时按需下载到本机缓存，离线时需预置缓存。修改即时预检，主题或排版错误会阻止写盘。</p>
       </div>
     </div>
   );

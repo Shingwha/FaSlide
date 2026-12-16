@@ -1,5 +1,5 @@
 import type { Crop, DeckDoc, DocNode, GeometryDef, ImageMaskDef, ImageNodeDef, PaintDef, ParagraphDef, Rect, RunDef, SectionDoc, ShadowDef, ShapeNodeDef, SlideDoc, SlideTransitionType, StrokeDef, Theme } from "@faslide/core";
-import { atelierTheme, signalTheme } from "@faslide/core";
+import { applyThemePaletteColor, getColorRole, isThemeColorToken } from "@faslide/core";
 import { presetShape as sdkPresetShape, type PresetShapeName } from "@faslide/sdk";
 
 export interface SlideEntry {
@@ -603,8 +603,8 @@ export function addShapeNode(doc: DeckDoc, flatIndex: number): { doc: DeckDoc; n
     name: "新形状",
     frame: { x: 420, y: 260, width: 360, height: 200 },
     geometry: { kind: "roundRect", radius: 24 },
-    fill: { kind: "solid", color: "accent.soft" },
-    stroke: { color: "border.subtle", width: 1, dash: "solid" },
+    fill: { kind: "solid", color: "surface" },
+    stroke: { color: "border", width: 1, dash: "solid" },
   };
   entry.slide.nodes.push(node);
   return { doc: next, nodeId: id };
@@ -629,7 +629,7 @@ export async function addIconNode(doc: DeckDoc, flatIndex: number, icon: string)
   const { LIBRARY_ICON_NAMES, libraryIcon } = await import("@faslide/sdk/icons");
   if (!(LIBRARY_ICON_NAMES as string[]).includes(icon)) return { doc, nodeId: "" };
   const id = nextId(next, `icon-${icon}`);
-  const node = libraryIcon(icon, { id, name: `图标 · ${icon}`, box: [600, 300, 64, 64], color: "ink.primary" });
+  const node = libraryIcon(icon, { id, name: `图标 · ${icon}`, box: [600, 300, 64, 64], color: "text" });
   entry.slide.nodes.push(node);
   return { doc: next, nodeId: id };
 }
@@ -642,7 +642,7 @@ function newSlideId(doc: DeckDoc): string {
   }
 }
 
-export function blankSlide(doc: DeckDoc, defaultScheme: string): SlideDoc {
+export function blankSlide(doc: DeckDoc): SlideDoc {
   const id = newSlideId(doc);
   const text = (name: string, box: [number, number, number, number], role: string, content: string, extra: Partial<ShapeNodeDef> = {}): ShapeNodeDef => ({
     kind: "shape",
@@ -657,12 +657,11 @@ export function blankSlide(doc: DeckDoc, defaultScheme: string): SlideDoc {
   return {
     id,
     name: "新页面",
-    colorScheme: defaultScheme,
     nodes: [
       text("眉标", [88, 92, 600, 36], "eyebrow", "SECTION / NEW"),
       text("标题", [88, 138, 1000, 100], "h1", "一个新的判断。"),
       text("正文", [88, 258, 920, 90], "lead", "双击编辑文字，或从工具栏添加新的元素。", { text: { paragraphs: [{ role: "lead", runs: [{ text: "双击编辑文字，或从工具栏添加新的元素。" }] }], verticalAlign: "middle" } }),
-      { kind: "shape", id: `${id}-rule`, name: "强调线", frame: { x: 88, y: 372, width: 96, height: 5 }, geometry: { kind: "rect" }, fill: { kind: "solid", color: "accent.base" } },
+      { kind: "shape", id: `${id}-rule`, name: "强调线", frame: { x: 88, y: 372, width: 96, height: 5 }, geometry: { kind: "rect" }, fill: { kind: "solid", color: "primary" } },
     ],
   };
 }
@@ -671,7 +670,7 @@ export function addSlide(doc: DeckDoc): { doc: DeckDoc; pageIndex: number } {
   const next = clone(doc);
   if (!next.sections.length) return { doc, pageIndex: 0 };
   const target = next.sections[next.sections.length - 1]!;
-  target.slides.push(blankSlide(next, next.theme.defaultScheme));
+  target.slides.push(blankSlide(next));
   return { doc: next, pageIndex: allSlides(next).length - 1 };
 }
 
@@ -743,14 +742,6 @@ export function reorderSlide(doc: DeckDoc, from: number, to: number): { doc: Dec
   return { doc: next, pageIndex: to };
 }
 
-export function setPageColorScheme(doc: DeckDoc, flatIndex: number, scheme: string): DeckDoc {
-  const next = clone(doc);
-  const entry = allSlides(next)[flatIndex];
-  if (!entry) return doc;
-  entry.slide.colorScheme = scheme;
-  return next;
-}
-
 /** Rename a slide and/or edit its speaker notes (written to native notesSlide on export). */
 export function updateSlideMeta(doc: DeckDoc, flatIndex: number, patch: { name?: string; notes?: string }): DeckDoc {
   const next = clone(doc);
@@ -779,111 +770,54 @@ export function updateSlideTransition(doc: DeckDoc, flatIndex: number, transitio
   return next;
 }
 
-export function setThemePreset(doc: DeckDoc, themeKey: "atelier" | "signal"): DeckDoc {
-  const next = clone(doc);
-  const preset = clone(themeKey === "signal" ? signalTheme : atelierTheme);
-  next.theme = preset;
-  for (const section of next.sections) {
-    section.colorScheme = preset.defaultScheme;
-    for (const slide of section.slides) slide.colorScheme = preset.defaultScheme;
-  }
-  if (next.defaults?.colorScheme) next.defaults.colorScheme = preset.defaultScheme;
-  return next;
-}
-
 export const DESIGN_COLOR_GROUPS: Array<{ title: string; items: Array<{ path: string; label: string }> }> = [
   {
-    title: "Surface 表面",
+    title: "底色与表面",
     items: [
-      { path: "surface.canvas", label: "Canvas 画布" },
-      { path: "surface.raised", label: "Raised 抬升" },
-      { path: "surface.subtle", label: "Subtle 弱表面" },
-      { path: "surface.inverse", label: "Inverse 反色" },
+      { path: "background", label: "Background 背景" },
+      { path: "surface", label: "Surface 表面" },
+      { path: "border", label: "Border 边框" },
     ],
   },
   {
-    title: "Ink 文字",
+    title: "文字",
     items: [
-      { path: "ink.primary", label: "Primary 主要" },
-      { path: "ink.secondary", label: "Secondary 次级" },
-      { path: "ink.muted", label: "Muted 弱化" },
-      { path: "ink.inverse", label: "Inverse 反色" },
+      { path: "text", label: "Text 正文" },
+      { path: "muted", label: "Muted 弱化文字" },
     ],
   },
   {
-    title: "Accent 强调",
+    title: "主色与强调",
     items: [
-      { path: "accent.base", label: "Base 基色" },
-      { path: "accent.onBase", label: "On Base 其上文字" },
-      { path: "accent.soft", label: "Soft 柔和面" },
+      { path: "primary", label: "Primary 主色" },
+      { path: "onPrimary", label: "On Primary 主色上的文字" },
+      { path: "accent", label: "Accent 强调色" },
+      { path: "onAccent", label: "On Accent 强调色上的文字" },
     ],
   },
   {
-    title: "Border 边框",
+    title: "状态色",
     items: [
-      { path: "border.subtle", label: "Subtle 细边" },
-      { path: "border.strong", label: "Strong 强边" },
-    ],
-  },
-  {
-    title: "Status 状态",
-    items: [
-      { path: "status.positive.fg", label: "Positive 前景" },
-      { path: "status.positive.bg", label: "Positive 背景" },
-      { path: "status.caution.fg", label: "Caution 前景" },
-      { path: "status.caution.bg", label: "Caution 背景" },
-      { path: "status.critical.fg", label: "Critical 前景" },
-      { path: "status.critical.bg", label: "Critical 背景" },
-      { path: "status.info.fg", label: "Info 前景" },
-      { path: "status.info.bg", label: "Info 背景" },
-    ],
-  },
-  {
-    title: "Data 数据色",
-    items: [
-      { path: "data.categorical.0", label: "分类 1" },
-      { path: "data.categorical.1", label: "分类 2" },
-      { path: "data.categorical.2", label: "分类 3" },
-      { path: "data.categorical.3", label: "分类 4" },
-      { path: "data.categorical.4", label: "分类 5" },
-      { path: "data.categorical.5", label: "分类 6" },
-      { path: "data.sequential.0", label: "顺序 1 浅" },
-      { path: "data.sequential.1", label: "顺序 2" },
-      { path: "data.sequential.2", label: "顺序 3" },
-      { path: "data.sequential.3", label: "顺序 4" },
-      { path: "data.sequential.4", label: "顺序 5 深" },
-      { path: "data.diverging.negative.0", label: "分歧负 1" },
-      { path: "data.diverging.negative.1", label: "分歧负 2" },
-      { path: "data.diverging.negative.2", label: "分歧负 3" },
-      { path: "data.diverging.negative.3", label: "分歧负 4" },
-      { path: "data.diverging.neutral", label: "分歧中性" },
-      { path: "data.diverging.positive.0", label: "分歧正 1" },
-      { path: "data.diverging.positive.1", label: "分歧正 2" },
-      { path: "data.diverging.positive.2", label: "分歧正 3" },
-      { path: "data.diverging.positive.3", label: "分歧正 4" },
+      { path: "positive", label: "Positive 正向" },
+      { path: "warning", label: "Warning 警告" },
+      { path: "danger", label: "Danger 危险" },
+      { path: "info", label: "Info 信息" },
     ],
   },
 ];
 
 export function readThemeColor(theme: Theme, scheme: string, path: string): string {
-  let cursor: unknown = theme.colors[scheme];
-  for (const key of path.split(".")) {
-    if (!cursor || typeof cursor !== "object") return "#000000";
-    cursor = (cursor as Record<string, unknown>)[key];
-  }
-  return typeof cursor === "string" ? cursor : "#000000";
+  const value = getColorRole(theme, scheme, path);
+  return value && /^#[0-9a-fA-F]{6}$/.test(value) ? value.toLowerCase() : "#000000";
 }
 
 export function writeThemeColor(doc: DeckDoc, scheme: string, path: string, value: string): DeckDoc {
-  if (!/^#[0-9a-fA-F]{6}$/.test(value)) return doc;
-  const next = clone(doc);
-  let cursor: Record<string, unknown> | undefined = next.theme.colors[scheme] as unknown as Record<string, unknown>;
-  const keys = path.split(".");
-  for (let i = 0; i < keys.length - 1; i++) {
-    if (!cursor) return doc;
-    cursor = cursor[keys[i]!] as Record<string, unknown> | undefined;
+  if (!/^#[0-9a-fA-F]{6}$/.test(value) || !isThemeColorToken(path)) return doc;
+  const schemeName = doc.theme.colors[scheme] ? scheme : doc.theme.defaultScheme;
+  try {
+    const theme = applyThemePaletteColor(doc.theme, schemeName, path, value.toLowerCase());
+    return { ...doc, theme };
+  } catch {
+    return doc;
   }
-  if (!cursor) return doc;
-  cursor[keys[keys.length - 1]!] = value.toLowerCase();
-  return next;
 }

@@ -95,7 +95,7 @@ function ProjectCard({ project, navigate }: { project: ProjectSummary; navigate:
   return (
     <article className="project-card">
       <a className="project-card-cover" href={href} onClick={open} aria-label={`打开项目：${project.title}`}>
-        <div className="project-cover-paper">
+        <div className="project-cover-canvas">
           <CoverPreview projectId={project.id} />
         </div>
         <div className="project-cover-top">
@@ -124,7 +124,6 @@ export function HomeView({ navigate }: HomeProps) {
   const [newOpen, setNewOpen] = useState(false);
   const [projectQuery, setProjectQuery] = useState("");
   const [newTitle, setNewTitle] = useState("未命名演示");
-  const [newTheme, setNewTheme] = useState<"atelier" | "signal">("atelier");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
@@ -167,7 +166,7 @@ export function HomeView({ navigate }: HomeProps) {
     setCreating(true);
     setCreateError(null);
     try {
-      const created = await createProject({ title: newTitle.trim() || "未命名演示", theme: newTheme });
+      const created = await createProject({ title: newTitle.trim() || "未命名演示" });
       setNewOpen(false);
       navigate(projectUrl(created.projectId));
     } catch (err) {
@@ -292,15 +291,11 @@ export function HomeView({ navigate }: HomeProps) {
             </label>
             <div className="new-field">
               <span>视觉主题</span>
-              <div className="new-theme-grid" role="radiogroup" aria-label="选择主题">
-                <button type="button" role="radio" aria-checked={newTheme === "atelier"} className={`new-theme-card atelier${newTheme === "atelier" ? " active" : ""}`} onClick={() => setNewTheme("atelier")}>
+              <div className="new-theme-grid" role="group" aria-label="起始主题">
+                <div className="new-theme-card deck active" aria-label="Deck theme">
                   <span className="new-theme-preview"><i /><i /><i /></span>
-                  <strong>Atelier</strong><small>暖纸 · 陶土橙 · 衬线标题<br />品牌手册、提案、品牌叙事</small>
-                </button>
-                <button type="button" role="radio" aria-checked={newTheme === "signal"} className={`new-theme-card signal${newTheme === "signal" ? " active" : ""}`} onClick={() => setNewTheme("signal")}>
-                  <span className="new-theme-preview"><i /><i /><i /></span>
-                  <strong>Signal</strong><small>冷白 · 海军蓝 · 几何粗黑<br />经营复盘、数据汇报、结论</small>
-                </button>
+                  <strong>Deck theme</strong><small>中性配色起点 · 所有字体角色默认 MiSans<br />创建后可在设计面板中自定义配色与字体</small>
+                </div>
               </div>
             </div>
             {createError && <div className="new-error" role="alert"><Icon name="alert" size={15} /><span>{createError}</span></div>}

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createStarterDeck } from "@faslide/sdk";
 import {
-  addPresetShapeNode, addSlide, deleteDocNodes, duplicateNode, moveSlide, setPageColorScheme, translateDocNodes,
-  updateImageNode, updateNodeFrame, updateShapeParagraphs, updateShapeStyle,
+  addPresetShapeNode, addSlide, deleteDocNodes, duplicateNode, moveSlide, translateDocNodes,
+  updateImageNode, updateNodeFrame, updateShapeParagraphs, updateShapeStyle, writeThemeColor,
 } from "../../apps/studio/src/editor";
 import { resizeFrame } from "../../apps/studio/src/EditorOverlay";
 
 function sample() {
-  const doc = createStarterDeck("atelier", "Pure editor helpers");
+  const doc = createStarterDeck("Pure editor helpers");
   const added = addPresetShapeNode(doc, 0, "triangle");
   return { doc: added.doc, id: added.nodeId };
 }
@@ -26,9 +26,9 @@ describe("basic pure editor commands", () => {
 
   it("edits basic style, paragraph runs and image asset without touching unrelated properties", () => {
     const { doc, id } = sample();
-    const styled = updateShapeStyle(doc, id, { fill: { kind: "solid", color: "accent.base" }, stroke: null });
+    const styled = updateShapeStyle(doc, id, { fill: { kind: "solid", color: "primary" }, stroke: null });
     const shape = styled.sections[0]!.slides[0]!.nodes.find((node) => node.id === id);
-    expect(shape?.kind === "shape" ? shape.fill : null).toEqual({ kind: "solid", color: "accent.base" });
+    expect(shape?.kind === "shape" ? shape.fill : null).toEqual({ kind: "solid", color: "primary" });
     expect(shape?.kind === "shape" ? shape.stroke : "x").toBeNull();
     const text = updateShapeParagraphs(styled, id, [{ text: "更清晰的表达", runs: [{ text: "更" }, { text: "清晰", marks: ["strong"] }, { text: "的表达" }] }]);
     const textShape = text.sections[0]!.slides[0]!.nodes.find((node) => node.id === id);
@@ -50,6 +50,10 @@ describe("basic pure editor commands", () => {
     expect(added.pageIndex).toBe(2);
     const moved = moveSlide(added.doc, 2, -1);
     expect(moved.pageIndex).toBe(1);
-    expect(setPageColorScheme(moved.doc, 1, "midnight").sections.flatMap((section) => section.slides)[1]!.colorScheme).toBe("midnight");
+    expect(moved.doc.theme.name).toBe("Deck theme");
+    const painted = writeThemeColor(moved.doc, moved.doc.theme.defaultScheme, "primary", "#123456");
+    expect(painted.theme.colors.default!.tokens.primary).toBe("#123456");
+    expect(moved.doc.theme.colors.default!.tokens.primary).not.toBe("#123456");
+    expect(writeThemeColor(moved.doc, "default", "notAToken", "#123456")).toBe(moved.doc);
   });
 });

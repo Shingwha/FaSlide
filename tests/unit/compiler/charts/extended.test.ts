@@ -1,15 +1,17 @@
+import { testTheme, themeClone } from "../../../helpers/theme";
+
 import { afterEach, describe, expect, it } from "vitest";
 import type { ChartSpecDef } from "@faslide/core";
 import { unzipSync } from "@faslide/core/zip";
 import { buildChartParts, resolveChartSpec } from "../../../../packages/compiler/src/charts/index";
 import { renderChartSvg } from "../../../../packages/scene-web/src/chart";
-import { atelierTheme, baseSpec, samplePie, themeClone } from "./helpers/fixtures";
+import { baseSpec, samplePie } from "./helpers/fixtures";
 import { childrenNamed, must, parseXml } from "./helpers/xml";
 
 const decoder = new TextDecoder("utf-8");
 
-function resolveOk(spec: ChartSpecDef, theme = atelierTheme) {
-  const result = resolveChartSpec(spec, theme, "paper");
+function resolveOk(spec: ChartSpecDef, theme = testTheme) {
+  const result = resolveChartSpec(spec, theme, "default");
   expect(result.diagnostics).toEqual([]);
   expect(result.chart).not.toBeNull();
   return result.chart!;
@@ -101,7 +103,7 @@ describe("resolveChartSpec · 原生面积图 area", () => {
         legendPosition: "right",
         yAxis: { title: "值", min: -5, max: 30, numberFormat: "integer" },
         series: [
-          { name: "A", values: [1, 2, 3, 4], color: "accent.base" },
+          { name: "A", values: [1, 2, 3, 4], color: "primary" },
           { name: "B", values: [4, 3, 2, 1] },
         ],
       }),
@@ -121,7 +123,7 @@ describe("resolveChartSpec · 原生面积图 area", () => {
       baseSpec({ type: "area", series: [{ name: "A", values: [1, Number.NaN, 3, 4] }] }),
       baseSpec({ type: "area", series: [{ name: "A", values: [1, 2, 3, 4], color: "brand.missing" }] }),
     ]) {
-      const result = resolveChartSpec(bad, atelierTheme, "paper");
+      const result = resolveChartSpec(bad, testTheme, "default");
       expect(result.chart).toBeNull();
       expect(result.diagnostics.some((item) => item.severity === "error")).toBe(true);
       expect(result.diagnostics.some((item) => item.code === "CHART_INVALID_DATA" || item.code === "THEME_UNKNOWN_ROLE")).toBe(true);
@@ -143,7 +145,7 @@ describe("resolveChartSpec · 原生环形图 doughnut", () => {
       samplePie({
         type: "doughnut",
         yAxis: { title: "ignored", min: Number.NaN, max: 5, numberFormat: "bogus" as never },
-        series: [{ name: "Share", values: [1, 2, 3, 4], color: "accent.base" }],
+        series: [{ name: "Share", values: [1, 2, 3, 4], color: "primary" }],
       }),
     );
     expect(chart.series[0]!.color).toBe("#ae4229");
@@ -160,7 +162,7 @@ describe("resolveChartSpec · 原生环形图 doughnut", () => {
       samplePie({ type: "doughnut", series: [{ name: "A", values: [1, "2" as never, 3, 4] }] }),
       samplePie({ type: "doughnut", series: [{ name: "A", values: [1, 2, 3, 4], color: "brand.missing" }] }),
     ]) {
-      const result = resolveChartSpec(bad, atelierTheme, "paper");
+      const result = resolveChartSpec(bad, testTheme, "default");
       expect(result.chart).toBeNull();
       expect(result.diagnostics.some((item) => item.severity === "error")).toBe(true);
       expect(result.diagnostics.some((item) => item.code === "CHART_INVALID_DATA" || item.code === "THEME_UNKNOWN_ROLE")).toBe(true);
@@ -271,7 +273,7 @@ describe("ChartML + 内嵌 xlsx · area / doughnut", () => {
   });
 
   it("doughnut：显式单色覆盖写入全部 dPt 为同一解析色；非法已解析 spec 写出抛清晰错误", () => {
-    const parts = partsOf(samplePie({ type: "doughnut", series: [{ name: "Share", values: [1, 2, 3, 4], color: "accent.base" }] }));
+    const parts = partsOf(samplePie({ type: "doughnut", series: [{ name: "Share", values: [1, 2, 3, 4], color: "primary" }] }));
     const root = parseXml(parts.chartXml);
     const ser = must(must(must(must(root, "c:chart"), "c:plotArea"), "c:doughnutChart"), "c:ser");
     const colors = childrenNamed(ser, "c:dPt").map((dPt) => must(must(dPt, "c:spPr"), "a:solidFill").children[0]!.attrs.val);
@@ -345,7 +347,7 @@ describe("Scene Web SVG 投影 · area / doughnut", () => {
   });
 
   it("doughnut：显式单色覆盖时各扇区路径用同一颜色；非正总和时不产生扇区路径但保留根 SVG", () => {
-    const overridden = resolveOk(samplePie({ type: "doughnut", series: [{ name: "Share", values: [1, 2, 3, 4], color: "accent.base" }] }));
+    const overridden = resolveOk(samplePie({ type: "doughnut", series: [{ name: "Share", values: [1, 2, 3, 4], color: "primary" }] }));
     const rootColor = withFakeDom(() => renderChartSvg(overridden, 480, 360)) as unknown as FakeElement;
     const fills = allNodes(rootColor as unknown as FakeElement).filter((node) => node.tagName === "path").map((node) => node.attrs.fill);
     expect(fills).toEqual(["#ae4229", "#ae4229", "#ae4229", "#ae4229"]);

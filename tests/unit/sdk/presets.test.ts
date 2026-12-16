@@ -32,12 +32,12 @@ describe("native vector presets", () => {
           }
         }
       }
-      expect(node.fill).toEqual({ kind: "solid", color: "accent.soft" });
+      expect(node.fill).toEqual({ kind: "solid", color: "surface" });
     }
   });
 
   it("keeps ordinary authoring helpers unchanged", () => {
-    const card = roundRect({ id: "card", box: [0, 0, 100, 60], radius: 12, fill: "surface.raised", text: textBody([p("卡片", { role: "h3" })]) });
+    const card = roundRect({ id: "card", box: [0, 0, 100, 60], radius: 12, fill: "surface", text: textBody([p("卡片", { role: "h3" })]) });
     expect(card.geometry).toEqual({ kind: "roundRect", radius: 12 });
     expect(text("普通文字", { id: "t", box: [0, 0, 100, 24] }).text?.paragraphs[0]?.runs[0]?.text).toBe("普通文字");
   });

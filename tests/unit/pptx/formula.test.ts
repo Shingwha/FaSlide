@@ -1,9 +1,11 @@
+import { testTheme } from "../../helpers/theme";
+
 import { unzipSync, strFromU8 } from "@faslide/core/zip";
 import { describe, expect, it } from "vitest";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { formula, formulaRun, p } from "@faslide/sdk";
-import { atelierTheme, cell, defineDeck, defineSlide, section, table, text } from "./helpers";
+import { cell, defineDeck, defineSlide, section, table, text } from "./helpers";
 import { compileDeck, loadAssets, loadThemeFonts } from "@faslide/compiler";
 import { writePptx } from "../../../packages/pptx/src";
 
@@ -11,8 +13,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const ENTRY_DIR = resolve(ROOT, "tests/fixtures/projects/smoke");
 
 function formulaDeck() {
-  return defineDeck({ title: "公式导出测试", author: "FaSlide", language: "zh-CN", theme: atelierTheme }, [
-    section("s", { colorScheme: "paper" }, [
+  return defineDeck({ title: "公式导出测试", author: "FaSlide", language: "zh-CN", theme: testTheme }, [
+    section("s", { }, [
       defineSlide({ id: "page" }, [
         text(
           [
@@ -33,7 +35,7 @@ function formulaDeck() {
           id: "block-formula",
           box: [72, 460, 600, 120],
           fontSize: 30,
-          color: "accent.base",
+          color: "primary",
           align: "center",
         }),
       ]),

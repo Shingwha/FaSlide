@@ -1,27 +1,9 @@
+import { testTheme } from "../../helpers/theme";
+
 import { describe, expect, it } from "vitest";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  atelierTheme,
-  cell,
-  defineDeck,
-  defineSlide,
-  group,
-  image,
-  line,
-  presetShape,
-  rect,
-  roundRect,
-  section,
-  shape,
-  slide,
-  solid,
-  stack,
-  stroke,
-  table,
-  tableBorder,
-  text,
-} from "@faslide/sdk";
+import { cell, defineDeck, defineSlide, group, image, line, presetShape, rect, roundRect, section, shape, slide, solid, stack, stroke, table, tableBorder, text } from "@faslide/sdk";
 import type { GroupChildNode, GroupNodeDef, SceneGroupNode, SceneImageNode, SceneShapeNode, SceneTableNode } from "@faslide/core";
 import { compileOrThrow, compileDeck, loadAssets } from "../../../packages/compiler/src";
 
@@ -30,7 +12,7 @@ const SMOKE_DIR = resolve(ROOT, "tests/fixtures/projects/smoke");
 const PNG = "assets/abstract-orbit.png";
 
 function onlySlide(nodes: Parameters<typeof defineSlide>[1], title = "elements") {
-  return defineDeck({ title, theme: atelierTheme, author: "FaSlide", language: "zh-CN" }, [
+  return defineDeck({ title, theme: testTheme, author: "FaSlide", language: "zh-CN" }, [
     section("main", {}, [slide({ id: "p1" }, nodes)]),
   ]);
 }
@@ -38,10 +20,10 @@ function onlySlide(nodes: Parameters<typeof defineSlide>[1], title = "elements")
 describe("native line / connector authoring and compile", () => {
   it("compiles straight lines with flips, side, dash and start/end arrowheads", async () => {
     const doc = onlySlide([
-      line({ id: "diag", from: [500, 320], to: [100, 120], stroke: stroke("accent.base", 3, { dash: "dash" }), startArrow: "oval", endArrow: "stealth" }),
-      line({ id: "flat", from: [40, 200], to: [300, 200], stroke: stroke("ink.primary", 2), endArrow: "triangle" }),
+      line({ id: "diag", from: [500, 320], to: [100, 120], stroke: stroke("primary", 3, { dash: "dash" }), startArrow: "oval", endArrow: "stealth" }),
+      line({ id: "flat", from: [40, 200], to: [300, 200], stroke: stroke("text", 2), endArrow: "triangle" }),
       line({ id: "up", from: [360, 500], to: [360, 260], endArrow: "diamond" }),
-      shape({ id: "box", box: [10, 10, 50, 50], geometry: { kind: "rect" }, fill: "accent.soft", stroke: stroke("border.strong", 1, { endArrow: "triangle" }) }),
+      shape({ id: "box", box: [10, 10, 50, 50], geometry: { kind: "rect" }, fill: "surface", stroke: stroke("border", 1, { endArrow: "triangle" }) }),
       presetShape("flowDecision", { id: "decision", box: [600, 80, 160, 90] }),
       presetShape("star8", { id: "star8", box: [600, 220, 120, 120] }),
     ]);
@@ -74,21 +56,21 @@ describe("native line / connector authoring and compile", () => {
 
 describe("native group + layout containers", () => {
   it("resolves nested groups with local child frames and keeps layout containers flattening", async () => {
-    const inner = group("g-inner", [150, 20, 100, 80], [rect({ id: "inner-rect", box: [10, 10, 60, 40], fill: "accent.base" })]);
+    const inner = group("g-inner", [150, 20, 100, 80], [rect({ id: "inner-rect", box: [10, 10, 60, 40], fill: "primary" })]);
     const outer = group(
       "g-outer",
       [100, 80, 400, 220],
       [
-        roundRect({ id: "g-card", box: [0, 0, 200, 100], radius: 12, fill: "surface.raised", stroke: stroke("border.subtle", 1) }),
+        roundRect({ id: "g-card", box: [0, 0, 200, 100], radius: 12, fill: "surface", stroke: stroke("border", 1) }),
         inner,
-        line({ id: "g-line", from: [10, 150], to: [210, 190], stroke: stroke("accent.base", 2), endArrow: "triangle" }),
+        line({ id: "g-line", from: [10, 150], to: [210, 190], stroke: stroke("primary", 2), endArrow: "triangle" }),
       ],
       { name: "原生组合" },
     );
     const doc = onlySlide([
       stack({ id: "st", box: [40, 60, 520, 260], gap: 12, padding: 8 }, [
         text("容器内标题", { id: "st-title", box: [0, 0, 400, 52], role: "h2" }),
-        group("g-in-stack", [0, 0, 240, 100], [rect({ id: "stacked-rect", box: [20, 20, 100, 50], fill: "accent.soft" })]),
+        group("g-in-stack", [0, 0, 240, 100], [rect({ id: "stacked-rect", box: [20, 20, 100, 50], fill: "surface" })]),
       ]),
       outer,
     ]);
@@ -131,7 +113,7 @@ describe("enhanced native tables", () => {
       [200, 180, 160],
       [
         [
-          cell("指标", { borders: { top: { color: "accent.base", width: 3, dash: "dot" }, left: { color: "border.strong", width: 4 }, right: null, bottom: null }, padding: { top: 10, right: 14, bottom: 12, left: 14 } }),
+          cell("指标", { borders: { top: { color: "primary", width: 3, dash: "dot" }, left: { color: "border", width: 4 }, right: null, bottom: null }, padding: { top: 10, right: 14, bottom: 12, left: 14 } }),
           cell("本期"),
           cell("同比"),
         ],
@@ -143,11 +125,11 @@ describe("enhanced native tables", () => {
         box: [60, 100, 540, 10],
         headerRows: 1,
         rowHeights: [48, 0, 0],
-        border: tableBorder("border.strong", 2, "dash"),
+        border: tableBorder("border", 2, "dash"),
         padding: 8,
-        headerFill: solid("accent.base"),
-        bodyFill: solid("surface.raised"),
-        stripeFill: solid("surface.subtle"),
+        headerFill: solid("primary"),
+        bodyFill: solid("surface"),
+        stripeFill: solid("background"),
       },
     );
     const plain = table([100, 100], [[cell(" A "), cell(" B ")], [cell(" C "), cell(" D ")]], {
@@ -173,7 +155,7 @@ describe("enhanced native tables", () => {
     const head = node.cells.find((c) => c.row === 0 && c.col === 0)!;
     expect(head.borders).toEqual({
       top: { color: "#ae4229", width: 3, dash: "dot" },
-      left: { color: "#b8a98f", width: 4, dash: "solid" },
+      left: { color: "#ddd2bf", width: 4, dash: "solid" },
       right: null,
       bottom: null,
     });
@@ -182,12 +164,12 @@ describe("enhanced native tables", () => {
     expect(head.fill).toEqual({ kind: "solid", color: "#ae4229" });
     // 未覆盖的单元格继承整表边框/内边距。
     const normal = node.cells.find((c) => c.row === 1 && c.col === 1)!;
-    expect(normal.borders?.top).toEqual({ color: "#b8a98f", width: 2, dash: "dash" });
-    expect(normal.borders?.left).toEqual({ color: "#b8a98f", width: 2, dash: "dash" });
+    expect(normal.borders?.top).toEqual({ color: "#ddd2bf", width: 2, dash: "dash" });
+    expect(normal.borders?.left).toEqual({ color: "#ddd2bf", width: 2, dash: "dash" });
     expect(normal.padding).toEqual({ top: 8, right: 8, bottom: 8, left: 8 });
     // 表头覆盖 / 表体覆盖 / 斑马纹覆盖。
     expect(node.cells.find((c) => c.row === 1 && c.col === 1)!.fill).toEqual({ kind: "solid", color: "#fffdf8" });
-    expect(node.cells.find((c) => c.row === 2 && c.col === 1)!.fill).toEqual({ kind: "solid", color: "#efe6d6" });
+    expect(node.cells.find((c) => c.row === 2 && c.col === 1)!.fill).toEqual({ kind: "solid", color: "#f7f2e8" });
     // 无边框、关闭条纹、padding=4 的透明表格。
     const flat = result.scene.pages[0]!.nodes.find((n) => n.id === "plain") as SceneTableNode;
     expect(flat.borderWidth).toBe(0);
@@ -201,11 +183,11 @@ describe("enhanced native tables", () => {
 describe("image masks, borders and shadows", () => {
   it("resolves radius/ellipse/preset-path masks with border and theme shadow", async () => {
     const doc = onlySlide([
-      image(PNG, { id: "rounded", box: [80, 120, 320, 220], fit: "contain", radius: 28, border: stroke("surface.raised", 4), shadow: "soft", alt: "圆角图" }),
-      image(PNG, { id: "round", box: [440, 120, 200, 200], fit: "cover", crop: { left: 0.05, top: 0.05, right: 0.05, bottom: 0.05 }, shape: "circle", border: stroke("accent.base", 3, { dash: "dash" }) }),
-      image(PNG, { id: "star", box: [680, 120, 200, 200], fit: "cover", shape: "star8", shadow: { color: "ink.primary", blur: 12, offsetX: 2, offsetY: 4, opacity: 0.3 } }),
+      image(PNG, { id: "rounded", box: [80, 120, 320, 220], fit: "contain", radius: 28, border: stroke("surface", 4), shadow: "soft", alt: "圆角图" }),
+      image(PNG, { id: "round", box: [440, 120, 200, 200], fit: "cover", crop: { left: 0.05, top: 0.05, right: 0.05, bottom: 0.05 }, shape: "circle", border: stroke("primary", 3, { dash: "dash" }) }),
+      image(PNG, { id: "star", box: [680, 120, 200, 200], fit: "cover", shape: "star8", shadow: { color: "text", blur: 12, offsetX: 2, offsetY: 4, opacity: 0.3 } }),
       image(PNG, { id: "custom", box: [920, 120, 200, 160], fit: "cover", mask: { kind: "path", viewBox: { width: 100, height: 100 }, commands: [{ type: "M", x: 50, y: 0 }, { type: "L", x: 100, y: 100 }, { type: "L", x: 0, y: 100 }, { type: "Z" }] } }),
-      image(PNG, { id: "contain", box: [80, 380, 320, 200], fit: "contain", shape: "ellipse", border: stroke("border.strong", 2) }),
+      image(PNG, { id: "contain", box: [80, 380, 320, 200], fit: "contain", shape: "ellipse", border: stroke("border", 2) }),
     ]);
     const assets = loadAssets(doc, SMOKE_DIR);
     const result = await compileOrThrow(doc, { assets });

@@ -10,7 +10,7 @@ let studio: StudioServer;
 
 beforeAll(async () => {
   mkdirSync(tempDir, { recursive: true });
-  cpSync(join(repoRoot, "tests", "fixtures", "projects", "signal-review"), tempDir, { recursive: true });
+  cpSync(join(repoRoot, "tests", "fixtures", "projects", "review"), tempDir, { recursive: true });
   studio = await startStudioServer({ projectDir: tempDir });
 });
 
@@ -40,7 +40,7 @@ describe("FaSlide Studio server", () => {
     expect(payload).toMatchObject({ type: "project", ok: true, project: { id: "current", readOnly: true, entry: "deck.ts" } });
     expect(payload.scene.pages).toHaveLength(6);
     expect(payload.diagnostics).toEqual([]);
-    expect(payload.theme.name).toBe("Signal");
+    expect(payload.theme.name).toBe("Cool test deck");
     const pie = payload.scene.pages[3].nodes.find((n: { id: string }) => n.id === "mix-pie");
     expect(pie.kind).toBe("chart");
     expect(pie.chart.type).toBe("pie");
@@ -50,7 +50,7 @@ describe("FaSlide Studio server", () => {
     expect(payload.scene.pages[2].nodes.find((n: { id: string }) => n.id === "growth-chart").kind).toBe("chart");
 
     const faces = Object.keys(payload.resources.fonts);
-    expect(faces.length).toBeGreaterThanOrEqual(3);
+    expect(faces).toEqual(["lib.MiSans-Regular"]);
     const fontUrl = payload.resources.fonts[faces[0]!];
     const fontRes = await fetch(studio.url.replace(/\/$/, "") + fontUrl);
     expect(fontRes.status).toBe(200);
@@ -58,19 +58,19 @@ describe("FaSlide Studio server", () => {
     expect(fontBytes.byteLength).toBeGreaterThan(100000);
     expect(Array.from(fontBytes.slice(0, 4))).toEqual([0x00, 0x01, 0x00, 0x00]); // TrueType magic
 
-    const atelierStudio = await startStudioServer({ port: 0, projectDir: join(repoRoot, "tests", "fixtures", "projects", "atelier-proposal") });
+    const proposalStudio = await startStudioServer({ port: 0, projectDir: join(repoRoot, "tests", "fixtures", "projects", "brand-proposal") });
     try {
-      const atelier = await fetch(`${atelierStudio.url}api/projects/current`).then((r) => r.json());
-      expect(atelier.ok).toBe(true);
-      const images = Object.keys(atelier.resources.images);
+      const proposal = await fetch(`${proposalStudio.url}api/projects/current`).then((r) => r.json());
+      expect(proposal.ok).toBe(true);
+      const images = Object.keys(proposal.resources.images);
       expect(images).toContain("assets/abstract-orbit.png");
-      const imageRes = await fetch(atelierStudio.url.replace(/\/$/, "") + atelier.resources.images["assets/abstract-orbit.png"]);
+      const imageRes = await fetch(proposalStudio.url.replace(/\/$/, "") + proposal.resources.images["assets/abstract-orbit.png"]);
       expect(imageRes.status).toBe(200);
       expect(imageRes.headers.get("content-type")).toBe("image/png");
       const png = new Uint8Array(await imageRes.arrayBuffer());
       expect(Array.from(png.slice(0, 8))).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     } finally {
-      await atelierStudio.close();
+      await proposalStudio.close();
     }
     // Unknown assets are rejected rather than read from arbitrary paths.
     expect((await fetch(`${studio.url}api/projects/current/image?key=../../package.json`)).status).toBe(404);

@@ -22,7 +22,7 @@ async function main(): Promise<void> {
   // Must stay inside the repo so the fixture deck resolves @faslide/sdk from workspace node_modules.
   const fixtureRoot = join(repoRoot, "tmp", "e2e-project");
   rmSync(fixtureRoot, { recursive: true, force: true });
-  cpSync(join(repoRoot, "tests", "fixtures", "projects", "signal-review"), fixtureRoot, { recursive: true });
+  cpSync(join(repoRoot, "tests", "fixtures", "projects", "review"), fixtureRoot, { recursive: true });
   const chrome = spawn(chromePath, [
     "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
     "--window-size=1440,900", `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profile}`, "about:blank",
@@ -33,7 +33,7 @@ async function main(): Promise<void> {
   try {
     studio = await startStudioServer({ port: 0, projectDir: fixtureRoot });
     const base = studio.url.replace(/\/$/, "");
-    const created = await fetch(`${base}/api/projects`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "Smoke Managed", theme: "signal" }) });
+    const created = await fetch(`${base}/api/projects`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "Smoke Managed" }) });
     assert.equal(created.status, 201);
     const createdBody = (await created.json()) as any;
     projectId = createdBody.projectId;
@@ -60,9 +60,9 @@ async function main(): Promise<void> {
     assert.ok(titles.some((title) => title.includes("远川科技")) && titles.some((title) => title.includes("Smoke Managed")));
     log(`Home：${titles.length} 个项目卡片（外部只读项目 + 托管项目）由真实 Scene 渲染，无 Playwright/React 测试驱动依赖`);
 
-    /* 2. Read-only Signal preview: native table/chart DOM + 6 pages */
+    /* 2. Read-only custom-theme project preview: native table/chart DOM + 6 pages */
     await go("/project?id=current&page=0");
-    await waitFor("Signal 预览", () => cdp!.evaluate<number>("document.querySelectorAll('.story-item').length"), (n) => n === 6);
+    await waitFor("只读项目预览", () => cdp!.evaluate<number>("document.querySelectorAll('.story-item').length"), (n) => n === 6);
     const preview = await cdp.evaluate<{ text: boolean; table: boolean; chart: boolean; readOnly: boolean }>(`(() => {
       const stage = document.querySelector('.stage-viewport');
       return {
@@ -73,7 +73,7 @@ async function main(): Promise<void> {
       };
     })()`);
     assert.deepEqual(preview, { text: true, table: true, chart: true, readOnly: true });
-    log("只读预览：Signal 6 页缩略图，文字/原生表格/原生 SVG 图表均由 Scene 投影");
+    log("只读预览：自定义主题项目 6 页缩略图，文字/原生表格/原生 SVG 图表均由 Scene 投影");
 
     /* 3. Managed basic editing: select a Shape, arrow-key nudge, autosave + compile */
     const docUrl = `/api/projects/${encodeURIComponent(projectId!.replace(/\/$/, ""))}`;
@@ -144,11 +144,11 @@ async function main(): Promise<void> {
       const p = await getProject();
       const nodes = p.document?.sections?.[0]?.slides?.[0]?.nodes ?? [];
       const last = nodes[nodes.length - 1];
-      return nodes.length === slideNodesBefore + 2 && last?.name === "图标 · rocket" && last?.geometry?.kind === "path" && last?.geometry?.viewBox?.width === 24 && last?.geometry?.viewBox?.height === 24 && last?.fill == null && last?.stroke?.color === "ink.primary" && p.ok && p.scene?.pages?.[0]?.nodes?.some((n: any) => n.id === last.id) ? p : null;
+      return nodes.length === slideNodesBefore + 2 && last?.name === "图标 · rocket" && last?.geometry?.kind === "path" && last?.geometry?.viewBox?.width === 24 && last?.geometry?.viewBox?.height === 24 && last?.fill == null && last?.stroke?.color === "text" && p.ok && p.scene?.pages?.[0]?.nodes?.some((n: any) => n.id === last.id) ? p : null;
     }, Boolean, 15000) as any;
     assert.equal(inserted.document.sections[0].slides[0].nodes.at(-1).geometry.viewBox.height, 24, "Lucide 图标为 24×24 原生路径");
     await waitFor("图标插入后自动保存", () => cdp!.evaluate<boolean>("!!document.querySelector('.save-pill.saved')"), Boolean);
-    log("插入选择器：81 个动态计数预置形状 + 仅 Lucide 的 394 个图标；搜索 rocket 精确命中并插入原生 path Shape（fill 为空、ink.primary 描边），自动保存重编译");
+    log("插入选择器：81 个动态计数预置形状 + 仅 Lucide 的 394 个图标；搜索 rocket 精确命中并插入原生 path Shape（fill 为空、text 描边），自动保存重编译");
 
     /* 6. Restored transition dropdown + presentation CSS transition class */
     await cdp.evaluate("Array.from(document.querySelectorAll('.inspector-tabs button[role=\"tab\"]')).find((el) => el.textContent?.includes('设计'))?.click(); true");
@@ -213,40 +213,40 @@ async function main(): Promise<void> {
       const rocket = nodes.find((n: any) => n.id === rocketId);
       return triangle?.opacity === 0.65 && rocket?.opacity === 0.65 && p.ok && await browser.evaluate<boolean>("!!document.querySelector('.save-pill.saved')");
     }, Boolean, 15000);
-    await setSelect('.multi-batch-fill select[aria-label="批量设置选中 Shape 填充"]', "accent.soft");
+    await setSelect('.multi-batch-fill select[aria-label="批量设置选中 Shape 填充"]', "surface");
     await waitFor("批量填充保存", async () => {
       const p = await getProject();
       const nodes = p.document?.sections?.[0]?.slides?.[0]?.nodes ?? [];
-      return nodes.find((n: any) => n.id === triangleId)?.fill?.color === "accent.soft" && nodes.find((n: any) => n.id === rocketId)?.fill?.color === "accent.soft" && p.ok && await browser.evaluate<boolean>("!!document.querySelector('.save-pill.saved')");
+      return nodes.find((n: any) => n.id === triangleId)?.fill?.color === "surface" && nodes.find((n: any) => n.id === rocketId)?.fill?.color === "surface" && p.ok && await browser.evaluate<boolean>("!!document.querySelector('.save-pill.saved')");
     }, Boolean, 15000);
-    await setSelect('.multi-batch-fill select[aria-label="批量设置选中 Shape 描边"]', "accent.base|2");
+    await setSelect('.multi-batch-fill select[aria-label="批量设置选中 Shape 描边"]', "accent|2");
     await setSelect('.multi-batch-fill select[aria-label="批量设置选中 Shape 阴影"]', "soft");
     const batchStyled = await waitFor<any>("批量描边+阴影保存并重编译", async () => {
       const p = await getProject();
       const nodes = p.document?.sections?.[0]?.slides?.[0]?.nodes ?? [];
       const triangle = nodes.find((n: any) => n.id === triangleId);
       const rocket = nodes.find((n: any) => n.id === rocketId);
-      const ok = triangle?.stroke?.color === "accent.base" && triangle?.stroke?.width === 2 && rocket?.stroke?.color === "accent.base" && rocket?.stroke?.width === 2 && triangle?.shadow === "soft" && rocket?.shadow === "soft" && p.ok && await browser.evaluate<boolean>("!!document.querySelector('.save-pill.saved')");
+      const ok = triangle?.stroke?.color === "accent" && triangle?.stroke?.width === 2 && rocket?.stroke?.color === "accent" && rocket?.stroke?.width === 2 && triangle?.shadow === "soft" && rocket?.shadow === "soft" && p.ok && await browser.evaluate<boolean>("!!document.querySelector('.save-pill.saved')");
       return ok ? p : null;
     }, Boolean, 15000);
     const softShadow = batchStyled.document.theme.shadows.soft;
-    const resolvedSoftColor = String(softShadow.color).startsWith("#") ? String(softShadow.color) : String((softShadow.color as string).split(".").reduce((cursor: any, key: string) => cursor?.[key], batchStyled.document.theme.colors[batchStyled.scene.pages[0].colorScheme ?? batchStyled.document.theme.defaultScheme]));
+    const resolvedSoftColor = String(softShadow.color);
     assert.equal(batchStyled.scene.pages[0].nodes.find((n: any) => n.id === triangleId)?.shadow?.color?.toLowerCase(), resolvedSoftColor.toLowerCase(), "Scene 阴影按主题 token 解析为十六进制颜色");
     await browser.evaluate(`document.querySelector('.stage-viewport .sf-node[data-node-id="${rocketId}"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true })); true`);
     await waitFor("普通点击恢复单选 8 手柄并关闭多选面板", () => browser.evaluate<boolean>("!document.querySelector('.multi-edit-panel') && document.querySelectorAll('.stage-viewport .editor-overlay .editor-handle').length === 8 && document.querySelectorAll('.editor-group-frame').length === 0"), Boolean);
-    log("多选：真实 click/Shift+click 选中预置形状与 Lucide 图标 → 8 手柄隐藏/分组虚线框/多选面板 6 对齐 + 2 元素时分布禁用 → Shift+→ 整体 +10px 并保存 → 批量不透明度 65%、填充 accent.soft、描边 accent.base 2px、阴影 soft 全部写入文档并重编译，普通点击恢复单选");
+    log("多选：真实 click/Shift+click 选中预置形状与 Lucide 图标 → 8 手柄隐藏/分组虚线框/多选面板 6 对齐 + 2 元素时分布禁用 → Shift+→ 整体 +10px 并保存 → 批量不透明度 65%、填充 surface、描边 accent 2px、阴影 soft 全部写入文档并重编译，普通点击恢复单选");
 
     /* 8. New native chart types: ChartEditDialog opens without runtime errors, untouched apply is lossless, edits & validation work */
     const chartBefore = await getProject();
     const chartDoc = structuredClone(chartBefore.document) as any;
     const chartSpecs: Record<string, { id: string; name: string; frame: { x: number; y: number; width: number; height: number }; spec: any }> = {
-      "chart-scatter": { id: "chart-scatter", name: "散点图", frame: { x: 40, y: 30, width: 560, height: 300 }, spec: { type: "scatter", title: "价格与销量", categories: ["P1", "P2", "P3", "P4"], series: [{ name: "Alpha", values: [20, 35, 28, 42], xValues: [1, 2, 3, 4] }, { name: "Beta", values: [12, 18, 25, 30], xValues: [1.5, 2.5, 3.5, 4.5], color: "ink.muted" }], showLegend: true, legendPosition: "bottom", showDataLabels: true, yAxis: { title: "销量", min: 0, max: 50, numberFormat: "number" } } },
-      "chart-bubble": { id: "chart-bubble", name: "气泡图", frame: { x: 640, y: 30, width: 560, height: 300 }, spec: { type: "bubble", title: "市场规模", categories: ["A", "B", "C", "D"], series: [{ name: "Segment A", values: [10, 24, 18, 32], xValues: [1, 2, 3, 4], sizeValues: [10, 25, 40, 100] }, { name: "Segment B", values: [15, 20, 26, 22], xValues: [1.5, 2.5, 3.5, 4.5], sizeValues: [20, 50, 5, 80], color: "accent.soft" }], showLegend: false, yAxis: { title: "增长", numberFormat: "percent" } } },
-      "chart-radar": { id: "chart-radar", name: "雷达图", frame: { x: 40, y: 370, width: 560, height: 300 }, spec: { type: "radar", title: "团队能力", categories: ["速度", "质量", "成本", "服务", "交付"], series: [{ name: "Team A", values: [4, 3, 5, 2, 4] }, { name: "Team B", values: [3, 4, 3, 5, 3], color: "ink.muted" }], showLegend: true, legendPosition: "bottom", showDataLabels: false, radarStyle: "filled", yAxis: { min: 0, max: 5, numberFormat: "number" } } },
-      "chart-candlestick": { id: "chart-candlestick", name: "股价图", frame: { x: 640, y: 370, width: 560, height: 300 }, spec: { type: "candlestick", title: "ACME 股价", categories: ["D1", "D2", "D3", "D4"], series: [{ name: "ACME", values: [104, 106, 103, 110], openValues: [100, 104, 107, 103], highValues: [108, 109, 108, 112], lowValues: [98, 101, 101, 102] }, { name: "Beta", values: [104, 106, 103, 110], openValues: [100, 104, 102, 105], highValues: [108, 109, 108, 112], lowValues: [98, 101, 101, 102], color: "accent.base" }], showLegend: true, legendPosition: "bottom", showDataLabels: false, yAxis: { numberFormat: "integer" } } },
+      "chart-scatter": { id: "chart-scatter", name: "散点图", frame: { x: 40, y: 30, width: 560, height: 300 }, spec: { type: "scatter", title: "价格与销量", categories: ["P1", "P2", "P3", "P4"], series: [{ name: "Alpha", values: [20, 35, 28, 42], xValues: [1, 2, 3, 4] }, { name: "Beta", values: [12, 18, 25, 30], xValues: [1.5, 2.5, 3.5, 4.5], color: "muted" }], showLegend: true, legendPosition: "bottom", showDataLabels: true, yAxis: { title: "销量", min: 0, max: 50, numberFormat: "number" } } },
+      "chart-bubble": { id: "chart-bubble", name: "气泡图", frame: { x: 640, y: 30, width: 560, height: 300 }, spec: { type: "bubble", title: "市场规模", categories: ["A", "B", "C", "D"], series: [{ name: "Segment A", values: [10, 24, 18, 32], xValues: [1, 2, 3, 4], sizeValues: [10, 25, 40, 100] }, { name: "Segment B", values: [15, 20, 26, 22], xValues: [1.5, 2.5, 3.5, 4.5], sizeValues: [20, 50, 5, 80], color: "surface" }], showLegend: false, yAxis: { title: "增长", numberFormat: "percent" } } },
+      "chart-radar": { id: "chart-radar", name: "雷达图", frame: { x: 40, y: 370, width: 560, height: 300 }, spec: { type: "radar", title: "团队能力", categories: ["速度", "质量", "成本", "服务", "交付"], series: [{ name: "Team A", values: [4, 3, 5, 2, 4] }, { name: "Team B", values: [3, 4, 3, 5, 3], color: "muted" }], showLegend: true, legendPosition: "bottom", showDataLabels: false, radarStyle: "filled", yAxis: { min: 0, max: 5, numberFormat: "number" } } },
+      "chart-candlestick": { id: "chart-candlestick", name: "股价图", frame: { x: 640, y: 370, width: 560, height: 300 }, spec: { type: "candlestick", title: "ACME 股价", categories: ["D1", "D2", "D3", "D4"], series: [{ name: "ACME", values: [104, 106, 103, 110], openValues: [100, 104, 107, 103], highValues: [108, 109, 108, 112], lowValues: [98, 101, 101, 102] }, { name: "Beta", values: [104, 106, 103, 110], openValues: [100, 104, 102, 105], highValues: [108, 109, 108, 112], lowValues: [98, 101, 101, 102], color: "primary" }], showLegend: true, legendPosition: "bottom", showDataLabels: false, yAxis: { numberFormat: "integer" } } },
     };
     const chartSection = chartDoc.sections[chartDoc.sections.length - 1];
-    chartSection.slides.push({ id: "smoke-charts", name: "扩展图表", colorScheme: chartDoc.theme.defaultScheme, nodes: Object.values(chartSpecs).map((chart) => ({ kind: "chart", ...chart })) });
+    chartSection.slides.push({ id: "smoke-charts", name: "扩展图表", nodes: Object.values(chartSpecs).map((chart) => ({ kind: "chart", ...chart })) });
     const seededChartRes = await fetch(`${base}${docUrl}/document`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ doc: chartDoc, baseHash: chartBefore.documentHash }) });
     const seededChartBody = (await seededChartRes.json()) as any;
     assert.equal(seededChartRes.status, 200, `fixture 追加扩展图表页保存：${JSON.stringify(seededChartBody?.error ?? seededChartBody).slice(0, 300)}`);
@@ -294,7 +294,7 @@ async function main(): Promise<void> {
       const p = await getProject();
       const spec = flattenChartSpec(p.document, "chart-scatter");
       const sceneNode = p.scene?.pages?.[2]?.nodes?.find((n: any) => n.id === "chart-scatter");
-      const ok = JSON.stringify(spec?.series?.[0]?.xValues) === JSON.stringify([1, 2.5, 3, 4]) && JSON.stringify(spec?.series?.[0]?.values) === JSON.stringify([20, 35, 28, 42]) && spec?.series?.[1]?.color === "ink.muted" && spec?.yAxis?.title === "销量" && p.ok && sceneNode?.chart?.type === "scatter";
+      const ok = JSON.stringify(spec?.series?.[0]?.xValues) === JSON.stringify([1, 2.5, 3, 4]) && JSON.stringify(spec?.series?.[0]?.values) === JSON.stringify([20, 35, 28, 42]) && spec?.series?.[1]?.color === "muted" && spec?.yAxis?.title === "销量" && p.ok && sceneNode?.chart?.type === "scatter";
       return ok ? { p, spec } : null;
     }, Boolean, 15000);
     assert.equal(scatterEdited.spec.yAxis.max, 50);

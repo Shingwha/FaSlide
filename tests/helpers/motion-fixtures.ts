@@ -1,10 +1,11 @@
+import { testTheme } from "./theme";
 import type { ColorRole, CompileResult, DeckDoc, Scene } from "@faslide/core";
 import { unzipSync, strFromU8 } from "@faslide/core/zip";
 import { compileDeck, loadThemeFonts } from "@faslide/compiler";
 import { writePptx } from "@faslide/pptx";
-import { animate, atelierTheme, defineDeck, motion, roundRect, section, slide, type BoxInput } from "@faslide/sdk";
+import { animate, defineDeck, motion, roundRect, section, slide, type BoxInput } from "@faslide/sdk";
 
-function block(id: string, box: BoxInput, fill: ColorRole = "accent.base") {
+function block(id: string, box: BoxInput, fill: ColorRole = "primary") {
   return roundRect({ id, box, radius: 16, fill, name: id });
 }
 
@@ -13,17 +14,17 @@ function block(id: string, box: BoxInput, fill: ColorRole = "accent.base") {
  * Covers all six transitions, every supported effect family and the three start conditions.
  */
 export function buildMotionDeck(): DeckDoc {
-  return defineDeck({ title: "FaSlide 动效核验", theme: atelierTheme, language: "zh-CN", author: "FaSlide" }, [
+  return defineDeck({ title: "FaSlide 动效核验", theme: testTheme, language: "zh-CN", author: "FaSlide" }, [
     section("motion", { title: "Motion 核验" }, [
       slide(
         { id: "intro", name: "入场与切换", transition: "fade" },
         [
-          block("title", [72, 56, 700, 96], "surface.inverse"),
-          block("subtitle", [72, 172, 520, 52], "accent.soft"),
-          block("card-left", [72, 270, 320, 200], "accent.base"),
-          block("card-mid", [480, 270, 320, 200], "surface.subtle"),
-          block("card-right", [888, 270, 320, 200], "ink.secondary"),
-          block("badge", [960, 72, 220, 100], "accent.base"),
+          block("title", [72, 56, 700, 96], "text"),
+          block("subtitle", [72, 172, 520, 52], "surface"),
+          block("card-left", [72, 270, 320, 200], "primary"),
+          block("card-mid", [480, 270, 320, 200], "background"),
+          block("card-right", [888, 270, 320, 200], "muted"),
+          block("badge", [960, 72, 220, 100], "primary"),
         ],
         [
           motion("title", "fadeIn", { duration: 600 }),
@@ -37,14 +38,14 @@ export function buildMotionDeck(): DeckDoc {
       slide(
         { id: "emphasis-exit", name: "强调与退出", transition: "push" },
         [
-          block("pulse-box", [72, 96, 260, 150], "accent.base"),
-          block("grow-box", [380, 96, 260, 150], "accent.soft"),
-          block("spin-box", [688, 96, 260, 150], "surface.inverse"),
-          block("fade-out-box", [72, 320, 260, 150], "accent.base"),
-          block("fly-out-box", [380, 320, 260, 150], "accent.soft"),
-          block("wipe-out-box", [688, 320, 260, 150], "surface.inverse"),
-          block("zoom-out-box", [72, 520, 260, 120], "ink.secondary"),
-          block("disappear-box", [380, 520, 260, 120], "accent.base"),
+          block("pulse-box", [72, 96, 260, 150], "primary"),
+          block("grow-box", [380, 96, 260, 150], "surface"),
+          block("spin-box", [688, 96, 260, 150], "text"),
+          block("fade-out-box", [72, 320, 260, 150], "primary"),
+          block("fly-out-box", [380, 320, 260, 150], "surface"),
+          block("wipe-out-box", [688, 320, 260, 150], "text"),
+          block("zoom-out-box", [72, 520, 260, 120], "muted"),
+          block("disappear-box", [380, 520, 260, 120], "primary"),
         ],
         [
           motion("pulse-box", "pulse", { duration: 400, scale: 1.12 }),
@@ -60,8 +61,8 @@ export function buildMotionDeck(): DeckDoc {
       slide(
         { id: "paths", name: "运动路径", transition: "dissolve" },
         [
-          block("mover-line", [100, 220, 180, 90], "accent.base"),
-          block("mover-curve", [100, 420, 180, 90], "accent.soft"),
+          block("mover-line", [100, 220, 180, 90], "primary"),
+          block("mover-curve", [100, 420, 180, 90], "surface"),
         ],
         [
           motion("mover-line", "motionPath", { duration: 1200, path: { segments: [{ type: "L", x: 0.5, y: 0 }] } }),
@@ -81,9 +82,9 @@ export function buildMotionDeck(): DeckDoc {
       slide(
         { id: "auto-start", name: "自动播放", transition: "wipe" },
         [
-          block("auto-title", [72, 72, 560, 110], "surface.inverse"),
-          block("auto-lead", [72, 240, 680, 80], "accent.soft"),
-          block("auto-note", [72, 360, 600, 100], "accent.base"),
+          block("auto-title", [72, 72, 560, 110], "text"),
+          block("auto-lead", [72, 240, 680, 80], "surface"),
+          block("auto-note", [72, 360, 600, 100], "primary"),
         ],
         [
           motion("auto-title", "fadeIn", { start: "afterPrevious", duration: 500 }),
@@ -94,13 +95,13 @@ export function buildMotionDeck(): DeckDoc {
       slide(
         { id: "directions", name: "方向变体", transition: "cover" },
         [
-          block("fly-top", [72, 220, 180, 100], "accent.base"),
-          block("fly-right", [300, 220, 180, 100], "accent.soft"),
-          block("wipe-up", [540, 220, 180, 100], "surface.inverse"),
-          block("wipe-down", [780, 220, 180, 100], "accent.base"),
-          block("wipe-left", [1020, 220, 180, 100], "accent.soft"),
-          block("fly-out-top", [300, 440, 180, 100], "surface.inverse"),
-          block("fly-out-left", [540, 440, 180, 100], "accent.base"),
+          block("fly-top", [72, 220, 180, 100], "primary"),
+          block("fly-right", [300, 220, 180, 100], "surface"),
+          block("wipe-up", [540, 220, 180, 100], "text"),
+          block("wipe-down", [780, 220, 180, 100], "primary"),
+          block("wipe-left", [1020, 220, 180, 100], "surface"),
+          block("fly-out-top", [300, 440, 180, 100], "text"),
+          block("fly-out-left", [540, 440, 180, 100], "primary"),
         ],
         [
           animate("fly-top", "flyIn", { from: "top", duration: 400 }),
@@ -115,9 +116,9 @@ export function buildMotionDeck(): DeckDoc {
       slide(
         { id: "zoom-page", name: "缩放切换", transition: "zoom" },
         [
-          block("grow-default", [180, 200, 280, 180], "accent.base"),
-          block("fly-bottom", [620, 200, 280, 180], "accent.soft"),
-          block("exit-bottom", [620, 440, 280, 140], "surface.inverse"),
+          block("grow-default", [180, 200, 280, 180], "primary"),
+          block("fly-bottom", [620, 200, 280, 180], "surface"),
+          block("exit-bottom", [620, 440, 280, 140], "text"),
         ],
         [
           motion("grow-default", "grow"),

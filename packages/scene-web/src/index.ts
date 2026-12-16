@@ -552,7 +552,7 @@ export class ScenePageView {
     this.scene = scene;
     this.page = page;
     this.resources = resources;
-    this.element.className = `sf-page sf-scheme-${page.colorScheme}`;
+    this.element.className = "sf-page";
     this.element.style.width = `${scene.size.width}px`;
     this.element.style.height = `${scene.size.height}px`;
     this.element.dataset.pageId = page.id;

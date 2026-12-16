@@ -1,30 +1,11 @@
+import { testTheme } from "../../helpers/theme";
+
 import { unzipSync, strFromU8 } from "@faslide/core/zip";
 import { describe, expect, it } from "vitest";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { emuFromPx } from "@faslide/core";
-import {
-  atelierTheme,
-  cell,
-  defineDeck,
-  defineSlide,
-  ellipse,
-  group,
-  image,
-  line,
-  presetShape,
-  rect,
-  roundRect,
-  section,
-  solid,
-  stack,
-  row,
-  grid,
-  stroke,
-  table,
-  tableBorder,
-  textBody,
-} from "@faslide/sdk";
+import { cell, defineDeck, defineSlide, ellipse, group, image, line, presetShape, rect, roundRect, section, solid, stack, row, grid, stroke, table, tableBorder, textBody } from "@faslide/sdk";
 import { compileDeck, loadAssets, loadThemeFonts } from "@faslide/compiler";
 import { writePptx, PptxUnsupportedError } from "../../../packages/pptx/src";
 
@@ -33,13 +14,13 @@ const SMOKE_DIR = resolve(ROOT, "tests/fixtures/projects/smoke");
 const PNG = "assets/abstract-orbit.png";
 
 function elementsDeck() {
-  return defineDeck({ title: "W4 原生元素验收", author: "FaSlide", language: "zh-CN", theme: atelierTheme }, [
+  return defineDeck({ title: "W4 原生元素验收", author: "FaSlide", language: "zh-CN", theme: testTheme }, [
     section("main", {}, [
       defineSlide({ id: "elements", notes: "形状/组合/表格/图片样式验收" }, [
-        presetShape("flowDecision", { id: "decision", box: [180, 42, 140, 90], fill: "accent.soft", stroke: stroke("border.strong", 1) }),
+        presetShape("flowDecision", { id: "decision", box: [180, 42, 140, 90], fill: "surface", stroke: stroke("border", 1) }),
         presetShape("cloudCallout", { id: "cloud", box: [340, 40, 170, 120] }),
-        line({ id: "arrow-flat", from: [80, 96], to: [280, 96], stroke: stroke("ink.primary", 1), startArrow: "oval", endArrow: "stealth" }),
-        line({ id: "arrow-diag", from: [840, 160], to: [560, 70], stroke: stroke("accent.base", 3, { dash: "dash" }), startArrow: "diamond", endArrow: "triangle" }),
+        line({ id: "arrow-flat", from: [80, 96], to: [280, 96], stroke: stroke("text", 1), startArrow: "oval", endArrow: "stealth" }),
+        line({ id: "arrow-diag", from: [840, 160], to: [560, 70], stroke: stroke("primary", 3, { dash: "dash" }), startArrow: "diamond", endArrow: "triangle" }),
         group(
           "g-outer",
           [80, 200, 520, 200],
@@ -48,8 +29,8 @@ function elementsDeck() {
               id: "group-card",
               box: [0, 0, 230, 110],
               radius: 16,
-              fill: "surface.raised",
-              stroke: stroke("border.subtle", 1),
+              fill: "surface",
+              stroke: stroke("border", 1),
               shadow: "soft",
               text: textBody("组合内卡片", { role: "h3", inset: 16, verticalAlign: "middle" }),
             }),
@@ -57,12 +38,12 @@ function elementsDeck() {
               "g-inner",
               [260, 10, 220, 120],
               [
-                ellipse({ id: "group-dot", box: [10, 20, 60, 60], fill: "accent.base" }),
-                image(PNG, { id: "group-image", box: [90, 10, 100, 100], fit: "cover", shape: "circle", border: stroke("surface.raised", 3) }),
+                ellipse({ id: "group-dot", box: [10, 20, 60, 60], fill: "primary" }),
+                image(PNG, { id: "group-image", box: [90, 10, 100, 100], fit: "cover", shape: "circle", border: stroke("surface", 3) }),
               ],
               { name: "内层组合" },
             ),
-            line({ id: "group-line", from: [20, 150], to: [220, 150], stroke: stroke("accent.base", 2), endArrow: "triangle" }),
+            line({ id: "group-line", from: [20, 150], to: [220, 150], stroke: stroke("primary", 2), endArrow: "triangle" }),
           ],
           { name: "外层组合" },
         ),
@@ -70,7 +51,7 @@ function elementsDeck() {
           [190, 170, 150],
           [
             [
-              cell("指标", { borders: { top: { color: "accent.base", width: 3, dash: "dot" }, left: { color: "border.strong", width: 4 }, right: null, bottom: null }, padding: { top: 10, right: 14, bottom: 12, left: 14 } }),
+              cell("指标", { borders: { top: { color: "primary", width: 3, dash: "dot" }, left: { color: "border", width: 4 }, right: null, bottom: null }, padding: { top: 10, right: 14, bottom: 12, left: 14 } }),
               cell("本期"),
               cell("同比"),
             ],
@@ -82,11 +63,11 @@ function elementsDeck() {
             id: "styled-table",
             box: [640, 200, 510, 10],
             headerRows: 1,
-            border: tableBorder("border.strong", 2, "dash"),
+            border: tableBorder("border", 2, "dash"),
             padding: 8,
-            headerFill: solid("accent.base"),
-            bodyFill: solid("surface.raised"),
-            stripeFill: solid("surface.subtle"),
+            headerFill: solid("primary"),
+            bodyFill: solid("surface"),
+            stripeFill: solid("background"),
             name: "增强原生表格",
           },
         ),
@@ -95,35 +76,35 @@ function elementsDeck() {
           box: [80, 460, 220, 160],
           fit: "cover",
           radius: 24,
-          border: stroke("accent.base", 3),
-          shadow: { color: "ink.primary", blur: 16, offsetX: 3, offsetY: 6, opacity: 0.28 },
+          border: stroke("primary", 3),
+          shadow: { color: "text", blur: 16, offsetX: 3, offsetY: 6, opacity: 0.28 },
           alt: "圆角图片",
         }),
-        image(PNG, { id: "img-star", box: [340, 460, 160, 160], fit: "cover", shape: "star8", border: stroke("border.strong", 2) }),
+        image(PNG, { id: "img-star", box: [340, 460, 160, 160], fit: "cover", shape: "star8", border: stroke("border", 2) }),
         image(PNG, {
           id: "img-custom",
           box: [540, 460, 160, 130],
           fit: "cover",
           mask: { kind: "path", viewBox: { width: 100, height: 100 }, commands: [{ type: "M", x: 50, y: 0 }, { type: "L", x: 100, y: 100 }, { type: "L", x: 0, y: 100 }, { type: "Z" }] },
-          border: stroke("ink.primary", 1, { dash: "dot" }),
+          border: stroke("text", 1, { dash: "dot" }),
         }),
       ]),
       defineSlide({ id: "layout", name: "布局容器" }, [
         stack({ id: "stk", box: [80, 70, 420, 190], gap: 14 }, [
-          roundRect({ id: "stack-a", box: [0, 0, 420, 80], radius: 16, fill: "surface.raised", stroke: stroke("border.subtle", 1), text: textBody("Stack 子卡片", { role: "h3", inset: 16, verticalAlign: "middle" }) }),
-          rect({ id: "stack-b", box: [0, 0, 420, 50], fill: "accent.soft" }),
+          roundRect({ id: "stack-a", box: [0, 0, 420, 80], radius: 16, fill: "surface", stroke: stroke("border", 1), text: textBody("Stack 子卡片", { role: "h3", inset: 16, verticalAlign: "middle" }) }),
+          rect({ id: "stack-b", box: [0, 0, 420, 50], fill: "surface" }),
         ]),
         row({ id: "rw", box: [80, 310, 1040, 150], gap: 20 }, [
-          group("row-group", [0, 0, 280, 150], [rect({ id: "row-group-rect", box: [10, 10, 260, 130], fill: "accent.soft" })], { name: "行内组合" }),
-          roundRect({ id: "row-b", box: [0, 0, 300, 150], radius: 18, fill: "surface.raised", stroke: stroke("border.subtle", 1), text: textBody("Row 固定宽", { role: "h3", inset: 20, verticalAlign: "middle" }) }),
-          rect({ id: "row-auto", fill: "accent.base" }),
+          group("row-group", [0, 0, 280, 150], [rect({ id: "row-group-rect", box: [10, 10, 260, 130], fill: "surface" })], { name: "行内组合" }),
+          roundRect({ id: "row-b", box: [0, 0, 300, 150], radius: 18, fill: "surface", stroke: stroke("border", 1), text: textBody("Row 固定宽", { role: "h3", inset: 20, verticalAlign: "middle" }) }),
+          rect({ id: "row-auto", fill: "primary" }),
         ]),
         grid({ id: "gr", box: [80, 510, 1040, 160], columns: 3, columnGap: 24, rowGap: 12 }, [
-          rect({ id: "grid-1", box: [0, 0, 300, 70], fill: "accent.soft" }),
-          rect({ id: "grid-2", box: [0, 0, 300, 70], fill: "surface.subtle" }),
-          rect({ id: "grid-3", box: [0, 0, 300, 70], fill: "accent.soft" }),
-          rect({ id: "grid-4", box: [0, 0, 300, 70], fill: "surface.subtle" }),
-          rect({ id: "grid-5", box: [0, 0, 300, 70], fill: "accent.soft" }),
+          rect({ id: "grid-1", box: [0, 0, 300, 70], fill: "surface" }),
+          rect({ id: "grid-2", box: [0, 0, 300, 70], fill: "background" }),
+          rect({ id: "grid-3", box: [0, 0, 300, 70], fill: "surface" }),
+          rect({ id: "grid-4", box: [0, 0, 300, 70], fill: "background" }),
+          rect({ id: "grid-5", box: [0, 0, 300, 70], fill: "surface" }),
         ]),
       ]),
     ]),
@@ -213,19 +194,19 @@ describe("native PPTX output: lines, presets, groups, table styles, image styles
     expect(tbl).toContain("指标");
     expect(tbl).toContain("营业收入");
     const headCell = /<a:tc>[\s\S]*?指标[\s\S]*?<\/a:tc>/.exec(tbl)![0];
-    expect(headCell).toContain(`<a:lnL w="${emuFromPx(4)}" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="B8A98F"/></a:solidFill><a:prstDash val="solid"/><a:round/></a:lnL>`);
+    expect(headCell).toContain(`<a:lnL w="${emuFromPx(4)}" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="DDD2BF"/></a:solidFill><a:prstDash val="solid"/><a:round/></a:lnL>`);
     expect(headCell).toContain(`<a:lnT w="${emuFromPx(3)}" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="AE4229"/></a:solidFill><a:prstDash val="sysDot"/><a:round/></a:lnT>`);
     expect(headCell).toContain("<a:lnR><a:noFill/></a:lnR>");
     expect(headCell).toContain("<a:lnB><a:noFill/></a:lnB>");
     expect(headCell).toContain(`marL="${emuFromPx(14)}" marR="${emuFromPx(14)}" marT="${emuFromPx(10)}" marB="${emuFromPx(12)}"`);
     expect(headCell).toContain('<a:lnB><a:noFill/></a:lnB><a:solidFill><a:srgbClr val="AE4229"/></a:solidFill></a:tcPr>');
     const bodyCell = /<a:tc>[\s\S]*?4\.82[\s\S]*?<\/a:tc>/.exec(tbl)![0];
-    expect(bodyCell).toContain(`<a:lnL w="${emuFromPx(2)}" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="B8A98F"/></a:solidFill><a:prstDash val="dash"/><a:round/></a:lnL>`);
+    expect(bodyCell).toContain(`<a:lnL w="${emuFromPx(2)}" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="DDD2BF"/></a:solidFill><a:prstDash val="dash"/><a:round/></a:lnL>`);
     expect(bodyCell).toContain(`marL="${emuFromPx(8)}" marR="${emuFromPx(8)}" marT="${emuFromPx(8)}" marB="${emuFromPx(8)}"`);
     expect(bodyCell).toContain('</a:lnB><a:solidFill><a:srgbClr val="FFFDF8"/></a:solidFill></a:tcPr>');
     const stripeCell = /<a:tc>[\s\S]*?0\.61[\s\S]*?<\/a:tc>/.exec(tbl)![0];
     // 第 3 行（行索引 2）为第二条表体行 → 使用 stripeFill。
-    expect(stripeCell).toContain('</a:lnB><a:solidFill><a:srgbClr val="EFE6D6"/></a:solidFill></a:tcPr>');
+    expect(stripeCell).toContain('</a:lnB><a:solidFill><a:srgbClr val="F7F2E8"/></a:solidFill></a:tcPr>');
     expect(tbl).toContain('rowSpan="2"');
     expect(tbl).toContain('gridSpan="2"');
     expect(tbl).toContain('hMerge="1"');
@@ -245,7 +226,7 @@ describe("native PPTX output: lines, presets, groups, table styles, image styles
     expect(groupedPic).toContain(`<a:ln w="${emuFromPx(3)}" cap="flat">`);
     const star = picByName(slide1, "img-star");
     expect(star).toContain("<a:custGeom>");
-    expect(star).toContain(`<a:ln w="${emuFromPx(2)}" cap="flat"><a:solidFill><a:srgbClr val="B8A98F"/></a:solidFill>`);
+    expect(star).toContain(`<a:ln w="${emuFromPx(2)}" cap="flat"><a:solidFill><a:srgbClr val="DDD2BF"/></a:solidFill>`);
     const custom = picByName(slide1, "img-custom");
     expect(custom).toContain("<a:custGeom>");
     expect(custom).toContain('<a:prstDash val="sysDot"/>');
@@ -283,7 +264,7 @@ describe("native PPTX output: lines, presets, groups, table styles, image styles
   });
 
   it("rejects unsupported group opacity on native tables/charts instead of faking alpha", async () => {
-    const doc = defineDeck({ title: "Group opacity guard", theme: atelierTheme }, [
+    const doc = defineDeck({ title: "Group opacity guard", theme: testTheme }, [
       section("main", {}, [
         defineSlide({ id: "p" }, [
           group("fade", [40, 40, 420, 160], [table([100, 100], [[cell("A"), cell("B")]], { id: "inner-table", box: [0, 0, 300, 100] })], { opacity: 0.5 }),

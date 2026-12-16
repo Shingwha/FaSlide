@@ -1,26 +1,9 @@
+import { testTheme } from "../../helpers/theme";
+
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  atelierTheme,
-  cell,
-  defineDeck,
-  defineSlide,
-  grid,
-  group,
-  image,
-  line,
-  rect,
-  roundRect,
-  section,
-  solid,
-  stack,
-  row,
-  stroke,
-  table,
-  tableBorder,
-  textBody,
-} from "@faslide/sdk";
+import { cell, defineDeck, defineSlide, grid, group, image, line, rect, roundRect, section, solid, stack, row, stroke, table, tableBorder, textBody } from "@faslide/sdk";
 import { compileOrThrow, loadAssets, loadThemeFonts } from "@faslide/compiler";
 import type { Scene } from "@faslide/core";
 import { findSceneNode, renderScenePage } from "../../../packages/scene-web/src";
@@ -39,16 +22,16 @@ afterAll(() => {
 });
 
 async function compileElements() {
-  const doc = defineDeck({ title: "scene-web 投影验收", theme: atelierTheme, language: "zh-CN" }, [
+  const doc = defineDeck({ title: "scene-web 投影验收", theme: testTheme, language: "zh-CN" }, [
     section("main", {}, [
       defineSlide({ id: "elements" }, [
-        line({ id: "arrow-line", from: [80, 60], to: [400, 200], stroke: stroke("accent.base", 3), startArrow: "oval", endArrow: "triangle" }),
+        line({ id: "arrow-line", from: [80, 60], to: [400, 200], stroke: stroke("primary", 3), startArrow: "oval", endArrow: "triangle" }),
         group(
           "g-outer",
           [100, 260, 420, 200],
           [
-            roundRect({ id: "g-card", box: [0, 0, 200, 100], radius: 14, fill: "surface.raised", stroke: stroke("border.subtle", 1), text: textBody("组内卡片", { role: "h3", inset: 16, verticalAlign: "middle" }) }),
-            group("g-inner", [220, 10, 160, 100], [rect({ id: "g-rect", box: [10, 10, 80, 50], fill: "accent.base" })], { name: "内层" }),
+            roundRect({ id: "g-card", box: [0, 0, 200, 100], radius: 14, fill: "surface", stroke: stroke("border", 1), text: textBody("组内卡片", { role: "h3", inset: 16, verticalAlign: "middle" }) }),
+            group("g-inner", [220, 10, 160, 100], [rect({ id: "g-rect", box: [10, 10, 80, 50], fill: "primary" })], { name: "内层" }),
           ],
           { name: "外层组合" },
         ),
@@ -56,32 +39,32 @@ async function compileElements() {
           [180, 140, 100],
           [
             [
-              cell("指标", { borders: { top: { color: "accent.base", width: 3, dash: "dot" }, right: null, bottom: null, left: null }, padding: { top: 10, right: 14, bottom: 12, left: 14 } }),
+              cell("指标", { borders: { top: { color: "primary", width: 3, dash: "dot" }, right: null, bottom: null, left: null }, padding: { top: 10, right: 14, bottom: 12, left: 14 } }),
               cell("本期"),
               cell("同比"),
             ],
             [cell("营业收入", { rowSpan: 2 }), cell("4.82"), cell("+14.2%")],
             [cell("0.61"), cell("+38.6%")],
           ],
-          { id: "styled-table", box: [560, 260, 420, 10], headerRows: 1, border: tableBorder("border.strong", 2, "dash"), padding: 8, headerFill: solid("accent.base"), stripeFill: solid("surface.subtle"), bodyFill: solid("surface.raised") },
+          { id: "styled-table", box: [560, 260, 420, 10], headerRows: 1, border: tableBorder("border", 2, "dash"), padding: 8, headerFill: solid("primary"), stripeFill: solid("background"), bodyFill: solid("surface") },
         ),
-        image(PNG, { id: "img-round", box: [560, 60, 180, 120], fit: "cover", radius: 20, border: stroke("accent.base", 3), shadow: { color: "ink.primary", blur: 16, offsetX: 2, offsetY: 6, opacity: 0.3 } }),
-        image(PNG, { id: "img-star", box: [760, 60, 120, 120], fit: "cover", shape: "star8", border: stroke("ink.primary", 2) }),
+        image(PNG, { id: "img-round", box: [560, 60, 180, 120], fit: "cover", radius: 20, border: stroke("primary", 3), shadow: { color: "text", blur: 16, offsetX: 2, offsetY: 6, opacity: 0.3 } }),
+        image(PNG, { id: "img-star", box: [760, 60, 120, 120], fit: "cover", shape: "star8", border: stroke("text", 2) }),
       ]),
       defineSlide({ id: "containers" }, [
         stack({ id: "stk", box: [50, 40, 300, 120], gap: 10 }, [
-          roundRect({ id: "stack-a", box: [0, 0, 300, 60], radius: 10, fill: "surface.raised", stroke: stroke("border.subtle", 1), text: textBody("Stack A", { role: "body", inset: 10, verticalAlign: "middle" }) }),
-          rect({ id: "stack-b", box: [0, 0, 300, 40], fill: "accent.soft" }),
+          roundRect({ id: "stack-a", box: [0, 0, 300, 60], radius: 10, fill: "surface", stroke: stroke("border", 1), text: textBody("Stack A", { role: "body", inset: 10, verticalAlign: "middle" }) }),
+          rect({ id: "stack-b", box: [0, 0, 300, 40], fill: "surface" }),
         ]),
         row({ id: "rw", box: [50, 200, 600, 100], gap: 20 }, [
-          group("row-group", [0, 0, 120, 100], [rect({ id: "row-rect", box: [10, 10, 100, 80], fill: "accent.base" })]),
-          roundRect({ id: "row-b", box: [0, 0, 160, 100], radius: 12, fill: "surface.raised", stroke: stroke("border.subtle", 1) }),
-          rect({ id: "row-auto", fill: "accent.soft" }),
+          group("row-group", [0, 0, 120, 100], [rect({ id: "row-rect", box: [10, 10, 100, 80], fill: "primary" })]),
+          roundRect({ id: "row-b", box: [0, 0, 160, 100], radius: 12, fill: "surface", stroke: stroke("border", 1) }),
+          rect({ id: "row-auto", fill: "surface" }),
         ]),
         grid({ id: "gr", box: [50, 340, 300, 100], columns: 2, columnGap: 10, rowGap: 12 }, [
-          rect({ id: "grid-1", box: [0, 0, 300, 40], fill: "accent.soft" }),
-          rect({ id: "grid-2", box: [0, 0, 300, 40], fill: "surface.subtle" }),
-          rect({ id: "grid-3", box: [0, 0, 300, 40], fill: "accent.base" }),
+          rect({ id: "grid-1", box: [0, 0, 300, 40], fill: "surface" }),
+          rect({ id: "grid-2", box: [0, 0, 300, 40], fill: "background" }),
+          rect({ id: "grid-3", box: [0, 0, 300, 40], fill: "primary" }),
         ]),
       ]),
     ]),
@@ -155,11 +138,11 @@ describe("scene-web projection of native lines, groups, styled tables/images", (
     expect(head.style.borderLeft).toBe("none");
     expect(head.style.background).toBe("rgba(174, 66, 41, 1)");
     const body = tableEl.children.find((el) => el.dataset.cellRow === "1" && el.dataset.cellCol === "1")!;
-    expect(body.style.borderTop).toBe("2px dashed rgba(184, 169, 143, 1)");
-    expect(body.style.borderLeft).toBe("2px dashed rgba(184, 169, 143, 1)");
+    expect(body.style.borderTop).toBe("2px dashed rgba(221, 210, 191, 1)");
+    expect(body.style.borderLeft).toBe("2px dashed rgba(221, 210, 191, 1)");
     expect(body.style.background).toBe("rgba(255, 253, 248, 1)");
     const stripe = tableEl.children.find((el) => el.dataset.cellRow === "2" && el.dataset.cellCol === "1")!;
-    expect(stripe.style.background).toBe("rgba(239, 230, 214, 1)");
+    expect(stripe.style.background).toBe("rgba(247, 242, 232, 1)");
     expect(tableEl.children.some((el) => el.dataset.cellRow === "2" && el.dataset.cellCol === "0")).toBe(false);
 
     // 圆角图片：border-radius 裁剪 + SVG 轮廓边框 + CSS drop-shadow 投影。
@@ -218,5 +201,28 @@ describe("scene-web projection of native lines, groups, styled tables/images", (
     expect(nodeEl(page, "grid-3").style.left).toBe("50px");
     expect(nodeEl(page, "grid-3").style.top).toBe("392px");
     expect(nodeEl(page, "grid-3").style.width).toBe("145px");
+  });
+
+  it("projects direct #RRGGBB fills/strokes through resolved Scene colors into SVG preview attributes", async () => {
+    const doc = defineDeck({ title: "Direct hex projection", theme: testTheme }, [
+      section("main", {}, [
+        defineSlide({ id: "hex" }, [
+          rect({ id: "hex-rect", box: [40, 40, 120, 80], fill: "#12AB34", stroke: stroke("#ABCDEF", 2) }),
+        ]),
+      ]),
+    ]);
+    const scene = await compileOrThrow(doc);
+    expect(scene.pages[0]!.nodes[0]).toMatchObject({
+      id: "hex-rect",
+      fill: { kind: "solid", color: "#12ab34" },
+      stroke: { color: "#abcdef", width: 2 },
+    });
+    const page = renderScenePage(scene, 0, { images: {} }) as unknown as StubElement;
+    const node = nodeEl(page, "hex-rect");
+    const svgEl = node.children[0]!;
+    const rectEl = svgEl.children.find((el) => el.tagName === "rect")!;
+    expect(rectEl.getAttribute("fill")).toBe("#12ab34");
+    expect(rectEl.getAttribute("stroke")).toBe("#abcdef");
+    expect(rectEl.getAttribute("stroke-width")).toBe("2");
   });
 });

@@ -1,19 +1,8 @@
+import { testTheme, coolTestTheme } from "../../helpers/theme";
+
 import { unzipSync, strFromU8 } from "@faslide/core/zip";
 import { describe, expect, it } from "vitest";
-import {
-  atelierTheme,
-  cell,
-  chart,
-  defineDeck,
-  defineSlide,
-  image,
-  section,
-  shape,
-  signalTheme,
-  table,
-  text,
-  textBody,
-} from "./helpers";
+import { cell, chart, defineDeck, defineSlide, image, section, shape, table, text, textBody } from "./helpers";
 import { compileDeck, loadThemeFonts } from "@faslide/compiler";
 import { loadAssets } from "@faslide/compiler";
 import { writePptx, PptxUnsupportedError } from "../../../packages/pptx/src";
@@ -34,22 +23,22 @@ async function build(doc = deck(), opts: { embedFonts?: boolean } = {}) {
 }
 
 function deck() {
-  return defineDeck({ title: "Writer 测试", author: "FaSlide", language: "zh-CN", theme: atelierTheme }, [
-    section("main", { background: "surface.inverse" }, [
-      defineSlide({ id: "cover", colorScheme: "midnight", notes: "第一页备注\n第二行" }, [
+  return defineDeck({ title: "Writer 测试", author: "FaSlide", language: "zh-CN", theme: testTheme }, [
+    section("main", { background: "text" }, [
+      defineSlide({ id: "cover", notes: "第一页备注\n第二行" }, [
         shape({
           id: "native-card",
           box: [72, 96, 600, 200],
           geometry: { kind: "roundRect", radius: 24 },
-          fill: "surface.raised",
-          stroke: { color: "border.subtle", width: 1 },
+          fill: "surface",
+          stroke: { color: "border", width: 1 },
           shadow: "soft",
           text: textBody("Shape 内嵌原生文字", { role: "h1", inset: 28, verticalAlign: "middle" }),
         }),
         text("独立文本框", { id: "plain-text", box: [72, 360, 420, 60], role: "body" }),
         sectionImage("cover-image"),
       ]),
-      defineSlide({ id: "table", colorScheme: "paper" }, [
+      defineSlide({ id: "table", }, [
         table(
           [240, 200, 200, 180],
           [
@@ -143,7 +132,7 @@ describe("native PPTX writer", () => {
 
   it("writes native ChartML + relationship + embedded xlsx for four chart types", async () => {
     for (const type of ["column", "bar", "line", "pie"] as const) {
-      const doc = defineDeck({ title: `Chart ${type}`, theme: signalTheme }, [
+      const doc = defineDeck({ title: `Chart ${type}`, theme: coolTestTheme }, [
         section("s", {}, [
           defineSlide({ id: "chart-page" }, [
             chart(

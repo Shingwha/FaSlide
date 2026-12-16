@@ -24,7 +24,7 @@ function emptyCell(): TableCellDef {
 }
 
 type FillChoice = string;
-const TABLE_FILL_ROLES = ["surface.raised", "surface.subtle", "accent.soft", "accent.base"];
+const TABLE_FILL_ROLES = ["surface", "background", "primary", "accent"];
 
 function fillChoice(paint: PaintDef | null | undefined): FillChoice {
   if (paint === undefined) return "";
@@ -86,7 +86,7 @@ export function TableEditDialog({ node, onCancel, onApply }: TableEditDialogProp
   const [bodyFill, setBodyFill] = useState<FillChoice>(() => fillChoice(node.bodyFill));
   const [stripeFill, setStripeFill] = useState<FillChoice>(() => fillChoice(node.stripeFill));
   const [borderMode, setBorderMode] = useState<"inherit" | "none" | "custom">(() => (node.border === undefined ? "inherit" : node.border === null ? "none" : "custom"));
-  const [borderColor, setBorderColor] = useState<string>(() => node.border?.color ?? "border.subtle");
+  const [borderColor, setBorderColor] = useState<string>(() => node.border?.color ?? "border");
   const [borderWidth, setBorderWidth] = useState(() => String(node.border?.width ?? 1));
   const [borderDash, setBorderDash] = useState<"solid" | "dash" | "dot">(() => node.border?.dash ?? "solid");
 
@@ -386,7 +386,7 @@ export function TableEditDialog({ node, onCancel, onApply }: TableEditDialogProp
             <>
               <label className="table-style-choice"><span>颜色</span>
                 <select aria-label="表格边框颜色" value={borderColor} onChange={(event) => setBorderColor(event.target.value)}>
-                  {Array.from(new Set(["border.subtle", "border.strong", "accent.base", "ink.primary", "ink.muted", "ink.inverse", borderColor])).map((role) => <option key={role} value={role}>{role}</option>)}
+                  {Array.from(new Set(["border", "muted", "primary", "accent", "text", "background", borderColor])).map((role) => <option key={role} value={role}>{role}</option>)}
                 </select>
               </label>
               <label className="table-style-choice"><span>线宽</span>
@@ -482,9 +482,10 @@ export function TableEditDialog({ node, onCancel, onApply }: TableEditDialogProp
           <span className="table-edit-fill-label">单元格填充{selectedSlot ? ` · 第 ${selectedSlot.r + 1} 行第 ${selectedSlot.c + 1} 列${selectedSlot.colSpan > 1 || selectedSlot.rowSpan > 1 ? "（合并）" : ""}` : "（先点击一个单元格）"}</span>
           <select value={selectedFill || ""} onChange={(event) => setSelectedFill(event.target.value)} disabled={!selectedSlot} aria-label="选中单元格填充色">
             <option value="">继承表格默认</option>
-            <option value="surface.raised">surface.raised · 表面</option>
-            <option value="surface.subtle">surface.subtle · 柔和表面</option>
-            <option value="accent.soft">accent.soft · 强调柔和</option>
+            <option value="surface">surface · 表面</option>
+            <option value="background">background · 背景</option>
+            <option value="accent">accent · 强调色</option>
+            <option value="primary">primary · 主色</option>
           </select>
           <select value={selectedAlign} onChange={(event) => setSelectedAlign(event.target.value)} disabled={!selectedSlot} aria-label="选中单元格对齐">
             <option value="">默认对齐</option>

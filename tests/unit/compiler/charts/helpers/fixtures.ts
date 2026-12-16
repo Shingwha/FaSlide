@@ -1,8 +1,10 @@
+import { testTheme, themeClone } from "../../../../helpers/theme";
+
 import type { ChartSpecDef, ResolvedChartSpec, SceneChartNode } from "@faslide/core";
-import { atelierTheme } from "@faslide/core";
+
 import { buildChartParts, resolveChartSpec } from "../../../../../packages/compiler/src/charts/index";
 
-export { atelierTheme };
+export { testTheme };
 
 /** 两系列四分类的合法基础 spec；测试按需覆盖。 */
 export function baseSpec(overrides: Partial<ChartSpecDef> = {}): ChartSpecDef {
@@ -24,11 +26,6 @@ export function samplePie(overrides: Partial<ChartSpecDef> = {}): ChartSpecDef {
     series: [{ name: "Share", values: [42, 23, 19, 16] }],
     ...overrides,
   };
-}
-
-/** 结构化克隆的 atelier 主题，避免个别测试的改动影响其它测试与共享预设。 */
-export function themeClone(): typeof atelierTheme {
-  return structuredClone(atelierTheme);
 }
 
 export function sceneChart(overrides: Partial<SceneChartNode> = {}, chartOverrides: Partial<ResolvedChartSpec> = {}): SceneChartNode {
@@ -70,7 +67,7 @@ export function sceneChart(overrides: Partial<SceneChartNode> = {}, chartOverrid
 
 /** 解析 + 生成一套部件的小工具。 */
 export function buildFor(spec: ChartSpecDef, chartId = 1, language?: string): ReturnType<typeof buildChartParts> {
-  const result = resolveChartSpec(spec, atelierTheme, "paper");
+  const result = resolveChartSpec(spec, testTheme, "default");
   if (!result.chart) throw new Error(`测试夹具解析失败：${result.diagnostics.map((item) => item.message).join("; ")}`);
   return buildChartParts(result.chart, { chartId, ...(language ? { language } : {}) });
 }

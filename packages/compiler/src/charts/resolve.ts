@@ -443,7 +443,7 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     } else {
       if (categorical.length === 0) {
         diagnostics.push(
-          error("THEME_UNKNOWN_ROLE", `当前配色方案 ${schemeName} 缺少可用的图表分类色 data.categorical`, {
+          error("THEME_UNKNOWN_ROLE", `当前配色方案 ${schemeName} 缺少可用的图表分类色 colors.chart`, {
             scheme: schemeName,
             role: "data.categorical",
             source: "data.categorical",
@@ -617,9 +617,9 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
         if (typeof value === "string" && isHexColor(value)) sequential.push(normalizeHex(value));
       }
     }
-    const positive = resolveRole("status.positive.fg");
-    const negative = resolveRole("status.critical.fg");
-    const neutral = resolveRole("ink.muted");
+    const positive = resolveRole("positive");
+    const negative = resolveRole("danger");
+    const neutral = resolveRole("muted");
     if (categoricalColors.length === 0) {
       diagnostics.push(
         error("THEME_UNKNOWN_ROLE", `当前配色方案 ${schemeName} 缺少示意图分类色 data.categorical`, {
@@ -658,13 +658,13 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
 
   let waterfall: ResolvedChartSpec["waterfall"];
   if (type === "waterfall") {
-    const negativeColor = resolveRole("status.critical.fg");
+    const negativeColor = resolveRole("danger");
     if (!negativeColor) {
       diagnostics.push(
-        error("THEME_UNKNOWN_ROLE", `瀑布图负值需要 status.critical.fg 颜色角色（配色方案 ${schemeName} 缺失）`, {
+        error("THEME_UNKNOWN_ROLE", `瀑布图负值需要主题 danger 颜色（配色方案 ${schemeName} 缺失）`, {
           scheme: schemeName,
-          role: "status.critical.fg",
-          source: "status.critical.fg",
+          role: "danger",
+          source: "danger",
         }),
       );
       return { chart: null, diagnostics };

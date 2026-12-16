@@ -1,12 +1,14 @@
+import { testTheme } from "../../../helpers/theme";
+
 import { describe, expect, it } from "vitest";
 import type { ChartSpecDef, SceneGroupNode } from "@faslide/core";
 import { strFromU8 } from "@faslide/core/zip";
 import { resolveChartSpec } from "../../../../packages/compiler/src/charts/index";
-import { atelierTheme } from "./helpers/fixtures";
+
 import { buildDeckZip } from "./helpers/remaining";
 
 function resolveOk(spec: ChartSpecDef) {
-  const result = resolveChartSpec(spec, atelierTheme, "paper");
+  const result = resolveChartSpec(spec, testTheme, "default");
   if (!result.chart || result.diagnostics.length > 0) {
     throw new Error(result.diagnostics.map((item) => item.message).join("; "));
   }
@@ -79,7 +81,7 @@ describe("schematic resolve", () => {
       { ...sankey, flows: [] },
     ];
     for (const spec of bad) {
-      const result = resolveChartSpec(spec as ChartSpecDef, atelierTheme, "paper");
+      const result = resolveChartSpec(spec as ChartSpecDef, testTheme, "default");
       expect(result.chart).toBeNull();
       expect(result.diagnostics.some((item) => item.severity === "error")).toBe(true);
     }

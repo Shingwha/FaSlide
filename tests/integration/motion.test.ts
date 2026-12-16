@@ -1,19 +1,8 @@
+import { testTheme } from "../helpers/theme";
+
 import { beforeAll, describe, expect, it } from "vitest";
 import type { DeckDoc, MotionSpec, ResolvedMotion, Scene } from "@faslide/core";
-import {
-  animate,
-  atelierTheme,
-  cell,
-  chart,
-  defineDeck,
-  defineSlide,
-  formula,
-  motion,
-  roundRect,
-  section,
-  slide,
-  table,
-} from "@faslide/sdk";
+import { animate, cell, chart, defineDeck, defineSlide, formula, motion, roundRect, section, slide, table } from "@faslide/sdk";
 import {
   MOTION_EFFECTS,
   MOTION_EFFECT_INFO,
@@ -42,7 +31,7 @@ describe("MotionSpec · SDK builder", () => {
   it("motion() and animate() build plain serializable specs and ignore undefined options", () => {
     expect(motion("title", "fadeIn", { duration: 600 })).toEqual({ target: "title", effect: "fadeIn", duration: 600 });
     expect(motion("title", "fadeIn", { duration: 600, from: undefined })).not.toHaveProperty("from");
-    const node = roundRect({ id: "card", box: [0, 0, 100, 80], radius: 12, fill: "accent.soft" });
+    const node = roundRect({ id: "card", box: [0, 0, 100, 80], radius: 12, fill: "surface" });
     expect(animate(node, "flyIn", { start: "withPrevious", from: "left", delay: 120 })).toEqual({
       target: "card",
       effect: "flyIn",
@@ -64,9 +53,9 @@ describe("MotionSpec · SDK builder", () => {
 
   it("slide() preserves transition and animations through defineDeck without mutating authored specs", async () => {
     const spec = motion("a", "wipe", { direction: "right", duration: 700 });
-    const doc = defineDeck({ title: "切换与动画", theme: atelierTheme, language: "zh-CN" }, [
+    const doc = defineDeck({ title: "切换与动画", theme: testTheme, language: "zh-CN" }, [
       section("s", {}, [
-        slide({ id: "p1", transition: "cover", animations: [spec] }, [roundRect({ id: "a", box: [72, 72, 320, 180], radius: 16, fill: "accent.base" })]),
+        slide({ id: "p1", transition: "cover", animations: [spec] }, [roundRect({ id: "a", box: [72, 72, 320, 180], radius: 16, fill: "primary" })]),
       ]),
     ]);
     const slideDoc = doc.sections[0]!.slides[0]!;
@@ -330,14 +319,14 @@ describe("MotionSpec · validation diagnostics", () => {
   });
 
   it("integrates diagnostics into compileDeck and skips invalid entries in ScenePage.motion", async () => {
-    const doc = defineDeck({ title: "非法动效", theme: atelierTheme, language: "zh-CN" }, [
+    const doc = defineDeck({ title: "非法动效", theme: testTheme, language: "zh-CN" }, [
       section("s", {}, [
         slide({ id: "bad-motion", transition: "spin" as never, animations: [
           { target: "a", effect: "fadeIn", duration: 600 },
           { target: "ghost", effect: "zoom" },
           { target: "a", effect: "wipe", direction: "sideways" as never },
           { target: "a", effect: "fadeIn", duration: -1, delay: 10 },
-        ] }, [roundRect({ id: "a", box: [72, 72, 320, 180], radius: 16, fill: "accent.base" })]),
+        ] }, [roundRect({ id: "a", box: [72, 72, 320, 180], radius: 16, fill: "primary" })]),
       ]),
     ]);
     // Cast through unknown to exercise runtime validation of untyped/JS input.
@@ -368,8 +357,8 @@ describe("MotionSpec · validation diagnostics", () => {
   });
 
   it("rejects targeting a layout container id and resolves nested visual ids", () => {
-    const doc = defineDeck({ title: "动效测试", theme: atelierTheme, language: "zh-CN" }, [
-      section("s", {}, [slide({ id: "p1" }, [roundRect({ id: "a", box: [72, 72, 320, 180], radius: 16, fill: "accent.base" })])]),
+    const doc = defineDeck({ title: "动效测试", theme: testTheme, language: "zh-CN" }, [
+      section("s", {}, [slide({ id: "p1" }, [roundRect({ id: "a", box: [72, 72, 320, 180], radius: 16, fill: "primary" })])]),
     ]);
     const sdoc = doc.sections[0]!.slides[0]!;
     sdoc.nodes = [
@@ -379,8 +368,8 @@ describe("MotionSpec · validation diagnostics", () => {
         frame: { x: 72, y: 72, width: 500, height: 300 },
         gap: 16,
         children: [
-          roundRect({ id: "nested-card", box: [0, 0, 300, 120], radius: 12, fill: "accent.base" }),
-          roundRect({ id: "nested-pill", box: [0, 0, 200, 60], radius: 10, fill: "accent.soft" }),
+          roundRect({ id: "nested-card", box: [0, 0, 300, 120], radius: 12, fill: "primary" }),
+          roundRect({ id: "nested-pill", box: [0, 0, 200, 60], radius: 10, fill: "surface" }),
         ],
       },
     ];
@@ -495,8 +484,8 @@ describe("PPTX writer · native p:transition", () => {
   });
 
   it("omits transition and timing on static pages", async () => {
-    const doc = defineDeck({ title: "静态页", theme: atelierTheme, language: "zh-CN" }, [
-      section("s", {}, [defineSlide({ id: "static" }, [roundRect({ id: "box", box: [72, 72, 240, 120], radius: 12, fill: "accent.base" })])]),
+    const doc = defineDeck({ title: "静态页", theme: testTheme, language: "zh-CN" }, [
+      section("s", {}, [defineSlide({ id: "static" }, [roundRect({ id: "box", box: [72, 72, 240, 120], radius: 12, fill: "primary" })])]),
     ]);
     const staticBuilt = await compileToPptx(doc);
     expect(staticBuilt.slideXml(1)).not.toContain("<p:transition");
@@ -506,9 +495,9 @@ describe("PPTX writer · native p:transition", () => {
   });
 
   it("keeps transition-only pages free of p:timing", async () => {
-    const doc = defineDeck({ title: "仅切换", theme: atelierTheme, language: "zh-CN" }, [
+    const doc = defineDeck({ title: "仅切换", theme: testTheme, language: "zh-CN" }, [
       section("s", {}, [
-        slide({ id: "only-transition", transition: "zoom" }, [roundRect({ id: "box", box: [72, 72, 240, 120], radius: 12, fill: "accent.base" })]),
+        slide({ id: "only-transition", transition: "zoom" }, [roundRect({ id: "box", box: [72, 72, 240, 120], radius: 12, fill: "primary" })]),
       ]),
     ]);
     const built2 = await compileToPptx(doc);
@@ -788,7 +777,7 @@ describe("PPTX writer · native p:timing", () => {
     expect([...bld1.matchAll(/<p:bldP spid="(\d+)" grpId="0" animBg="1"\/>/g)].map((m) => Number(m[1]))).toEqual(expected);
     expect(bld1).toContain("</p:bldLst>");
 
-    const doc = defineDeck({ title: "多类型目标", theme: atelierTheme, language: "zh-CN" }, [
+    const doc = defineDeck({ title: "多类型目标", theme: testTheme, language: "zh-CN" }, [
       section("s", {}, [
         slide({ id: "types", animations: [
           motion("s-card", "fadeIn"),
@@ -796,7 +785,7 @@ describe("PPTX writer · native p:timing", () => {
           motion("cht", "grow", { start: "afterPrevious" }),
           motion("s-card", "pulse", { start: "onClick" }),
         ] }, [
-          roundRect({ id: "s-card", box: [72, 56, 360, 120], radius: 16, fill: "accent.base" }),
+          roundRect({ id: "s-card", box: [72, 56, 360, 120], radius: 16, fill: "primary" }),
           table([160, 160], [[cell("指标"), cell("值")], [cell("收入"), cell("42")]], { id: "tbl", box: [72, 220, 360, 110], headerRows: 1 }),
           chart({ type: "column", categories: ["Q1", "Q2"], series: [{ name: "增长", values: [3, 5] }] }, { id: "cht", box: [480, 56, 520, 260] }),
         ]),

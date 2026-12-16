@@ -36,13 +36,13 @@ describe("Lucide-only 扩展图标", () => {
         for (const value of tuple.slice(1)) expect(Number.isFinite(value), name).toBe(true);
       }
 
-      const node = libraryIcon(name, { id: `lucide-${name}`, box: [12, 14, 40, 40], color: "accent.base" });
+      const node = libraryIcon(name, { id: `lucide-${name}`, box: [12, 14, 40, 40], color: "primary" });
       expect(node.kind, name).toBe("shape");
       expect(node.id, name).toBe(`lucide-${name}`);
       expect(node.name, name).toBe(`lucide:${name}`);
       expect(node.frame, name).toEqual({ x: 12, y: 14, width: 40, height: 40 });
       expect(node.fill, name).toBeNull();
-      expect(node.stroke, name).toEqual({ color: "accent.base", width: 2, dash: "solid" });
+      expect(node.stroke, name).toEqual({ color: "primary", width: 2, dash: "solid" });
       expect(node.geometry.kind, name).toBe("path");
       if (node.geometry.kind !== "path") throw new Error("expected native path geometry");
       expect(node.geometry.viewBox, name).toEqual({ width: 24, height: 24 });
@@ -57,7 +57,7 @@ describe("Lucide-only 扩展图标", () => {
     expect(node.frame).toEqual({ x: 0, y: 0, width: 28, height: 28 });
     expect(node.geometry.kind === "path" && node.geometry.commands[0]).toEqual({ type: "M", x: 15, y: 21 });
     expect(node.fill).toBeNull();
-    expect(node.stroke).toEqual({ color: "ink.primary", width: 2, dash: "solid" });
+    expect(node.stroke).toEqual({ color: "text", width: 2, dash: "solid" });
     expect(() => libraryIcon("definitely-not-an-icon")).toThrow(/未知扩展图标/);
     expect(iconLibrary.tupleCommands("definitely-not-an-icon")).toBeNull();
     expect(iconLibrary.tupleCommands("house")).not.toBe(iconLibrary.tupleCommands("house"));

@@ -1,7 +1,9 @@
+import { testTheme } from "../../../helpers/theme";
+
 import { describe, expect, it } from "vitest";
 import type { ChartSpecDef, SceneChartNode } from "@faslide/core";
 import { resolveChartSpec } from "../../../../packages/compiler/src/charts/index";
-import { atelierTheme } from "./helpers/fixtures";
+
 import { allNodes, buildDeckZip, partsOf, renderSvg, resolveOk } from "./helpers/remaining";
 import { childrenNamed, must, parseXml } from "./helpers/xml";
 
@@ -49,7 +51,7 @@ describe("combo resolve", () => {
       spec({ series: [{ name: "A", values: [1, 2, 3, 4], axis: "secondary" }] }),
       spec({ series: [{ name: "A", values: [1, 2, 3] }] }),
     ]) {
-      const result = resolveChartSpec(bad, atelierTheme, "paper");
+      const result = resolveChartSpec(bad, testTheme, "default");
       expect(result.chart).toBeNull();
       expect(result.diagnostics.some((item) => item.severity === "error")).toBe(true);
     }

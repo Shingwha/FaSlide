@@ -44,14 +44,29 @@ import {
   type TableNodeDef,
   type TextBodyDef,
   type Theme,
+  type ThemeColorsInput,
+  type ThemeFontsInput,
+  type ThemeFontRole,
+  type ThemeColorToken,
+  type ThemePalette,
+  type HexColor,
   type ColorRole,
   type GeometryDef,
   type PathCommand,
 } from "@faslide/core";
-import { atelierTheme, signalTheme } from "@faslide/core";
+import { defineTheme } from "@faslide/core";
 
-export { atelierTheme, signalTheme };
-export { pt } from "@faslide/core";
+export { defineTheme, pt };
+export type {
+  DefineThemeOptions,
+  Theme,
+  ThemeColorsInput,
+  ThemeFontsInput,
+  ThemeFontRole,
+  ThemeColorToken,
+  ThemePalette,
+  HexColor,
+} from "@faslide/core";
 
 export type BoxInput = [number, number, number, number] | Rect;
 export type BackgroundInput =
@@ -72,8 +87,8 @@ function normFill(value: FillInput | undefined): PaintDef | null | undefined {
 }
 
 export function solid(color: ColorRole, opacity?: number): PaintDef {
-  if (typeof color !== "string" || !color.trim() || color.trim().startsWith("#")) {
-    throw new Error(`solid() 的 color 必须是主题语义颜色角色（如 "accent.base"），不能是十六进制/裸色值：${JSON.stringify(color)}`);
+  if (typeof color !== "string" || !color.trim()) {
+    throw new Error(`solid() 的 color 必须是主题颜色 token（如 "primary"、"accent"）或 #RRGGBB：${JSON.stringify(color)}`);
   }
   return { kind: "solid", color, ...(opacity !== undefined ? { opacity } : {}) };
 }
@@ -82,8 +97,8 @@ export function gradient(angle: number, stops: GradientStopDef[]): PaintDef {
   if (!Number.isFinite(angle)) throw new Error("gradient() 的 angle 必须是有限数字");
   if (!Array.isArray(stops) || stops.length < 2) throw new Error("gradient() 至少需要两个色标");
   for (const stop of stops) {
-    if (typeof stop.color !== "string" || !stop.color.trim() || stop.color.trim().startsWith("#")) {
-      throw new Error(`gradient() 的色标颜色必须是主题语义颜色角色，不能是十六进制/裸色值：${JSON.stringify(stop.color)}`);
+    if (typeof stop.color !== "string" || !stop.color.trim()) {
+      throw new Error(`gradient() 的色标颜色必须是主题颜色 token（如 "primary"）或 #RRGGBB：${JSON.stringify(stop.color)}`);
     }
     if (!Number.isFinite(stop.position) || stop.position < 0 || stop.position > 1) {
       throw new Error(`gradient() 的色标 position 必须在 0–1 之间：${String(stop.position)}`);
@@ -128,8 +143,8 @@ export function background(input: BackgroundInput): BackgroundDef {
 
 /* ----------------------------- inline text --------------------------------- */
 
-export function run(text: string, marks: string[] = []): RunDef {
-  return { text, ...(marks.length ? { marks } : {}) };
+export function run(text: string, marks: string[] = [], color?: ColorRole): RunDef {
+  return { text, ...(marks.length ? { marks } : {}), ...(color !== undefined ? { color } : {}) };
 }
 
 /**
@@ -193,6 +208,8 @@ export const paragraph = p;
 export interface TextBodyOptions {
   role?: string;
   align?: "start" | "center" | "end";
+  /** Default color override for every run in this text body: a theme token or #RRGGBB. */
+  color?: ColorRole;
   verticalAlign?: "top" | "middle" | "bottom";
   inset?: number | Partial<Insets>;
   fit?: "fixed" | "growShape";
@@ -223,6 +240,7 @@ export function textBody(
     paragraphs,
     ...(options.role ? { role: options.role } : {}),
     ...(options.align ? { align: options.align } : {}),
+    ...(options.color !== undefined ? { color: options.color } : {}),
     ...(options.verticalAlign ? { verticalAlign: options.verticalAlign } : {}),
     ...(inset ? { inset } : {}),
     ...(options.fit ? { fit: options.fit } : {}),
@@ -341,7 +359,7 @@ export interface LineOptions
   from: PointInput;
   /** 终点（幻灯片绝对坐标 px）。 */
   to: PointInput;
-  /** 线条描边；缺省为 ink.primary、1px 实线。 */
+  /** 线条描边；缺省为 text 颜色、1px 实线。 */
   stroke?: StrokeInput;
   /** 起点箭头快捷写法，覆盖 stroke.startArrow。 */
   startArrow?: ArrowType;
@@ -366,7 +384,7 @@ export function line(options: LineOptions): ShapeNodeDef {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const frame: Rect = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.max(1, Math.abs(dx)), height: Math.max(1, Math.abs(dy)) };
-  const base: StrokeDef = strokeInput ?? { color: "ink.primary", width: 1, dash: "solid" };
+  const base: StrokeDef = strokeInput ?? { color: "text", width: 1, dash: "solid" };
   const resolvedStroke: StrokeDef = {
     ...base,
     dash: base.dash ?? "solid",
@@ -760,14 +778,12 @@ export function defineDeck(options: DeckOptions, sections: SectionDoc[]): DeckDo
 
 function normalizeDefaults(defaults: DeckDefaults): DeckDefaults {
   return {
-    ...(defaults.colorScheme ? { colorScheme: defaults.colorScheme } : {}),
     ...(defaults.background ? { background: background(defaults.background as BackgroundInput) } : {}),
   };
 }
 
 export interface SectionOptions {
   title?: string;
-  colorScheme?: string;
   background?: BackgroundInput;
 }
 
@@ -775,7 +791,6 @@ export function section(id: string, options: SectionOptions, slides: SlideDoc[])
   return {
     id,
     ...(options.title ? { title: options.title } : {}),
-    ...(options.colorScheme ? { colorScheme: options.colorScheme } : {}),
     ...(options.background ? { background: background(options.background) } : {}),
     slides,
   };
@@ -784,7 +799,6 @@ export function section(id: string, options: SectionOptions, slides: SlideDoc[])
 export interface SlideOptions {
   id: string;
   name?: string;
-  colorScheme?: string;
   background?: BackgroundInput;
   notes?: string;
   /** Native full-page transition exported as p:transition and previewed by Studio. */
@@ -800,7 +814,6 @@ export function slide(options: SlideOptions, nodes: DocNode[], animations?: Moti
   return {
     id: options.id,
     ...(options.name ? { name: options.name } : {}),
-    ...(options.colorScheme ? { colorScheme: options.colorScheme } : {}),
     ...(options.background ? { background: background(options.background) } : {}),
     ...(options.notes ? { notes: options.notes } : {}),
     ...(options.transition ? { transition: options.transition } : {}),
@@ -859,8 +872,8 @@ export function metricCard(props: MetricCardProps): ShapeNodeDef {
     ...(props.id ? { id: props.id } : {}),
     ...(props.box !== undefined ? { box: props.box } : {}),
     radius: 18,
-    fill: props.fill !== undefined ? props.fill : "surface.raised",
-    stroke: stroke("border.subtle", 1),
+    fill: props.fill !== undefined ? props.fill : "surface",
+    stroke: stroke("border", 1),
     shadow: "soft",
     text: {
       paragraphs,
@@ -879,7 +892,7 @@ export interface FooterProps {
 
 /** Minimal footer; page number is a plain right-aligned native Text Shape. */
 export function footer(props: FooterProps): DocNode[] {
-  const lineColor: ColorRole = "border.strong";
+  const lineColor: ColorRole = "border";
   const frame = props.box ? box(props.box) : { x: 72, y: 648, width: 1136, height: 32 };
   const nodes: DocNode[] = [
     rect({
@@ -918,39 +931,51 @@ export function footer(props: FooterProps): DocNode[] {
   return nodes;
 }
 
-/** Helpers for readable colour roles in source code. */
+/** Helpers for readable theme color tokens in source code. */
 export const tone = {
-  text: "ink.primary",
-  secondary: "ink.secondary",
-  muted: "ink.muted",
-  accent: "accent.base",
-  canvas: "surface.canvas",
-  raised: "surface.raised",
-  subtle: "surface.subtle",
-  inverse: "surface.inverse",
-  inverseInk: "ink.inverse",
-  border: "border.subtle",
-  borderStrong: "border.strong",
+  text: "text",
+  muted: "muted",
+  accent: "accent",
+  primary: "primary",
+  onPrimary: "onPrimary",
+  onAccent: "onAccent",
+  canvas: "background",
+  raised: "surface",
+  surface: "surface",
+  border: "border",
+  positive: "positive",
+  warning: "warning",
+  danger: "danger",
+  info: "info",
 } as const;
-
-export type StarterThemeKey = "atelier" | "signal";
 
 /**
  * A small, fully native starter deck used by Studio's "new managed document" flow.
  * Everything is a top-level visual node (no layout containers) so the P3 editor can
  * move/resize/edit it directly through stable ids.
  */
-export function createStarterDeck(themeKey: StarterThemeKey = "atelier", title = "未命名演示"): DeckDoc {
-  const theme = themeKey === "signal" ? signalTheme : atelierTheme;
+export function createStarterDeck(title = "未命名演示"): DeckDoc {
+  const theme = defineTheme({
+    name: "Deck theme",
+    colors: {
+      background: "#F6F7FB",
+      surface: "#FFFFFF",
+      text: "#111827",
+      muted: "#5B6472",
+      primary: "#2456D6",
+      onPrimary: "#FFFFFF",
+      border: "#D7DDE8",
+    },
+  });
   const cards = [
-    { id: "content-card-1", x: 88, kicker: "01 / 起点", copy: "先写下你真正想证明的事。", fill: "surface.raised" as ColorRole },
-    { id: "content-card-2", x: 478, kicker: "02 / 结构", copy: "再决定用什么顺序让人相信。", fill: "surface.raised" as ColorRole },
-    { id: "content-card-3", x: 868, kicker: "03 / 呈现", copy: "最后，让每一页只承担一个判断。", fill: "surface.subtle" as ColorRole },
+    { id: "content-card-1", x: 88, kicker: "01 / 起点", copy: "先写下你真正想证明的事。", fill: "surface" as ColorRole },
+    { id: "content-card-2", x: 478, kicker: "02 / 结构", copy: "再决定用什么顺序让人相信。", fill: "surface" as ColorRole },
+    { id: "content-card-3", x: 868, kicker: "03 / 呈现", copy: "最后，让每一页只承担一个判断。", fill: "background" as ColorRole },
   ];
   return defineDeck(
     { title, theme, language: "zh-CN", author: "FaSlide", subject: "Studio 托管演示" },
     [
-      section("opening", { colorScheme: theme.defaultScheme }, [
+      section("opening", {}, [
         slide({ id: "cover", name: "封面" }, [
           text("FASLIDE / NEW DECK", { id: "cover-eyebrow", box: [88, 116, 700, 36], role: "eyebrow", name: "眉标" }),
           text("把想法，\n讲成一场演示。", { id: "cover-title", box: [88, 180, 760, 230], role: "display", name: "封面标题" }),
@@ -960,19 +985,20 @@ export function createStarterDeck(themeKey: StarterThemeKey = "atelier", title =
             role: "lead",
             name: "封面说明",
           }),
-          rect({ id: "cover-rule", box: [88, 586, 120, 6], fill: "accent.base", name: "强调线" }),
+          rect({ id: "cover-rule", box: [88, 586, 120, 6], fill: "primary", name: "强调线" }),
           roundRect({
             id: "cover-orbit",
             box: [956, 118, 240, 240],
             radius: 54,
-            fill: "accent.soft",
+            fill: "primary",
+            opacity: 0.12,
             name: "装饰形状",
             tags: ["decoration"],
           }),
-          ellipse({ id: "cover-dot", box: [1120, 392, 88, 88], fill: "accent.base", name: "装饰圆点", tags: ["decoration"] }),
+          ellipse({ id: "cover-dot", box: [1120, 392, 88, 88], fill: "accent", name: "装饰圆点", tags: ["decoration"] }),
         ]),
       ]),
-      section("content", { colorScheme: theme.defaultScheme }, [
+      section("content", {}, [
         slide({ id: "content-1", name: "内容页" }, [
           text("SECTION / 01", { id: "content-eyebrow", box: [88, 92, 600, 36], role: "eyebrow", name: "眉标" }),
           text("把复杂的事，讲清楚。", { id: "content-title", box: [88, 138, 980, 100], role: "h1", name: "页面标题" }),
@@ -988,7 +1014,7 @@ export function createStarterDeck(themeKey: StarterThemeKey = "atelier", title =
               box: [card.x, 350, 330, 220],
               radius: 22,
               fill: card.fill,
-              stroke: stroke("border.subtle", 1),
+              stroke: stroke("border", 1),
               shadow: "soft",
               name: card.kicker,
               text: textBody([p(card.kicker, { role: "eyebrow" }), p(card.copy, { role: "h3", spaceBefore: 14 })], {
@@ -1425,8 +1451,8 @@ export function presetShape(name: PresetShapeName, options: Omit<ShapeOptions, "
     name: options.name ?? `preset:${name}`,
     box: options.box ?? [0, 0, 80, 80],
     // Preserve explicit null as "no fill / no stroke"; only undefined selects the preset defaults.
-    fill: options.fill !== undefined ? options.fill : "accent.soft",
-    stroke: options.stroke !== undefined ? options.stroke : stroke("border.subtle", 1),
+    fill: options.fill !== undefined ? options.fill : "surface",
+    stroke: options.stroke !== undefined ? options.stroke : stroke("border", 1),
   });
 }
 

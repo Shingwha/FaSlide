@@ -1,50 +1,48 @@
 import { describe, expect, it } from "vitest";
-import {
-  atelierTheme,
-  contrastRatio,
-  getColorRole,
-  resolveColor,
-  signalTheme,
-  validateTheme,
-} from "../../../../packages/core/src/theme/index";
+import { BUILTIN_FONT_METADATA, contrastRatio, getColorRole, resolveColor, validateTheme } from "../../../../packages/core/src/theme/index";
+import { coolTestTheme, testTheme, themeClone } from "../../../helpers/theme";
 
 describe("theme validation", () => {
-  it("built-in Atelier and Signal are complete and pass contrast", () => {
-    expect(validateTheme(atelierTheme)).toEqual([]);
-    expect(validateTheme(signalTheme)).toEqual([]);
+  it("shared test themes are complete and validate structurally", () => {
+    expect(validateTheme(testTheme)).toEqual([]);
+    expect(validateTheme(coolTestTheme)).toEqual([]);
   });
 
-  it("supports multiple complete color schemes per theme", () => {
-    for (const theme of [atelierTheme, signalTheme]) {
-      expect(Object.keys(theme.colors)).toHaveLength(2);
-      for (const scheme of Object.keys(theme.colors)) {
-        for (const role of ["surface.canvas", "ink.primary", "accent.base", "status.critical.fg", "data.categorical.0"]) {
-          expect(resolveColor(theme, scheme, role)).toMatch(/^#[0-9a-f]{6}$/);
-        }
-      }
-    }
-    expect(resolveColor(atelierTheme, "midnight", "surface.canvas")).not.toBe(
-      resolveColor(atelierTheme, "paper", "surface.canvas"),
-    );
+  it("resolves public palette tokens and direct hex colors only", () => {
+    expect(resolveColor(testTheme, "default", "background")).toBe("#f7f2e8");
+    expect(resolveColor(testTheme, "default", "primary")).toBe("#ae4229");
+    expect(resolveColor(testTheme, "default", "#12AB34")).toBe("#12ab34");
+    expect(getColorRole(testTheme, "default", "accent")).toBe("#ae4229");
+    expect(getColorRole(coolTestTheme, "default", "accent")).toBe("#0e8f87");
+    expect(getColorRole(testTheme, "default", "accent.base")).toBeUndefined();
+    expect(getColorRole(testTheme, "default", "ink.primary")).toBeUndefined();
+    expect(getColorRole(testTheme, "default", "#fff")).toBeUndefined();
   });
 
-  it("reports missing roles instead of silently filling defaults", () => {
-    const broken = {
-      ...signalTheme,
-      colors: {
-        daylight: {
-          ...signalTheme.colors.daylight,
-          ink: { primary: "#122239", secondary: "#42546E", muted: "#5B6C84" } as never,
-        },
-      },
-    };
-    const codes = validateTheme(broken as never).map((d) => d.code);
+  it("reports missing token palettes instead of silently filling defaults", () => {
+    const broken = themeClone();
+    delete (broken.colors.default as { tokens?: unknown }).tokens;
+    const codes = validateTheme(broken).map((d) => d.code);
     expect(codes).toContain("THEME_MISSING_ROLE");
+    const invalid = themeClone();
+    invalid.colors.default!.tokens.primary = "rgb(255,0,0)";
+    expect(validateTheme(invalid).map((d) => d.code)).toContain("THEME_INVALID_COLOR");
   });
 
   it("computes WCAG contrast correctly", () => {
     expect(contrastRatio("#000000", "#ffffff")).toBeCloseTo(21, 1);
     expect(contrastRatio("#ffffff", "#ffffff")).toBeCloseTo(1, 5);
-    expect(getColorRole(signalTheme, "daylight", "accent.base")).toBe("#145ec7");
+  });
+
+  it("keeps static core font metadata identical to assets/fonts/registry.json", async () => {
+    const { readFileSync } = await import("node:fs");
+    const registry = JSON.parse(readFileSync("assets/fonts/registry.json", "utf8")) as { fonts: Array<Record<string, unknown>> };
+    expect(registry.fonts).toHaveLength(27);
+    expect(BUILTIN_FONT_METADATA).toHaveLength(27);
+    expect(
+      BUILTIN_FONT_METADATA.map((f) => ({ key: f.key, family: f.family, file: f.file, weight: f.weight, italic: f.italic, ...(f.aliases ? { aliases: [...f.aliases] } : {}) })),
+    ).toEqual(
+      registry.fonts.map((f) => ({ key: f.key, family: f.family, file: f.file, weight: f.weight, italic: f.italic, ...(f.aliases ? { aliases: f.aliases } : {}) })),
+    );
   });
 });

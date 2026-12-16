@@ -1,26 +1,29 @@
-import {
-  atelierTheme,
-  chart,
-  defineDeck,
-  defineSlide,
-  grid,
-  image,
-  metricCard,
-  p,
-  rect,
-  roundRect,
-  section,
-  shape,
-  text,
-  textBody,
-} from "@faslide/sdk";
 
-const theme = atelierTheme;
+import {
+  defineTheme, chart, defineDeck, defineSlide, grid, image, metricCard, p, rect, roundRect, section, shape, text, textBody } from "@faslide/sdk";
+
+const theme = defineTheme({
+  name: "Warm test deck",
+  colors: {
+    background: "#F7F2E8",
+    surface: "#FFFDF8",
+    text: "#1B2726",
+    muted: "#5C6A65",
+    primary: "#AE4229",
+    onPrimary: "#FFF9F0",
+    border: "#DDD2BF",
+    positive: "#176149",
+    warning: "#6E4A00",
+    danger: "#97291F",
+    info: "#1D587A",
+    chart: ["#2B6B78", "#B56A28", "#6A5B8E", "#6B8738", "#B2475A", "#3F718F"],
+  },
+});
 const TOTAL = 5;
 
 function folio(page: number, label = "TUNDRA · 2026 春夏品牌手册") {
   return [
-    rect({ box: [76, 640, 1128, 1.5], fill: "border.strong", opacity: 0.55, layer: "chrome", locked: true }),
+    rect({ box: [76, 640, 1128, 1.5], fill: "border", opacity: 0.55, layer: "chrome", locked: true }),
     text(label, { box: [76, 654, 760, 26], role: "caption", layer: "chrome", locked: true }),
     text(`${String(page).padStart(2, "0")} / ${String(TOTAL).padStart(2, "0")}`, {
       box: [1044, 654, 160, 26],
@@ -32,7 +35,7 @@ function folio(page: number, label = "TUNDRA · 2026 春夏品牌手册") {
   ];
 }
 
-function outlineCircle(id: string, box: [number, number, number, number], color = "accent.base", width = 2, opacity = 1) {
+function outlineCircle(id: string, box: [number, number, number, number], color = "primary", width = 2, opacity = 1) {
   return shape({
     id,
     box,
@@ -66,7 +69,7 @@ export default defineDeck(
             role: "caption",
             align: "end",
           }),
-          rect({ box: [76, 164, 86, 5], fill: "accent.base" }),
+          rect({ box: [76, 164, 86, 5], fill: "primary" }),
           text(["向野而生", "自在成林"], {
             id: "cover-title",
             box: [70, 190, 690, 204],
@@ -91,7 +94,7 @@ export default defineDeck(
             id: "cover-stamp",
             box: [796, 538, 208, 86],
             geometry: { kind: "roundRect", radius: 16 },
-            fill: "accent.base",
+            fill: "primary",
             text: textBody([p("EST. 2019"), p("FIELD NOTES  /  SS26")], {
               role: "tableHeader",
               align: "center",
@@ -104,7 +107,7 @@ export default defineDeck(
       ),
     ]),
 
-    section("sec-origin", { title: "品牌原点", colorScheme: "midnight", background: "surface.canvas" }, [
+    section("sec-origin", { title: "品牌原点", background: "background" }, [
       defineSlide(
         {
           id: "origin",
@@ -112,15 +115,15 @@ export default defineDeck(
           notes: "用深色章节页切换节奏。这里不堆信息，只留下一句品牌信念。",
         },
         [
-          outlineCircle("origin-orbit-a", [910, 136, 240, 240], "accent.base", 1.5, 0.85),
-          outlineCircle("origin-orbit-b", [1002, 388, 192, 192], "border.strong", 1.5, 0.9),
+          outlineCircle("origin-orbit-a", [910, 136, 240, 240], "primary", 1.5, 0.85),
+          outlineCircle("origin-orbit-b", [1002, 388, 192, 192], "border", 1.5, 0.9),
           shape({
             id: "origin-sun",
             box: [1088, 148, 46, 46],
             geometry: { kind: "ellipse" },
-            fill: "accent.base",
+            fill: "primary",
           }),
-          rect({ box: [88, 166, 72, 4], fill: "accent.base" }),
+          rect({ box: [88, 166, 72, 4], fill: "primary" }),
           text("CHAPTER 01 / 品牌原点", { box: [88, 118, 520, 26], role: "eyebrow" }),
           text(["不是逃离城市，", "而是把野外带回日常。"], {
             id: "origin-title",
@@ -153,7 +156,7 @@ export default defineDeck(
             id: "idea-sun",
             box: [1086, 52, 96, 96],
             geometry: { kind: "ellipse" },
-            fill: "accent.soft",
+            fill: "surface",
           }),
           text("BRAND IDEA / 品牌主张", { box: [76, 78, 500, 26], role: "eyebrow" }),
           text("让城市，成为新的旷野。", {
@@ -169,8 +172,8 @@ export default defineDeck(
             id: "principle-01",
             box: [76, 330, 354, 282],
             geometry: { kind: "roundRect", radius: 22 },
-            fill: "surface.raised",
-            stroke: { color: "border.subtle", width: 1 },
+            fill: "surface",
+            stroke: { color: "border", width: 1 },
             shadow: "soft",
             text: textBody(
               [
@@ -188,7 +191,7 @@ export default defineDeck(
             id: "principle-02",
             box: [466, 330, 354, 282],
             geometry: { kind: "roundRect", radius: 22 },
-            fill: "surface.subtle",
+            fill: "background",
             text: textBody(
               [
                 p("02 / 在地连接", { role: "eyebrow" }),
@@ -205,8 +208,8 @@ export default defineDeck(
             id: "principle-03",
             box: [856, 330, 354, 282],
             geometry: { kind: "roundRect", radius: 22 },
-            fill: "surface.raised",
-            stroke: { color: "border.subtle", width: 1 },
+            fill: "surface",
+            stroke: { color: "border", width: 1 },
             shadow: "soft",
             text: textBody(
               [
@@ -249,7 +252,7 @@ export default defineDeck(
               type: "line",
               title: "会员年度复购率（%）",
               categories: ["2022", "2023", "2024", "2025", "2026E"],
-              series: [{ name: "复购率", values: [41, 48, 57, 63, 68], color: "accent.base" }],
+              series: [{ name: "复购率", values: [41, 48, 57, 63, 68], color: "primary" }],
               showLegend: false,
               showDataLabels: false,
               yAxis: { min: 30, max: 80, numberFormat: "number" },
@@ -260,7 +263,7 @@ export default defineDeck(
             id: "traction-insight",
             box: [808, 390, 396, 230],
             geometry: { kind: "roundRect", radius: 22 },
-            fill: "surface.subtle",
+            fill: "background",
             text: textBody(
               [
                 p("FIELD NOTE / 洞察", { role: "eyebrow" }),
@@ -278,7 +281,7 @@ export default defineDeck(
       ),
     ]),
 
-    section("sec-closing", { title: "结尾", colorScheme: "midnight", background: "surface.canvas" }, [
+    section("sec-closing", { title: "结尾", background: "background" }, [
       defineSlide(
         {
           id: "closing",
@@ -286,9 +289,9 @@ export default defineDeck(
           notes: "收束到品牌邀请：下一站，去更远的地方。可以停在这里进入问答。",
         },
         [
-          outlineCircle("closing-orbit-a", [908, 116, 300, 300], "accent.base", 1.5, 0.8),
-          outlineCircle("closing-orbit-b", [1038, 404, 188, 188], "border.strong", 1.5, 0.9),
-          rect({ box: [88, 162, 72, 4], fill: "accent.base" }),
+          outlineCircle("closing-orbit-a", [908, 116, 300, 300], "primary", 1.5, 0.8),
+          outlineCircle("closing-orbit-b", [1038, 404, 188, 188], "border", 1.5, 0.9),
+          rect({ box: [88, 162, 72, 4], fill: "primary" }),
           text("TUNDRA SS26 / 下一站", { box: [88, 114, 500, 26], role: "eyebrow" }),
           text(["下一站，", "去更远的地方。"], {
             id: "closing-title",

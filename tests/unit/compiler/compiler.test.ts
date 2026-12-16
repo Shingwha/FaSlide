@@ -1,31 +1,21 @@
+import { testTheme, coolTestTheme } from "../../helpers/theme";
+
 import { describe, expect, it } from "vitest";
-import {
-  atelierTheme,
-  defineDeck,
-  defineSlide,
-  p,
-  section,
-  shape,
-  signalTheme,
-  stack,
-  strong,
-  text,
-  textBody,
-} from "@faslide/sdk";
+import { defineDeck, defineSlide, p, section, shape, stack, strong, text, textBody } from "@faslide/sdk";
 import { compileDeck } from "../../../packages/compiler/src";
 
 describe("compileDeck · static core", () => {
   it("compiles native shape text, chrome layers and deck/section/slide backgrounds", async () => {
     const doc = defineDeck(
-      { title: "编译冒烟", theme: atelierTheme, author: "FaSlide", language: "zh-CN" },
+      { title: "编译冒烟", theme: testTheme, author: "FaSlide", language: "zh-CN" },
       [
-        section("s1", { title: "Opening", colorScheme: "paper" }, [
+        section("s1", { title: "Opening", }, [
           defineSlide({ id: "cover", notes: "第一页备注" }, [
             shape({
               id: "hero",
               box: [72, 120, 600, 180],
               geometry: { kind: "roundRect", radius: 20 },
-              fill: "surface.raised",
+              fill: "surface",
               shadow: "soft",
               opacity: 1,
               text: textBody([p("Shape 内的 ", strong("原生文字"), " 与 English")], {
@@ -37,7 +27,7 @@ describe("compileDeck · static core", () => {
             ...(import.meta ? [] : []),
           ]),
         ]),
-        section("s2", { title: "Dark", colorScheme: "midnight", background: "surface.inverse" }, [
+        section("s2", { title: "Dark", background: "text" }, [
           defineSlide({ id: "dark" }, [
             stack({ id: "hero-stack", box: [72, 80, 800, 260], gap: 16 }, [
               text("深色章节页", { role: "h1", box: [0, 0, 800, 80] }),
@@ -67,7 +57,7 @@ describe("compileDeck · static core", () => {
       expect(strongSpan?.fontSize).toBe(48);
     }
     const dark = result.scene.pages[1]!;
-    expect(dark.background).toEqual([{ kind: "solid", color: "#f5eee0" }]);
+    expect(dark.background).toEqual([{ kind: "solid", color: "#1b2726" }]);
     expect(dark.nodes.map((n) => n.id)).toEqual(["hero-stack:n0", "hero-stack:n1"]);
     // Deterministic: recompiling yields identical page hashes.
     const again = await compileDeck(doc);
@@ -75,8 +65,8 @@ describe("compileDeck · static core", () => {
     expect(JSON.stringify(again.scene)).toBe(JSON.stringify(result.scene));
   });
 
-  it("supports Signal theme and growShape with intrinsic height", async () => {
-    const doc = defineDeck({ title: "Signal", theme: signalTheme }, [
+  it("supports a custom cool theme and growShape with intrinsic height", async () => {
+    const doc = defineDeck({ title: "Cool custom", theme: coolTestTheme }, [
       section("s", {}, [
         defineSlide({ id: "p" }, [
           text("一段会自动撑开高度的标题", {
@@ -98,7 +88,7 @@ describe("compileDeck · static core", () => {
   });
 
   it("reports overflow and missing roles explicitly", async () => {
-    const doc = defineDeck({ title: "Broken", theme: signalTheme }, [
+    const doc = defineDeck({ title: "Broken", theme: coolTestTheme }, [
       section("s", {}, [
         defineSlide({ id: "p" }, [
           text("这段很长的文字会超过固定框的高度并且必须被报告出来", {

@@ -72,7 +72,7 @@ export async function exportProject(id: string): Promise<ExportResponse> {
   return request<ExportResponse>(`${projectApiBase(id)}/export`, { method: "POST" });
 }
 
-export async function createProject(input: { title: string; theme: "atelier" | "signal" }): Promise<CreateProjectResponse> {
+export async function createProject(input: { title: string }): Promise<CreateProjectResponse> {
   return request<CreateProjectResponse>("/api/projects", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

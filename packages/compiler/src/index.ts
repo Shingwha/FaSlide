@@ -285,7 +285,7 @@ function resolveBackground(
   ctx: ResolveCtx,
 ): ResolvedBackgroundLayer[] {
   if (!bg || !bg.layers.length) {
-    return [{ kind: "solid", color: colorRoleOrDiag(ctx, "surface.canvas") }];
+    return [{ kind: "solid", color: colorRoleOrDiag(ctx, "background") }];
   }
   const layers: ResolvedBackgroundLayer[] = [];
   for (const layer of bg.layers) {
@@ -316,7 +316,7 @@ function resolveBackground(
       });
     }
   }
-  return layers.length ? layers : [{ kind: "solid", color: colorRoleOrDiag(ctx, "surface.canvas") }];
+  return layers.length ? layers : [{ kind: "solid", color: colorRoleOrDiag(ctx, "background") }];
 }
 
 function resolveShape(node: ShapeNodeDef & { frame: Rect }, ctx: ComposeContext, resolve: ResolveCtx): SceneShapeNode | null {
@@ -422,7 +422,7 @@ function resolveTable(node: TableNodeDef & { frame: Rect }, ctx: ComposeContext,
 
 function resolveFormula(node: FormulaNodeDef & { frame: Rect }, ctx: ComposeContext, resolve: ResolveCtx): SceneFormulaNode | null {
   try {
-    const color = resolveColor(ctx.theme, ctx.schemeName, node.color ?? "ink.primary");
+    const color = resolveColor(ctx.theme, ctx.schemeName, node.color ?? "text");
     const mathml = latexToMathml(node.latex);
     const fontSize = Math.max(8, Math.min(200, Number.isFinite(node.fontSize) ? Number(node.fontSize) : 32));
     return {
@@ -634,11 +634,9 @@ export async function compileDeck(doc: DeckDoc, options: CompileOptions = {}): P
       ids.add(section.id);
     }
     for (const slide of section.slides) {
-      const rawScheme = slide.colorScheme ?? section.colorScheme ?? doc.defaults?.colorScheme ?? doc.theme.defaultScheme;
-      let schemeName = rawScheme;
-      if (!getColorRole(doc.theme, schemeName, "surface.canvas") || !doc.theme.colors[schemeName]) {
-        bag.error("THEME_UNKNOWN_SCHEME", `配色方案不存在：${schemeName}`, { pageId: slide.id });
-        schemeName = doc.theme.defaultScheme;
+      const schemeName = doc.theme.defaultScheme;
+      if (!doc.theme.colors?.[schemeName]?.tokens) {
+        bag.error("THEME_UNKNOWN_SCHEME", `主题配色方案不存在：${schemeName}`, { pageId: slide.id });
       }
       if (!slide.id) bag.error("DOC_INVALID", "Slide.id 不能为空", { pageId: slide.id });
       if (slide.id) {
@@ -691,7 +689,6 @@ export async function compileDeck(doc: DeckDoc, options: CompileOptions = {}): P
         id: slide.id,
         index: pageIndex++,
         ...(slide.name ? { name: slide.name } : {}),
-        colorScheme: schemeName,
         background,
         nodes: ordered,
         ...(slide.notes ? { notes: slide.notes } : {}),

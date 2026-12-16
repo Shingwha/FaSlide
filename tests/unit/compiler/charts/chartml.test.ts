@@ -1,12 +1,14 @@
+import { testTheme, themeClone } from "../../../helpers/theme";
+
 import { describe, expect, it } from "vitest";
 import type { ChartSpecDef, ResolvedChartSpec, Theme } from "@faslide/core";
 import { buildChartParts, resolveChartSpec } from "../../../../packages/compiler/src/charts/index";
 import { A_NS, C_NS, R_NS, XML_DECL } from "../../../../packages/compiler/src/charts/xml";
-import { atelierTheme, baseSpec, samplePie, themeClone } from "./helpers/fixtures";
+import { baseSpec, samplePie } from "./helpers/fixtures";
 import { child, childNames, childrenNamed, descendants, must, opt, parseXml, path, val, type XmlElement } from "./helpers/xml";
 
-function buildXml(spec: ChartSpecDef, theme: Theme = atelierTheme, language?: string): { xml: string; root: XmlElement; chart: ResolvedChartSpec } {
-  const resolved = resolveChartSpec(spec, theme, theme === atelierTheme || theme.colors === atelierTheme.colors ? "paper" : Object.keys(theme.colors)[0]!);
+function buildXml(spec: ChartSpecDef, theme: Theme = testTheme, language?: string): { xml: string; root: XmlElement; chart: ResolvedChartSpec } {
+  const resolved = resolveChartSpec(spec, theme, theme === testTheme || theme.colors === testTheme.colors ? "default" : Object.keys(theme.colors)[0]!);
   if (!resolved.chart) throw new Error(resolved.diagnostics.map((item) => item.message).join("; "));
   const parts = buildChartParts(resolved.chart, { chartId: 1, ...(language ? { language } : {}) });
   const root = parseXml(parts.chartXml);
@@ -55,7 +57,7 @@ describe("ChartML · 文档结构、命名空间与顶层顺序", () => {
   });
 
   it("自定义 language 写入 c:lang 与各 rich 文本 rPr/@lang；默认 zh-CN", () => {
-    const en = buildXml(baseSpec({ title: "Hello", yAxis: { title: "USD" } }), atelierTheme, "en-US");
+    const en = buildXml(baseSpec({ title: "Hello", yAxis: { title: "USD" } }), testTheme, "en-US");
     expect(val(must(en.root, "c:lang"))).toBe("en-US");
     const titleRpr = path(en.root, "c:chart", "c:title", "c:tx", "c:rich", "a:p", "a:r", "a:rPr");
     expect(titleRpr.attrs.lang).toBe("en-US");
@@ -233,7 +235,7 @@ describe("ChartML · column 簇状柱形图", () => {
       expect(childNames(must(node, "c:spPr"))).toEqual(["a:noFill"]);
       const defRPr = path(node, "c:txPr", "a:p", "a:pPr", "a:defRPr");
       expect(defRPr.attrs.sz).toBe("975"); // labelSize 13px × 75
-      expect(srgbOf(must(defRPr, "a:solidFill"))).toBe("455552"); // labelColor
+      expect(srgbOf(must(defRPr, "a:solidFill"))).toBe("1B2726"); // labelColor
       expect(must(defRPr, "a:latin").attrs.typeface).toBe("LXGW Neo XiHei");
       expect(must(defRPr, "a:ea").attrs.typeface).toBe("LXGW Neo XiHei");
       expect(val(must(node, "c:showLegendKey"))).toBe("0");
@@ -344,7 +346,7 @@ describe("ChartML · column 簇状柱形图", () => {
       expect(val(must(legend, "c:overlay"))).toBe("0");
       const defRPr = path(legend, "c:txPr", "a:p", "a:pPr", "a:defRPr");
       expect(defRPr.attrs.sz).toBe(String(Math.round(chart.style.legendSize * 75)));
-      expect(srgbOf(must(defRPr, "a:solidFill"))).toBe("455552");
+      expect(srgbOf(must(defRPr, "a:solidFill"))).toBe("1B2726");
       expect(must(defRPr, "a:latin").attrs.typeface).toBe("LXGW Neo XiHei");
       expect(must(defRPr, "a:ea").attrs.typeface).toBe("LXGW Neo XiHei");
     }
@@ -357,7 +359,7 @@ describe("ChartML · column 簇状柱形图", () => {
     expect(names.indexOf("c:txPr")).toBeLessThan(names.indexOf("c:externalData"));
     const defRPr = path(root, "c:txPr", "a:p", "a:pPr", "a:defRPr");
     expect(defRPr.attrs.sz).toBe("975");
-    expect(srgbOf(must(defRPr, "a:solidFill"))).toBe("455552");
+    expect(srgbOf(must(defRPr, "a:solidFill"))).toBe("1B2726");
     expect(must(defRPr, "a:latin").attrs.typeface).toBe("LXGW Neo XiHei");
     expect(must(defRPr, "a:ea").attrs.typeface).toBe("LXGW Neo XiHei");
   });
@@ -524,7 +526,7 @@ describe("ChartML · pie 饼图", () => {
       "c:val",
     ]);
     expect(solidColor(must(ser, "c:spPr"))).toBe("2B6B78");
-    const palette = atelierTheme.colors.paper!.data.categorical.map((color) => color.replace("#", "").toUpperCase());
+    const palette = testTheme.colors.default!.data.categorical.map((color) => color.replace("#", "").toUpperCase());
     const expected = spec.categories.map((_, index) => palette[index % palette.length]!);
     const points = childrenNamed(ser, "c:dPt");
     expect(points).toHaveLength(7);
@@ -566,14 +568,14 @@ describe("ChartML · pie 饼图", () => {
   });
 
   it("作者显式指定 series[0].color 时逐点颜色使用该覆盖色（整张饼一致）", () => {
-    const { root } = buildXml(samplePie({ series: [{ name: "Share", values: [42, 23, 19, 16], color: "accent.base" }] }));
+    const { root } = buildXml(samplePie({ series: [{ name: "Share", values: [42, 23, 19, 16], color: "primary" }] }));
     const ser = must(must(plot(root), "c:pieChart"), "c:ser");
     expect(solidColor(must(ser, "c:spPr"))).toBe("AE4229");
     expect(childrenNamed(ser, "c:dPt").map((point) => solidColor(must(point, "c:spPr")))).toEqual(["AE4229", "AE4229", "AE4229", "AE4229"]);
   });
 
   it("手工构造/丢失内部元数据的 ResolvedChartSpec：从系列色派生确定性 dPt，首点严格等于系列色", () => {
-    const resolved = resolveChartSpec(samplePie(), atelierTheme, "paper").chart!;
+    const resolved = resolveChartSpec(samplePie(), testTheme, "default").chart!;
     const cloned = structuredClone(resolved); // 非枚举 symbol 元数据被丢弃
     const parts = buildChartParts(cloned, { chartId: 2 });
     const root = parseXml(parts.chartXml);
@@ -591,7 +593,7 @@ describe("ChartML · pie 饼图", () => {
 describe("ChartML · 字体、颜色、字号与转义", () => {
   it("所有文本节点（title/legend/axis/axisTitle/dLabels/chartSpace）的 latin 与 ea 均使用 style.fontFamily", () => {
     const theme = themeClone();
-    theme.data.chart.fontStack = "serif";
+    theme.data.chart.fontStack = "heading";
     theme.data.chart.titleSize = 18.6;
     theme.data.chart.labelSize = 11.3;
     theme.data.chart.axisSize = 10;
@@ -678,7 +680,7 @@ describe("ChartML · 字体、颜色、字号与转义", () => {
 
 describe("ChartML · 确定性", () => {
   it("同一 resolved spec + 相同 language 两次生成 chartXml 字符串完全相同；chartId 不影响 chartXml", () => {
-    const resolved = resolveChartSpec(baseSpec({ title: "Det", showDataLabels: true }), atelierTheme, "paper").chart!;
+    const resolved = resolveChartSpec(baseSpec({ title: "Det", showDataLabels: true }), testTheme, "default").chart!;
     const a = buildChartParts(resolved, { chartId: 1, language: "zh-CN" });
     const b = buildChartParts(resolved, { chartId: 9, language: "zh-CN" });
     expect(a.chartXml).toBe(b.chartXml);

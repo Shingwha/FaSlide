@@ -510,8 +510,7 @@ export async function startStudioServer(options: StudioServerOptions = {}): Prom
   async function createManagedProject(input: { title?: unknown; theme?: unknown }): Promise<ProjectState> {
     const rawTitle = typeof input.title === "string" && input.title.trim() ? input.title.trim() : "未命名演示";
     const title = rawTitle.slice(0, 120);
-    const themeKey = input.theme === "signal" ? "signal" : "atelier";
-    const doc = createManagedDocument(themeKey, title);
+    const doc = createManagedDocument(title);
     const asciiSlug = title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32);
     const slug = asciiSlug || "deck";
     const { dirName, dir } = uniqueProjectDir(slug);

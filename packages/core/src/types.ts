@@ -4,9 +4,9 @@ import type { Crop, Insets, Rect, Size } from "./units";
 /* Colour and paint                                                            */
 /* -------------------------------------------------------------------------- */
 
-/** sRGB colour. Authored theme values are #RRGGBB or #RRGGBBAA. */
+/** sRGB colour, e.g. #RRGGBB. */
 export type HexColor = string;
-/** Dot path in a ColorScheme, e.g. "ink.primary", "accent.base", "data.categorical". */
+/** A deck theme color token ("background", "surface", "text", "muted", "primary", "onPrimary", "accent", "onAccent", "border", "positive", "warning", "danger", "info") or a direct #RRGGBB hex value. */
 export type ColorRole = string;
 
 export interface GradientStopDef {
@@ -72,22 +72,37 @@ export interface ResolvedShadow {
 /* Theme                                                                       */
 /* -------------------------------------------------------------------------- */
 
-export interface StatusTone {
-  fg: HexColor;
-  bg: HexColor;
+/** Resolved public palette tokens authored through defineTheme. */
+export interface ThemePalette {
+  background: HexColor;
+  surface: HexColor;
+  text: HexColor;
+  muted: HexColor;
+  primary: HexColor;
+  onPrimary: HexColor;
+  accent: HexColor;
+  onAccent: HexColor;
+  border: HexColor;
+  positive: HexColor;
+  warning: HexColor;
+  danger: HexColor;
+  info: HexColor;
+}
+
+/** Derived chart/data pools (internal expansion; authored via defineTheme colors.chart). */
+export interface ThemeDataColors {
+  categorical: HexColor[];
+  sequential: HexColor[];
+  diverging: { negative: HexColor[]; neutral: HexColor; positive: HexColor[] };
 }
 
 export interface ColorScheme {
-  surface: { canvas: HexColor; raised: HexColor; subtle: HexColor; inverse: HexColor };
-  ink: { primary: HexColor; secondary: HexColor; muted: HexColor; inverse: HexColor };
-  accent: { base: HexColor; onBase: HexColor; soft: HexColor };
-  border: { subtle: HexColor; strong: HexColor };
-  status: { positive: StatusTone; caution: StatusTone; critical: StatusTone; info: StatusTone };
-  data: {
-    categorical: HexColor[];
-    sequential: HexColor[];
-    diverging: { negative: HexColor[]; neutral: HexColor; positive: HexColor[] };
-  };
+  /** Public token palette; the only colors exposed to authors. */
+  tokens: ThemePalette;
+  /** Derived chart palettes consumed by the chart resolver. */
+  data: ThemeDataColors;
+  /** Author-supplied chart palette; when present, palette color edits keep it fixed. */
+  chartOverride?: HexColor[];
 }
 
 export type FontWeight = number;
@@ -167,7 +182,9 @@ export interface ShadowTokenDef {
 
 export interface Theme {
   name: string;
+  /** @internal Single resolved color scheme; authors never touch this directly and should call defineTheme(). */
   colors: Record<string, ColorScheme>;
+  /** @internal */
   defaultScheme: string;
   fontFaces: Record<string, FontFaceDef>;
   fontStacks: Record<string, FontStackDef>;
@@ -220,6 +237,8 @@ export interface TextRunDef {
   kind?: "text";
   text: string;
   marks?: string[];
+  /** 覆盖该 run 的颜色：主题 token 或 #RRGGBB。 */
+  color?: ColorRole;
 }
 
 /**
@@ -241,6 +260,8 @@ export interface ParagraphDef {
   runs: RunDef[];
   role?: string;
   align?: TextAlign;
+  /** 覆盖该段落所有 run 的颜色：主题 token 或 #RRGGBB。 */
+  color?: ColorRole;
   list?: { kind: "bullet" | "number"; level?: number };
   spaceBefore?: number;
   spaceAfter?: number;
@@ -250,6 +271,8 @@ export interface TextBodyDef {
   paragraphs: ParagraphDef[];
   role?: string;
   align?: TextAlign;
+  /** 覆盖整个文本体的默认颜色：主题 token 或 #RRGGBB。 */
+  color?: ColorRole;
   verticalAlign?: TextVerticalAlign;
   inset?: Partial<Insets>;
   fit?: "fixed" | "growShape";
@@ -387,7 +410,7 @@ export interface ChartYAxisDef {
 export interface ChartSeriesDef {
   name: string;
   values: number[];
-  /** Optional role override, e.g. "accent.base". */
+  /** Optional color override: public token (e.g. "primary", "accent") or direct #RRGGBB. */
   color?: ColorRole;
   /**
    * combo 专用：该系列的 mark 类型。省略时第一项默认 column、其余默认 line；
@@ -516,7 +539,6 @@ export type SlideTransitionType = "fade" | "push" | "wipe" | "cover" | "dissolve
 export interface SlideDoc {
   id: string;
   name?: string;
-  colorScheme?: string;
   background?: BackgroundDef;
   notes?: string;
   /** Optional page transition rendered by Studio and exported as native p:transition. */
@@ -529,13 +551,11 @@ export interface SlideDoc {
 export interface SectionDoc {
   id: string;
   title?: string;
-  colorScheme?: string;
   background?: BackgroundDef;
   slides: SlideDoc[];
 }
 
 export interface DeckDefaults {
-  colorScheme?: string;
   background?: BackgroundDef;
 }
 
@@ -837,7 +857,6 @@ export interface ScenePage {
   id: string;
   index: number;
   name?: string;
-  colorScheme: string;
   background: ResolvedBackgroundLayer[];
   nodes: SceneNode[];
   notes?: string;

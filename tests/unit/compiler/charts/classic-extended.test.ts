@@ -1,3 +1,5 @@
+import { testTheme } from "../../../helpers/theme";
+
 import { afterEach, describe, expect, it } from "vitest";
 import type { ChartSpecDef, ResolvedChartSpec } from "@faslide/core";
 import { unzipSync, strFromU8 } from "@faslide/core/zip";
@@ -6,7 +8,7 @@ import { buildChartParts, resolveChartSpec } from "../../../../packages/compiler
 import { compileDeck, loadThemeFonts } from "../../../../packages/compiler/src/index";
 import { writePptx } from "../../../../packages/pptx/src/index";
 import { renderChartSvg } from "../../../../packages/scene-web/src/chart";
-import { atelierTheme } from "./helpers/fixtures";
+
 import { childrenNamed, must, parseXml } from "./helpers/xml";
 
 const decoder = new TextDecoder("utf-8");
@@ -77,7 +79,7 @@ function hlcSpec(): ChartSpecDef {
 }
 
 function resolveOk(spec: ChartSpecDef): ResolvedChartSpec {
-  const result = resolveChartSpec(spec, atelierTheme, "paper");
+  const result = resolveChartSpec(spec, testTheme, "default");
   expect(result.diagnostics).toEqual([]);
   expect(result.chart).not.toBeNull();
   return result.chart!;
@@ -151,9 +153,9 @@ function render(chartSpec: ChartSpecDef, width = 640, height = 360): FakeElement
 
 async function buildDeck(chartSpec: ChartSpecDef) {
   const doc = defineDeck(
-    { title: "Extended native charts", author: "FaSlide", language: "zh-CN", theme: atelierTheme },
+    { title: "Extended native charts", author: "FaSlide", language: "zh-CN", theme: testTheme },
     [
-      section("main", { colorScheme: "paper" }, [
+      section("main", { }, [
         defineSlide({ id: "page-1" }, [chart(chartSpec, { id: "chart-1", box: [64, 80, 960, 560] })]),
       ]),
     ],
@@ -204,7 +206,7 @@ describe("resolveChartSpec · scatter / bubble / radar / candlestick", () => {
         showLegend: false,
         yAxis: { min: 0, max: 5, numberFormat: "integer", title: "Score" },
         series: [
-          { name: "Team A", values: [4, 3, 5, 2, 4], color: "accent.base" },
+          { name: "Team A", values: [4, 3, 5, 2, 4], color: "primary" },
           { name: "Team B", values: [2, 4, 3, 5, 3] },
         ],
       }),
@@ -259,7 +261,7 @@ describe("resolveChartSpec · scatter / bubble / radar / candlestick", () => {
       }),
     ];
     for (const spec of badSpecs) {
-      const result = resolveChartSpec(spec, atelierTheme, "paper");
+      const result = resolveChartSpec(spec, testTheme, "default");
       expect(result.chart).toBeNull();
       expect(result.diagnostics.length).toBeGreaterThan(0);
       expect(result.diagnostics.every((item) => item.severity === "error")).toBe(true);
@@ -270,7 +272,7 @@ describe("resolveChartSpec · scatter / bubble / radar / candlestick", () => {
   it.each(["line3D", "funnel", "map"])(
     "未实现类型 %s 明确返回 CHART_UNSUPPORTED_TYPE 诊断（不静默降级）",
     (type) => {
-      const result = resolveChartSpec({ ...scatterSpec(), type } as never, atelierTheme, "paper");
+      const result = resolveChartSpec({ ...scatterSpec(), type } as never, testTheme, "default");
       expect(result.chart).toBeNull();
       expect(result.diagnostics).toHaveLength(1);
       expect(result.diagnostics[0]).toMatchObject({ severity: "error", code: "CHART_UNSUPPORTED_TYPE" });

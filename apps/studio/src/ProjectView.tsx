@@ -37,12 +37,10 @@ import {
   moveNodeInLayer,
   runsForEditing,
   replaceDocNode,
-  setPageColorScheme,
   setNodesFill,
   setNodesOpacity,
   setNodesStyle,
   setTypeRoleLibraryFont,
-  setThemePreset,
   updateNodeFrame,
   updateNodeOpacity,
   updateImageNode,
@@ -452,7 +450,7 @@ export function ProjectView({ id, initialPage = 0, initialPresent = false, navig
   const safePageIndex = pages.length ? Math.max(0, Math.min(pageIndex, pages.length - 1)) : 0;
   const currentPage = pages[safePageIndex] ?? null;
   const editable = payload?.project.mode === "managed" && document !== null;
-  const managedScheme = document ? (document.sections.flatMap((s) => s.slides)[safePageIndex]?.colorScheme ?? document.theme.defaultScheme) : (currentPage?.colorScheme ?? "default");
+  const managedScheme = document?.theme.defaultScheme ?? "default";
   const pageTransition = (currentPage?.transition ?? "none") as "none" | SlideTransitionType;
   const documentImages = useMemo(() => {
     const resources = payload?.resources.images ?? {};
@@ -1046,16 +1044,6 @@ export function ProjectView({ id, initialPage = 0, initialPresent = false, navig
     window.history.replaceState(null, "", projectUrl(id, result.pageIndex, present));
   };
 
-  const onThemePreset = (key: "atelier" | "signal") => {
-    if (!documentRef.current) return;
-    applyDocument(setThemePreset(documentRef.current, key), { delay: 180 });
-  };
-
-  const onSchemeChange = (scheme: string) => {
-    if (!documentRef.current) return;
-    applyDocument(setPageColorScheme(documentRef.current, safePageIndex, scheme), { delay: 120 });
-  };
-
   const onColorChange = (path: string, value: string) => {
     if (!documentRef.current) return;
     applyDocument(writeThemeColor(documentRef.current, managedScheme, path, value), { delay: 220 });
@@ -1334,7 +1322,7 @@ export function ProjectView({ id, initialPage = 0, initialPresent = false, navig
                   <button type="button" onClick={removeSelected} disabled={!selectedId} title="删除所选元素" aria-label="删除所选元素"><Icon name="trash" size={14} /></button>
                 </div>
               )}
-              <span className="stage-scheme">{payload.theme?.name ?? "Theme"} <i>·</i> {currentPage.colorScheme}</span>
+              <span className="stage-scheme">{payload.theme?.name ?? "Deck theme"}</span>
               <span className="stage-dim">{scene.size.width} × {scene.size.height}</span>
             </div>
           </div>
@@ -1436,7 +1424,7 @@ export function ProjectView({ id, initialPage = 0, initialPresent = false, navig
               {inspectorTab === "issues" ? (
                 <IssueList payload={payload} onFocus={focusDiagnostic} />
               ) : inspectorTab === "design" && editable && document ? (
-                <DesignPanel doc={document} scheme={managedScheme} onThemePreset={onThemePreset} onSchemeChange={onSchemeChange} onColorChange={onColorChange} onTypeRoleChange={handleTypeRoleChange} fonts={fontLibrary} fontError={fontError} onLibraryFontChange={handleLibraryFontChange} transition={pageTransition} onTransitionChange={handleTransitionChange} />
+                <DesignPanel doc={document} scheme={managedScheme} onColorChange={onColorChange} onTypeRoleChange={handleTypeRoleChange} fonts={fontLibrary} fontError={fontError} onLibraryFontChange={handleLibraryFontChange} transition={pageTransition} onTransitionChange={handleTransitionChange} />
               ) : (
                 <NodeInspector
                   scene={scene}

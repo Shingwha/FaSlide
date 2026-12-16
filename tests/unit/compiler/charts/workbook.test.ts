@@ -1,9 +1,11 @@
+import { testTheme } from "../../../helpers/theme";
+
 import { describe, expect, it } from "vitest";
 import { unzipSync } from "@faslide/core/zip";
 import type { ChartSpecDef } from "@faslide/core";
 import { buildChartParts, resolveChartSpec } from "../../../../packages/compiler/src/charts/index";
 import { PKG_RELS_NS, PACKAGE_REL_TYPE } from "../../../../packages/compiler/src/charts/xml";
-import { atelierTheme, baseSpec, samplePie } from "./helpers/fixtures";
+import { baseSpec, samplePie } from "./helpers/fixtures";
 import { child, childNames, childrenNamed, must, opt, parseXml, path, type XmlElement } from "./helpers/xml";
 
 const decoder = new TextDecoder("utf-8");
@@ -16,7 +18,7 @@ function unzipText(parts: ReturnType<typeof buildChartParts>): Record<string, st
 }
 
 function chartParts(spec: ChartSpecDef, chartId = 1): ReturnType<typeof buildChartParts> {
-  const resolved = resolveChartSpec(spec, atelierTheme, "paper");
+  const resolved = resolveChartSpec(spec, testTheme, "default");
   if (!resolved.chart) throw new Error(resolved.diagnostics.map((item) => item.message).join("; "));
   return buildChartParts(resolved.chart, { chartId });
 }
@@ -44,7 +46,7 @@ describe("ChartParts · chartId / rels / 内容类型", () => {
   });
 
   it("chartId 非正整数抛 RangeError；非法已解析 spec 抛清晰错误；空白 language 退回 zh-CN", () => {
-    const resolved = resolveChartSpec(baseSpec(), atelierTheme, "paper").chart!;
+    const resolved = resolveChartSpec(baseSpec(), testTheme, "default").chart!;
     expect(() => buildChartParts(resolved, { chartId: 0 })).toThrow(RangeError);
     expect(() => buildChartParts(resolved, { chartId: -3 })).toThrow(RangeError);
     expect(() => buildChartParts(resolved, { chartId: 1.5 })).toThrow(RangeError);
@@ -62,7 +64,7 @@ describe("ChartParts · chartId / rels / 内容类型", () => {
   });
 
   it("chartId 与 language 不影响 workbook 字节；不同数据生成不同工作簿", () => {
-    const resolved = resolveChartSpec(baseSpec(), atelierTheme, "paper").chart!;
+    const resolved = resolveChartSpec(baseSpec(), testTheme, "default").chart!;
     const a = buildChartParts(resolved, { chartId: 1, language: "zh-CN" });
     const b = buildChartParts(resolved, { chartId: 99, language: "en-US" });
     expect(Buffer.from(a.workbook).equals(Buffer.from(b.workbook))).toBe(true);

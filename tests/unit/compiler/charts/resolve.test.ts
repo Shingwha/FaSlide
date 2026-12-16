@@ -1,9 +1,11 @@
+import { coolTestTheme, testTheme, themeClone } from "../../../helpers/theme";
+
 import { describe, expect, it } from "vitest";
 import type { ChartSpecDef, Theme } from "@faslide/core";
 import { resolveChartSpec } from "../../../../packages/compiler/src/charts/index";
-import { atelierTheme, baseSpec, samplePie, themeClone } from "./helpers/fixtures";
+import { baseSpec, samplePie } from "./helpers/fixtures";
 
-function resolveOk(spec: ChartSpecDef, theme: Theme = atelierTheme, scheme = "paper") {
+function resolveOk(spec: ChartSpecDef, theme: Theme = testTheme, scheme = "default") {
   const result = resolveChartSpec(spec, theme, scheme);
   expect(result.diagnostics).toEqual([]);
   expect(result.chart).not.toBeNull();
@@ -80,9 +82,9 @@ describe("resolveChartSpec · 颜色解析", () => {
   it("缺省色按当前 scheme 的 data.categorical[i % len] 循环，且不使用 status 色", () => {
     const theme = themeClone();
     // 故意把状态色改成醒目值，确认图表默认色仍只来自 data.categorical。
-    theme.colors.paper!.status.positive.fg = "#ff00ff";
-    theme.colors.paper!.status.critical.bg = "#00ffff";
-    const palette = theme.colors.paper!.data.categorical.map((value) => value.toLowerCase());
+    theme.colors.default!.tokens.positive = "#ff00ff";
+    theme.colors.default!.tokens.danger = "#00ffff";
+    const palette = theme.colors.default!.data.categorical.map((value) => value.toLowerCase());
     expect(palette.length).toBe(6);
     const series = Array.from({ length: 8 }, (_, index) => ({ name: `S${index}`, values: [index, index + 1] }));
     const chart = resolveOk(baseSpec({ categories: ["A", "B"], series }), theme);
@@ -101,48 +103,47 @@ describe("resolveChartSpec · 颜色解析", () => {
     const chart = resolveOk(
       baseSpec({
         series: [
-          { name: "A", values: [1, 2, 3, 4], color: "accent.base" },
+          { name: "A", values: [1, 2, 3, 4], color: "primary" },
           { name: "B", values: [2, 3, 4, 5] },
-          { name: "C", values: [3, 4, 5, 6], color: "ink.primary" },
+          { name: "C", values: [3, 4, 5, 6], color: "text" },
           { name: "D", values: [4, 5, 6, 7] },
         ],
       }),
-      atelierTheme,
-      "paper",
+      testTheme,
+      "default",
     );
     expect(chart.series.map((item) => item.color)).toEqual([
-      "#ae4229", // accent.base @ paper
+      "#ae4229", // primary token
       "#b56a28", // data.categorical[1]
-      "#1b2726", // ink.primary @ paper
+      "#1b2726", // text token
       "#6b8738", // data.categorical[3]
     ]);
   });
 
-  it("切换 scheme 时角色色、样式色与默认分类色全部取该 scheme", () => {
+  it("tokens, style colors and default categorical palette all resolve from the provided theme", () => {
     const chart = resolveOk(
       baseSpec({
         series: [
-          { name: "A", values: [1, 2, 3, 4], color: "accent.base" },
+          { name: "A", values: [1, 2, 3, 4], color: "primary" },
           { name: "B", values: [2, 3, 4, 5] },
         ],
       }),
-      atelierTheme,
-      "midnight",
+      coolTestTheme,
     );
-    expect(chart.series[0]!.color).toBe("#f08a66");
-    expect(chart.series[1]!.color).toBe("#70c1b3");
+    expect(chart.series[0]!.color).toBe("#145ec7");
+    expect(chart.series[1]!.color).toBe("#08a39b");
     expect(chart.style).toMatchObject({
-      titleColor: "#f7f0e2",
-      labelColor: "#d8d1c3",
-      axisColor: "#aab8b2",
-      gridColor: "#2b4447",
+      titleColor: "#122239",
+      labelColor: "#122239",
+      axisColor: "#5b6c84",
+      gridColor: "#d8e2ef",
     });
   });
 
   it("pie 默认系列色为 categorical[0]；显式 role 覆盖为解析后的 hex", () => {
     const plain = resolveOk(samplePie());
     expect(plain.series[0]!.color).toBe("#2b6b78");
-    const overridden = resolveOk(samplePie({ series: [{ name: "Share", values: [1, 2, 3, 4], color: "accent.base" }] }));
+    const overridden = resolveOk(samplePie({ series: [{ name: "Share", values: [1, 2, 3, 4], color: "primary" }] }));
     expect(overridden.series[0]!.color).toBe("#ae4229");
   });
 });
@@ -151,27 +152,27 @@ describe("resolveChartSpec · 样式与字体族", () => {
   it("style 完整解析：字号照抄、颜色角色转小写 hex、fontStack 保留 id、fontFamily 取 latin face 的 family", () => {
     const chart = resolveOk(baseSpec());
     expect(chart.style).toEqual({
-      fontStack: "sans",
+      fontStack: "body",
       fontFamily: "LXGW Neo XiHei",
       titleSize: 20,
       labelSize: 13,
       axisSize: 12,
       legendSize: 13,
       titleColor: "#1b2726",
-      labelColor: "#455552",
+      labelColor: "#1b2726",
       axisColor: "#5c6a65",
       gridColor: "#ddd2bf",
     });
   });
 
-  it("theme.data.chart.fontStack 改变时跟随对应栈的 latin face（保留 focus 栈 id 而非 family）", () => {
+  it("theme.data.chart.fontStack 改变时跟随对应栈的 latin face（保留栈 id 而非 family）", () => {
     const theme = themeClone();
-    theme.data.chart.fontStack = "strong";
+    theme.data.chart.fontStack = "emphasis";
     theme.data.chart.titleSize = 27.5;
     theme.data.chart.legendSize = 14.25;
     const chart = resolveOk(baseSpec(), theme);
-    expect(chart.style.fontStack).toBe("strong");
-    expect(chart.style.fontFamily).toBe(theme.fontFaces[theme.fontStacks.strong!.latin]!.family);
+    expect(chart.style.fontStack).toBe("emphasis");
+    expect(chart.style.fontFamily).toBe(theme.fontFaces[theme.fontStacks.emphasis!.latin]!.family);
     expect(chart.style.fontFamily).toBe("Alimama ShuHeiTi");
     expect(chart.style.titleSize).toBe(27.5);
     expect(chart.style.legendSize).toBe(14.25);
@@ -180,7 +181,7 @@ describe("resolveChartSpec · 样式与字体族", () => {
   it("字体栈缺失：报 THEME_UNKNOWN_FONT error，退回任一字体 face，chart 仍返回", () => {
     const theme = themeClone();
     theme.data.chart.fontStack = "does-not-exist";
-    const result = resolveChartSpec(baseSpec(), theme, "paper");
+    const result = resolveChartSpec(baseSpec(), theme, "default");
     expect(result.chart).not.toBeNull();
     expect(result.chart!.style.fontStack).toBe("does-not-exist");
     const faces = Object.values(theme.fontFaces);
@@ -193,19 +194,19 @@ describe("resolveChartSpec · 样式与字体族", () => {
 
   it("字体栈存在但 latin face 未注册：报 THEME_UNKNOWN_FONT error 并退回可用 face", () => {
     const theme = themeClone();
-    theme.fontStacks.sans!.latin = "ghost.face";
-    const result = resolveChartSpec(baseSpec(), theme, "paper");
+    theme.fontStacks.body!.latin = "ghost.face";
+    const result = resolveChartSpec(baseSpec(), theme, "default");
     expect(result.chart).not.toBeNull();
     expect(result.chart!.style.fontFamily).toBe("Source Han Serif CN");
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0]).toMatchObject({ severity: "error", code: "THEME_UNKNOWN_FONT" });
-    expect(result.diagnostics[0]!.details).toMatchObject({ fontStack: "sans", faceId: "ghost.face" });
+    expect(result.diagnostics[0]!.details).toMatchObject({ fontStack: "body", faceId: "ghost.face" });
   });
 
   it("主题没有任何可用字体 face：报 THEME_UNKNOWN_FONT error 且 chart:null", () => {
     const theme = themeClone();
     theme.fontFaces = {};
-    const result = resolveChartSpec(baseSpec(), theme, "paper");
+    const result = resolveChartSpec(baseSpec(), theme, "default");
     expect(result.chart).toBeNull();
     expect(result.diagnostics.length).toBeGreaterThanOrEqual(1);
     expect(result.diagnostics.every((item) => item.code === "THEME_UNKNOWN_FONT" && item.severity === "error")).toBe(true);
@@ -215,7 +216,7 @@ describe("resolveChartSpec · 样式与字体族", () => {
     const theme = themeClone();
     theme.data.chart.titleColor = "brand.missing";
     theme.data.chart.gridColor = "border.ghost";
-    const result = resolveChartSpec(baseSpec(), theme, "paper");
+    const result = resolveChartSpec(baseSpec(), theme, "default");
     expect(result.chart).toBeNull();
     expect(result.diagnostics).toHaveLength(2);
     expect(result.diagnostics.every((item) => item.code === "THEME_UNKNOWN_ROLE" && item.severity === "error")).toBe(true);
@@ -225,8 +226,8 @@ describe("resolveChartSpec · 样式与字体族", () => {
 
 describe("resolveChartSpec · 错误与纯函数性", () => {
   it("缺失配色方案报 THEME_UNKNOWN_SCHEME error → chart:null", () => {
-    for (const scheme of ["nope", "", "paper.inverse"]) {
-      const result = resolveChartSpec(baseSpec(), atelierTheme, scheme);
+    for (const scheme of ["nope", "", "default.inverse"]) {
+      const result = resolveChartSpec(baseSpec(), testTheme, scheme);
       expect(result.chart).toBeNull();
       expect(result.diagnostics).toHaveLength(1);
       expect(result.diagnostics[0]).toMatchObject({ severity: "error", code: "THEME_UNKNOWN_SCHEME" });
@@ -235,7 +236,7 @@ describe("resolveChartSpec · 错误与纯函数性", () => {
   });
 
   it.each(["line3D", "funnel", ""])("不支持的类型 %j 报 CHART_UNSUPPORTED_TYPE error → chart:null", (type) => {
-    const result = resolveChartSpec({ ...baseSpec(), type: type as never }, atelierTheme, "paper");
+    const result = resolveChartSpec({ ...baseSpec(), type: type as never }, testTheme, "default");
     expect(result.chart).toBeNull();
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0]).toMatchObject({ severity: "error", code: "CHART_UNSUPPORTED_TYPE" });
@@ -263,7 +264,7 @@ describe("resolveChartSpec · 错误与纯函数性", () => {
     ["pie 多个系列", () => samplePie({ series: [{ name: "A", values: [1, 2, 3, 4] }, { name: "B", values: [4, 3, 2, 1] }] })],
     ["pie 无系列", () => samplePie({ series: [] })],
   ])("非法数据：%s → CHART_INVALID_DATA error 且 chart:null", (_label, makeSpec) => {
-    const result = resolveChartSpec(makeSpec(), atelierTheme, "paper");
+    const result = resolveChartSpec(makeSpec(), testTheme, "default");
     expect(result.chart).toBeNull();
     expect(result.diagnostics.length).toBeGreaterThanOrEqual(1);
     expect(result.diagnostics.every((item) => item.severity === "error")).toBe(true);
@@ -272,21 +273,21 @@ describe("resolveChartSpec · 错误与纯函数性", () => {
 
   it("系列显式颜色角色未知：THEME_UNKNOWN_ROLE error → chart:null", () => {
     const result = resolveChartSpec(
-      baseSpec({ series: [{ name: "A", values: [1, 2, 3, 4], color: "accent.base" }, { name: "B", values: [1, 2, 3, 4], color: "brand.missing" }] }),
-      atelierTheme,
-      "paper",
+      baseSpec({ series: [{ name: "A", values: [1, 2, 3, 4], color: "primary" }, { name: "B", values: [1, 2, 3, 4], color: "brand.missing" }] }),
+      testTheme,
+      "default",
     );
     expect(result.chart).toBeNull();
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0]).toMatchObject({ severity: "error", code: "THEME_UNKNOWN_ROLE" });
-    expect(result.diagnostics[0]!.details).toMatchObject({ role: "brand.missing", seriesIndex: 1, scheme: "paper" });
+    expect(result.diagnostics[0]!.details).toMatchObject({ role: "brand.missing", seriesIndex: 1, scheme: "default" });
   });
 
   it("pie 显式颜色角色未知同样报 THEME_UNKNOWN_ROLE → chart:null", () => {
     const result = resolveChartSpec(
       samplePie({ series: [{ name: "Share", values: [1, 2, 3, 4], color: "brand.missing" }] }),
-      atelierTheme,
-      "paper",
+      testTheme,
+      "default",
     );
     expect(result.chart).toBeNull();
     expect(result.diagnostics).toHaveLength(1);
@@ -295,25 +296,25 @@ describe("resolveChartSpec · 错误与纯函数性", () => {
 
   it("主题缺少 data.categorical 时默认颜色报 THEME_UNKNOWN_ROLE → chart:null；全显式角色时不依赖分类色", () => {
     const theme = themeClone();
-    theme.colors.paper!.data.categorical = [];
-    const failed = resolveChartSpec(baseSpec(), theme, "paper");
+    theme.colors.default!.data.categorical = [];
+    const failed = resolveChartSpec(baseSpec(), theme, "default");
     expect(failed.chart).toBeNull();
     expect(failed.diagnostics.every((item) => item.code === "THEME_UNKNOWN_ROLE" && item.severity === "error")).toBe(true);
     const explicit = resolveChartSpec(
-      baseSpec({ series: [{ name: "A", values: [1, 2, 3, 4], color: "accent.base" }, { name: "B", values: [4, 3, 2, 1], color: "ink.primary" }] }),
+      baseSpec({ series: [{ name: "A", values: [1, 2, 3, 4], color: "primary" }, { name: "B", values: [4, 3, 2, 1], color: "text" }] }),
       theme,
-      "paper",
+      "default",
     );
     expect(explicit.chart?.series.map((item) => item.color)).toEqual(["#ae4229", "#1b2726"]);
     expect(explicit.diagnostics).toEqual([]);
   });
 
   it("非法 legendPosition 报 CHART_INVALID_DATA；非法 yAxis min/max/numberFormat 同样拒绝", () => {
-    const badLegend = resolveChartSpec(baseSpec({ legendPosition: "left" as never }), atelierTheme, "paper");
+    const badLegend = resolveChartSpec(baseSpec({ legendPosition: "left" as never }), testTheme, "default");
     expect(badLegend.chart).toBeNull();
     expect(badLegend.diagnostics[0]).toMatchObject({ severity: "error", code: "CHART_INVALID_DATA" });
     for (const yAxis of [{ min: Number.NaN }, { max: Number.POSITIVE_INFINITY }, { numberFormat: "currency" as never }]) {
-      const result = resolveChartSpec(baseSpec({ yAxis }), atelierTheme, "paper");
+      const result = resolveChartSpec(baseSpec({ yAxis }), testTheme, "default");
       expect(result.chart).toBeNull();
       expect(result.diagnostics.some((item) => item.code === "CHART_INVALID_DATA" && item.severity === "error")).toBe(true);
     }
@@ -322,20 +323,20 @@ describe("resolveChartSpec · 错误与纯函数性", () => {
   it("纯函数：相同输入两次解析结果深度相等，diagnostics 数组互不共享，且不修改输入 spec/theme", () => {
     const spec = baseSpec({ title: "Pure", legendPosition: "top" });
     const specSnapshot = JSON.stringify(spec);
-    const themeSnapshot = JSON.stringify(atelierTheme);
-    const first = resolveChartSpec(spec, atelierTheme, "paper");
-    const second = resolveChartSpec(spec, atelierTheme, "paper");
+    const themeSnapshot = JSON.stringify(testTheme);
+    const first = resolveChartSpec(spec, testTheme, "default");
+    const second = resolveChartSpec(spec, testTheme, "default");
     expect(first.chart).toEqual(second.chart);
     expect(first.diagnostics).toEqual(second.diagnostics);
     expect(first.diagnostics).not.toBe(second.diagnostics);
     expect(first.chart).not.toBe(second.chart);
     expect(JSON.stringify(spec)).toBe(specSnapshot);
-    expect(JSON.stringify(atelierTheme)).toBe(themeSnapshot);
+    expect(JSON.stringify(testTheme)).toBe(themeSnapshot);
     first.diagnostics.push({ code: "X", severity: "error", message: "local mutation" });
-    expect(resolveChartSpec(spec, atelierTheme, "paper").diagnostics).toEqual([]);
+    expect(resolveChartSpec(spec, testTheme, "default").diagnostics).toEqual([]);
 
-    const bad = resolveChartSpec({ ...baseSpec(), type: "funnel" as never }, atelierTheme, "paper");
-    const badAgain = resolveChartSpec({ ...baseSpec(), type: "funnel" as never }, atelierTheme, "paper");
+    const bad = resolveChartSpec({ ...baseSpec(), type: "funnel" as never }, testTheme, "default");
+    const badAgain = resolveChartSpec({ ...baseSpec(), type: "funnel" as never }, testTheme, "default");
     expect(bad.diagnostics).not.toBe(badAgain.diagnostics);
     expect(badAgain.diagnostics).toHaveLength(1);
   });

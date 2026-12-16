@@ -20,7 +20,7 @@ import {
   type Theme,
   type TypeStyleDef,
 } from "@faslide/core";
-import { resolveColor, getColorRole } from "@faslide/core";
+import { getColorRole } from "@faslide/core";
 import type { FontFaceRuntime, FontRegistry, ShapedRun } from "@faslide/fonts";
 import { shapeText } from "@faslide/fonts";
 import { compileInlineFormula } from "../formula/index";
@@ -106,6 +106,7 @@ function resolveRoleStyle(
   ctx: TextLayoutContext,
   role: string,
   marks: string[] | undefined,
+  explicitColor?: string,
 ): ResolvedStyle | null {
   const base = ctx.theme.type[role];
   if (!base) {
@@ -127,12 +128,20 @@ function resolveRoleStyle(
     if (markDef.italic !== undefined) italic = markDef.italic;
     if (markDef.underline !== undefined) underline = markDef.underline;
   }
+  if (explicitColor !== undefined) {
+    const override = getColorRole(ctx.theme, ctx.schemeName, explicitColor);
+    if (!override) {
+      failStyle(ctx, "THEME_UNKNOWN_ROLE", `颜色 ${JSON.stringify(explicitColor)} 不存在：请使用主题 token（如 "primary"、"text"）或 #RRGGBB`);
+      return null;
+    }
+    colorRole = explicitColor;
+  }
   const rawColor = getColorRole(ctx.theme, ctx.schemeName, colorRole);
   if (!rawColor) {
-    failStyle(ctx, "THEME_UNKNOWN_ROLE", `文字角色 ${role} 的颜色角色不存在：${colorRole}`);
+    failStyle(ctx, "THEME_UNKNOWN_ROLE", `文字角色 ${role} 的颜色不存在：${colorRole}`);
     return null;
   }
-  const color = resolveColor(ctx.theme, ctx.schemeName, colorRole);
+  const color = rawColor;
   const stack = ctx.theme.fontStacks[fontStack];
   if (!stack) {
     failStyle(ctx, "THEME_UNKNOWN_FONT", `字体栈不存在：${fontStack}`);
@@ -416,14 +425,16 @@ function pushTextWithInlineFormulas(out: RawToken[], text: string, style: Resolv
   if (last < text.length) pushTokens(out, text.slice(last), style, stack, ctx);
 }
 
-function splitIntoRawTokens(paragraph: ParagraphDef, baseRole: string, ctx: TextLayoutContext): RawToken[] {
+function splitIntoRawTokens(paragraph: ParagraphDef, bodyColor: string | undefined, baseRole: string, ctx: TextLayoutContext): RawToken[] {
   const out: RawToken[] = [];
   const runs: RunDef[] = paragraph.runs.length ? paragraph.runs : [{ text: "" }];
   // List markers are authored as real text so preview and PPTX retain the exact visible glyphs.
   // 标记永远是正文；即使段落第一个 run 是公式，也先输出项目符号再输出公式。
   let marker = paragraph.list ? (paragraph.list.kind === "bullet" ? "• " : "1. ") : "";
+  const paragraphColor = paragraph.color ?? bodyColor;
   for (const runItem of runs) {
-    const style = resolveRoleStyle(ctx, paragraph.role ?? baseRole, runItem.marks);
+    const runColor = runItem.kind === "formula" ? undefined : runItem.color;
+    const style = resolveRoleStyle(ctx, paragraph.role ?? baseRole, runItem.marks, runColor ?? paragraphColor);
     if (!style) continue;
     const stack = ctx.theme.fontStacks[style.fontStack]!;
     if (runItem.kind === "formula") {
@@ -442,7 +453,7 @@ function splitIntoRawTokens(paragraph: ParagraphDef, baseRole: string, ctx: Text
     }
   }
   if (marker) {
-    const style = resolveRoleStyle(ctx, paragraph.role ?? baseRole, undefined);
+    const style = resolveRoleStyle(ctx, paragraph.role ?? baseRole, undefined, paragraphColor);
     if (style) pushTokens(out, marker, style, ctx.theme.fontStacks[style.fontStack]!, ctx);
   }
   return out;
@@ -561,7 +572,7 @@ export function layoutTextBody(body: TextBodyDef, frame: Rect, ctx: TextLayoutCo
     const align = paragraphDef.align ?? baseAlign;
     const spaceBefore = Math.max(0, paragraphDef.spaceBefore ?? 0);
     const spaceAfter = Math.max(0, paragraphDef.spaceAfter ?? 0);
-    const rawTokens = splitIntoRawTokens(paragraphDef, baseRole, ctx);
+    const rawTokens = splitIntoRawTokens(paragraphDef, body.color, baseRole, ctx);
     const tokens: Token[] = [];
     for (const raw of rawTokens) {
       if (raw.kind === "formula") {

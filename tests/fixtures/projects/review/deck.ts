@@ -1,28 +1,31 @@
-import {
-  cell,
-  chart,
-  defineDeck,
-  defineSlide,
-  ellipse,
-  grid,
-  metricCard,
-  p,
-  rect,
-  roundRect,
-  section,
-  shape,
-  signalTheme,
-  table,
-  text,
-  textBody,
-} from "@faslide/sdk";
 
-const theme = signalTheme;
+import {
+  defineTheme, cell, chart, defineDeck, defineSlide, ellipse, grid, metricCard, p, rect, roundRect, section, shape, table, text, textBody } from "@faslide/sdk";
+
+const theme = defineTheme({
+  name: "Cool test deck",
+  colors: {
+    background: "#F5F8FC",
+    surface: "#FFFFFF",
+    text: "#122239",
+    muted: "#5B6C84",
+    primary: "#145EC7",
+    onPrimary: "#FFFFFF",
+    border: "#D8E2EF",
+    accent: "#0E8F87",
+    onAccent: "#FFFFFF",
+    positive: "#0C6547",
+    warning: "#784E00",
+    danger: "#A12832",
+    info: "#15559F",
+    chart: ["#1767D2", "#08A39B", "#E78326", "#7458C9", "#C74673", "#5B8F2D"],
+  },
+});
 const TOTAL = 6;
 
 function folio(page: number, label = "远川科技 · 2025 年度经营复盘") {
   return [
-    rect({ box: [76, 644, 1128, 1.5], fill: "border.strong", opacity: 0.7, layer: "chrome", locked: true }),
+    rect({ box: [76, 644, 1128, 1.5], fill: "border", opacity: 0.7, layer: "chrome", locked: true }),
     text(label, { box: [76, 658, 760, 26], role: "caption", layer: "chrome", locked: true }),
     text(`${String(page).padStart(2, "0")} / ${String(TOTAL).padStart(2, "0")}`, {
       box: [1044, 658, 160, 26],
@@ -34,7 +37,7 @@ function folio(page: number, label = "远川科技 · 2025 年度经营复盘") 
   ];
 }
 
-function ring(id: string, box: [number, number, number, number], color = "accent.base", width = 2, opacity = 1) {
+function ring(id: string, box: [number, number, number, number], color = "primary", width = 2, opacity = 1) {
   return shape({
     id,
     box,
@@ -70,10 +73,10 @@ export default defineDeck(
             "这是面向董事会与经营管理层的年度复盘。主线只有一条：增长仍在继续，但更重要的是增长质量的改善。\n汇报顺序：全年结论 → 季度趋势 → 收入结构 → 区域风险与 2026 行动。",
         },
         [
-          ellipse({ id: "cover-orb-a", box: [884, 116, 284, 284], fill: "accent.soft" }),
-          ring("cover-ring-a", [930, 162, 192, 192], "accent.base", 2, 0.75),
-          ellipse({ id: "cover-orb-b", box: [1116, 264, 64, 64], fill: "accent.base" }),
-          rect({ box: [76, 166, 84, 5], fill: "accent.base" }),
+          ellipse({ id: "cover-orb-a", box: [884, 116, 284, 284], fill: "surface" }),
+          ring("cover-ring-a", [930, 162, 192, 192], "primary", 2, 0.75),
+          ellipse({ id: "cover-orb-b", box: [1116, 264, 64, 64], fill: "primary" }),
+          rect({ box: [76, 166, 84, 5], fill: "primary" }),
           text("YUANCHUAN TECH / 2025 YEAR IN REVIEW", { box: [76, 118, 680, 26], role: "eyebrow" }),
           text(["把增长质量，", "放在规模之前。"], {
             id: "cover-title",
@@ -90,7 +93,7 @@ export default defineDeck(
             box: [76, 494, 720, 62],
             role: "body",
           }),
-          rect({ box: [76, 594, 252, 2], fill: "accent.base" }),
+          rect({ box: [76, 594, 252, 2], fill: "primary" }),
           text("汇报人：CEO 办公室  /  2026 年 1 月", {
             box: [76, 610, 680, 28],
             role: "caption",
@@ -129,7 +132,7 @@ export default defineDeck(
             id: "kpi-takeaway",
             box: [76, 432, 1128, 160],
             geometry: { kind: "roundRect", radius: 20 },
-            fill: "surface.subtle",
+            fill: "background",
             text: textBody(
               [
                 p("MANAGEMENT TAKEAWAY / 经营判断", { role: "eyebrow" }),
@@ -187,7 +190,7 @@ export default defineDeck(
             id: "growth-insight",
             box: [828, 224, 376, 384],
             geometry: { kind: "roundRect", radius: 22 },
-            fill: "accent.soft",
+            fill: "surface",
             text: textBody(
               [
                 p("QUARTERLY NOTE / 季度观察", { role: "eyebrow" }),
@@ -241,7 +244,7 @@ export default defineDeck(
             id: "mix-note",
             box: [76, 554, 448, 60],
             geometry: { kind: "roundRect", radius: 14 },
-            fill: "surface.subtle",
+            fill: "background",
             text: textBody("订阅收入每提升 1 个百分点，约带动整体毛利率提升 0.38 个百分点。", {
               role: "caption",
               inset: { top: 10, right: 18, bottom: 10, left: 18 },
@@ -289,7 +292,7 @@ export default defineDeck(
               type: "bar",
               title: "区域续约率对比（%）",
               categories: ["其他", "华北", "华南", "华东"],
-              series: [{ name: "续约率", values: [88, 91, 86, 78], color: "accent.base" }],
+              series: [{ name: "续约率", values: [88, 91, 86, 78], color: "primary" }],
               showLegend: false,
               showDataLabels: true,
               yAxis: { min: 60, max: 100, numberFormat: "integer" },
@@ -300,7 +303,7 @@ export default defineDeck(
             id: "action-panel",
             box: [768, 228, 436, 372],
             geometry: { kind: "roundRect", radius: 22 },
-            fill: "accent.soft",
+            fill: "surface",
             text: textBody(
               [
                 p("2026 ACTION / 三条增长杠杆", { role: "eyebrow" }),
@@ -319,7 +322,7 @@ export default defineDeck(
       ),
     ]),
 
-    section("sec-closing", { title: "结束页", colorScheme: "navy", background: "surface.canvas" }, [
+    section("sec-closing", { title: "结束页", background: "background" }, [
       defineSlide(
         {
           id: "closing",
@@ -327,10 +330,10 @@ export default defineDeck(
           notes: "收束：2026 年的增长来自更高的客户留存、更优的收入结构和更强的现金流纪律。",
         },
         [
-          ring("closing-ring-a", [906, 116, 280, 280], "accent.base", 2, 0.85),
-          ring("closing-ring-b", [1026, 386, 188, 188], "border.strong", 2, 0.9),
-          ellipse({ id: "closing-dot", box: [1092, 146, 46, 46], fill: "accent.base" }),
-          rect({ box: [88, 164, 72, 4], fill: "accent.base" }),
+          ring("closing-ring-a", [906, 116, 280, 280], "primary", 2, 0.85),
+          ring("closing-ring-b", [1026, 386, 188, 188], "border", 2, 0.9),
+          ellipse({ id: "closing-dot", box: [1092, 146, 46, 46], fill: "primary" }),
+          rect({ box: [88, 164, 72, 4], fill: "primary" }),
           text("THANK YOU / 讨论与问答", { box: [88, 114, 520, 26], role: "eyebrow" }),
           text(["把确定性，", "做成增长。"], {
             id: "closing-title",

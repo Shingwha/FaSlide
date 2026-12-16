@@ -45,9 +45,9 @@ function paintLabel(fill: unknown): string {
 }
 
 const COLOR_ROLE_OPTIONS = [
-  "accent.base", "accent.soft", "surface.raised", "surface.subtle", "surface.inverse", "ink.primary", "ink.secondary", "ink.muted", "ink.inverse", "border.subtle", "border.strong",
+  "surface", "background", "primary", "accent", "text", "muted", "onPrimary", "onAccent", "border", "positive", "warning", "danger", "info",
 ];
-const STROKE_ROLE_OPTIONS = ["border.subtle", "border.strong", "accent.base", "ink.primary", "ink.muted", "ink.inverse"];
+const STROKE_ROLE_OPTIONS = ["border", "text", "muted", "primary", "accent", "background"];
 const TEXT_ROLE_OPTIONS = ["display", "h1", "h2", "h3", "eyebrow", "lead", "body", "small", "caption", "metric", "tableHeader", "tableBody"];
 const ARROW_OPTIONS: Array<{ value: ArrowType; label: string }> = [
   { value: "none", label: "无箭头" }, { value: "triangle", label: "三角 triangle" }, { value: "stealth", label: "燕尾 stealth" },
@@ -59,7 +59,7 @@ function patchShapeStroke(shape: ShapeNodeDef, patch: { color?: string; width?: 
   const previous = shape.stroke ?? undefined;
   return {
     ...(previous ?? {}),
-    color: (patch.color ?? previous?.color ?? "border.subtle") as StrokeDef["color"],
+    color: (patch.color ?? previous?.color ?? "border") as StrokeDef["color"],
     width: patch.width ?? previous?.width ?? 1,
     dash: patch.dash ?? previous?.dash ?? "solid",
     ...(patch.startArrow !== undefined ? { startArrow: patch.startArrow } : {}),
@@ -300,7 +300,7 @@ export function NodeInspector({ scene, doc, nodeId, hoveredId, currentPageIndex,
           <dl className="prop-list">
             <div><dt>页面</dt><dd>{page.name ?? "未命名页面"}</dd></div>
             <div><dt>ID</dt><dd><code>{page.id}</code></dd></div>
-            <div><dt>配色方案</dt><dd>{page.colorScheme}</dd></div>
+            <div><dt>主题</dt><dd>{doc?.theme.name ?? "Deck theme"}</dd></div>
             <div><dt>元素数量</dt><dd>{page.nodes.length} 个</dd></div>
             <div><dt>画布尺寸</dt><dd>{scene.size.width} × {scene.size.height} px</dd></div>
           </dl>
@@ -416,10 +416,10 @@ export function NodeInspector({ scene, doc, nodeId, hoveredId, currentPageIndex,
                 onChange={(event) => { const val = event.target.value; event.target.value = ""; if (val === "__none__") onBatchFill(null); else if (val) onBatchFill(val); }}
               >
                 <option value="">选择主题填充…</option>
-                <option value="accent.soft">accent.soft · 强调柔和</option>
-                <option value="accent.base">accent.base · 强调主色</option>
-                <option value="surface.raised">surface.raised · 表面</option>
-                <option value="surface.subtle">surface.subtle · 柔和表面</option>
+                <option value="surface">surface · 表面</option>
+                <option value="primary">primary · 主色</option>
+                <option value="background">background · 背景</option>
+                <option value="accent">accent · 强调色</option>
                 <option value="__none__">无填充</option>
               </select>
               <select
@@ -428,9 +428,9 @@ export function NodeInspector({ scene, doc, nodeId, hoveredId, currentPageIndex,
                 onChange={(event) => { const val = event.target.value; event.target.value = ""; if (val === "__none__") onBatchShapeStyle({ stroke: null }); else if (val) { const [color, width] = val.split("|"); onBatchShapeStyle({ stroke: { color: color as never, width: Number(width), dash: "solid" } }); } }}
               >
                 <option value="">选择主题描边…</option>
-                <option value="border.subtle|1">border.subtle · 1px</option>
-                <option value="border.strong|1.5">border.strong · 1.5px</option>
-                <option value="accent.base|2">accent.base · 2px</option>
+                <option value="border|1">border · 1px</option>
+                <option value="muted|1.5">muted · 1.5px</option>
+                <option value="accent|2">accent · 2px</option>
                 <option value="__none__">无描边</option>
               </select>
               <select

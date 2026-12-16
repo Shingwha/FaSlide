@@ -23,7 +23,7 @@ function projectPath(id: string): string {
 }
 
 beforeAll(async () => {
-  studio = await startStudioServer({ port: 0, projectDir: join(repoRoot, "tests", "fixtures", "projects", "signal-review") });
+  studio = await startStudioServer({ port: 0, projectDir: join(repoRoot, "tests", "fixtures", "projects", "review") });
 });
 
 afterAll(async () => {
@@ -32,8 +32,8 @@ afterAll(async () => {
 });
 
 describe("Studio managed documents (P3 backend)", () => {
-  it("creates a valid two-page starter from a theme preset with serializable document + hash", async () => {
-    const created = await post("/api/projects", { title: "P3 Managed Example", theme: "atelier" });
+  it("creates a valid two-page neutral starter deck (Deck theme, MiSans) with serializable document + hash", async () => {
+    const created = await post("/api/projects", { title: "P3 Managed Example" });
     expect(created.status).toBe(201);
     expect(created.body.ok).toBe(true);
     const id = created.body.projectId as string;
@@ -47,6 +47,10 @@ describe("Studio managed documents (P3 backend)", () => {
     expect(payload.scene.pages).toHaveLength(2);
     expect(payload.document.schema).toBe(1);
     expect(payload.document.meta.title).toBe("P3 Managed Example");
+    expect(payload.document.theme.name).toBe("Deck theme");
+    expect(Object.keys(payload.document.theme.fontFaces)).toEqual(["lib.MiSans-Regular"]);
+    expect(payload.document.theme.colors.default.tokens.primary).toBe("#2456d6");
+    expect(payload.theme).toEqual({ name: "Deck theme" });
     expect(payload.documentHash).toMatch(/^[a-f0-9]{64}$/);
     expect(existsSync(join(repoRoot, "projects", id.slice("projects/".length), "deck.doc.json"))).toBe(true);
     // The node ids visible in Scene are the editable document ids.
@@ -58,7 +62,7 @@ describe("Studio managed documents (P3 backend)", () => {
   });
 
   it("saves edits atomically, recompiles the Scene, and rejects stale baseHash with 409", async () => {
-    const created = await post("/api/projects", { title: "P3 Save Example", theme: "signal" });
+    const created = await post("/api/projects", { title: "P3 Save Example" });
     const id = created.body.projectId as string;
     createdDirs.push(id.slice("projects/".length));
     const initial = created.body.payload;
@@ -84,7 +88,7 @@ describe("Studio managed documents (P3 backend)", () => {
   });
 
   it("rejects malformed or invalid documents and leaves the file untouched", async () => {
-    const created = await post("/api/projects", { title: "P3 Invalid Example", theme: "atelier" });
+    const created = await post("/api/projects", { title: "P3 Invalid Example" });
     const id = created.body.projectId as string;
     createdDirs.push(id.slice("projects/".length));
     const initial = created.body.payload;
