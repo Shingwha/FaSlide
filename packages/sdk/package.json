@@ -1,0 +1,13 @@
+{
+  "name": "@faslide/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./icons": "./src/icons-api.ts"
+  },
+  "dependencies": {
+    "@faslide/core": "0.1.0"
+  }
+}

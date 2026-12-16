@@ -1,0 +1,981 @@
+import type { Crop, Insets, Rect, Size } from "./units";
+
+/* -------------------------------------------------------------------------- */
+/* Colour and paint                                                            */
+/* -------------------------------------------------------------------------- */
+
+/** sRGB colour. Authored theme values are #RRGGBB or #RRGGBBAA. */
+export type HexColor = string;
+/** Dot path in a ColorScheme, e.g. "ink.primary", "accent.base", "data.categorical". */
+export type ColorRole = string;
+
+export interface GradientStopDef {
+  position: number;
+  color: ColorRole;
+  opacity?: number;
+}
+
+export type PaintDef =
+  | { kind: "solid"; color: ColorRole; opacity?: number }
+  | { kind: "linearGradient"; angle: number; stops: GradientStopDef[] };
+
+/** 线条端点箭头样式；"none" 表示该端不画箭头。 */
+export type ArrowType = "none" | "triangle" | "stealth" | "diamond" | "oval";
+
+export interface StrokeDef {
+  color: ColorRole;
+  width: number;
+  dash?: "solid" | "dash" | "dot";
+  opacity?: number;
+  /** 仅对 line 几何生效：起点箭头。 */
+  startArrow?: ArrowType;
+  /** 仅对 line 几何生效：终点箭头。 */
+  endArrow?: ArrowType;
+}
+
+export interface ShadowDef {
+  color: ColorRole;
+  blur: number;
+  offsetX: number;
+  offsetY: number;
+  opacity?: number;
+}
+
+export interface ResolvedGradientStop {
+  position: number;
+  color: HexColor;
+  opacity?: number;
+}
+
+export type ResolvedPaint =
+  | { kind: "solid"; color: HexColor; opacity?: number }
+  | { kind: "linearGradient"; angle: number; stops: ResolvedGradientStop[] };
+
+export interface ResolvedStroke {
+  color: HexColor;
+  width: number;
+  dash: "solid" | "dash" | "dot";
+  opacity?: number;
+  startArrow?: ArrowType;
+  endArrow?: ArrowType;
+}
+
+export interface ResolvedShadow {
+  color: HexColor;
+  blur: number;
+  offsetX: number;
+  offsetY: number;
+  opacity?: number;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Theme                                                                       */
+/* -------------------------------------------------------------------------- */
+
+export interface StatusTone {
+  fg: HexColor;
+  bg: HexColor;
+}
+
+export interface ColorScheme {
+  surface: { canvas: HexColor; raised: HexColor; subtle: HexColor; inverse: HexColor };
+  ink: { primary: HexColor; secondary: HexColor; muted: HexColor; inverse: HexColor };
+  accent: { base: HexColor; onBase: HexColor; soft: HexColor };
+  border: { subtle: HexColor; strong: HexColor };
+  status: { positive: StatusTone; caution: StatusTone; critical: StatusTone; info: StatusTone };
+  data: {
+    categorical: HexColor[];
+    sequential: HexColor[];
+    diverging: { negative: HexColor[]; neutral: HexColor; positive: HexColor[] };
+  };
+}
+
+export type FontWeight = number;
+
+export interface FontFaceDef {
+  /** Unique face id inside a Theme (also the key in Theme.fontFaces). */
+  id: string;
+  family: string;
+  weight: FontWeight;
+  style: "normal" | "italic";
+  /** 字体容器格式：静态 TrueType（ttf）或 OpenType（otf，CFF 或 TrueType 轮廓）。 */
+  format: "ttf" | "otf";
+  /** Built-in asset reference ("builtin:File.ttf") or a project-relative path. */
+  source: string;
+  /** Whether the Phase 1 exporter must subset-embed this face. */
+  embed: boolean;
+}
+
+export interface FontStackDef {
+  latin: string;
+  cjk?: string;
+}
+
+export interface TypeStyleDef {
+  /** Key in Theme.fontStacks. */
+  font: string;
+  /** Logical pixels. */
+  size: number;
+  color: ColorRole;
+  /** Unitless multiplier; line box height = round(size * lineHeight). */
+  lineHeight: number;
+  /** Extra advance in logical pixels (may be negative). */
+  tracking?: number;
+  italic?: boolean;
+  underline?: boolean;
+}
+
+export interface MarkStyleDef {
+  font?: string;
+  color?: ColorRole;
+  italic?: boolean;
+  underline?: boolean;
+}
+
+export interface ChartThemeDef {
+  fontStack: string;
+  titleSize: number;
+  labelSize: number;
+  axisSize: number;
+  legendSize: number;
+  titleColor: ColorRole;
+  labelColor: ColorRole;
+  axisColor: ColorRole;
+  gridColor: ColorRole;
+}
+
+export interface TableThemeDef {
+  headerBackground: ColorRole;
+  headerColor: ColorRole;
+  cellBackground: ColorRole;
+  stripeBackground?: ColorRole;
+  borderColor: ColorRole;
+  borderWidth: number;
+  paddingX: number;
+  paddingY: number;
+  bodyRole: string;
+  headerRole: string;
+}
+
+export interface ShadowTokenDef {
+  color: ColorRole;
+  blur: number;
+  offsetX: number;
+  offsetY: number;
+  opacity?: number;
+}
+
+export interface Theme {
+  name: string;
+  colors: Record<string, ColorScheme>;
+  defaultScheme: string;
+  fontFaces: Record<string, FontFaceDef>;
+  fontStacks: Record<string, FontStackDef>;
+  type: Record<string, TypeStyleDef>;
+  marks: Record<string, MarkStyleDef>;
+  space: Record<string, number>;
+  radius: Record<string, number>;
+  stroke: Record<string, number>;
+  shadows: Record<string, ShadowTokenDef>;
+  data: {
+    chart: ChartThemeDef;
+    table: TableThemeDef;
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Authoring document                                                          */
+/* -------------------------------------------------------------------------- */
+
+export interface DeckMeta {
+  title: string;
+  language?: string;
+  author?: string;
+  subject?: string;
+}
+
+export type BackgroundLayerDef =
+  | { kind: "solid"; color: ColorRole; opacity?: number }
+  | { kind: "linearGradient"; angle: number; stops: GradientStopDef[] }
+  | {
+      kind: "image";
+      asset: string;
+      fit: "cover" | "contain";
+      crop?: Crop;
+      opacity?: number;
+    };
+
+export interface BackgroundDef {
+  layers: BackgroundLayerDef[];
+}
+
+export interface GradientBackgroundDef extends BackgroundDef {}
+
+export type TextAlign = "start" | "center" | "end";
+export type TextVerticalAlign = "top" | "middle" | "bottom";
+
+/** 普通文字 run。 */
+export interface TextRunDef {
+  /** 省略或 "text" 表示普通文字。 */
+  kind?: "text";
+  text: string;
+  marks?: string[];
+}
+
+/**
+ * 行内公式 run：LaTeX 源码与正文混排，由 compiler/layout 编译为 MathML 尺寸并随段落换行。
+ * 旧版 rich-text 的 `\(...\)` 文本写法仍由布局层识别并转成同样的 ResolvedInlineFormula。
+ */
+export interface FormulaRunDef {
+  kind: "formula";
+  /** 纯 LaTeX 源码（不含 `\(` `\)` 定界符）。 */
+  latex: string;
+  /** 固定为空字符串：让按 run.text 拼接的旧读者天然跳过公式，不破坏正文。 */
+  text: "";
+  marks?: string[];
+}
+
+export type RunDef = TextRunDef | FormulaRunDef;
+
+export interface ParagraphDef {
+  runs: RunDef[];
+  role?: string;
+  align?: TextAlign;
+  list?: { kind: "bullet" | "number"; level?: number };
+  spaceBefore?: number;
+  spaceAfter?: number;
+}
+
+export interface TextBodyDef {
+  paragraphs: ParagraphDef[];
+  role?: string;
+  align?: TextAlign;
+  verticalAlign?: TextVerticalAlign;
+  inset?: Partial<Insets>;
+  fit?: "fixed" | "growShape";
+}
+
+export type PathCommand =
+  | { type: "M" | "L"; x: number; y: number }
+  | { type: "Q"; cx: number; cy: number; x: number; y: number }
+  | { type: "C"; c1x: number; c1y: number; c2x: number; c2y: number; x: number; y: number }
+  | { type: "Z" };
+
+export type GeometryDef =
+  | { kind: "rect" }
+  | { kind: "roundRect"; radius: number }
+  | { kind: "ellipse" }
+  | { kind: "path"; viewBox: Size; commands: PathCommand[]; fillRule?: "nonzero" | "evenodd" }
+  /** 原生直线/连接线：连接 frame 的一组对角点，从 (flipH ? w : 0, flipV ? h : 0) 指向另一角。 */
+  | { kind: "line"; flipH?: boolean; flipV?: boolean };
+
+export interface NodeBase {
+  /** Stable id. SDK helpers may omit it; defineDeck assigns deterministic ids. */
+  id?: string;
+  frame?: Rect;
+  name?: string;
+  tags?: string[];
+  locked?: boolean;
+  layer?: "chrome" | "content";
+  opacity?: number;
+}
+
+export interface ShapeNodeDef extends NodeBase {
+  kind: "shape";
+  geometry: GeometryDef;
+  fill?: PaintDef | null;
+  stroke?: StrokeDef | null;
+  /** ShadowDef or a token key in Theme.shadows. */
+  shadow?: ShadowDef | string | null;
+  text?: TextBodyDef;
+}
+
+/** 图片裁剪蒙版：原生几何（矩形/圆角矩形/椭圆）或自定义路径。 */
+export type ImageMaskDef =
+  | { kind: "rect" }
+  | { kind: "roundRect"; radius: number }
+  | { kind: "ellipse" }
+  | { kind: "path"; viewBox: Size; commands: PathCommand[]; fillRule?: "nonzero" | "evenodd" };
+
+export interface ImageNodeDef extends NodeBase {
+  kind: "image";
+  frame?: Rect;
+  asset: string;
+  fit: "cover" | "contain";
+  crop?: Crop;
+  alt?: string;
+  mask?: ImageMaskDef;
+  border?: StrokeDef | null;
+  /** ShadowDef or a token key in Theme.shadows. */
+  shadow?: ShadowDef | string | null;
+}
+
+export interface TableCellDef {
+  text?: TextBodyDef;
+  colSpan?: number;
+  rowSpan?: number;
+  fill?: PaintDef | null;
+  align?: TextAlign;
+  /** 四边独立边框；缺省的一边继承表格默认边框。单边传 null 表示显式无边框。 */
+  borders?: TableCellBordersDef | null;
+  /** 单元格内边距（px）；覆盖表格 padding 与 text.inset。 */
+  padding?: number | Partial<Insets>;
+}
+
+export interface TableColumnDef {
+  /** Fixed width in px; omitted/undefined = share remaining width equally. */
+  width?: number;
+  align?: TextAlign;
+}
+
+export type TableLineDash = "solid" | "dash" | "dot";
+
+/** 表格边框定义；color 为颜色角色，缺省继承主题表线颜色。 */
+export interface TableBorderDef {
+  color?: ColorRole;
+  width?: number;
+  dash?: TableLineDash;
+}
+
+export interface TableCellBordersDef {
+  top?: TableBorderDef | null;
+  right?: TableBorderDef | null;
+  bottom?: TableBorderDef | null;
+  left?: TableBorderDef | null;
+}
+
+export interface ResolvedTableCellBorder {
+  color: HexColor;
+  width: number;
+  dash: TableLineDash;
+}
+
+export interface ResolvedTableCellBorders {
+  top: ResolvedTableCellBorder | null;
+  right: ResolvedTableCellBorder | null;
+  bottom: ResolvedTableCellBorder | null;
+  left: ResolvedTableCellBorder | null;
+}
+
+export interface TableNodeDef extends NodeBase {
+  kind: "table";
+  frame?: Rect;
+  columns: TableColumnDef[];
+  rows: TableCellDef[][];
+  headerRows?: number;
+  /** Optional minimum row heights in px (length may be shorter than rows; 0/undefined = auto content height). */
+  rowHeights?: number[];
+  /** 整表默认边框；缺省使用主题表线，显式 null 表示无边框。 */
+  border?: TableBorderDef | null;
+  /** 默认单元格内边距（px）；覆盖主题 paddingX/paddingY。 */
+  padding?: number | Partial<Insets>;
+  /** 表头行/表体/斑马纹填充覆盖；null 表示透明。 */
+  headerFill?: PaintDef | null;
+  bodyFill?: PaintDef | null;
+  stripeFill?: PaintDef | null;
+  /** 是否启用表体斑马纹（默认 true）。 */
+  stripeRows?: boolean;
+}
+
+export interface ChartYAxisDef {
+  title?: string;
+  min?: number;
+  max?: number;
+  numberFormat?: "number" | "percent" | "integer";
+}
+
+export interface ChartSeriesDef {
+  name: string;
+  values: number[];
+  /** Optional role override, e.g. "accent.base". */
+  color?: ColorRole;
+  /**
+   * combo 专用：该系列的 mark 类型。省略时第一项默认 column、其余默认 line；
+   * 单类型图表忽略该字段。
+   */
+  type?: "column" | "line" | "area";
+  /** combo 专用 `type` 的别名（同时提供时以 `type` 为准）。 */
+  chartType?: "column" | "line" | "area";
+  /** combo 专用：主/次坐标轴。当前仅 primary 已实现，secondary 会返回明确诊断。 */
+  axis?: "primary" | "secondary";
+  /** 散点/气泡图：与 values 一一对应的数值 X 通道。 */
+  xValues?: number[];
+  /** 气泡图：与 values 一一对应的气泡面积原始值（非负有限数）。 */
+  sizeValues?: number[];
+  /** 股价图（type="candlestick"）：values 表示收盘价 close；openValues 可选（省略即 HLC）。 */
+  openValues?: number[];
+  highValues?: number[];
+  lowValues?: number[];
+}
+
+/** 桑基图的一条有向流量；from/to 必须是 spec.categories 中的节点标签。 */
+export interface ChartFlowDef {
+  from: string;
+  to: string;
+  value: number;
+  color?: ColorRole;
+}
+
+export interface ChartSpecDef {
+  type:
+    | "column"
+    | "bar"
+    | "line"
+    | "area"
+    | "pie"
+    | "doughnut"
+    | "scatter"
+    | "bubble"
+    | "radar"
+    | "candlestick"
+    | "waterfall"
+    | "combo"
+    | "heatmap"
+    | "treemap"
+    | "sunburst"
+    | "sankey";
+  categories: string[];
+  series: ChartSeriesDef[];
+  title?: string;
+  showLegend?: boolean;
+  legendPosition?: "top" | "bottom" | "right";
+  showDataLabels?: boolean;
+  yAxis?: ChartYAxisDef;
+  /** 雷达图样式；默认 marker（折线+圆点）。 */
+  radarStyle?: "standard" | "marker" | "filled";
+  /** 桑基图有向流量。 */
+  flows?: ChartFlowDef[];
+}
+
+export interface ChartNodeDef extends NodeBase {
+  kind: "chart";
+  frame?: Rect;
+  spec: ChartSpecDef;
+}
+
+/** Native math formula: LaTeX source compiled to MathML (browser) and OMML (PPTX). */
+export interface FormulaNodeDef extends NodeBase {
+  kind: "formula";
+  frame?: Rect;
+  latex: string;
+  fontSize?: number;
+  color?: ColorRole;
+  align?: TextAlign;
+}
+
+export interface LayoutBoxBase {
+  id?: string;
+  frame: Rect;
+  name?: string;
+  tags?: string[];
+  padding?: number | Partial<Insets>;
+}
+
+export interface StackNodeDef extends LayoutBoxBase {
+  kind: "stack";
+  gap?: number;
+  align?: "start" | "center" | "end" | "stretch";
+  children: DocNode[];
+}
+
+export interface RowNodeDef extends LayoutBoxBase {
+  kind: "row";
+  gap?: number;
+  align?: "start" | "center" | "end" | "stretch";
+  children: DocNode[];
+}
+
+export interface GridNodeDef extends LayoutBoxBase {
+  kind: "grid";
+  columns: number;
+  columnGap?: number;
+  rowGap?: number;
+  children: DocNode[];
+}
+
+/**
+ * 原生组合：children 为自由定位子节点，坐标相对于 group.frame 左上角（局部坐标），
+ * 不参与 Stack/Row/Grid 的流式排版；可嵌套 group。
+ */
+export interface GroupNodeDef extends NodeBase {
+  kind: "group";
+  frame: Rect;
+  children: GroupChildNode[];
+}
+
+export type GroupChildNode = ShapeNodeDef | ImageNodeDef | TableNodeDef | ChartNodeDef | FormulaNodeDef | GroupNodeDef;
+
+export type DocNode = ShapeNodeDef | ImageNodeDef | TableNodeDef | ChartNodeDef | FormulaNodeDef | GroupNodeDef | StackNodeDef | RowNodeDef | GridNodeDef;
+
+export type LayoutNode = StackNodeDef | RowNodeDef | GridNodeDef;
+export type VisualNodeDef = ShapeNodeDef | ImageNodeDef | TableNodeDef | ChartNodeDef | FormulaNodeDef | GroupNodeDef;
+
+/** Native full-page transition effects supported by Studio preview and PPTX export. */
+export type SlideTransitionType = "fade" | "push" | "wipe" | "cover" | "dissolve" | "zoom";
+
+export interface SlideDoc {
+  id: string;
+  name?: string;
+  colorScheme?: string;
+  background?: BackgroundDef;
+  notes?: string;
+  /** Optional page transition rendered by Studio and exported as native p:transition. */
+  transition?: SlideTransitionType;
+  /** Object-level animations in playback order; validated by the compiler into ScenePage.motion. */
+  animations?: MotionSpec[];
+  nodes: DocNode[];
+}
+
+export interface SectionDoc {
+  id: string;
+  title?: string;
+  colorScheme?: string;
+  background?: BackgroundDef;
+  slides: SlideDoc[];
+}
+
+export interface DeckDefaults {
+  colorScheme?: string;
+  background?: BackgroundDef;
+}
+
+export interface DeckDoc {
+  schema: 1;
+  meta: DeckMeta;
+  size: Size;
+  theme: Theme;
+  defaults?: DeckDefaults;
+  sections: SectionDoc[];
+}
+
+/* -------------------------------------------------------------------------- */
+/* Resolved scene                                                              */
+/* -------------------------------------------------------------------------- */
+
+export interface SceneFontFaceInfo {
+  id: string;
+  family: string;
+  weight: number;
+  style: "normal" | "italic";
+  format: "ttf" | "otf";
+  source: string;
+  embed: boolean;
+  hash: string;
+}
+
+export interface SceneImageInfo {
+  id: string;
+  mime: string;
+  width: number;
+  height: number;
+  hash: string;
+}
+
+export interface SceneAssetManifest {
+  fonts: Record<string, SceneFontFaceInfo>;
+  images: Record<string, SceneImageInfo>;
+}
+
+export interface ResolvedGlyph {
+  glyphId: number;
+  /** Offset from the span origin at the baseline; y is positive upward. */
+  x: number;
+  y: number;
+  advance: number;
+}
+
+export interface ResolvedTextSpan {
+  text: string;
+  fontFaceId: string;
+  fontFamily: string;
+  fontSize: number;
+  fontWeight: number;
+  italic: boolean;
+  underline: boolean;
+  color: HexColor;
+  tracking: number;
+  /** Left edge relative to the line's left edge. */
+  x: number;
+  width: number;
+  /** Positions are relative to the span origin at the baseline. */
+  glyphs: ResolvedGlyph[];
+  /**
+   * 行内公式负载（仅公式 span 出现）。此时 text 为空、glyphs 为空，
+   * width/height/ascent/descent 为该公式在行盒中的确定性像素度量。
+   */
+  formula?: ResolvedInlineFormula;
+}
+
+export interface ResolvedInlineFormula {
+  /** 原始 LaTeX 源码。 */
+  latex: string;
+  /** KaTeX 产出的 MathML，浏览器直接投影为行内公式，PPTX 写出时转成 OMML。 */
+  mathml: string;
+  /** 估算的行内宽度（px）。 */
+  width: number;
+  /** 估算的总高度（px，等于 ascent + descent）。 */
+  height: number;
+  /** 基线以上的高度（px）。 */
+  ascent: number;
+  /** 基线以下的深度（px）。 */
+  descent: number;
+}
+
+export interface ResolvedLine {
+  /** Left edge relative to the owning text container's outer box. */
+  x: number;
+  /** Top edge relative to the owning text container's outer box. */
+  top: number;
+  width: number;
+  height: number;
+  /** Baseline offset from the line top. */
+  baseline: number;
+  spans: ResolvedTextSpan[];
+}
+
+export interface ResolvedParagraph {
+  role: string;
+  align: TextAlign;
+  spaceBefore: number;
+  spaceAfter: number;
+  lines: ResolvedLine[];
+}
+
+export interface ResolvedTextBody {
+  role: string;
+  align: TextAlign;
+  verticalAlign: TextVerticalAlign;
+  inset: Insets;
+  fit: "fixed" | "growShape";
+  /** Total laid-out line block height, excluding box inset. */
+  contentHeight: number;
+  paragraphs: ResolvedParagraph[];
+}
+
+export interface SceneNodeBase {
+  id: string;
+  frame: Rect;
+  name?: string;
+  tags?: string[];
+  locked?: boolean;
+  layer: "chrome" | "content";
+  opacity: number;
+}
+
+export interface SceneShapeNode extends SceneNodeBase {
+  kind: "shape";
+  geometry: GeometryDef;
+  fill?: ResolvedPaint;
+  stroke?: ResolvedStroke;
+  shadow?: ResolvedShadow;
+  text?: ResolvedTextBody;
+}
+
+export interface SceneImageNode extends SceneNodeBase {
+  kind: "image";
+  asset: string;
+  fit: "cover" | "contain";
+  crop?: Crop;
+  alt?: string;
+  mask?: ImageMaskDef;
+  border?: ResolvedStroke;
+  shadow?: ResolvedShadow;
+}
+
+export interface SceneTableCell {
+  row: number;
+  col: number;
+  colSpan: number;
+  rowSpan: number;
+  fill?: ResolvedPaint;
+  text?: ResolvedTextBody;
+  borders?: ResolvedTableCellBorders;
+  padding?: Insets;
+}
+
+export interface SceneTableNode extends SceneNodeBase {
+  kind: "table";
+  columnWidths: number[];
+  rowHeights: number[];
+  cells: SceneTableCell[];
+  borderColor: HexColor;
+  borderWidth: number;
+}
+
+export type ResolvedChartType =
+  | "column"
+  | "bar"
+  | "line"
+  | "area"
+  | "pie"
+  | "doughnut"
+  | "scatter"
+  | "bubble"
+  | "radar"
+  | "candlestick"
+  | "waterfall"
+  | "combo"
+  | "heatmap"
+  | "treemap"
+  | "sunburst"
+  | "sankey";
+export type ResolvedLegendPosition = "top" | "bottom" | "right";
+
+export interface ResolvedChartSeries {
+  name: string;
+  values: number[];
+  color: HexColor;
+  /** combo 已解析 mark；仅 type="combo" 出现。 */
+  markType?: "column" | "line" | "area";
+  /** combo 已解析坐标轴；仅 type="combo" 出现。 */
+  axis?: "primary" | "secondary";
+  xValues?: number[];
+  sizeValues?: number[];
+  openValues?: number[];
+  highValues?: number[];
+  lowValues?: number[];
+}
+
+export interface ResolvedChartFlow {
+  from: string;
+  to: string;
+  value: number;
+  color: HexColor;
+}
+
+/** 瀑布图逐分类的派生几何；由 resolveChartSpec 统一计算，ChartML/SVG 共享。 */
+export interface ResolvedWaterfallStep {
+  /** 本段开始累计值。 */
+  start: number;
+  /** 本段结束累计值。 */
+  end: number;
+  /** 原始增量（带符号）。 */
+  delta: number;
+  /** 可见柱的底边（stacked base）。 */
+  base: number;
+  /** 可见柱高度（非负）。 */
+  height: number;
+  color: HexColor;
+}
+
+export interface ResolvedSchematicPalette {
+  /** 分类色（treemap/sunburst/sankey 默认）。 */
+  categorical: HexColor[];
+  /** 顺序色阶（heatmap 使用，低→高）。 */
+  sequential: HexColor[];
+  positive: HexColor;
+  negative: HexColor;
+  neutral: HexColor;
+}
+
+export interface ResolvedChartStyle {
+  fontStack: string;
+  /** Concrete registered font family for native chart text (from Theme.fontFaces). */
+  fontFamily: string;
+  titleSize: number;
+  labelSize: number;
+  axisSize: number;
+  legendSize: number;
+  titleColor: HexColor;
+  labelColor: HexColor;
+  axisColor: HexColor;
+  gridColor: HexColor;
+}
+
+export interface ResolvedChartSpec {
+  type: ResolvedChartType;
+  categories: string[];
+  series: ResolvedChartSeries[];
+  /** Pie only: concrete per-slice colors, in category order. Serialized so browser and PPTX share the palette. */
+  sliceColors?: HexColor[];
+  title?: string;
+  showLegend: boolean;
+  legendPosition: ResolvedLegendPosition;
+  showDataLabels: boolean;
+  yAxis?: ChartYAxisDef;
+  /** 雷达图已解析样式（仅 type="radar" 出现）。 */
+  radarStyle?: "standard" | "marker" | "filled";
+  /** 瀑布图派生步骤（仅 type="waterfall" 出现）。 */
+  waterfall?: ResolvedWaterfallStep[];
+  /** 桑基图已解析流量（仅 type="sankey" 出现）。 */
+  flows?: ResolvedChartFlow[];
+  /** 示意图类型的已解析颜色池（仅 heatmap/treemap/sunburst/sankey 出现）。 */
+  schematicPalette?: ResolvedSchematicPalette;
+  /** 仅无原生经典 ChartML 的示意图类型出现："schematic" 表示由 Scene 原生形状组合绘制，不是数据图表对象。 */
+  representation?: "schematic";
+  style: ResolvedChartStyle;
+}
+
+export interface SceneChartNode extends SceneNodeBase {
+  kind: "chart";
+  chart: ResolvedChartSpec;
+}
+
+export interface SceneFormulaNode extends SceneNodeBase {
+  kind: "formula";
+  latex: string;
+  mathml: string;
+  fontSize: number;
+  color: HexColor;
+  align: TextAlign;
+}
+
+export interface SceneGroupNode extends SceneNodeBase {
+  kind: "group";
+  /** 子节点坐标为相对本组左上角的局部坐标。 */
+  children: SceneNode[];
+}
+
+export type SceneNode = SceneShapeNode | SceneImageNode | SceneTableNode | SceneChartNode | SceneFormulaNode | SceneGroupNode;
+
+export type ResolvedBackgroundLayer =
+  | { kind: "solid"; color: HexColor; opacity?: number }
+  | { kind: "linearGradient"; angle: number; stops: ResolvedGradientStop[] }
+  | { kind: "image"; asset: string; fit: "cover" | "contain"; crop?: Crop; opacity?: number };
+
+export interface ScenePage {
+  id: string;
+  index: number;
+  name?: string;
+  colorScheme: string;
+  background: ResolvedBackgroundLayer[];
+  nodes: SceneNode[];
+  notes?: string;
+  transition?: SlideTransitionType;
+  /** Resolved object-level animations, in playback order. Absent when the page is static. */
+  motion?: SceneMotion;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Object-level motion (authoring MotionSpec + resolved Scene data)            */
+/* -------------------------------------------------------------------------- */
+
+/** When an object animation starts, following PowerPoint's Start menu. */
+export type MotionStart = "onClick" | "withPrevious" | "afterPrevious";
+
+/** Entry edge for flyIn and exit edge for flyOut. */
+export type MotionEdge = "top" | "right" | "bottom" | "left";
+
+/** Travel direction of a wipe boundary; matches the native animEffect filter names. */
+export type MotionDirection = "up" | "right" | "down" | "left";
+
+/** Relative point on the slide: x is a fraction of slide width, y of slide height. */
+export interface MotionPoint {
+  x: number;
+  y: number;
+}
+
+export type MotionPathSegment =
+  | { type: "L"; x: number; y: number }
+  | { type: "C"; c1x: number; c1y: number; c2x: number; c2y: number; x: number; y: number };
+
+/**
+ * Custom motion path relative to the node's layout position. Coordinates are offsets in slide
+ * fractions (0.25 x = a quarter of the slide width), matching native animMotion relative paths.
+ */
+export interface MotionPathDef {
+  /** Starting offset; defaults to (0, 0) = the node's layout position. */
+  origin?: MotionPoint;
+  /** One or more straight or cubic-bezier segments, in drawing order. */
+  segments: MotionPathSegment[];
+}
+
+/**
+ * Native PowerPoint-compatible object animation.
+ * Entrance: appear/fadeIn/flyIn/wipe/zoom · Emphasis: pulse/grow/spin ·
+ * Exit: fadeOut/disappear/flyOut/wipeOut/zoomOut · Path: motionPath.
+ */
+export type MotionEffectName =
+  | "appear"
+  | "fadeIn"
+  | "flyIn"
+  | "wipe"
+  | "zoom"
+  | "pulse"
+  | "grow"
+  | "spin"
+  | "fadeOut"
+  | "disappear"
+  | "flyOut"
+  | "wipeOut"
+  | "zoomOut"
+  | "motionPath";
+
+export interface MotionSpecBase {
+  /** Target visual DocNode id on the same slide. */
+  target: string;
+  /** Start condition; defaults to "onClick". */
+  start?: MotionStart;
+  /** Play duration in milliseconds. Defaults depend on the effect; appear/disappear are instant. */
+  duration?: number;
+  /** Delay in milliseconds before the effect starts within its beat. Defaults to 0. */
+  delay?: number;
+}
+
+export type MotionSpec =
+  | (MotionSpecBase & { effect: "appear" | "fadeIn" | "fadeOut" | "disappear" | "zoom" | "zoomOut" })
+  | (MotionSpecBase & { effect: "flyIn"; from?: MotionEdge })
+  | (MotionSpecBase & { effect: "flyOut"; to?: MotionEdge })
+  | (MotionSpecBase & { effect: "wipe" | "wipeOut"; direction?: MotionDirection })
+  | (MotionSpecBase & { effect: "pulse"; scale?: number })
+  | (MotionSpecBase & { effect: "grow"; scale?: number })
+  | (MotionSpecBase & { effect: "spin"; degrees?: number })
+  | (MotionSpecBase & { effect: "motionPath"; path: MotionPathDef });
+
+export type MotionCategory = "entrance" | "emphasis" | "exit" | "path";
+
+/** Normalized, serializable animation stored in ScenePage.motion. */
+export interface ResolvedMotion {
+  target: string;
+  effect: MotionEffectName;
+  start: MotionStart;
+  /** Effective single-play duration in ms; 1 for instant appear/disappear. */
+  duration: number;
+  /** Start delay in ms inside the effect's beat. */
+  delay: number;
+  /** Total time occupied on the timeline, including intrinsic auto-reverse (pulse = 2 × duration). */
+  span: number;
+  from?: MotionEdge;
+  to?: MotionEdge;
+  direction?: MotionDirection;
+  scale?: number;
+  degrees?: number;
+  path?: MotionPathDef;
+  /** Serialized relative OOXML animMotion path ("M x y L x y ... E") for motionPath. */
+  pathData?: string;
+}
+
+export interface SceneMotion {
+  animations: ResolvedMotion[];
+}
+
+export interface Scene {
+  schema: 1;
+  name: string;
+  size: Size;
+  meta: DeckMeta;
+  pages: ScenePage[];
+  assets: SceneAssetManifest;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Compiled result and runtime assets                                          */
+/* -------------------------------------------------------------------------- */
+
+export interface CompileResult {
+  scene: Scene;
+  diagnostics: import("./diagnostics").Diagnostic[];
+  pageHashes: Record<string, string>;
+}
+
+export interface LoadedAsset {
+  id: string;
+  kind: "image" | "font";
+  bytes: Uint8Array;
+  mime?: string;
+  width?: number;
+  height?: number;
+  hash: string;
+}
+
+export type AssetTable = Map<string, LoadedAsset>;

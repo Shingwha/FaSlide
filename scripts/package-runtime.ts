@@ -1,0 +1,80 @@
+// Build a self-contained, no-npm CLI runtime archive for the current OS/architecture.
+// Usage: npm run build:studio && npm run build:cli && npm run package:runtime
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve, sep } from "node:path";
+import { strToU8, zipSync } from "@faslide/core/zip";
+
+const root = resolve(".");
+const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { version: string; dependencies: Record<string, string> };
+const platform = `${process.platform}-${process.arch}`;
+const stage = join(root, "dist", "runtime-stage");
+const outDir = join(root, "dist", "release");
+const archiveName = `faslide-runtime-${platform}.zip`;
+const archive = join(outDir, archiveName);
+
+if (!existsSync(join(root, "dist", "cli", "faslide.mjs"))) throw new Error("请先运行 npm run build:cli");
+if (!existsSync(join(root, "apps", "studio", "dist", "index.html"))) throw new Error("请先运行 npm run build:studio");
+rmSync(stage, { recursive: true, force: true });
+mkdirSync(join(stage, "bin"), { recursive: true });
+
+const runtimePkg = {
+  name: "faslide-runtime",
+  version: pkg.version,
+  private: true,
+  type: "module",
+  bin: { faslide: "./bin/faslide.mjs" },
+  dependencies: Object.fromEntries(["fontkit", "harfbuzzjs", "tsx"].map((name) => [name, pkg.dependencies[name]])),
+};
+writeFileSync(join(stage, "package.json"), JSON.stringify(runtimePkg, null, 2) + "\n", "utf8");
+
+console.log("Installing production runtime dependencies into staging...");
+const npmCli = process.env.npm_execpath ?? join(dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js");
+const installed = spawnSync(
+  process.execPath,
+  [npmCli, "install", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund", "--package-lock=false", "--prefix", stage],
+  { cwd: root, stdio: "inherit" },
+);
+if (installed.status !== 0) throw new Error("runtime production dependency install failed");
+for (const extra of ["package-lock.json", "node_modules/.package-lock.json"]) {
+  const file = join(stage, extra);
+  if (existsSync(file)) rmSync(file, { force: true });
+}
+
+copyFileSync(join(root, "dist", "cli", "faslide.mjs"), join(stage, "bin", "faslide.mjs"));
+try { chmodSync(join(stage, "bin", "faslide.mjs"), 0o755); } catch { /* Windows ACLs */ }
+mkdirSync(join(stage, "apps", "studio"), { recursive: true });
+cpSync(join(root, "apps", "studio", "dist"), join(stage, "apps", "studio", "dist"), { recursive: true });
+cpSync(join(root, "skill", "faslide"), join(stage, "skill", "faslide"), { recursive: true });
+mkdirSync(join(stage, "assets", "fonts"), { recursive: true });
+for (const file of ["registry.json", "LICENSES.md"]) copyFileSync(join(root, "assets", "fonts", file), join(stage, "assets", "fonts", file));
+for (const file of ["README.md", "THIRD_PARTY_NOTICES.md"]) copyFileSync(join(root, file), join(stage, file));
+for (const name of ["core", "sdk"]) {
+  mkdirSync(join(stage, "packages", name), { recursive: true });
+  cpSync(join(root, "packages", name, "src"), join(stage, "packages", name, "src"), { recursive: true });
+  copyFileSync(join(root, "packages", name, "package.json"), join(stage, "packages", name, "package.json"));
+}
+// The bundled CLI maps @faslide/sdk imports to packages/{sdk,core}/src via a Node resolve hook.
+const versionInfo = { name: "faslide", version: pkg.version, platform: process.platform, arch: process.arch };
+writeFileSync(join(stage, "VERSION.json"), JSON.stringify(versionInfo, null, 2) + "\n", "utf8");
+
+const files: Record<string, Uint8Array> = {};
+function walk(dir: string, base = ""): void {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === ".bin") continue;
+    const full = join(dir, entry.name);
+    const rel = (base ? `${base}/${entry.name}` : entry.name).split(sep).join("/");
+    if (entry.isDirectory()) walk(full, rel);
+    else if (entry.isFile()) files[rel] = new Uint8Array(readFileSync(full));
+  }
+}
+walk(stage);
+const zip = zipSync(files, { level: 6 });
+mkdirSync(outDir, { recursive: true });
+writeFileSync(archive, zip);
+const hash = createHash("sha256").update(zip).digest("hex");
+const sumsFile = join(outDir, "SHA256SUMS");
+const prior = existsSync(sumsFile) ? readFileSync(sumsFile, "utf8").split(/\r?\n/).filter((line) => line && !line.endsWith(`  ${archiveName}`)) : [];
+writeFileSync(sumsFile, [...prior, `${hash}  ${archiveName}`].join("\n") + "\n", "utf8");
+console.log(JSON.stringify({ ok: true, archive, bytes: zip.byteLength, entries: Object.keys(files).length, platform, sha256: hash }));

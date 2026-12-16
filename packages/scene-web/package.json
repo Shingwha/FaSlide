@@ -1,0 +1,13 @@
+{
+  "name": "@faslide/scene-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/scene-web.css"
+  },
+  "dependencies": {
+    "@faslide/core": "0.1.0"
+  }
+}

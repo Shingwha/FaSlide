@@ -1,0 +1,20 @@
+{
+  "name": "@faslide/studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node ../../scripts/build-studio.mjs"
+  },
+  "dependencies": {
+    "@faslide/core": "0.1.0",
+    "@faslide/scene-web": "0.1.0",
+    "@faslide/sdk": "0.1.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "name": "faslide",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Code-driven static native PPT kernel: DeckDoc -> Scene -> native PPTX",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "npm run build:studio && npm run build:cli && vitest run",
+    "test:watch": "vitest",
+    "check": "npm run typecheck && npm run build:cli && npm run test",
+    "faslide": "node dist/cli/faslide.mjs",
+    "studio": "npm run build:cli --silent && node dist/cli/faslide.mjs studio --port 4160",
+    "build:studio": "node scripts/build-studio.mjs",
+    "test:e2e": "npm run build:studio && tsx tests/e2e/smoke.ts",
+    "package:release": "tsx scripts/package-release.ts",
+    "build:cli": "node scripts/build-cli.mjs",
+    "package:runtime": "tsx scripts/package-runtime.ts"
+  },
+  "dependencies": {
+    "fontkit": "3.1.1",
+    "harfbuzzjs": "1.6.4",
+    "tsx": "4.23.16"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  },
+  "bin": {
+    "faslide": "./dist/cli/faslide.mjs"
+  }
+}
