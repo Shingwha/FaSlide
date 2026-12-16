@@ -53,18 +53,14 @@ $binDir = Join-Path $HomeDir "bin"
 $isLocal = [bool]$ArchivePath
 $remoteRepo = ($Repo -and $Repo -ne "OWNER/REPO")
 if (-not $isLocal -and -not $remoteRepo) { Die "Remote repository is not configured yet. Pass -ArchivePath <runtime zip> for local install, or -Repo owner/repo / `$env:FASLIDE_REPO." }
-if (-not $isLocal -and -not $Version) {
-  $api = "https://api.github.com/repos/$Repo/releases/latest"
-  $release = Invoke-RestMethod -Uri $api -Headers @{ "User-Agent" = "faslide-installer" }
-  $Version = ([string]$release.tag_name).TrimStart("v")
-}
 if ($Version) { $Version = $Version.TrimStart("v") }
 if ($Version -and $Version -notmatch '^[0-9A-Za-z._-]+$') { Die "Invalid version: $Version" }
+# Latest release is downloaded via GitHub's /releases/latest/download redirect (no API, no rate limit).
 if ($DryRun) {
   Say "FaSlide CLI installer (dry-run)"
   Say "  home    : $HomeDir"
   Say "  asset   : $assetName"
-  if ($isLocal) { Say "  archive : $ArchivePath" } else { Say "  source  : https://github.com/$Repo/releases/download/v$Version/$assetName" }
+  if ($isLocal) { Say "  archive : $ArchivePath" } elseif ($Version) { Say "  source  : https://github.com/$Repo/releases/download/v$Version/$assetName" } else { Say "  source  : https://github.com/$Repo/releases/latest/download/$assetName" }
   Say "  Node    : $nodeVersion"
   Say "  actions : download/verify -> unpack versions/<version> -> write current.txt + faslide.cmd -> add bin to user PATH (unless -NoPath)"
   exit 0
@@ -82,10 +78,10 @@ try {
     if (-not (Test-Path -LiteralPath $localSums)) { Die "SHA256SUMS not found beside $resolved" }
     Copy-Item -LiteralPath $localSums -Destination $sumsPath -Force
   } else {
-    $base = "https://github.com/$Repo/releases/download/v$Version"
+    $base = if ($Version) { "https://github.com/$Repo/releases/download/v$Version" } else { "https://github.com/$Repo/releases/latest/download" }
     Say "Downloading $assetName ..."
-    Invoke-WebRequest -UseBasicParsing -Uri "$base/$assetName" -OutFile $zipPath -Headers @{ "User-Agent" = "faslide-installer" }
-    Invoke-WebRequest -UseBasicParsing -Uri "$base/SHA256SUMS" -OutFile $sumsPath -Headers @{ "User-Agent" = "faslide-installer" }
+    Invoke-WebRequest -UseBasicParsing -Uri "$base/$assetName" -OutFile $zipPath -Headers @{ "User-Agent" = "FaSlide-installer" }
+    Invoke-WebRequest -UseBasicParsing -Uri "$base/SHA256SUMS" -OutFile $sumsPath -Headers @{ "User-Agent" = "FaSlide-installer" }
   }
   $expected = $null
   foreach ($line in Get-Content -LiteralPath $sumsPath) {

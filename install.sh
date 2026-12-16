@@ -59,11 +59,7 @@ IS_LOCAL=0
 if [ "$IS_LOCAL" -eq 0 ] && { [ -z "$REPO" ] || [ "$REPO" = "OWNER/REPO" ]; }; then
   die "Remote repository is not configured yet. Pass --archive <runtime zip> for local install, or --repo owner/repo."
 fi
-if [ "$IS_LOCAL" -eq 0 ] && [ -z "$VERSION" ]; then
-  command -v curl >/dev/null 2>&1 || die "curl or wget is required"
-  VERSION="$(curl -fsSL -H 'User-Agent: faslide-installer' "https://api.github.com/repos/$REPO/releases/latest" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).tag_name||"").replace(/^v/,""))}catch{}})')"
-  [ -n "$VERSION" ] || die "Could not resolve latest release version"
-fi
+# Latest release is downloaded via GitHub /releases/latest/download redirects (no API, no rate limit).
 VERSION="${VERSION#v}"
 if [ -n "$VERSION" ]; then
   printf '%s' "$VERSION" | grep -Eq '^[0-9A-Za-z._-]+$' || die "Invalid version: $VERSION"
@@ -72,7 +68,7 @@ if [ "$DRY" -eq 1 ]; then
   say "FaSlide CLI installer (dry-run)"
   say "  home    : $HOME_DIR"
   say "  asset   : $ASSET"
-  if [ "$IS_LOCAL" -eq 1 ]; then say "  archive : $ARCHIVE"; else say "  source  : https://github.com/$REPO/releases/download/v$VERSION/$ASSET"; fi
+  if [ "$IS_LOCAL" -eq 1 ]; then say "  archive : $ARCHIVE"; elif [ -n "$VERSION" ]; then say "  source  : https://github.com/$REPO/releases/download/v$VERSION/$ASSET"; else say "  source  : https://github.com/$REPO/releases/latest/download/$ASSET"; fi
   say "  Node    : $NODE_VERSION"
   exit 0
 fi
@@ -90,11 +86,12 @@ if [ "$IS_LOCAL" -eq 1 ]; then
   [ -f "$SUMS_SRC" ] || die "SHA256SUMS not found beside $ARCHIVE"
   cp "$SUMS_SRC" "$SUMS_PATH"
 else
-  BASE="https://github.com/$REPO/releases/download/v$VERSION"
+  BASE="https://github.com/$REPO/releases/latest/download"
+  [ -z "$VERSION" ] || BASE="https://github.com/$REPO/releases/download/v$VERSION"
   say "Downloading $ASSET ..."
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSL -H 'User-Agent: faslide-installer' "$BASE/$ASSET" -o "$ZIP_PATH"
-    curl -fsSL -H 'User-Agent: faslide-installer' "$BASE/SHA256SUMS" -o "$SUMS_PATH"
+    curl -fsSL -H 'User-Agent: FaSlide-installer' "$BASE/$ASSET" -o "$ZIP_PATH"
+    curl -fsSL -H 'User-Agent: FaSlide-installer' "$BASE/SHA256SUMS" -o "$SUMS_PATH"
   elif command -v wget >/dev/null 2>&1; then
     wget -q -O "$ZIP_PATH" "$BASE/$ASSET"
     wget -q -O "$SUMS_PATH" "$BASE/SHA256SUMS"
