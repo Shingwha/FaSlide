@@ -1,70 +1,87 @@
 # FaSlide
 
-用 TypeScript 描述演示稿，通过 `faslide` CLI 生成原生可编辑 PPTX；内置 Studio 本地预览与编辑。项目文档见 [FaSlide SKILL](skill/faslide/SKILL.md)。
+Describe presentations in TypeScript and generate native, editable PowerPoint slides.
 
-## 安装 CLI
+## Install CLI
 
-需要 Node.js ≥ 22。不依赖 npm。
+Requires Node.js 22 or newer. The installer only sets up the `faslide` CLI runtime; no npm install is needed.
+
+Windows (PowerShell):
 
 ```powershell
-# Windows PowerShell
 irm https://raw.githubusercontent.com/Shingwha/FaSlide/main/install.ps1 | iex
 ```
 
+Linux / macOS:
+
 ```bash
-# Linux / macOS
 curl -fsSL https://raw.githubusercontent.com/Shingwha/FaSlide/main/install.sh | sh
 ```
 
-> 安装脚本只安装 CLI runtime 与 `faslide` 启动器。
+## Install the SKILL
 
-安装 SKILL 到 Agent 目录：
-
-```powershell
-faslide skill install                      # ~/.agents/skills/faslide
-faslide skill install --dir ~/.claude/skills
-```
-
-## 使用
+Install or update the bundled authoring guide for coding agents:
 
 ```powershell
-faslide build deck.ts -o deck.pptx         # 校验并生成原生 PPTX
-faslide studio .                           # 本地预览与编辑
-faslide fonts                              # 查看字体缓存
-faslide fonts 思源宋体                      # 按需预热字体
+faslide skill install                          # ~/.agents/skills/faslide
+faslide skill install --dir ~/.claude/skills    # ~/.claude/skills/faslide
 ```
 
-`build` 成功退出 0；任何错误都会打印诊断并阻止写出，失败退出 1。省略 `-o` 时输出到入口同目录 `deck.pptx`。
+The default target is `~/.agents/skills/faslide`. `--dir` names the parent skills directory.
 
-## 源码开发
+## Usage
 
 ```powershell
-npm install --no-audit --no-fund
-npm run build:cli       # dist/cli/faslide.mjs
-npm run build:studio    # apps/studio/dist
-npm run package:runtime # 无 npm 运行时 zip + SHA256SUMS
-npm run check           # 类型检查、构建与全部测试
-npm run test:e2e        # 真实 Chrome 冒烟
+faslide build deck.ts -o deck.pptx     # validate and write a native PPTX
+faslide studio .                       # preview and edit locally
+faslide fonts                          # show cached and available fonts
+faslide fonts "Source Han Serif CN"    # preload a font into the local cache
 ```
 
-开发、测试与发布说明见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+`build` lists errors and blocks writing when validation fails; a successful build writes the PPTX atomically. Without `-o`, the output is `deck.pptx` next to the entry file.
 
-## 能力
+A minimal `deck.ts`:
 
-- 原生文字、81 个预置形状、直线/箭头、组合、Stack/Row/Grid
-- Lucide 394 个原生描边图标
-- 原生表格：合并、边框、内边距、斑马纹、单元格公式
-- 图片：裁剪、适配、形状蒙版、边框、阴影、透明度
-- 块级与行内公式，原生 OMML
-- 16 类图表：column、bar、line、area、pie、doughnut、scatter、bubble、radar、candlestick、combo、waterfall、heatmap、treemap、sunburst、sankey
-- 6 种整页切换、14 种对象动画，原生 `p:transition` / `p:timing`
-- 字体按需下载至本机缓存，不随仓库分发
-- Studio：预览、代码项目热更新、托管文档编辑、PPTX 导出
+```ts
+import { atelierTheme, defineDeck, rect, section, slide, text } from "@faslide/sdk";
 
-## 文档
+export default defineDeck({ title: "Launch Review", theme: atelierTheme, language: "en-US" }, [
+  section("opening", {}, [
+    slide({ id: "cover" }, [
+      text("Launch Review", { id: "title", box: [88, 180, 900, 120], role: "display" }),
+      text("What we learned, and what comes next.", { id: "lead", box: [88, 320, 900, 56], role: "lead" }),
+      rect({ id: "rule", box: [88, 420, 120, 6], fill: "accent.base" }),
+    ]),
+  ]),
+]);
+```
 
-- [SKILL 制作手册](skill/faslide/SKILL.md)
-- [CLI](skill/faslide/references/cli.md) · [API](skill/faslide/references/api.md) · [图表](skill/faslide/references/charts.md)
-- [设计](skill/faslide/references/design.md) · [形状](skill/faslide/references/shapes.md) · [图标](skill/faslide/references/icons.md) · [排障](skill/faslide/references/troubleshooting.md)
-- [架构](docs/ARCHITECTURE.md) · [验证](docs/VERIFICATION.md) · [开发](docs/DEVELOPMENT.md)
-- [第三方许可](THIRD_PARTY_NOTICES.md)
+## Source Development
+
+```powershell
+npm install
+npm run build:cli        # bundle the CLI
+npm run build:studio     # build the Studio frontend
+npm run package:runtime  # build a self-contained runtime archive for this platform
+npm run check            # typecheck, build, and test
+npm run test:e2e         # real-Chrome smoke test
+```
+
+## Features
+
+- Native text, preset shapes, lines and arrows, groups, and Stack/Row/Grid layout.
+- Lucide outline icons drawn as native shapes.
+- Native tables with merges, borders, padding, striping, and cell formulas.
+- Images with cropping, fit modes, shape masks, borders, shadows, and transparency.
+- Block and inline formulas as native OMML.
+- Native column, bar, line, area, pie, doughnut, scatter, bubble, radar, candlestick, and combo charts; waterfall via stacked bars; heatmap, treemap, sunburst, and sankey as editable schematic shapes.
+- Slide transitions and object animations as native PowerPoint effects.
+- Semantic theme roles for color; fonts download on demand into a local cache.
+- Studio: local preview, live reload for code projects, visual editing for managed decks, and PPTX export.
+
+## Documentation
+
+- [FaSlide SKILL](skill/faslide/SKILL.md)
+- [SDK API reference](skill/faslide/references/api.md) / [Design guide](skill/faslide/references/design.md)
+- [Architecture](docs/ARCHITECTURE.md) / [Development](docs/DEVELOPMENT.md) / [Verification](docs/VERIFICATION.md)
+- [Third-party notices](THIRD_PARTY_NOTICES.md)

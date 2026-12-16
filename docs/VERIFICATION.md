@@ -1,38 +1,47 @@
-# FaSlide 验证记录
+# FaSlide Verification Record
 
-> 最近更新：2026-12-16 22:45（Asia/Shanghai），0.1.0 CLI 精简、warning 清理与无 npm 运行时安装后。环境 Windows / Node 24.21 / Chrome / PowerPoint 16。以下仅记录实际运行与真实产物结果；保真限制另行标明。
+> Last updated: 2026-12-16 (Asia/Shanghai). Environment: Windows, Node 24, real Chrome, desktop PowerPoint 16. This page records what was actually run and observed; fidelity limits follow the evidence.
 
-## 自动门禁
+## Automated gates
 
-| 命令 | 结果 |
+| Check | Observed result |
 |---|---|
-| `npm run typecheck` | 通过，0 TS 错误 |
-| 视觉启发式 warning | 已移除 `LAYOUT_OVERLAP`、`CONTRAST_LOW`、Shape/表格横向 `LAYOUT_OVERFLOW` warning、`THEME_CONTRAST_LOW` warning；诊断只保留阻断性 error；重叠文本夹具可正常构建、warnings 为空。布局高度/容器溢出等错误仍阻断。 |
-| `npm test` / `npm run check` | **38 个测试文件 / 377 条测试全过**（全部位于 `tests/unit` 与 `tests/integration`）；`build:cli` 生成 `dist/cli/faslide.mjs` ~1.1 MB；Studio 构建通过（main.js ~438KB、CSS ~74KB） |
-| `npm run test:e2e` | **8 项真实 Chrome CDP 冒烟全过**，无未捕获 JS 异常；不再依赖源码 `examples/`，用 `tests/fixtures/projects/signal-review` 临时只读项目 + 临时托管项目 |
-| 打包 CLI 真实子进程 | `tests/integration/cli.test.ts`：`node dist/cli/faslide.mjs build <smoke> -o <tmp>` 退出0、可读 `✓ 已生成…`、输出有效PPTX；`fonts` 列出27款；`studio tests/fixtures/projects/smoke --port 0 --no-open` 启动后 `/api/health` ok、首页200；重叠文本夹具构建成功、不再产生 warning；`check/scene/--strict/--json` 被明确拒绝 |
-| `faslide fonts`（打包 CLI） | 通过：人类可读列出27内置/12系统参考，状态 cached/downloadable/missing；带名称可预热 |
-| SDK 契约回归 | `solid/gradient` 提前拒绝 hex/非法角度；`presetShape`/`metricCard` 显式 `null` 保留；组合动画；含公式组/表拒绝 |
-| `faslide build`（打包 CLI） | 通过；Smoke 夹具4页输出有效PPTX；公式夹具在真实 PowerPoint 16 打开渲染3页 |
-| 自包含 Runtime（无 npm 用户安装） | `npm run package:runtime`：`dist/release/faslide-runtime-win32-x64.zip` 约7.0 MB /241条目（构建生成 `SHA256SUMS`），含打包CLI、仅生产 node_modules、Studio dist、SDK/core TS源码、skill、字体注册表；不含字体二进制。 |
-| Windows 安装脚本 | `install.ps1 -ArchivePath <zip> -InstallHome <tmp> -NoPath` 退出0、SHA256校验通过、写 `versions/0.1.0`、`current.txt`、`faslide.cmd`；不调用npm、不装skill/fonts。经 `.cmd` launcher 在独立目录对仓库外用户 `deck.ts` 构建成功；安装 runtime 后运行 `skill install --dir <tmp>` 复制9个内置文件；runtime Studio `/api/health` ok、首页200；生成的1页PPTX经真实PowerPoint16打开渲染通过。 |
-| `npm run package:release` | 通过：源码发布归档含预构建 `dist/cli/faslide.mjs`、安装脚本、精简 SKILL；不含 examples/specs/字体；独立临时目录 `npm ci --ignore-scripts` 后 `npm exec -- faslide fonts`、`faslide build <deck.ts> -o out.pptx` 冒烟成功。最终用户使用上面的 runtime zip 时无需 npm（验证后生成物按要求删除） |
+| `npm run typecheck` | Passed with 0 TypeScript errors. |
+| Diagnostics | Layout overlap, contrast, horizontal shape/table overflow, and theme-contrast heuristics no longer emit warnings. The overlap-text fixture builds with no warnings; blocking errors such as layout overflow still fail the build. |
+| `npm test` / `npm run check` | Passed: 38 test files, 377 tests under `tests/unit` and `tests/integration`; the bundled CLI and Studio builds completed. |
+| `npm run test:e2e` | 8 real-Chrome CDP checks passed with no uncaught JavaScript exceptions, using a temporary fixture code project and a temporary managed project. |
 
-`npm run test:e2e` 覆盖：Home 夹具项目 + 托管项目真实 Scene 封面；Signal 只读预览（DOM 文字/表格/SVG 图表）；托管项目舞台点选 + ArrowRight 微调 + 自动保存重编译；PPTX 导出与旧 PNG/ZIP/PDF/HTML 入口/API 移除；插入选择器 81 形状 + Lucide394 图标搜索/插入 rocket；Design 切换 7 项写文档/Scene/放映；多选 Shift+click、分组、排版、批量不透明度/填充/描边/阴影保存；ChartEditDialog scatter/bubble/radar/OHLC 字段回显、无损应用、X通道修改、非法气泡/股价校验。字体测试依赖本机预热 `~/.faslide/assets/fonts`（本机从旧缓存复制，不入库）。
+## Bundled CLI and SDK
 
-## 代表性真实 PowerPoint 证据
+- Subprocess tests against `dist/cli/faslide.mjs`: `build <smoke deck> -o <tmp>` exits 0, prints a readable success summary, and writes a valid PPTX; `fonts` lists the built-in and system-reference fonts with `cached` / `downloadable` / `missing` status; `studio <smoke> --port 0 --no-open` starts with `/api/health` ok and Home returning HTTP 200; the overlap-text fixture builds without warnings; `check`, `scene`, `--strict`, and `--json` are rejected as public CLI commands.
+- `faslide fonts` with the bundled CLI lists status read-only, and preloads fonts when given names.
+- SDK contract regressions pass: `solid`/`gradient` reject raw hex colors and invalid angles early; explicit `null` on `presetShape`/`metricCard` keeps no-fill/no-stroke semantics; group animations work; formula-bearing groups and tables are rejected as animation targets.
+- `faslide build` with the bundled CLI produces valid PPTX for the smoke fixture; the formula fixture opens and renders as 3 pages in real PowerPoint 16.
+- Installed skill: `faslide skill install --dir <tmp>` installs 9 files, matching the bundled `skill/faslide`. Installed skill content contains no legacy-brand strings.
 
-- 历史人工验收（产物已按整理要求删除，可从对应提交找回）：12 页能力验收样张、6 页动效样本、公式/图表/元素等真实 PowerPoint 16 打开渲染均通过。本轮整理后另在仓库外临时目录用打包 CLI 构建夹具并通过真实 PowerPoint 验收。
-- **动画**：`tests/motion/motion-powerpoint.ts` 生成 6 页样本，PowerPoint COM 回读效果数、EffectType、触发、时长、延迟、路径与 authored 一致，另存后保持；**组合动画**另用最小 deck 验证，PowerPoint 打开成功（`p:spTgt` 指向 grpSp id）。
-- **公式**：3 页公式示例真实 PowerPoint 16 渲染通过，含行内文字+分式、块级分式/根号/上下标/矩阵/积分、表格单元格公式。
-- **图表**：area/doughnut 2页、scatter/bubble/radar/candlestick 4页、waterfall/combo/heatmap/treemap/sunburst/sankey 6页分别经真实 PowerPoint 打开渲染；column/bar/line/pie 在早期 6 页示例中验证。
-- **组件/样式**：线条箭头、嵌套组合、表格独立边框/合并/斑马纹、圆角/星形图片蒙版/边框/阴影 2 页样本真实 PowerPoint 通过。
+## Runtime, installers, and release
 
-### 保真与已知限制
+- Runtime packaging: `npm run package:runtime` on win32-x64 produced `dist/release/faslide-runtime-win32-x64.zip` (about 7 MB) and its `SHA256SUMS` line. The archive contains the bundled CLI, production-only `node_modules`, Studio `dist`, SDK/core TypeScript sources, the skill, font registry, and notices; it contains no font binaries.
+- Remote one-liner: `install.ps1` was fetched with a real `irm` request from the raw GitHub URL at immutable pushed commit `73fab18` and executed end-to-end. It downloaded the latest GitHub release runtime zip and `SHA256SUMS` for win32-x64, verified SHA-256, installed into the default user CLI home, and `faslide skill install` was then run against the installed CLI.
+- Local installer: `install.ps1 -ArchivePath <zip> -InstallHome <isolated home> -NoPath` exited 0, verified SHA-256, and wrote `versions/0.1.0`, `current.txt`, and `faslide.cmd`. It did not call npm or install the skill or fonts. Through the `.cmd` launcher, a user `deck.ts` outside the repository built successfully; the installed runtime's Studio returned `/api/health` ok and Home HTTP 200, and a one-page PPTX it generated opened and rendered in real PowerPoint 16.
+- Source release: `npm run package:release` passed and produced a source archive with the prebuilt `dist/cli/faslide.mjs`, installers, and skill. In a separate temporary directory, `npm ci --ignore-scripts` followed by `npm exec -- faslide fonts` and `faslide build <deck.ts> -o out.pptx` passed. Generated release artifacts were removed after verification.
 
-- 字体嵌入：历史真实验证仅 Alimama ShuHeiTi 明确按嵌入轮廓渲染；LXGW/思源宋体等可能回退。未对全部 27 款逐一字形身份验证；跨机交付需目标 PowerPoint 实测。浏览器预览始终用实际下载的 TTF/OTF。
-- 不可靠组合已防护：**含公式的 Shape/Table/Formula 节点被 `mc:AlternateContent` 包裹，PowerPoint 会拒绝引用其中的对象动画**。曾复现“公式表格+动画”导出无法打开；现 compiler 在写文件前给出 `MOTION_TARGET_UNSUPPORTED`，不会产出坏文件。无公式的普通表格/图表/组合可动画。
-- 组合透明度 <1 时包含 table/chart/formula 报 `PptxUnsupportedError`；不支持的能力不伪造输出。
-- 图表：combo 次坐标轴未实现；waterfall 为 stacked bar native-approx 单系列；heatmap/treemap/sunburst/sankey 为 Scene 原生形状示意图，不是原生数据图表、无图例色标；funnel/map/3D 等未实现。
-- 仅 Lucide 单色描边图标；81 预置路径形状，不是旧版187全量；仅内置 Atelier/Signal 主题；无音视频/模板素材库/PPTX/PPTD 导入。
-- Studio 部分新控件与公式编辑尚未全部可视化；无完整动画时间线编辑器；导出仅 PPTX。跨平台 Office/LibreOffice 未验证；大 deck 性能未专门压测。
+## What the 8 E2E checks cover
+
+Home project cards with native Scene covers (fixture and managed projects); read-only code-project preview of DOM text, tables, and SVG charts; managed editing with selection, ArrowRight nudge, and autosave recompilation; PPTX-only export, with PNG/ZIP/PDF/HTML export entry points and APIs absent; insertion picker for preset shapes and Lucide icons (search and insert); Design changes (7 items) persisted to the document, Scene, and presentation; multi-selection with Shift+click, grouping, layout, and batch opacity/fill/stroke/shadow edits saved; chart editor field round-trip, lossless apply, X-channel editing, and invalid bubble/stock validation for scatter, bubble, radar, and OHLC charts. Font tests use fonts pre-warmed in `~/.faslide/assets/fonts`; cache files are not committed.
+
+## Real PowerPoint evidence
+
+- Earlier manual acceptance decks (since removed from the repository) opened and rendered in desktop PowerPoint 16, including a 12-page capability sample, a 6-page motion sample, and formula, chart, and element samples. After this cleanup round, fixtures were also built with the packaged CLI in temporary directories outside the repository and opened in real PowerPoint.
+- Motion: `tests/manual/motion-powerpoint.ts` generated a 6-page sample. PowerPoint COM readback matched the authored effect counts, EffectType, triggers, durations, delays, and paths, and the values survived re-save. A separate minimal group-animation deck opened successfully with `p:spTgt` referencing the group shape id.
+- Formulas: a 3-page formula sample rendered in PowerPoint 16, covering text with an inline fraction, block fractions, radicals, scripts, matrices, and integrals, and table-cell formulas.
+- Charts: area/doughnut (2 pages), scatter/bubble/radar/candlestick (4 pages), and waterfall/combo/heatmap/treemap/sunburst/sankey (6 pages) samples each opened and rendered in real PowerPoint 16; column/bar/line/pie were covered by an earlier 6-page sample.
+- Components and styles: a 2-page sample covering lines and arrowheads, nested groups, independent table borders, merges, and stripes, and rounded/star image masks, borders, and shadows rendered in PowerPoint 16.
+
+## Fidelity limits and known gaps
+
+- **Font embedding:** only Alimama ShuHeiTi was confirmed to render from embedded outlines in real PowerPoint; LXGW, Source Han Serif, and other faces may fall back. Not all registry fonts were individually verified for glyph identity. Test cross-machine delivery in the target PowerPoint. Browser preview always uses the actually downloaded TTF/OTF.
+- **Formula animation guard:** shapes, text, tables, and formula nodes containing formulas are wrapped in `mc:AlternateContent`, and PowerPoint refuses object animations that target them. An earlier unopenable export was reproduced; the compiler now reports `MOTION_TARGET_UNSUPPORTED` before writing. Plain tables, charts, and groups without formulas can be animated.
+- **Group opacity:** a group with opacity below 1 containing a native table, chart, or formula raises `PptxUnsupportedError`; unsupported output is not fabricated.
+- **Charts:** combo secondary axes are not implemented; waterfall is a single-series native stacked-bar approximation; heatmap/treemap/sunburst/sankey are editable native shape schematics, not data charts, and have no legend or color scale; funnel, map, and 3D types are unsupported.
+- **Scope:** icons are monochrome Lucide outline paths. Only the Atelier and Signal themes are built in. Audio, video, a template library, and PPTX/PPTD import are not available. Not every SDK feature has visual editing controls in Studio, and there is no full animation timeline editor; PPTX is the only export format. Office on other platforms, LibreOffice, and large-deck performance were not verified.

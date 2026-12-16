@@ -1,79 +1,108 @@
-# FaSlide 架构
+# FaSlide Architecture
 
-> 0.1.0 核心能力补全版，以当前源码为准。制作 API 与工作流见 `skill/faslide/`。
+> Current architecture as implemented in this repository. For authoring APIs and workflows, see [SKILL.md](../skill/faslide/SKILL.md).
 
-## 1. 数据流
+## 1. Data flow
 
 ```text
-deck.ts（TS SDK）/ projects/<name>/deck.doc.json + 项目内资产
-  → @faslide/compiler
-      project 加载/校验/资产边界 → DeckDoc schema=1
-      layout+fonts+charts+formula → Scene（静态画面唯一真值）
-  → @faslide/pptx → 原生可编辑 PPTX（唯一交付格式）
-  → @faslide/scene-web → DOM/SVG/MathML 浏览器投影 → Studio 编辑覆盖层
+deck.ts (TypeScript SDK)  or  projects/<name>/deck.doc.json (managed project)
+  + project-local assets
+  -> @faslide/compiler
+       project loading and validation, asset boundary -> DeckDoc (schema 1)
+       layout + fonts + charts + formulas -> Scene (single source of truth)
+  -> @faslide/pptx
+       native, editable PPTX (the only delivery format)
+  -> @faslide/scene-web
+       DOM/SVG/MathML browser projection -> Studio editing overlay
 ```
 
-不变量：编译期唯一排版，浏览器不重排；PPTX writer 只消费 Scene；不支持能力显式诊断；相同输入确定性输出；旧 open-pptd 不被运行时 import（仅 MIT 公式/字体经验与数据参考）。
+Invariants:
 
-## 2. 第一方包（7）
+- Layout is computed once at compile time; the browser never reflows, and the PPTX writer only consumes the Scene.
+- Unsupported capabilities produce explicit diagnostics; identical inputs produce deterministic output.
+- First-party runtime code is an independent implementation. Only the formula code and font catalog credited in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) derive from earlier work.
 
-| 包 | 职责 |
+## 2. First-party packages
+
+| Package | Responsibility |
 |---|---|
-| `@faslide/core` | 类型、单位、诊断、Theme/颜色、Atelier/Signal 预设；`./zip` 为 Node zlib 自研 ZIP 读写 |
-| `@faslide/fonts` | TTF/OTF 解析、HarfBuzz 整形、TTF 子集、EOT 嵌入、27 字体注册表与缓存/镜像下载（无内置字体二进制） |
-| `@faslide/compiler` | 项目加载、Scene 编译、排版、16 类图表、block/inline 公式、motion 校验与解析、内置 themes |
-| `@faslide/pptx` | 原生 OOXML writer：形状/线/组合/表格/图片/图表/OMML/过渡/p:timing/字体/备注 |
-| `@faslide/sdk` | `defineDeck`、节点/容器/组件/样式 helper、motion、81 预置形状、Lucide 导出 |
-| `@faslide/scene-web` | 浏览器只读 DOM/SVG/MathML 投影（字体、动画等由 Studio 使用） |
-| `@faslide/studio-server` | HTTP/SSE、字体库 API、托管文档事务、PPTX 导出、CLI（`src/cli.ts`, `src/bin.ts`） |
+| `@faslide/core` | Types, units, diagnostics, Theme/color roles, Atelier/Signal presets; `./zip` is the in-house ZIP reader/writer built on Node zlib. |
+| `@faslide/fonts` | TTF/OTF parsing, HarfBuzz shaping, TTF subsetting, EOT embedding, font registry, cache, and mirror downloads. No font binaries are bundled. |
+| `@faslide/compiler` | Project loading, Scene compilation, layout, charts, block/inline formulas, motion validation and resolution. |
+| `@faslide/pptx` | Native OOXML writer: shapes, lines, groups, tables, images, charts, OMML, transitions, `p:timing`, fonts, notes. |
+| `@faslide/sdk` | `defineDeck`, nodes, layout containers, components, style helpers, motion, preset shapes, Lucide icons. |
+| `@faslide/scene-web` | Browser DOM/SVG/MathML projection of the Scene; Studio adds fonts and basic animation preview. |
+| `@faslide/studio-server` | Local HTTP/SSE server, font library API, managed-document transactions, PPTX export, CLI (`src/cli.ts`, `src/bin.ts`). |
 
-`apps/studio` 为 React 19 + esbuild 本地工作台。运行时第三方：fontkit、harfbuzzjs、react/react-dom；无 Playwright/pdf-lib/npm katex/lucide-static。
+`apps/studio` is a React + esbuild frontend. Third-party runtime code is limited to `fontkit`, `harfbuzzjs`, `tsx`, and React/React DOM in Studio; see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
-## 3. SDK 作者模型
+## 3. SDK authoring model
 
-- `defineDeck({title,theme,language,...}, sections)` → DeckDoc；`section`、`slide/defineSlide` 组织章节页面。
-- 节点：`text`/`shape|rect|roundRect|ellipse|path`/`line|connector`/`presetShape`/`libraryIcon`/`image`/`table`/`chart`/`formula`；布局容器 `stack/row/grid`；原生自由组合 `group(id,box,children)`（子坐标相对组合左上角，可含自由定位的 shape/image/table/chart/formula/子group，不可含 stack/row/grid；组透明度低于1时不支持内含 table/chart/formula）。
-- 颜色必须用语义角色 `surface.*/ink.*/accent.*/border.*/status.*/data.*`（当前 scheme 内）；`solid/gradient/stroke/shadow/background` 为样式 helper。
-- 文字：`textBody/p/run/strong/em/accent/muted/code`，行内公式 `formulaRun/inlineFormula` 或 `\(...\)`；块级 `formula(latex,{box,fontSize,color,align})`。
-- 图标：`@faslide/sdk/icons` `libraryIcon(name,{box,color,strokeWidth,...})`，394 Lucide 原生描边路径。
-- 图表 `chart(spec,{id,box})`：完整字段/约束见 `skill/faslide/references/charts.md`。
-- SDK 契约：`solid`/`gradient` 在 SDK 阶段校验语义角色与数值；`presetShape` 显式 `fill:null`/`stroke:null`、`metricCard` 显式 `fill:null` 保留无填充/无描边，仅 `undefined` 用默认；不再暴露无效果的 `StackOptions.opacity`、`MetricCardProps.accentEdge/textColor`、`FooterProps.inverse`。
-- 动效：`motion(target,effect,{start,duration,delay,...})`/`animate`，`slide({transition,animations})`；允许目标为原生 shape/line/image/table(plain)/chart/group；含 `mc:AlternateContent` 的公式/含公式文字/含公式表格不能作为动画目标（编译期 `MOTION_TARGET_UNSUPPORTED`），因 PowerPoint 会将该 p:timing 视为损坏。组合动画目标通过 grpSp id 绑定。
+- `defineDeck({ title, theme, language, ... }, sections)` returns a DeckDoc; `section` and `slide`/`defineSlide` organize sections and pages.
+- Nodes: `text`; shapes `shape`, `rect`, `roundRect`, `ellipse`, `path`, `presetShape`; `line`/`connector`; `libraryIcon`; `image`; `table`; `chart`; `formula`. Layout containers `stack`/`row`/`grid` flatten into positioned nodes.
+- `group(id, box, children)` creates a native group. Child coordinates are relative to the group's top-left corner. Groups may contain freely positioned shapes, images, tables, charts, formulas, and nested groups, but not layout containers. A group with opacity below 1 cannot contain tables, charts, or formulas.
+- Colors must be semantic roles valid in the current color scheme: `surface.*`, `ink.*`, `accent.*`, `border.*`, `status.*`, `data.*`. `solid`, `gradient`, `stroke`, `shadow`, and `background` build style values; semantic roles and numeric values are validated while the value or document is built.
+- Text uses `text`, `textBody`, `p`, and `run`, with marks `strong`, `em`, `accent`, `muted`, and `code`. Inline math uses `formulaRun`/`inlineFormula` or `\(...\)`; block math uses `formula(latex, { box, fontSize, color, align })`.
+- Icons: `libraryIcon(name, { box, color, strokeWidth, ... })` from `@faslide/sdk/icons` emits native outline paths from the Lucide library.
+- Charts: `chart(spec, { id, box })`; `ChartSpecDef` fields and constraints are documented in the [SKILL guide](../skill/faslide/SKILL.md).
+- Explicit `null`: on `presetShape`, `fill: null` or `stroke: null` preserves no fill or no stroke; omitted or `undefined` uses the default. `metricCard` treats `fill: null` as transparent.
 
-## 4. 排版、样式与资源
+## 4. Elements and layout
 
-- 布局：固定 1280×720（可配置 4:3），HarfBuzz/fontkit shaping 后按行盒确定换行/行高/容器/表格行高；行内公式使用结构度量撑开行高。
-- 主题仅内置 `atelierTheme`（paper/midnight）与 `signalTheme`（daylight/navy），41 个语义色角色、文字角色、marks、阴影；暂不做用户主题注册/主题库。
-- 形状：rect/roundRect/ellipse/path/line；81 预置路径分为 basic/flow/arrows/callouts/stars/decorative，均为原生 `a:custGeom`/SVG path；线条有 triangle/stealth/diamond/oval 起止箭头。
-- 图片：PNG/JPEG/GIF，项目目录净路径约束；fit cover/contain、crop、alt、opacity、radius/shape 蒙版、border、shadow；输出原生 `p:pic`。
-- 表格：原生 `a:tbl`；独立行列/合并拆分/列宽/最小行高/填充/对齐，扩展每格四边 borders/padding、表级 border/padding/headerFill/bodyFill/stripeFill/stripeRows；含公式表格输出 `mc:AlternateContent`。
-- 字体：registry 27+12；全部按 `FASLIDE_HOME`/`~/.faslide/assets/fonts` 缓存下载，无随包字体；TTF 子集/OTF 全量 EOT。Office 采用嵌入字体与否依环境，历史仅 Alimama 确认生效，必须真实 PowerPoint 验收。
+- Canvas is fixed at 1280x720 px by default, with 4:3 and custom sizes configurable. HarfBuzz/fontkit shaping feeds line boxes, which determine wrapping, line height, container heights, and table row heights. Inline formulas contribute structural metrics to line height.
+- Themes: built-in `atelierTheme` (paper/midnight) and `signalTheme` (daylight/navy), with semantic color roles, text roles, marks, and shadows.
+- Shapes: `rect`, `roundRect`, `ellipse`, `path`, and `line`; preset shapes are native `a:custGeom` paths grouped as basic, flow, arrows, callouts, stars, and decorative. Lines support triangle, stealth, diamond, and oval arrowheads.
+- Images: PNG, JPEG, or GIF resolved relative to the entry file and confined to the project directory. Supports `fit` (`cover`/`contain`), crop, alt text, opacity, rounded or shape masks, border, and shadow; written as native `p:pic`.
+- Tables: native `a:tbl` with column widths, minimum row heights, merges, fills, and alignment; per-cell borders and padding; table-level border, padding, header/body/stripe fills, and striped rows. Tables containing formulas are wrapped in `mc:AlternateContent`.
+- Fonts: registry entries are read from a local cache (`$FASLIDE_HOME/assets/fonts`, default `~/.faslide/assets/fonts`) or downloaded on demand and validated. TTF faces are subset; OTF faces are embedded in full as EOT. PowerPoint decides whether to apply an embedded face, so verify delivery in the target PowerPoint. No font binaries are distributed with the repository, CLI, or runtime archive.
 
-## 5. 图表
+## 5. Formulas
 
-| 表示 | 类型 | 输出 |
+- LaTeX is converted to MathML with the vendored KaTeX build, then to native OMML for PPTX by the MathML-to-OMML parser. Both block and inline formulas work in text, shapes, and table cells; browser preview renders MathML.
+- Invalid LaTeX is reported as `FORMULA_INVALID` at compile time.
+- Formula-bearing shapes, text runs, and tables are wrapped in `mc:AlternateContent` for PowerPoint compatibility; see the motion constraint in section 7.
+
+## 6. Charts
+
+| Representation | Types | Output |
 |---|---|---|
-| 原生 classic | column, bar, line, area, pie, doughnut, scatter, bubble, radar, candlestick (OHLC/HLC) | 原生 ChartML + 内嵌 xlsx + SVG |
-| 原生组合 | combo（column/line/area，共享主坐标轴） | 多 chart group 同轴 + xlsx |
-| native-approx | waterfall（单系列，累计/负值色） | stacked bar 透明占位近似 + xlsx |
-| schematic | heatmap, treemap, sunburst, sankey | compiler 输出原生 Scene shapes/group 示意图；PPTX 原生可编辑形状，不是数据图表；无图例/色标等 |
+| Native classic | column, bar, line, area, pie, doughnut, scatter, bubble, radar, candlestick (OHLC/HLC) | Native ChartML, embedded xlsx workbook, SVG preview |
+| Native combination | combo (column/line/area sharing the primary axes) | Multiple chart groups with shared axes and a workbook |
+| Native approximation | waterfall (single series, signed increments, cumulative and negative colors) | Stacked bar with transparent placeholders plus a workbook |
+| Schematic | heatmap, treemap, sunburst, sankey | Native editable Scene shapes/groups; not data charts and have no legend or color scale |
 
-`ChartSpecDef` 字段、各类约束与完整验证矩阵见 SKILL `references/charts.md`。未实现的 funnel/map/3D 等明确 `CHART_UNSUPPORTED_TYPE`。
+`ChartSpecDef` constraints and the full verification matrix are in the [SKILL guide](../skill/faslide/SKILL.md). Unsupported types (for example funnel, map, or 3D variants) raise `CHART_UNSUPPORTED_TYPE`.
 
-## 6. 动效
+## 7. Motion
 
-- 整页切换：`fade/push/wipe/cover/dissolve/zoom`，输出 `p:transition`。
-- 对象动画 14 效果：入场 appear/fadeIn/flyIn/wipe/zoom；强调 pulse/grow/spin；退出 fadeOut/disappear/flyOut/wipeOut/zoomOut；motionPath（L/C segments）。开始条件 onClick/withPrevious/afterPrevious，delay/duration 毫秒、路径相对坐标；compiler 校验生成 `ScenePage.motion`，pptx `timingXml` 输出原生 `p:timing`，稳定 node→shape id（含 group id）。Studio 用 WAAPI 基础预览，无完整时间线编辑器。
-- **安全约束**：`mc:AlternateContent` 包裹节点不能 p:timing 引用（否则 PowerPoint 打不开），compiler 对含公式 shape/table/formula 节点给出 `MOTION_TARGET_UNSUPPORTED`；组合透明度 <1 时原生 table/chart/formula 输出报 `PptxUnsupportedError`。无音视频。
+- Slide transitions: `fade`, `push`, `wipe`, `cover`, `dissolve`, `zoom`, written as `p:transition`.
+- Object animations: entrance `appear`, `fadeIn`, `flyIn`, `wipe`, `zoom`; emphasis `pulse`, `grow`, `spin`; exit `fadeOut`, `disappear`, `flyOut`, `wipeOut`, `zoomOut`; and `motionPath` with L/C segments. Start conditions are `onClick`, `withPrevious`, and `afterPrevious`; delay and duration are in milliseconds and path coordinates are relative.
+- The compiler validates motion into `ScenePage.motion`; the PPTX writer emits native `p:timing` with stable node-to-shape IDs, including group IDs. Studio previews animations with the Web Animations API and has no full timeline editor.
+- Safety constraint: PowerPoint rejects object animations that target nodes wrapped in `mc:AlternateContent`. Formula nodes, shapes or text containing formulas, tables with formula cells, and any group containing one are therefore rejected as animation targets with `MOTION_TARGET_UNSUPPORTED` at compile time, before any file is written. Plain shapes, lines, images, tables, charts, and groups are valid targets. A group with opacity below 1 containing a native table, chart, or formula raises `PptxUnsupportedError` at write time.
+- Audio and video are not supported.
 
-## 7. CLI、Studio 与存储
+## 8. CLI, Studio, and storage
 
-- CLI：`scripts/build-cli.mjs` 用 esbuild 打包第一方代码为 `dist/cli/faslide.mjs`（`bin.faslide`）；`fontkit/harfbuzzjs/tsx` external；打包入口注册 tsx 仅用于加载用户 `deck.ts`。公开业务命令 `faslide build <entry.ts> [-o out.pptx]`、`faslide studio [dir] [--port n] [--no-open]`、`faslide fonts [name...]`，另有一次性环境配置 `faslide skill install [--dir <skills父目录>]`；`build` 只以 error 阻断：任何 error 列出可读诊断并阻止写出，成功后原子写文件；`fonts` 无参数只读，带名称仅写入用户缓存；成功退出0/失败1，无额外 flags。`check/scene` 仅作为内部 Node 调试 API 保留在源码 `cli.ts`，不出现在公共 CLI。路径识别兼容源码、dist/cli 与安装后的 runtime/bin。诊断只保留 error；重叠/对比度/单行超宽等视觉启发式不再发射。打包入口还通过 Node resolve hook 将 @faslide/sdk/core 映射到随 CLI 分发的 TS 源码。
-- 项目：任意目录 `deck.ts`；资产相对入口目录且必须位于其真实路径内。托管文档 `projects/<name>/deck.doc.json` schema=1，Studio 自动保存（原子 rename + baseHash 409 冲突保留本地草稿/下载/显式重载；编译错误422不落盘）。`out/` 为导出目录。
-- Studio 功能：Home 项目列表/搜索/新建托管；源码不再硬编码 `examples/` 内置示例，显式 `faslide studio <dir>` 可把外部代码项目作为 `current` 只读打开；代码只读 SSE 热更新+诊断；多选/框选/吸附参考线/对齐分布/批量样式/图层/透明度；文字段落+行内 marks/公式 run 保留；表格网格编辑及表级样式部分控件；图表编辑器支持10类原生图表字段并无损保留未知字段；81形状+Lucide394图标搜索/插入；图片替换/资源库/alt/fit/crop；Design 主题/配色/文字角色/字体/切换；页面/备注/撤销重做/放映（切换与基础 WAAPI 动画预览）；导出原生 PPTX。无 PNG/ZIP/PDF/HTML 导出、fork、制作会话。
-- 服务仅 127.0.0.1 本地单用户；写请求带 Origin 时校验同源 loopback；无鉴权/多租户。
+### CLI bundle
 
-## 8. 验证与发布
+- `scripts/build-cli.mjs` uses esbuild to bundle first-party code into `dist/cli/faslide.mjs`, a single ESM file with a `#!/usr/bin/env node` banner and the `bin.faslide` mapping. `fontkit`, `harfbuzzjs`, and `tsx` remain external and load from installed `node_modules`.
+- In bundled mode (`__FASLIDE_BUNDLE__ = "true"`), `packages/studio-server/src/bin.ts` registers `tsx` to load the user's `deck.ts`. Node `registerHooks` resolves `@faslide/sdk`, `@faslide/sdk/icons`, `@faslide/core`, and `@faslide/core/zip` to the `packages/{sdk,core}/src` sources shipped beside the CLI, so decks in any working directory build without project-local `node_modules`.
+- Public commands: `faslide build <entry.ts> [-o out.pptx]`, `faslide studio [dir] [--port n] [--no-open]`, `faslide fonts [name...]`, and the one-shot `faslide skill install [--dir <skills-parent>]`. `build` blocks only on errors, prints readable diagnostics, writes atomically after validation, and exits 0 on success or 1 on failure. `fonts` with no arguments is read-only; with names it preloads the user's cache. `check` and `scene` remain internal Node APIs in source (`cli.ts`) for tests and debugging, not public CLI commands.
 
-- `npm run check` = typecheck + build CLI + build Studio + Vitest；测试统一在 `tests/{unit,integration,e2e,manual,helpers,fixtures}`，`npm test` 只跑 unit/integration；`npm run test:e2e` = build studio + 零第三方 CDP 本机 Chrome 冒烟（临时夹具服务器）；`scripts/verify-pptx.ps1` 真实 PowerPoint 打开渲染（人工/发布验收工具，不随运行时依赖）；`npm run package:runtime` 生成当前平台自包含 runtime zip（含生产 node_modules/Studio dist/SDK/core/SKILL/字体注册表，不含字体二进制）；`npm run package:release` 生成源码+预构建 CLI 的 source 归档。安装脚本 `install.ps1`/`install.sh` 只安装 CLI runtime/启动器，不调用 npm；`faslide skill install` 从内置 skill 复制到用户 Agent 目录。
-- 开发/测试/打包细节见 [DEVELOPMENT.md](DEVELOPMENT.md)；发布实测见 [VERIFICATION.md](VERIFICATION.md)；制作规范见 [skill/faslide/SKILL.md](../skill/faslide/SKILL.md)。
+### Runtime archive and installers
+
+- `scripts/package-runtime.ts` (`npm run package:runtime`) builds `dist/release/faslide-runtime-<platform>-<arch>.zip` for the current platform and appends its line to `dist/release/SHA256SUMS`.
+- The self-contained archive holds `bin/faslide.mjs`, production-only `node_modules` (`fontkit`, `harfbuzzjs`, `tsx`, and transitive dependencies), `apps/studio/dist`, `packages/{core,sdk}/src` with manifests, `skill/faslide`, `assets/fonts/registry.json` and `LICENSES.md`, README and notices, and `VERSION.json`. It contains no font binaries.
+- `install.ps1` (Windows PowerShell) and `install.sh` (Linux/macOS) install only the CLI runtime and launcher. They fetch the archive and `SHA256SUMS` from GitHub releases (latest via the release redirect, or a pinned version) or accept a local archive, verify SHA-256, unpack into `<home>/versions/<version>`, write `current.txt` plus `faslide.cmd` or `faslide`, and add the launcher directory to the user PATH unless disabled. They never run npm and never install skills or fonts.
+- `faslide skill install` copies the bundled `skill/faslide` to `<skills-parent>/faslide` (default `~/.agents/skills/faslide`) through a staged rename with backup and rollback.
+
+### Studio and storage
+
+- `apps/studio` is a local React workbench served by `@faslide/studio-server` on `127.0.0.1` only. It is single-user with no authentication; write requests that carry an `Origin` header are checked for same-origin loopback.
+- Code projects opened with `faslide studio <dir>` are read-only: Studio previews the Scene, watches source changes over SSE, and recompiles live. Failed compiles keep the last good view and show diagnostics; Studio never writes `deck.ts` or its assets.
+- Managed projects live in `projects/<name>/deck.doc.json` (`schema=1`, including the full Theme) and are created and edited through Studio. Editing covers selection, marquee, guides and snapping, alignment/distribution, layers, text paragraphs and marks, table grids and styles, native chart fields, preset shapes and icons, image replacement and masks, theme/design controls, pages, notes, undo/redo, and presentation preview with basic animations. Saved changes compile to Scene via the same compiler; save is atomic with `baseHash` conflict detection (HTTP 409 keeps a local draft), and compile errors (HTTP 422) do not write. Studio exports only PPTX, into the project's `out/` directory.
+
+## 9. Verification and release
+
+- `npm run check` runs typecheck, builds the bundled CLI and Studio, and runs Vitest; `npm test` builds and runs the unit and integration suites under `tests/{unit,integration}`. `npm run test:e2e` builds Studio and drives local Chrome through the built-in WebSocket/CDP APIs with no third-party automation package. `tests/manual` and `scripts/verify-pptx.ps1` support real desktop PowerPoint acceptance and are not runtime dependencies.
+- `npm run package:release` produces a source archive with the prebuilt Studio and CLI. Release assets are per-platform runtime archives plus `SHA256SUMS` (for the installers) and the source archive. Details are in [DEVELOPMENT.md](DEVELOPMENT.md); observed results are in [VERIFICATION.md](VERIFICATION.md).
