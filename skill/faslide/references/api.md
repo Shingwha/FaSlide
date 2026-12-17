@@ -1,453 +1,297 @@
 # FaSlide API Reference
 
-Authoring code imports values from `@faslide/sdk` and outline icons from `@faslide/sdk/icons`. The SDK builds plain authoring values; `faslide build` compiles them into one deterministic Scene and exports native editable PowerPoint. This reference describes the frozen authoring contract.
+`@faslide/sdk` builds plain authoring values and opaque theme handles; `faslide build` validates, normalizes, and exports native editable PowerPoint. Types below are exported from the SDK root unless noted. `readonly` arrays accept ordinary arrays too.
 
-## 1. Public runtime exports
+## 1. Runtime exports and values
 
-From `@faslide/sdk`:
-
-```text
+```ts
+// @faslide/sdk
 defineTheme
 defineDeck, section, slide
 paragraph, span, inlineMath
 text, shape, rect, roundRect, ellipse, path, presetShape, line, image, formula
 cell, table, chart
 stack, row, grid, group
-```
-
-From `@faslide/sdk/icons`:
-
-```text
+// @faslide/sdk/icons
 libraryIcon
 ```
 
-All values are plain data plus opaque handles created by `defineTheme`. Builders preserve author fields; the compiler performs semantic validation and layout. Internal node tags are non-enumerable.
-
-## 2. Color, references, and numeric units
-
 ```ts
-type HexColor = `#${string}`;                 // exactly six hex digits at runtime
+type HexColor = `#${string}`;            // runtime: exactly six hex digits
 type ColorValue = HexColor | ColorRef;
-
-interface ColorRef<Name extends string = string> { readonly kind: "color"; readonly name: Name; readonly theme: Theme }
-interface FontRef<Name extends string = string> { readonly kind: "font"; readonly name: Name; readonly theme: Theme }
-interface NumberRef<K extends "spacing" | "radius" | "strokeWidth" = "spacing", Name extends string = string> {
-  readonly kind: K; readonly name: Name; readonly theme: Theme;
-}
-type SpacingRef = NumberRef<"spacing">;
-type RadiusRef = NumberRef<"radius">;
-type StrokeWidthRef = NumberRef<"strokeWidth">;
-
-interface ShadowRef { readonly kind: "shadow"; readonly name: string; readonly theme: Theme }
-interface TextStyleRef { readonly kind: "textStyle"; readonly name: string; readonly theme: Theme }
-interface SurfaceStyleRef { readonly kind: "surfaceStyle"; readonly name: string; readonly theme: Theme }
-interface TableStyleRef { readonly kind: "tableStyle"; readonly name: string; readonly theme: Theme }
-interface ChartStyleRef { readonly kind: "chartStyle"; readonly name: string; readonly theme: Theme }
-```
-
-- Colors are strict six-digit hex strings or same-theme color handles. Opacity is a separate finite `opacity` field from `0` through `1`; alpha is not encoded in a color string.
-- Handles come from `defineTheme`. A value from another theme is rejected with `THEME_REFERENCE_FOREIGN`; handwritten look-alike objects are invalid.
-- Token and custom role keys match `^[A-Za-z][A-Za-z0-9_-]*$`.
-- Bare token strings (`"primary"`, `"body"`, `"soft"`, `"card"`) are valid only inside `defineTheme` configuration. Authored nodes and local styles use `#RRGGBB`, numbers, or explicit theme handles such as `theme.colors.primary`, `theme.fonts.heading`, `theme.spacing.md`, `theme.radii.card`, `theme.shadows.soft`, `theme.textStyles.title`, `theme.surfaceStyles.card`, `theme.tableStyles.report`, and `theme.chartStyles.brand`.
-- Layout uses logical pixels at 96 DPI. Default page size is 1280×720. Angles are degrees. Numeric values are finite: sizes, line heights, and font sizes are positive; widths, blur, radii, padding, gaps, and paragraph spacing are non-negative; opacity is in `[0,1]`. Invalid values produce diagnostics and are never clamped.
-- Readonly and ordinary arrays are accepted.
-
-## 3. Theme
-
-```ts
-interface FontDefinition { file: string }
-type FontDefinitionInput = string | FontDefinition;
-
-interface ShadowTokenInput { color: string | ColorRef; blur: number; offsetX?: number; offsetY?: number; opacity?: number }
-interface ChartPalettesInput { categorical?: readonly HexColor[] }
-
-interface ThemeInput {
-  name?: string;
-  colors: Record<string, string>;
-  fonts?: Record<string, FontDefinitionInput>;
-  spacing?: Record<string, number>;
-  radii?: Record<string, number>;
-  strokeWidths?: Record<string, number>;
-  shadows?: Record<string, ShadowTokenInput>;
-  chartPalettes?: ChartPalettesInput;
-  textStyles?: Record<string, ThemeTextStyleInput>;
-  surfaceStyles?: Record<string, ThemeSurfaceStyleInput>;
-  tableStyles?: Record<string, ThemeTableStyleInput>;
-  chartStyles?: Record<string, ThemeChartStyleInput>;
-}
-function defineTheme(input: ThemeInput): Theme;
-```
-
-`Theme` exposes readonly handle maps: `colors`, `fonts`, `spacing`, `radii`, `strokeWidths`, `shadows`, `chartPalettes.categorical`, `textStyles`, `surfaceStyles`, `tableStyles`, and `chartStyles`. Index access yields the typed handle for a default or custom token. Defining a theme value makes a handle available; it does not style any node until referenced.
-
-### 3.1 Theme defaults
-
-- Required colors: `background`, `surface`, `text`, `muted`, `primary`, `onPrimary`, `border`. Optional semantic colors `accent`, `onAccent`, `positive`, `warning`, `danger`, `info` derive from the defaults when omitted. Custom color keys are allowed. Every color value is a strict hex string.
-- Default colors: background/surface `#ffffff`, text `#111827`, muted `#52606d`, primary `#2456d6`, onPrimary `#ffffff`, accent `#2456d6`, onAccent `#ffffff`, border `#d7dde8`, positive `#15803d`, warning `#b45309`, danger `#dc2626`, info `#2563eb`.
-- Default font roles: `heading`, `body`, `emphasis`, `mono` = `"MiSans"`.
-- Default spacing: `xs:4, sm:8, md:16, lg:24, xl:32, xxl:48, huge:64`.
-- Default radii: `none:0, sm:4, md:12, lg:20, xl:28, pill:9999`.
-- Default stroke widths: `hairline:1, regular:1.5, strong:2`.
-- Default shadows: `soft { color:"#000000", blur:24, offsetY:8, opacity:0.08 }`, `lifted { color:"#000000", blur:36, offsetY:14, opacity:0.12 }`.
-- Default text roles: `display`, `h1`, `h2`, `h3`, `eyebrow`, `lead`, `body`, `small`, `caption`, `metric`, `tableHeader`, `tableBody`.
-- Default surface roles: `card { fill:"surface", stroke:{color:"border",width:1}, shadow:"soft" }`, `plain {}`.
-- Default table role `default`:
-
-```ts
-{
-  header: { fill: "primary", text: "tableHeader" },
-  body: { fill: "surface", text: "tableBody", stripeFill: "background" },
-  border: { color: "border", width: 1 },
-  cellPadding: { horizontal: 14, vertical: 10 },
-}
-```
-
-`stripeRows` defaults to `false`; the declared `stripeFill` applies only when `stripeRows: true`.
-
-- Default chart role `default`: font role `body`, title/label/axis/legend sizes `20/13/12/13`, text colors `text/text/muted/text`, grid color `border`. Native charts omitted `style` use the neutral chart baseline, not the author's theme chart styles.
-
-### 3.2 Fonts
-
-```ts
-defineTheme({
-  colors: { /* required + custom keys */ },
-  fonts: {
-    heading: "Source Han Serif CN",                      // canonical name from `faslide fonts list`
-    body: "MiSans",
-    brand: { file: "assets/fonts/Brand-Regular.ttf" },  // project-local TTF/OTF, single field
-  },
-  textStyles: {
-    title: { font: "heading", size: 56, lineHeight: 1.12, color: "text" },
-  },
-});
-```
-
-- Library font strings must be exact canonical family names printed by `faslide fonts list`.
-- Local fonts use `{ file: "assets/fonts/Name.ttf" }` relative to the deck root. The family is read from the font bytes. Static TTF/OTF within the project are supported.
-- `textStyles`, `tableStyles`, and `chartStyles` inside `defineTheme` may name a theme font role by its key string. Node properties and local styles accept only `theme.fonts.<role>` handles.
-- The compiler and `build` are offline. Fetch selected library families explicitly with `faslide fonts fetch <family...>`.
-
-### 3.3 Theme text styles
-
-```ts
-interface TextStyleInput {
-  font?: FontRef; size?: number; lineHeight?: number; tracking?: number;
-  color?: ColorValue; italic?: boolean; underline?: boolean;
-}
-type TextStyleLike = TextStyleInput | TextStyleRef;
-
-type ThemeTextStyleInput = Omit<TextStyleInput, "font" | "color"> & {
-  font?: string | FontRef;     // theme role name or handle
-  color?: string | ColorRef;   // theme color token name, hex, or handle
-};
-type ThemeTextStyleLike = ThemeTextStyleInput | TextStyleRef | string;
-```
-
-Each `theme.textStyles.*` entry may be partial and materializes into a complete role. Omitted fields use the theme role baseline: the theme's `body` font role, size 18, line height 1.4, color `theme.colors.text`, tracking 0, italic false, underline false. A theme entry inherits no other named role. The handle `theme.textStyles.title` is always a complete style.
-
-### 3.4 Theme surface styles
-
-```ts
-type ThemeColorValue = string | ColorRef;
-type ThemeFillValue = ThemeColorValue | { color: ThemeColorValue; opacity?: number }
-  | { kind: "linearGradient"; angle: number; stops: readonly { position: number; color: ThemeColorValue; opacity?: number }[] } | null;
-type ThemeStrokeValue = string | ColorRef | { color: string | ColorRef; width?: number | StrokeWidthRef | string; dash?: StrokeDash; opacity?: number } | null;
-type ThemeShadowValue = string | ShadowRef | { color: string | ColorRef; blur: number; offsetX?: number; offsetY?: number; opacity?: number } | null;
-
-type ThemeInsetsInput = number | SpacingRef | string | Partial<Record<"top" | "right" | "bottom" | "left", number | SpacingRef | string>>;
-
-interface ThemeSurfaceStyleInput {
-  fill?: ThemeFillValue; stroke?: ThemeStrokeValue; shadow?: ThemeShadowValue;
-  radius?: number | RadiusRef | string; padding?: ThemeInsetsInput;
-}
-```
-
-Strings inside theme configuration are token names for that theme: color tokens for colors, stroke-width tokens for a stroke `width`, shadow tokens for `shadow`, radius tokens for `radius`, and spacing tokens for `padding`.
-
-### 3.5 Theme table styles
-
-```ts
-type ThemeTextStyleLike = ThemeTextStyleInput | TextStyleRef | string;
-interface ThemeTableHeaderStyleInput { fill?: ThemeFillValue; text?: ThemeTextStyleLike }
-interface ThemeTableBodyStyleInput { fill?: ThemeFillValue; text?: ThemeTextStyleLike; stripeFill?: ThemeFillValue; stripeRows?: boolean }
-type ThemeCellPaddingAxes = { horizontal?: number | SpacingRef | string; vertical?: number | SpacingRef | string };
-type ThemeCellPaddingInput = number | SpacingRef | string | ThemeCellPaddingAxes;
-interface ThemeTableStyleInput {
-  header?: ThemeTableHeaderStyleInput;
-  body?: ThemeTableBodyStyleInput;
-  border?: ThemeStrokeValue;
-  cellPadding?: ThemeCellPaddingInput;
-}
-```
-
-Table theme roles are declared as grouped header/body surfaces, text roles, border, stripe behavior, and cell padding. A configured entry with the name `default` replaces the default entry; missing fields fall back to the neutral table baseline.
-
-### 3.6 Theme chart styles
-
-```ts
-interface ThemeChartStyleInput {
-  palette?: readonly (string | ColorRef)[];
-  font?: string | FontRef;
-  title?: ThemeTextStyleLike; label?: ThemeTextStyleLike; axis?: ThemeTextStyleLike; legend?: ThemeTextStyleLike;
-  titleSize?: number; labelSize?: number; axisSize?: number; legendSize?: number;
-  titleColor?: string | ColorRef; labelColor?: string | ColorRef; axisColor?: string | ColorRef;
-  legendColor?: string | ColorRef; gridColor?: string | ColorRef;
-}
-```
-
-Theme chart styles accept token names for colors and font roles, theme text-style names, handles, or inline `ThemeTextStyleInput` objects. `palette` is the categorical series palette. `theme.chartPalettes.categorical` supplies explicitly reusable color handles.
-
-## 4. Plain drawing values
-
-```ts
 type StrokeDash = "solid" | "dash" | "dot";
 type ArrowType = "none" | "triangle" | "stealth" | "diamond" | "oval";
+// Every exported handle has this structure; the aliases below name its kind.
+type Handle<K extends string, Name extends string = string> = { readonly kind: K; readonly name: Name; readonly theme: Theme };
+type ColorRef<Name extends string = string> = Handle<"color", Name>; type FontRef<Name extends string = string> = Handle<"font", Name>; type ShadowRef<Name extends string = string> = Handle<"shadow", Name>;
+type TextStyleRef<Name extends string = string> = Handle<"textStyle", Name>; type SurfaceStyleRef<Name extends string = string> = Handle<"surfaceStyle", Name>;
+type TableStyleRef<Name extends string = string> = Handle<"tableStyle", Name>; type ChartStyleRef<Name extends string = string> = Handle<"chartStyle", Name>;
+type NumberRef<K extends "spacing" | "radius" | "strokeWidth" = "spacing", Name extends string = string> = Handle<K, Name>;
+type SpacingRef = NumberRef<"spacing">; type RadiusRef = NumberRef<"radius">; type StrokeWidthRef = NumberRef<"strokeWidth">;
+```
 
+- Hex colors and colors handles are local values. Bare token names (`"primary"`, `"body"`, `"soft"`, `"card"`) work only inside `defineTheme`. Outside it, use `theme.colors.primary`, `theme.fonts.heading`, `theme.spacing.md`, `theme.radii.card`, `theme.shadows.soft`, `theme.textStyles.title`, `theme.surfaceStyles.card`, `theme.tableStyles.report`, `theme.chartStyles.brand`, or literal values.
+- Handles come only from `defineTheme`. A handle from another theme diagnoses `THEME_REFERENCE_FOREIGN`.
+- Units are logical px at 96 DPI; default canvas 1280×720. Sizes, font sizes, and line heights are positive finite numbers. Widths, radii, padding, gaps, blur, and paragraph spacing are finite and non-negative. Opacity is finite in `[0,1]`. Angles, offsets, and tracking are finite. Invalid values are diagnosed, not clamped.
+
+## 2. Drawing values
+
+```ts
 interface SolidFill { color: ColorValue; opacity?: number }
 interface LinearGradientStop { position: number; color: ColorValue; opacity?: number }
 interface LinearGradientFill { kind: "linearGradient"; angle: number; stops: readonly LinearGradientStop[] }
 type FillValue = ColorValue | SolidFill | LinearGradientFill | null;
-
 interface StrokeDescriptor { color: ColorValue; width?: number | StrokeWidthRef; dash?: StrokeDash; opacity?: number }
 type StrokeValue = ColorValue | StrokeDescriptor | null;
-
 interface ShadowDescriptor { color: ColorValue; blur: number; offsetX?: number; offsetY?: number; opacity?: number }
 type ShadowValue = ShadowDescriptor | ShadowRef | null;
 ```
 
-Examples:
+| Value | Color shorthand | Object form | `null` |
+|---|---|---|---|
+| `fill` | that color | `{color, opacity?}` solid or `{kind:"linearGradient", angle, stops}` | transparent |
+| `stroke` | that color, width 1, solid | `{color, width?, dash?, opacity?}`; width defaults 1, dash `"solid"` | no stroke |
+| `shadow` | — | `{color, blur, offsetX?, offsetY?, opacity?}`; blur ≥ 0, offsets default 0 | clear lower shadow |
+
+Gradients require at least two stops with finite positions in `[0,1]`. Omitting fill/stroke/shadow inherits a referenced style; without one, nothing is painted. Descriptor keys are closed sets and diagnose `UNKNOWN_OPTION` when misspelled.
 
 ```ts
-fill: theme.colors.primary
 fill: { color: theme.colors.primary, opacity: 0.12 }
-fill: { kind: "linearGradient", angle: 90, stops: [
-  { position: 0, color: theme.colors.primary },
-  { position: 1, color: theme.colors.surface, opacity: 0.8 },
-]}
-fill: null
-stroke: theme.colors.border
-stroke: { color: theme.colors.primary, width: theme.strokeWidths.strong, dash: "dash", opacity: 0.8 }
-stroke: null
-shadow: { color: "#000000", blur: 24, offsetX: 0, offsetY: 8, opacity: 0.08 }
+fill: { kind: "linearGradient", angle: 90, stops: [{ position: 0, color: theme.colors.primary }, { position: 1, color: "#FFFFFF" }] }
+stroke: { color: theme.colors.border, width: theme.strokeWidths.hairline, dash: "dash", opacity: 0.8 }
 shadow: theme.shadows.soft
-shadow: null
 ```
 
-- `fill`: color means a solid fill; a solid descriptor requires `color` and optional opacity; a gradient requires a finite `angle` and at least two stops with finite positions in `[0,1]`; `null` is transparent. Omitted fill inherits from the referenced style or remains unpainted.
-- `stroke`: color shorthand means that color at width 1, dash `solid`; a descriptor requires `color`, defaults `width` to 1, `dash` to `"solid"`, and accepts a spacing-compatible stroke-width handle or non-negative px; `null` is no stroke. Zero width is valid.
-- `shadow`: descriptor requires `color` and `blur >= 0`; offsets default to 0, opacity to 1. `theme.shadows.*` references a token; `null` clears a lower layer.
-- Unknown descriptor keys and invalid structures are diagnosed with `UNKNOWN_OPTION` or `VALUE_INVALID`.
+## 3. Theme
 
-## 5. Text, typography, and native lists
+```ts
+type FontDefinitionInput = string | { file: string };
+interface ShadowTokenInput { color: string | ColorRef; blur: number; offsetX?: number; offsetY?: number; opacity?: number }
+interface ChartPalettesInput { categorical?: readonly HexColor[] }
+interface ThemeInput {
+  name?: string; colors: Record<string, string>; fonts?: Record<string, FontDefinitionInput>;
+  spacing?: Record<string, number>; radii?: Record<string, number>; strokeWidths?: Record<string, number>;
+  shadows?: Record<string, ShadowTokenInput>; chartPalettes?: ChartPalettesInput;
+  textStyles?: Record<string, ThemeTextStyleInput>; surfaceStyles?: Record<string, ThemeSurfaceStyleInput>;
+  tableStyles?: Record<string, ThemeTableStyleInput>; chartStyles?: Record<string, ThemeChartStyleInput>;
+}
+type DefineThemeInput = ThemeInput; function defineTheme(input: ThemeInput): Theme;
+```
+
+A theme exposes readonly handle maps `colors`, `fonts`, `spacing`, `radii`, `strokeWidths`, `shadows`, `chartPalettes.categorical`, `textStyles`, `surfaceStyles`, `tableStyles`, and `chartStyles`. Defining values never applies them; reference the handles you want.
+
+**Color rules.** `colors` requires strict hex values for `background,surface,text,muted,primary,onPrimary,border`. Optional `accent,onAccent,positive,warning,danger,info` derive when absent: accent = primary, onAccent = higher-contrast black/white, status colors depend on background luminance, onPrimary defaults to white. Custom keys are allowed. Defaults: `background/surface #ffffff`, `text #111827`, `muted #52606d`, `primary #2456d6`, `onPrimary #ffffff`, `accent #2456d6`, `onAccent #ffffff`, `border #d7dde8`, `positive #15803d`, `warning #b45309`, `danger #dc2626`, `info #2563eb`.
+
+**Built-in defaults.**
+
+`DefaultColorName`, `DefaultFontName`, `DefaultTextStyleName`, `DefaultSurfaceStyleName`, `DefaultSpacingName`, `DefaultRadiusName`, `DefaultStrokeWidthName`, and `DefaultShadowName` are literal-union helper types of built-in keys.
+
+| Tokens | Defaults |
+|---|---|
+| `fonts` | `heading,body,emphasis,mono` = `"MiSans"` |
+| `spacing` | `xs 4, sm 8, md 16, lg 24, xl 32, xxl 48, huge 64` |
+| `radii` | `none 0, sm 4, md 12, lg 20, xl 28, pill 9999` |
+| `strokeWidths` | `hairline 1, regular 1.5, strong 2` |
+| `shadows` | `soft {#000000, blur 24, offsetY 8, opacity .08}`, `lifted {#000000, blur 36, offsetY 14, opacity .12}` |
+| `textStyles` | `display,h1,h2,h3,eyebrow,lead,body,small,caption,metric,tableHeader,tableBody` |
+| `surfaceStyles` | `card {fill:"surface",stroke:{color:"border",width:1},shadow:"soft"}`, `plain {}` |
+| `chartStyles.default` | font `body`; title/label/axis/legend sizes `20/13/12/13`; colors `text/text/muted/text`; grid `border` |
+| neutral chart data | categorical `#2456d6,#b4532a,#1f6b4f,#5b6d9e,#8a5d8c,#3f7e8c`; `theme.chartPalettes.categorical` exposes only colors configured in `chartPalettes` |
+
+Default `tableStyles.default` is defined under [Tables](#7-tables). Token/style keys match `^[A-Za-z][A-Za-z0-9_-]*$`. Unknown configuration keys are errors.
+
+### 3.1 Fonts
+
+```ts
+defineTheme({
+  colors: { background: "#FFFFFF", surface: "#FFFFFF", text: "#111827", muted: "#52606D", primary: "#1F3A93", onPrimary: "#FFFFFF", border: "#D7DDE8" },
+  fonts: { heading: "Source Han Serif CN", body: "MiSans", brand: { file: "assets/fonts/Brand-Regular.ttf" } },
+  textStyles: { title: { font: "heading", size: 56, lineHeight: 1.12, color: "text" } },
+});
+```
+
+- A string is an exact canonical family printed by `faslide fonts list`.
+- A local font is `{file}` only, project-root-relative `.ttf` or `.otf`; its family comes from the bytes.
+- Inside `defineTheme`, text/table/chart styles may use a font role name string. Nodes and local styles accept only `theme.fonts.<role>` handles.
+- `build` never downloads fonts. Fetch selected families explicitly with `faslide fonts fetch <family...>`.
+
+### 3.2 Typography, surfaces, tables, charts in a theme
+
+```ts
+interface TextStyleInput { font?: FontRef; size?: number; lineHeight?: number; tracking?: number; color?: ColorValue; italic?: boolean; underline?: boolean }
+type TextStyleLike = TextStyleInput | TextStyleRef;
+type ThemeColorValue = string | ColorRef;
+type ThemeTextStyleInput = Omit<TextStyleInput, "font" | "color"> & { font?: string | FontRef; color?: ThemeColorValue };
+type ThemeTextStyleLike = ThemeTextStyleInput | TextStyleRef | string;
+interface ThemeSolidFill { color: ThemeColorValue; opacity?: number }; interface ThemeLinearGradientStop { position: number; color: ThemeColorValue; opacity?: number }
+interface ThemeLinearGradientFill { kind: "linearGradient"; angle: number; stops: readonly ThemeLinearGradientStop[] }
+type ThemeFillValue = ThemeColorValue | ThemeSolidFill | ThemeLinearGradientFill | null;
+interface ThemeStrokeDescriptor { color: ThemeColorValue; width?: number | StrokeWidthRef | string; dash?: StrokeDash; opacity?: number }
+type ThemeStrokeValue = ThemeColorValue | ThemeStrokeDescriptor | null;
+interface ThemeShadowDescriptor { color: ThemeColorValue; blur: number; offsetX?: number; offsetY?: number; opacity?: number }
+type ThemeShadowValue = ThemeShadowDescriptor | ShadowRef | string | null;
+type ThemeInsetsInput = number | SpacingRef | string | Partial<Record<"top" | "right" | "bottom" | "left", number | SpacingRef | string>>;
+interface Insets { top: number; right: number; bottom: number; left: number }; type InsetsInput = number | SpacingRef | Partial<Insets>;
+interface SurfaceStyleInput { fill?: FillValue; stroke?: StrokeValue; shadow?: ShadowValue; radius?: number | RadiusRef; padding?: InsetsInput }
+type SurfaceStyleLike = SurfaceStyleInput | SurfaceStyleRef;
+interface ThemeSurfaceStyleInput { fill?: ThemeFillValue; stroke?: ThemeStrokeValue; shadow?: ThemeShadowValue; radius?: number | RadiusRef | string; padding?: ThemeInsetsInput }
+interface TableHeaderStyleInput { fill?: FillValue; text?: TextStyleLike }
+interface TableBodyStyleInput { fill?: FillValue; text?: TextStyleLike; stripeFill?: FillValue; stripeRows?: boolean }
+interface CellPaddingAxes { horizontal?: number | SpacingRef; vertical?: number | SpacingRef }
+interface TableStyleInput { header?: TableHeaderStyleInput; body?: TableBodyStyleInput; border?: StrokeValue; cellPadding?: CellPaddingInput }
+type TableStyleLike = TableStyleInput | TableStyleRef;
+type CellPaddingInput = number | SpacingRef | CellPaddingAxes;
+interface ThemeTableHeaderStyleInput { fill?: ThemeFillValue; text?: ThemeTextStyleLike }
+interface ThemeTableBodyStyleInput { fill?: ThemeFillValue; text?: ThemeTextStyleLike; stripeFill?: ThemeFillValue; stripeRows?: boolean }
+interface ThemeCellPaddingAxes { horizontal?: number | SpacingRef | string; vertical?: number | SpacingRef | string }
+type ThemeCellPaddingInput = number | SpacingRef | string | ThemeCellPaddingAxes;
+interface ThemeTableStyleInput { header?: ThemeTableHeaderStyleInput; body?: ThemeTableBodyStyleInput; border?: ThemeStrokeValue; cellPadding?: ThemeCellPaddingInput }
+interface ChartStyleInput {
+  palette?: readonly ColorValue[]; font?: FontRef; title?: TextStyleLike; label?: TextStyleLike; axis?: TextStyleLike; legend?: TextStyleLike;
+  titleSize?: number; labelSize?: number; axisSize?: number; legendSize?: number; titleColor?: ColorValue; labelColor?: ColorValue; axisColor?: ColorValue; legendColor?: ColorValue; gridColor?: ColorValue;
+}
+type ChartStyleLike = ChartStyleInput | ChartStyleRef;
+interface ThemeChartStyleInput {
+  palette?: readonly ThemeColorValue[]; font?: string | FontRef; title?: ThemeTextStyleLike; label?: ThemeTextStyleLike; axis?: ThemeTextStyleLike; legend?: ThemeTextStyleLike;
+  titleSize?: number; labelSize?: number; axisSize?: number; legendSize?: number; titleColor?: ThemeColorValue; labelColor?: ThemeColorValue; axisColor?: ThemeColorValue; legendColor?: ThemeColorValue; gridColor?: ThemeColorValue;
+}
+```
+
+- **Theme text roles:** each `textStyles.*` entry may be partial and materializes to a complete role: theme `body` font role, size 18, line height 1.4, color `theme.colors.text`, tracking 0, italic/underline false. It inherits no other named role. `theme.textStyles.*` is always a complete handle.
+- **Theme strings:** inside theme configuration they name that theme's tokens—colors, font roles, stroke-width roles, shadow tokens, radius tokens, spacing tokens, text-style roles. Theme shadows are plain descriptors; a named shadow string references a defined token (default or `shadows.*`).
+- **Insets:** number or spacing handle applies to all four sides; `{top?,right?,bottom?,left?}` sets omitted sides to 0; `undefined` inherits. `cellPadding` axes default to the table baseline axis when omitted.
+- **Theme surface styles:** missing fields are unset; `null` clears paint/stroke/shadow. Radius applies to rounded rectangles. Padding is the default inset for embedded shape text.
+- **Theme table styles:** missing fields fall back to the neutral table baseline. `header.text`/`body.text` accept a named theme role, a `TextStyleRef`, or an inline complete `ThemeTextStyleInput`. `cellPadding` accepts a uniform value or horizontal/vertical axes.
+- **Theme chart styles:** styles resolve title/label/axis/legend roles. `font` sets the default font for all four; a named role, inline theme role, or handle supplies a complete role for its part; explicit `*Size` and `*Color` override the final role. `palette` is the categorical palette; `legendColor` styles legend text independently of `labelColor`. Declared theme values remain opt-in.
+
+## 4. Text, typography, and lists
 
 ```ts
 interface SpanProps { font?: FontRef; color?: ColorValue; italic?: boolean; underline?: boolean }
 interface InlineSpan extends SpanProps { readonly text: string }
 interface InlineMath { readonly latex: string }
 type InlinePart = string | InlineSpan | InlineMath;
-
+type TextAlign = "start" | "center" | "end";
+type VerticalAlign = "top" | "middle" | "bottom";
+type TextFit = "fixed" | "growShape";
 interface ListInput { kind: "bullet" | "number"; level?: number; start?: number }
-interface Paragraph extends TextStyleInput {
-  style?: TextStyleLike;
-  parts: readonly InlinePart[];
-  align?: TextAlign;                         // "start" | "center" | "end"
-  list?: ListInput;
-  spaceBefore?: number; spaceAfter?: number; // non-negative px
-}
+interface Paragraph extends TextStyleInput { style?: TextStyleLike; parts: readonly InlinePart[]; align?: TextAlign; list?: ListInput; spaceBefore?: number; spaceAfter?: number }
 type TextContent = string | Paragraph | readonly (string | Paragraph)[];
-
 function span(text: string, props?: SpanProps): InlineSpan;
 function inlineMath(latex: string): InlineMath;
 function paragraph(input: Paragraph): Paragraph;
-
 interface TextSpec extends TextStyleInput {
-  id?: string; motion?: MotionSpec | readonly MotionSpec[];
-  opacity?: number; box?: BoxInput; text: TextContent; style?: TextStyleLike;
-  align?: TextAlign; verticalAlign?: "top" | "middle" | "bottom";
-  inset?: InsetsInput; fit?: "fixed" | "growShape";
+  id?: string; motion?: MotionSpec | readonly MotionSpec[]; opacity?: number; box?: BoxInput; text: TextContent; style?: TextStyleLike;
+  align?: TextAlign; verticalAlign?: VerticalAlign; inset?: InsetsInput; fit?: TextFit;
 }
 function text(input: TextSpec): TextSpec;
 ```
 
-Construct text content with `paragraph(...)`, `span(...)`, and `inlineMath(...)`. These builders attach non-enumerable SDK identity to the plain returned data; arrays and strings are used directly. Use the SDK node, cell, chart, and theme builders for all other branded authoring values.
+Create paragraphs, spans, and inline math with their builders; they attach non-enumerable identity to the returned plain data. Strings are direct content.
 
-### 5.1 Strict text cascade
+### 4.1 Cascade
 
-The neutral complete baseline is body-role default font (MiSans), size 18, line height 1.4, color `#111827`, tracking 0, italic false, underline false.
+The neutral node baseline is MiSans, size 18, line height 1.4, color `#111827`, tracking 0, upright, no underline.
 
-1. **Node:** start from the neutral baseline. A theme `style` handle replaces the complete role. A plain `style` object patches only its written fields. Then node explicit `font`, `size`, `lineHeight`, `tracking`, `color`, `italic`, and `underline` override their own properties.
-2. **Paragraph:** inherit the node's final role. A paragraph theme `style` handle replaces that base completely. A plain paragraph `style` patches only written fields over the inherited role. Then paragraph explicit typography properties override their own fields. A paragraph without `style` keeps every inherited property it does not explicitly change.
-3. **Inline span:** overrides only `font`, `color`, `italic`, and `underline` on the containing paragraph role. Explicit `false` cancels an inherited italic or underline. Span size and tracking are not properties; style them at paragraph or node level.
-4. `undefined` inherits. `null` is invalid for text properties. Invalid values diagnose and never reset unrelated inherited properties.
+1. **Node:** neutral baseline → node `style` → explicit node typography properties. A `TextStyleRef` handle replaces the complete role. A plain `TextStyleInput` patches only written fields.
+2. **Paragraph:** inherited node role → paragraph `style` → explicit paragraph typography/color properties. A handle replaces the inherited role; a plain object patches only its fields. With no paragraph `style`, inherited font/size/color/tracking/decorations persist.
+3. **Inline span:** overrides only `font`, `color`, `italic`, `underline` on the paragraph role. Explicit `false` clears a decoration. Span `size` and `tracking` are rejected.
 
-A plain local style is always a patch, including `{ italic: true }`. Theme handles are always complete roles. Synthesized roles are interned by all effective properties (font, size, line height, color, tracking, italic, underline).
+`undefined` inherits. `null` is invalid for text properties. Invalid values never reset unrelated inherited properties. Synthesized roles are interned by all effective properties.
 
-### 5.2 Text content
+### 4.2 Paragraphs, formulas, overflow
 
-- `text` creates an editable native text box. A plain string splits on `\n` into paragraphs. An array mixes strings and `paragraph(...)` values. Empty content yields one empty paragraph.
-- Use `span` for semantic inline emphasis. Use `inlineMath(latex)` for native OMML within paragraph parts. Paragraphs containing one formula alone export display math (`m:oMathPara`) when they are not list items; mixed text/formulas use inline math (`m:oMath`) in the same native paragraph.
-- `align` defaults to start; `verticalAlign` defaults to top and `"middle"` centers the typographic line boxes, not optical ink bounds. `fit:"growShape"` grows only the node's own height for wrapped content; `"fixed"` keeps the box and reports `LAYOUT_OVERFLOW` when measured content exceeds the available region. Text never auto-shrinks.
-- `inset` accepts a non-negative number, `theme.spacing.*` handle, or partial `{top,right,bottom,left}` with omitted sides equal to 0.
+- Defaults: `align:"start"`, `verticalAlign:"top"`, `fit:"fixed"`. A string in `text()` splits on `\n` into ordinary paragraphs; arrays mix strings and `paragraph(...)` values. Empty content produces one empty paragraph.
+- A paragraph containing only one `inlineMath(...)` exports native display OMML (`m:oMathPara`). Mixed text/formula paragraphs keep inline OMML (`m:oMath`) in the same `<a:p>`.
+- `fit:"fixed"` reports `LAYOUT_OVERFLOW` when measured content exceeds the frame. `"growShape"` increases only that node's height. Text never auto-shrinks. `verticalAlign:"middle"` centers typographic line boxes.
 
-### 5.3 Native lists
+### 4.3 Native lists
 
-`paragraph.list` supports bullets and numbering:
+- `paragraph.list`: `kind` is `"bullet"` or `"number"`; `level` is integer `0..8` (default 0); `start` is a positive integer for numbered items only (default 1). Invalid input diagnoses `LIST_INVALID_KIND`, `LIST_INVALID_LEVEL`, or `LIST_INVALID_START`.
+- `parts` hold only authored content. The engine stores no `"• "` or `"1. "` prefix. Scene keeps complete `logicalRuns`; one logical paragraph exports one `<a:p>` and PowerPoint performs wrapping. Newlines inside a paragraph emit `<a:br/>`.
+- Indentation comes from the effective font size: `hanging = round(fontSize*1.5, 2)` px, `indent = hanging*(level+1)`. Bullets rotate `• ◦ ▪ –` by level with Arial `buFont`/`buChar`; numbers use Arial `buFont` and `<a:buAutoNum type="arabicPeriod">`.
+- Consecutive numbered paragraphs at the same authored level continue counting. A bullet, ordinary paragraph, level change, or explicit `start` begins a new run. Explicit `start` restarts even on a continuation item, including `start:1` or reusing the previous start.
+- Native output follows PowerPoint's grouping rules: every item in a run starting at `k>1` carries `startAt="k"`; default runs starting at 1 omit it. When adjacent restarted runs would otherwise share a native identity, the later run gets a distinct native `lvl` while its authored `level`, indentation, and geometry stay unchanged. Ordinary paragraphs use `<a:buNone/>` and no hanging indent.
 
-- `kind` is `"bullet"` or `"number"`.
-- `level` defaults to integer 0 and must be an integer from 0 through 8. The compiler owns indentation: `hanging = round(fontSize * 1.5, 2)` px and `indent = hanging * (level + 1)`.
-- `start` is a positive integer valid only for numbered items; bullets reject it. It defaults to 1 at the beginning of a run.
-- `parts` contain only the user's content; no `• ` or `1. ` prefix is authored or stored in Scene runs.
-
-Numbering semantics:
-
-- Consecutive numbered paragraphs with the same `level` form one run and increment in PowerPoint. Different levels form separate runs.
-- A bullet, ordinary paragraph, or a numbered item at another level interrupts the run.
-- On a new run, `start` selects its first number. When `start` is omitted, PowerPoint starts at 1. A run whose first number is `k > 1` writes native `startAt="k"` on every numbered paragraph in that run. PowerPoint groups consecutive `buAutoNum` paragraphs by native outline level and effective starting value, so repeating `startAt="k"` yields `k, k+1, k+2, …`.
-- On a continuation item, specifying `start` explicitly restarts numbering at that value, including `start: 1` and reusing the same start value as the preceding run. Runs starting at 1 use PowerPoint's implicit default identity and omit `startAt`.
-- When two adjacent restarted runs would otherwise share the same native identity, the compiler isolates the later run with a distinct native DrawingML outline level while preserving authored `level`, hanging indent, and measured geometry. Bullets, ordinary paragraphs, and a change of authored level also end the previous numbering run.
-- Each logical paragraph exports one native `<a:p>`. PowerPoint wraps the full logical text; measured visual lines exist only for overflow diagnostics and are never emitted as extra paragraphs or hard breaks. Newlines authored inside a paragraph produce `<a:br/>`; a string split into multiple paragraphs produces multiple native paragraphs.
-
-DrawingML emitted for list items includes `<a:pPr>` with `lvl`, `marL`, negative `indent`, and left alignment; bullets use Arial `buFont` and `buChar` from the level glyph rotation `• ◦ ▪ –`; numbering uses Arial `buFont` and `buAutoNum type="arabicPeriod"` with `startAt` on runs that begin above 1. `lvl` equals the authored `level` on ordinary runs; an adjacent restarted run that reuses the previous native start identity receives a distinct `lvl` solely to isolate it as a new native list, with the same `marL` and `indent` as its authored level. Ordinary paragraphs use `<a:buNone/>` and no hanging indent.
-
-List validation codes: `LIST_INVALID_KIND`, `LIST_INVALID_LEVEL`, `LIST_INVALID_START`; extra keys in the list object produce `UNKNOWN_OPTION`.
-
-## 6. Shapes, surfaces, geometry, lines, icons
+## 5. Shapes, lines, icons
 
 ```ts
-interface Insets { top: number; bottom: number; left: number; right: number }
-type InsetsInput = number | SpacingRef | Partial<Insets>;
-
-interface SurfaceStyleInput { fill?: FillValue; stroke?: StrokeValue; shadow?: ShadowValue; radius?: number | RadiusRef; padding?: InsetsInput }
-type SurfaceStyleLike = SurfaceStyleInput | SurfaceStyleRef;
-
-interface ShapeSpec extends VisualProps {
-  geometry: GeometryInput; box?: BoxInput;
-  style?: SurfaceStyleLike; fill?: FillValue; stroke?: StrokeValue; shadow?: ShadowValue; radius?: number | RadiusRef;
-  text?: TextContent; textStyle?: TextStyleLike; textColor?: ColorValue; textAlign?: TextAlign;
-  verticalAlign?: VerticalAlign; inset?: InsetsInput; fit?: "fixed" | "growShape";
-}
-type ShapeProps = Omit<ShapeSpec, "geometry">;
-
-interface VisualProps extends Animated { id?: string; motion?: MotionSpec | readonly MotionSpec[]; opacity?: number }
-type BoxInput = [number, number, number, number] | { x: number; y: number; width: number; height: number };
+interface Identified { id?: string }; interface Animated extends Identified { motion?: MotionSpec | readonly MotionSpec[] }; interface VisualProps extends Animated { opacity?: number }
+type Box = { x: number; y: number; width: number; height: number }; type BoxInput = [number, number, number, number] | Box;
 type PointInput = [number, number] | { x: number; y: number };
 type PageSizeInput = "16:9" | "4:3" | { width: number; height: number };
+type SizeInput = number | SpacingRef;
+type RadiusInput = number | RadiusRef;
+type StrokeWidthInput = number | StrokeWidthRef;
+interface ShapeSpec extends VisualProps {
+  geometry: GeometryInput; box?: BoxInput; style?: SurfaceStyleLike; fill?: FillValue; stroke?: StrokeValue; shadow?: ShadowValue; radius?: RadiusInput;
+  text?: TextContent; textStyle?: TextStyleLike; textColor?: ColorValue; textAlign?: TextAlign; verticalAlign?: VerticalAlign; inset?: InsetsInput; fit?: TextFit;
+}
+type ShapeProps = Omit<ShapeSpec, "geometry">;
+function shape(input: ShapeSpec): ShapeSpec;
+function rect(input?: ShapeProps): ShapeSpec;
+function roundRect(input?: ShapeProps & { radius?: RadiusInput }): ShapeSpec;
+function ellipse(input?: ShapeProps): ShapeSpec;
+function path(input: ShapeProps & { viewBox:{width:number;height:number}; commands:readonly PathCommand[] }): ShapeSpec;
+function presetShape(input: ShapeProps & { name: PresetShapeName }): ShapeSpec;
 ```
 
-Builders: `shape(input: ShapeSpec)`, `rect(input?: ShapeProps)`, `roundRect(input?: ShapeProps & { radius?: number | RadiusRef })`, `ellipse(input?: ShapeProps)`, `path(input: ShapeProps & { viewBox:{width:number;height:number}; commands:readonly PathCommand[] })`, `presetShape(input: ShapeProps & { name: PresetShapeName })`, `line(input: LineInput)`.
-
-### 6.1 Geometry
-
 ```ts
-type GeometryInput =
-  | { kind: "rect" }
-  | { kind: "roundRect"; radius?: number | RadiusRef }
-  | { kind: "ellipse" }
-  | { kind: "path"; viewBox: { width: number; height: number }; commands: readonly PathCommand[] }
-  | { kind: "line"; flipH?: boolean; flipV?: boolean };
-
 type PathCommand =
   | { type: "M" | "L"; x: number; y: number }
   | { type: "Q"; cx: number; cy: number; x: number; y: number }
   | { type: "C"; c1x: number; c1y: number; c2x: number; c2y: number; x: number; y: number }
   | { type: "Z" };
+type GeometryInput =
+  | { kind: "rect" } | { kind: "ellipse" }
+  | { kind: "roundRect"; radius?: RadiusInput }
+  | { kind: "path"; viewBox:{width:number;height:number}; commands:readonly PathCommand[] }
+  | { kind: "line"; flipH?: boolean; flipV?: boolean };
 ```
 
-- Paths fill with the non-zero winding rule; author holes with reverse-wound contours. `path` accepts viewBox and commands as plain data and always produces non-zero path geometry.
-- `roundRect` radius defaults to 12 px and accepts px or `theme.radii.*`. `radius` on a shape or surface style applies to rounded-rectangle geometry.
-- `rect`, `ellipse`, and `path` have no paint until `style` or explicit fill/stroke/shadow is supplied. `shape({ geometry, ... })` combines arbitrary geometry with shape props.
-- `presetShape` accepts names from `faslide shapes list`, throws `TypeError` immediately for an unknown name, creates native editable path geometry in a 100×100 viewBox with default box `[0,0,80,80]`, and leaves ID assignment to the compiler when omitted. Preset text uses the rectangular frame; keep labels short.
+- **Surface cascade:** unpainted → `style` → explicit `fill`, `stroke`, `shadow`, `radius`. Each field overrides only itself; `null` clears paint/stroke/shadow. Style `radius` applies to rounded-rectangle geometry. `padding` supplies embedded text's default `inset`; explicit node `inset` wins.
+- `roundRect` radius defaults to 12 px. `path` uses non-zero winding; author holes with reverse-wound contours. `presetShape` accepts the generated `PresetShapeName` union from `faslide shapes list` (group IDs are exported as `PresetShapeGroupId`), throws `TypeError` for unknown names, uses a 100×100 viewBox, defaults `box` to `[0,0,80,80]`, and lets the compiler assign an ID when omitted.
+- **Embedded shape text** uses `text`, `textStyle`, `textColor`, `textAlign`, `verticalAlign`, `inset`, `fit`. Typography comes from a text-style handle or plain patch; shapes have no direct `font`/`size` props.
 
-### 6.2 Surface cascade
-
-Unpainted neutral baseline → `style` (theme handle or plain object) → node explicit `fill`, `stroke`, `shadow`, `radius`. Each explicit field overrides only itself. `null` makes fill transparent, removes stroke, or clears shadow respectively. Theme definitions are opt-in and never paint a shape automatically.
-
-- `padding` in a surface style provides the default inset for embedded shape text. An explicit node `inset` overrides it. Padding never changes the outer frame.
-- `fill` only with direct fields does not bring padding. No fill/stroke on `text(...)`; use a shape with `text` for a filled labeled container.
-- Shape embedded text uses `text`, `textStyle`, `textColor`, `textAlign`, `verticalAlign`, `inset`, and `fit`. It has no direct font/size props; use a text style handle or plain text-style patch for `textStyle`, and `textColor` for an explicit color.
-
-### 6.3 Lines
+### 5.1 Lines and icons
 
 ```ts
 interface LineInput extends VisualProps {
-  from: PointInput; to: PointInput;
-  stroke?: StrokeValue; startArrow?: ArrowType; endArrow?: ArrowType;
-  shadow?: ShadowValue;
+  from: PointInput; to: PointInput; stroke?: StrokeValue;
+  startArrow?: ArrowType; endArrow?: ArrowType; shadow?: ShadowValue;
 }
 function line(input: LineInput): ShapeSpec;
-```
-
-`line` builds a straight native editable line between two points (`[x,y]` or `{x,y}`). The frame is derived with a minimum width/height of 1 px and direction flips. When `stroke` is omitted it uses the plain neutral descriptor `{ color:"#111827", width:1, dash:"solid" }`; `stroke:null` hides the line. Arrow options belong to the line and its emitted stroke, not to reusable stroke descriptors. Fill is unset. Use an explicit `id` or the compiler's automatic ID; no arrow appears on non-line geometry.
-
-### 6.4 Icons
-
-```ts
 // import { libraryIcon, type LibraryIconName, type IconOptions, type IconStroke } from "@faslide/sdk/icons";
 type IconStroke = ColorValue | { color: ColorValue; width?: number };
-interface IconOptions extends Animated {
-  name: LibraryIconName; box?: BoxInput; stroke?: IconStroke; opacity?: number;
-}
+interface IconOptions extends Animated { name: LibraryIconName; box?: BoxInput; stroke?: IconStroke; opacity?: number }
 function libraryIcon(options: IconOptions): ShapeSpec;
 ```
 
-- Names come from `faslide icons list`, a bundled Lucide outline catalog. Unknown names throw `TypeError` immediately. `LibraryIconName` is the compile-time union; no runtime name list is exported from the icon entry.
-- Output is an editable native path shape with a 24×24 viewBox, default box `[0,0,28,28]`, no fill, and a single stroke.
-- Omitted `stroke` uses neutral `#111827` at width 2. A color string/handle uses width 2. `{ color, width? }` supplies an explicit width, defaulting to 2. Width is non-negative and finite. `stroke:null` is invalid for icons.
-- `id`, `motion`, and `opacity` forward like other visual nodes.
+- `line` is straight only. Frame comes from endpoints with minimum 1 px extent and direction flips. Fill is unset. Omitted `stroke` uses `{color:"#111827",width:1,dash:"solid"}`; `stroke:null` hides it. Arrows belong only to lines.
+- `libraryIcon` builds a native editable outline path in a 24×24 viewBox, default `box:[0,0,28,28]`, no fill. Names come from `faslide icons list`; unknown names throw `TypeError`. Omitted stroke is `#111827` width 2; a color/handle uses width 2; `{color,width?}` defaults width to 2 and rejects negative/non-finite values. `stroke:null` is invalid. `id`, `motion`, `opacity` forward normally.
 
-## 7. Images, formulas, layouts, groups
+## 6. Images, formulas, layouts, components
 
 ```ts
-interface ImageSpec extends VisualProps {
-  src: string; box?: BoxInput; fit?: "cover" | "contain";
-  crop?: { left?: number; top?: number; right?: number; bottom?: number };
-  alt?: string; radius?: number | RadiusRef; stroke?: StrokeValue; shadow?: ShadowValue;
-}
+interface ImageSpec extends VisualProps { src: string; box?: BoxInput; fit?: "cover" | "contain"; crop?: { left?: number; top?: number; right?: number; bottom?: number }; alt?: string; radius?: RadiusInput; stroke?: StrokeValue; shadow?: ShadowValue }
 function image(input: ImageSpec): ImageSpec;
-
-interface FormulaSpec extends Identified {
-  latex: string; box?: BoxInput; fontSize?: number; color?: ColorValue; align?: TextAlign; opacity?: number;
-}
+interface FormulaSpec { id?: string; opacity?: number; latex: string; box?: BoxInput; fontSize?: number; color?: ColorValue; align?: TextAlign }
 function formula(input: FormulaSpec): FormulaSpec;
-```
-
-- Images: `src` is a non-empty project-root-relative PNG/JPEG/GIF. `fit` defaults to `cover`; `contain` preserves full asset aspect. `crop` fractions clip each side; `radius` applies a rounded-rectangle mask. Outline uses `stroke` (same StrokeValue), with `shadow` and opacity. Missing/unsupported assets diagnose `ASSET_MISSING`/`ASSET_UNSUPPORTED`. Provide `alt` for informative images.
-- Formulas: block `formula({ latex, box?, fontSize?, color?, align?, opacity? })` compiles LaTeX to native editable OMML. `fontSize` is a finite px value from 8 through 200. Formula nodes accept no `motion`. Invalid LaTeX produces `FORMULA_INVALID`. Complex formula rendering is a PowerPoint target-machine check.
-
-### 7.1 Layout containers
-
-```ts
-type SizeInput = number | SpacingRef;
 type StackAlign = "start" | "center" | "end" | "stretch";
-interface StackSpec extends Identified { box: BoxInput; gap?: SizeInput; padding?: InsetsInput; align?: StackAlign; children: AuthorChildren }
-interface RowSpec extends Identified { box: BoxInput; gap?: SizeInput; padding?: InsetsInput; align?: StackAlign; children: AuthorChildren }
-interface GridSpec extends Identified {
-  box: BoxInput; columns: number; gap?: SizeInput; columnGap?: SizeInput; rowGap?: SizeInput; padding?: InsetsInput; align?: StackAlign; children: AuthorChildren;
-}
+interface StackSpec { readonly box: BoxInput; gap?: SizeInput; padding?: InsetsInput; align?: StackAlign; children: AuthorChildren; id?: string }
+interface RowSpec { readonly box: BoxInput; gap?: SizeInput; padding?: InsetsInput; align?: StackAlign; children: AuthorChildren; id?: string }
+interface GridSpec { readonly box: BoxInput; columns: number; gap?: SizeInput; columnGap?: SizeInput; rowGap?: SizeInput; padding?: InsetsInput; align?: StackAlign; children: AuthorChildren; id?: string }
+interface GroupSpec extends VisualProps { box?: BoxInput; children: AuthorChildren }
 function stack(input: StackSpec): StackSpec;
 function row(input: RowSpec): RowSpec;
 function grid(input: GridSpec): GridSpec;
-```
-
-- `stack` lays children vertically; `row` lays them horizontally; `grid` divides into equal columns. `gap`, `columnGap`, `rowGap`, and `padding` use non-negative px or `theme.spacing.*`. Grid axis gaps override uniform `gap`.
-- Box is required and must be valid. Content overflow diagnoses `LAYOUT_OVERFLOW`. Child boxes may be inferred according to container rules; explicit sizes make placement predictable. `growShape` text can increase its own height while siblings keep their positions.
-- `align` controls cross-axis placement: stack horizontal, row vertical, grid vertical within each row. `stretch` is the default for stack/row and non-container grid items; explicit `start`, `center`, or `end` keeps intrinsic heights for grid children.
-- Layout containers are compile-time authoring values. They accept only `id`, `box`, gaps/padding/alignment, grid columns, and `children`; they have no motion or opacity. Their children become ordinary positioned Scene nodes in order.
-
-### 7.2 Native groups
-
-```ts
-interface GroupSpec extends VisualProps { box?: BoxInput; children: AuthorChildren }
 function group(input: GroupSpec): GroupSpec;
 ```
 
-A group is a selectable native PowerPoint group. Its children use the same canvas coordinates as the surrounding page; the compiler converts them to group-local coordinates. When `box` is omitted, bounds derive from the children's declared frames. `group.children` may contain any author nodes, including nested layouts (expanded before grouping) and nested groups.
-
-- Group `opacity` from 0 through 1 applies when descendants are shapes, images, or ordinary groups. If any descendant is a native table, chart, or formula, explicit group opacity diagnoses `OPACITY_UNSUPPORTED`.
-- Group `motion` animates the whole group when it is an eligible target. Descendant nodes inside a native group cannot carry individual motion.
-- Visual nodes support `opacity` from 0 through 1, including text, shapes, images, formulas, and eligible groups. Tables and charts do not expose whole-object opacity.
-
-## 8. Components and children
+- **Images:** project-relative PNG/JPEG/GIF. `fit` defaults `"cover"`; `contain` preserves the whole asset. `crop` clips each side by fraction; `radius` creates a rounded rectangular mask. Outline uses `stroke`, plus `shadow` and opacity. Missing/unsupported assets diagnose `ASSET_MISSING`/`ASSET_UNSUPPORTED`. Add `alt` for informative images.
+- **Formulas:** `latex` compiles to native editable OMML; invalid input diagnoses `FORMULA_INVALID`. Defaults: `fontSize:32` (valid 8–200 px), color theme `text`, `align:"center"`. Formula nodes support opacity but no motion.
+- **Layout:** `stack` lays out vertically, `row` horizontally, `grid` in equal columns. `box` is required. Gaps/padding accept non-negative px or spacing handles (default 0); grid axis gaps override `gap`; `columns` is a positive integer. `align` controls stack horizontal, row vertical, or grid vertical placement within a row; default stretch (containers keep explicit heights when align is omitted). Overflow diagnoses `LAYOUT_OVERFLOW`; missing frames diagnose `DOC_MISSING_FRAME`. Layouts are compile-time only: they accept `id` but no motion/opacity/paint.
+- **Native groups:** `group` remains one selectable native group. Children use canvas coordinates and are converted to group-local coordinates; `box` defaults to descendants' bounds. Opacity applies only for shape/image/ordinary-group descendants; a native table, chart, or formula inside with explicit opacity diagnoses `OPACITY_UNSUPPORTED`. Group motion animates the whole group; descendants inside a group cannot receive individual motion.
 
 ```ts
 type AuthorNode = TextSpec | ShapeSpec | ImageSpec | FormulaSpec | TableSpec | ChartSpec | StackSpec | RowSpec | GridSpec | GroupSpec;
@@ -456,158 +300,118 @@ type AuthorChildren = AuthorChild | readonly AuthorChildren[];
 type Component<Props = Record<string, never>> = (props: Props) => AuthorChildren;
 ```
 
-`slide.children`, `group.children`, and layout `children` accept `AuthorChildren`. The compiler flattens nested arrays depth-first in source order, drops `false`, `null`, and `undefined`, and diagnoses other truthy values with `DOC_INVALID` and the original child path. SDK builders do not flatten; arrays are inlined into the page as ordinary Scene nodes. Native grouping occurs only when a function returns `group(...)`.
+`slide`, `group`, and layout children accept `AuthorChildren`. The compiler flattens arrays depth-first in order, drops `false`/`null`/`undefined`, and diagnoses other truthy values with `DOC_INVALID` and the path. A function returning nodes is an inline function component; only `group(...)` creates a native group. There is no runtime component registry or hidden theme context. ID-less nodes get deterministic preorder IDs `${pageId}:n0`, `n1`, … after flattening (including layout containers); explicit IDs are preserved. Duplicate explicit/generated page IDs diagnose `DOC_DUPLICATE_ID`. See [components.md](components.md).
 
-`Component` is a compile-time function type. Ordinary project functions are the component mechanism: no hooks, registry, component runtime, or hidden theme context. Pass explicit props/styles or use normal lexical imports. Omitted IDs become deterministic per-page IDs such as `pageId:n0`, `pageId:n1` in preorder after flattening, including layout containers. Explicit IDs are preserved; duplicate explicit or generated IDs on one page diagnose `DOC_DUPLICATE_ID`. Repeated calls without explicit IDs do not collide. See [components.md](components.md).
-
-## 9. Tables
+## 7. Tables
 
 ```ts
-interface TableStyleInput {
-  header?: { fill?: FillValue; text?: TextStyleLike };
-  body?: { fill?: FillValue; text?: TextStyleLike; stripeFill?: FillValue; stripeRows?: boolean };
-  border?: StrokeValue;
-  cellPadding?: number | SpacingRef | { horizontal?: number | SpacingRef; vertical?: number | SpacingRef };
-}
-type TableStyleLike = TableStyleInput | TableStyleRef;
-
 interface TableColumnInput { width?: number; align?: TextAlign }
 interface TableCellBordersInput { top?: StrokeValue; right?: StrokeValue; bottom?: StrokeValue; left?: StrokeValue }
-interface CellInput {
-  text: TextContent; style?: TextStyleLike;
-  align?: TextAlign; verticalAlign?: VerticalAlign;
-  fill?: FillValue; colSpan?: number; rowSpan?: number;
-  borders?: TableCellBordersInput | null; padding?: InsetsInput;
-}
+interface CellInput { text: TextContent; style?: TextStyleLike; align?: TextAlign; verticalAlign?: VerticalAlign; fill?: FillValue; colSpan?: number; rowSpan?: number; borders?: TableCellBordersInput | null; padding?: InsetsInput }
 interface TableSpec extends Animated {
-  box?: BoxInput; columns: readonly (number | TableColumnInput)[];
-  rows: readonly (readonly CellInput[])[]; style?: TableStyleLike;
-  headerRows?: number; rowHeights?: readonly number[]; border?: StrokeValue;
+  box?: BoxInput; columns: readonly (number | TableColumnInput)[]; rows: readonly (readonly CellInput[])[];
+  style?: TableStyleLike; headerRows?: number; rowHeights?: readonly number[]; border?: StrokeValue;
 }
 function cell(input: CellInput): CellInput;
 function table(input: TableSpec): TableSpec;
 ```
 
-### 9.1 Table style resolution
+- `theme.tableStyles.default` is `{ header:{fill:"primary",text:"tableHeader"}, body:{fill:"surface",text:"tableBody",stripeFill:"background"}, border:{color:"border",width:1}, cellPadding:{horizontal:14,vertical:10} }`. `stripeRows` defaults to `false`; enable it explicitly with `true`.
+- **Baseline and styles:** omitting `style` uses the neutral baseline: header fill `#2456d6` with white heading text; body fill `#ffffff` with dark `#111827` text; stripe fill `#f6f7f9`; border `#d5cdbd` width 1; padding horizontal 14 / vertical 10. A local plain `TableStyleInput` or custom theme entry starts from this baseline; unspecified fields retain it. Referenced theme handles are complete.
+- In a plain local table style, `header.text`/`body.text` are TextStyleLike: a handle replaces the role; a plain object patches only its fields over the starting header/body role. Custom dark header fills need explicit light header text; contrast is not guessed.
+- **Cells:** each starts from the effective complete header or body role. Cell `style` is a text style: a plain object patches only provided fields; a theme handle replaces the role completely. Cell `align`, `verticalAlign`, `fill`, `colSpan`, `rowSpan`, `borders`, and `padding` override their own presentation. Supplying direct `font/size/color/...` on a cell diagnoses `UNKNOWN_OPTION`.
+- **Borders/padding/layout:** table `border` overrides the style; `null` removes all table borders. Cell `borders:null` clears all four sides, a side `null` clears only that side, omitted sides inherit the table border. Border values use `StrokeValue`, including dash/opacity. Cell `padding` is an InsetsInput override. Columns accept fixed numbers or `{width?,align?}`; unspecified widths share remaining width. `headerRows` defaults to 1; `rowHeights` are minimums and rows grow for wrapped text. Merged cells declare only the origin with positive integer `colSpan`/`rowSpan`. Invalid structure diagnoses `TABLE_INVALID_STRUCTURE`. Tables and cells export as native editable XML; whole-table opacity is unsupported.
 
-- A referenced theme table-style handle is complete. A local plain `TableStyleInput` or custom theme entry resolves from the neutral table baseline; unspecified fields retain baseline values. The neutral baseline is readable independently of author theme text styles: header fill `#2456d6` with white header text, body fill `#ffffff` with dark `#111827` text, stripe fill `#f6f7f9`, non-default stripe off, border `#d5cdbd` width 1, cell padding horizontal 14 / vertical 10.
-- `theme.tableStyles.default` uses theme tokens: header fill `primary`, header text role `tableHeader`, body fill `surface`, body text `tableBody`, declared stripe fill `background`, border token `border`, and padding 14/10. `stripeRows` is false unless explicitly `true`.
-- `stripeRows:true` applies `stripeFill` on alternating body rows. `null` fill is transparent. `body.stripeFill` can be set independently while stripes stay off.
-- In a plain local table style, `header.text` / `body.text` are TextStyleLike: a theme handle replaces that table role; a plain object patches only its fields over the active header/body role. Theme table configuration inline text objects materialize as complete theme roles.
-- Custom dark header fills need an explicit light header text color. The engine does not guess contrast.
-- `cellPadding` number or spacing handle applies to every cell; `{ horizontal, vertical }` supplies axis defaults; omitted axes keep neutral baseline values. Cell `padding` is an explicit InsetsInput overriding all table defaults.
-- Table `border` overrides the style border as a whole; `border:null` removes all table borders. Cell `borders:null` clears all four sides; a side set to `null` clears only that side; omitted sides inherit the effective table border. Border strokes use the same `StrokeValue` shape, including color, width, dash, and opacity.
-
-### 9.2 Grid and cell cascade
-
-- Columns are numbers (fixed widths) or `{ width?, align? }`; unspecified widths share remaining width. `headerRows` defaults to 1 and is a non-negative integer. `rowHeights` are non-negative minimum heights; rows grow to fit wrapped content. Merged cells declare only the origin with `colSpan`/`rowSpan`; covered positions contain no placeholder cells.
-- Each cell starts from its table style's complete header or body text role. Cell `style` is a text style: a plain object patches only provided fields over that role; a theme text-style handle replaces that role completely. Paragraphs inside the cell then follow the same inherited cascade as all text. Cell `align`, `verticalAlign`, `fill`, `borders`, and `padding` override their own presentation.
-- Cell opacity and direct typography fields (`font`, `size`, `color`, `italic`, `underline`) are not part of `CellInput`; typography belongs in `style`. Whole-table opacity is unsupported and diagnoses `OPACITY_UNSUPPORTED`.
-- Tables export as native editable `a:tbl`; cells remain native text. Numbers can infer end alignment for unstyled body cells; columns/cells can set alignment explicitly. Invalid merge structure diagnoses `TABLE_INVALID_STRUCTURE`.
-
-## 10. Charts
+## 8. Charts
 
 ```ts
-interface ChartStyleInput {
-  palette?: readonly ColorValue[];
-  font?: FontRef;
-  title?: TextStyleLike; label?: TextStyleLike; axis?: TextStyleLike; legend?: TextStyleLike;
-  titleSize?: number; labelSize?: number; axisSize?: number; legendSize?: number;
-  titleColor?: ColorValue; labelColor?: ColorValue; axisColor?: ColorValue; legendColor?: ColorValue; gridColor?: ColorValue;
-}
-type ChartStyleLike = ChartStyleInput | ChartStyleRef;
-
-interface ValueSeries { name: string; values: readonly number[]; color?: ColorValue }
-interface XYSeries extends ValueSeries { xValues: readonly number[] }
-interface BubbleSeries extends XYSeries { sizeValues: readonly number[] }
-interface OHLCSeries extends ValueSeries { openValues?: readonly number[]; highValues: readonly number[]; lowValues: readonly number[] }
-interface ComboSeries extends ValueSeries { type: "column" | "line" | "area" }
+type ValueSeries = { name: string; values: readonly number[]; color?: ColorValue };
+type XYSeries = ValueSeries & { xValues: readonly number[] };
+type BubbleSeries = XYSeries & { sizeValues: readonly number[] };
+type OHLCSeries = ValueSeries & { openValues?: readonly number[]; highValues: readonly number[]; lowValues: readonly number[] };
+type ComboSeries = ValueSeries & { type: "column" | "line" | "area" };
 interface ChartYAxis { title?: string; min?: number; max?: number; numberFormat?: "number" | "percent" | "integer" }
-
 interface ChartCommon extends Animated {
-  categories: readonly string[]; box?: BoxInput; title?: string;
-  showLegend?: boolean; legendPosition?: "top" | "bottom" | "right"; showDataLabels?: boolean;
-  style?: ChartStyleLike; yAxis?: ChartYAxis;
+  categories: readonly string[]; box?: BoxInput; title?: string; showLegend?: boolean;
+  legendPosition?: "top" | "bottom" | "right"; showDataLabels?: boolean; style?: ChartStyleLike; yAxis?: ChartYAxis;
 }
-```
-
-`ChartSpec` is the union of classic families over `ChartCommon`: `column`, `bar`, `line`, `area`, `waterfall` with `ValueSeries[]`; `pie`/`doughnut` with a single `ValueSeries` tuple; `scatter` with `XYSeries[]`; `bubble` with `BubbleSeries[]`; `radar` with `ValueSeries[]` and optional `radarStyle:"standard"|"marker"|"filled"`; `candlestick` with `OHLCSeries[]`; `combo` with `ComboSeries[]`.
-
-Hierarchy families:
-
-```ts
+type ClassicChartType = "column" | "bar" | "line" | "area" | "pie" | "doughnut" | "scatter" | "bubble" | "radar" | "candlestick" | "waterfall" | "combo";
+type ChartType = ClassicChartType | "treemap" | "sunburst";
+type ClassicChartSpec = ChartCommon & (
+  | { type: "column" | "bar" | "line" | "area" | "waterfall"; series: readonly ValueSeries[] }
+  | { type: "pie" | "doughnut"; series: readonly [ValueSeries] }
+  | { type: "scatter"; series: readonly XYSeries[] }
+  | { type: "bubble"; series: readonly BubbleSeries[] }
+  | { type: "radar"; series: readonly ValueSeries[]; radarStyle?: "standard" | "marker" | "filled" }
+  | { type: "candlestick"; series: readonly OHLCSeries[] }
+  | { type: "combo"; series: readonly ComboSeries[] }
+);
 interface HierarchyNode { id?: string; name: string; value?: number; color?: ColorValue; children?: readonly HierarchyNode[] }
 interface HierarchyChartSpec extends Animated {
-  type: "treemap" | "sunburst"; nodes: readonly HierarchyNode[];
-  name?: string; box?: BoxInput; title?: string; style?: ChartStyleLike;
-  showLegend?: boolean; legendPosition?: "top" | "bottom" | "right"; showDataLabels?: boolean;
-  labelContent?: "category" | "value"; levels?: number;
+  type: "treemap" | "sunburst"; nodes: readonly HierarchyNode[]; name?: string; box?: BoxInput; title?: string;
+  style?: ChartStyleLike; showLegend?: boolean; legendPosition?: "top" | "bottom" | "right";
+  showDataLabels?: boolean; labelContent?: "category" | "value"; levels?: number;
 }
+type ChartSpec = ClassicChartSpec | HierarchyChartSpec;
 function chart(input: ChartSpec): ChartSpec;
 ```
 
-### 10.1 Chart style semantics
+- **Unstyled baseline:** font stack `__baseline` (MiSans), title/label/axis/legend sizes 20/13/12/13, colors `#17272b/#17272b/#52606a/#17272b`, legend color `#17272b`, grid `#d5cdbd`, and the neutral categorical palette. Referenced theme chart styles apply only by explicit `style`.
+- **Referenced style:** title/label/axis/legend start from those complete neutral roles. Style `font` sets the default font for all four. Each role input then applies: a theme handle replaces it completely; a plain local `TextStyleInput` patches only provided fields; inline theme-configured roles materialize as complete theme roles. Explicit `titleSize/titleColor`, `labelSize/labelColor`, `axisSize/axisColor`, `legendSize/legendColor` override final role fields. `legendColor` controls legend text independently. Native XML emits role font family, size, color, italic, underline, and tracking for single-line text; role line height stays style metadata.
+- **Palette/series:** `palette` is the categorical palette; `theme.chartPalettes.categorical` is an explicit handle array. Uncolored series/slices use the palette; explicit `series.color` overrides. Circular charts cycle palette colors across slices unless one explicit color is given. Combo series types share the primary axes.
+- **Defaults:** classic charts use `showLegend:true`, `legendPosition:"bottom"`, `showDataLabels:false`, and `radarStyle:"marker"`. Hierarchy charts default to `showLegend:false`, `showDataLabels:true`, `labelContent:"category"`, and optional `name` `"Area"`/`"Hierarchy"`; `levels` limits displayed hierarchy depth.
+- **Data rules:** classic and hierarchy charts export native ChartML/ChartEx with embedded workbooks. `treemap`/`sunburst` target desktop PowerPoint 2016+ and depend on it for final layout. `waterfall` is a native stacked-column approximation with derived signed labels and no native connectors/totals. Candlesticks require consistent OHLC or HLC channels. Invalid data/types diagnose `CHART_INVALID_DATA`/`CHART_UNSUPPORTED_TYPE`; unknown options including secondary-axis or opacity settings diagnose `UNKNOWN_OPTION`/`OPACITY_UNSUPPORTED`. Whole-chart opacity is unsupported.
 
-- Omitted `style` uses the neutral chart baseline: font stack `__baseline` (MiSans), title/label/axis/legend sizes 20/13/12/13, colors `#17272b/#17272b/#52606a/#17272b`, grid `#d5cdbd`, and the neutral categorical palette. Authored theme chart styles apply only when referenced.
-- A referenced chart style starts from the complete neutral title/label/axis/legend roles. `font` sets the default font role for all four; a role value then applies to that role: a theme text-style handle replaces it completely, and a plain local `TextStyleInput` patches only its explicit fields. Theme-configured inline text objects are materialized complete theme roles. Explicit `titleSize/titleColor`, `labelSize/labelColor`, `axisSize/axisColor`, `legendSize/legendColor` override the corresponding final role field. `gridColor` styles chart grid/axis chrome. `legendColor` controls legend text independently of labels.
-- `palette` is the categorical palette for series and circular slices. A theme palette handle array such as `theme.chartPalettes.categorical` works as a plain local palette. An explicit `series.color` overrides that series. Default theme palette values do not auto-apply to unstyled charts.
-- Resolved chart roles carry font family, size, color, italic, underline, tracking, and line-height metadata. Native chart XML emits the resolved font family, size, color, italic, underline, and tracking for titles, labels, axes, and legends. Chart text is single-line, so role line height remains resolved style metadata without changing native chart layout.
-- `showLegend` defaults to true for classic charts; `legendPosition` defaults to bottom. Circular charts use `yAxis.numberFormat` for data-label number formatting. Combo overlays `column`/`line`/`area` series types on the same primary axes; there is no secondary axis option.
-- Unknown options on the node, style, series, or hierarchy node diagnose `UNKNOWN_OPTION`; whole-chart opacity diagnoses `OPACITY_UNSUPPORTED`. Invalid data or unsupported chart types diagnose `CHART_INVALID_DATA` or `CHART_UNSUPPORTED_TYPE`.
-- Classic chart families export native ChartML and an embedded workbook. `treemap` and `sunburst` export native Microsoft ChartEx parts and workbooks; they target modern desktop PowerPoint (Office 2016+) and depend on that application for final layout and label rendering. `waterfall` exports as a native stacked-column approximation with derived signed labels, without native connectors or total bars. Candlesticks accept consistent OHLC or HLC channel modes. A single circular series without explicit color cycles the categorical palette across slices.
-
-## 11. Deck, sections, slides, backgrounds
+## 9. Deck, slides, backgrounds, motion
 
 ```ts
 interface BackgroundImage { image: string; fit?: "cover" | "contain"; crop?: { left?: number; top?: number; right?: number; bottom?: number }; opacity?: number }
 type BackgroundInput = Exclude<FillValue, null> | BackgroundImage;
-
-interface DeckInput {
-  title: string; theme: Theme;
-  size?: PageSizeInput;
-  language?: string; author?: string; subject?: string;
-  fontEmbedding?: "none" | "subset" | "full";
-  defaults?: { background?: BackgroundInput };
-  sections: readonly SectionSpec[];
-}
-interface SectionInput { id?: string; title?: string; background?: BackgroundInput; slides: readonly SlideSpec[] }
-interface SlideInput { id?: string; background?: BackgroundInput; notes?: string; transition?: SlideTransition; children?: AuthorChildren }
 type SlideTransition = "fade" | "push" | "wipe" | "cover" | "dissolve" | "zoom";
-
+interface DeckDefaults { background?: BackgroundInput }
+interface SlideInput { id?: string; background?: BackgroundInput; notes?: string; transition?: SlideTransition; children?: AuthorChildren }
+interface SectionInput { id?: string; title?: string; background?: BackgroundInput; slides: readonly SlideSpec[] }
+interface DeckInput {
+  title: string; theme: Theme; size?: PageSizeInput; language?: string; author?: string; subject?: string;
+  fontEmbedding?: "none" | "subset" | "full"; defaults?: DeckDefaults; sections: readonly SectionSpec[];
+}
+interface SlideSpec extends Omit<SlideInput, "children"> { readonly children: AuthorChildren }
+interface SectionSpec extends Omit<SectionInput, "slides"> { readonly slides: readonly SlideSpec[] }
+interface DeckSpec extends Omit<DeckInput, "sections"> { readonly sections: readonly SectionSpec[] }
 function defineDeck(input: DeckInput): DeckSpec;
 function section(input: SectionInput): SectionSpec;
 function slide(input: SlideInput): SlideSpec;
 ```
 
-- `title` is required and non-empty. `theme` is the value returned by `defineTheme`. `size` defaults to `"16:9"` = 1280×720; `"4:3"` = 1024×768; a custom `{width,height}` must be positive finite.
-- `defineDeck` consumes sections ordered left to right; each section contains slides ordered as authored. Omitted section/slide IDs receive deterministic IDs (`section-1`, `<sectionId>-slide-1`, …). Explicit IDs must be unique across sections and slides (`DOC_DUPLICATE_ID`).
-- Background accepts a color/handle, `{color,opacity}`, plain `{kind:"linearGradient",angle,stops}`, or `{image,...}` with project-relative PNG/JPEG/GIF, fit, crop, and opacity. `null` is not a background. Slide background overrides section background, which overrides deck `defaults.background`; otherwise page background uses the theme `background` token.
-- `notes` is a plain string for native speaker notes. `transition` is one of the six listed values and exports native page transition; an invalid value diagnoses `TRANSITION_UNSUPPORTED`.
-- `fontEmbedding` defaults to `"subset"`. `"subset"` embeds used-glyph subsets of faces actually used by the compiled Scene; `"full"` embeds complete used faces; `"none"` disables embedding explicitly. The setting is authored per deck; there is no CLI override.
+- `title` is required non-empty; `theme` is a `defineTheme` handle. `size` defaults `"16:9"` = 1280×720; `"4:3"` = 1024×768; custom `{width,height}` must be positive finite. Sections and slides evaluate in authored order. Omitted IDs auto-name deterministically; section/slide IDs are globally unique (`DOC_DUPLICATE_ID`).
+- Background accepts color/handle, opacity descriptor, plain linear gradient, or `{image,...}` project-relative PNG/JPEG/GIF with fit/crop/opacity. `null` is invalid. Precedence: slide → section → deck `defaults` → theme `background`.
+- `notes` is a plain string. `transition` exports native page transition; invalid values diagnose `TRANSITION_UNSUPPORTED`.
+- `fontEmbedding` defaults to `"subset"`: embed used-glyph subsets of faces used by Scene. `"full"` embeds complete used faces; `"none"` disables embedding. It is authored per deck only.
 
-## 12. Motion
+**Motion.** `motion` is inline on a node: one `MotionSpec` or readonly array. Fields: `effect`, `target` omitted in authoring, `start?: "onClick"|"withPrevious"|"afterPrevious"` (default `onClick`), `duration?:1..600000` ms, `delay?:0..600000` ms, plus effect parameters. Playback order follows declaration order.
 
-Motion is declared inline on a node as `motion: MotionSpec | readonly MotionSpec[]`. `MotionSpec` has `effect`, optional `start` (`"onClick"` default, `"withPrevious"`, `"afterPrevious"`), `duration` (1–600000 ms), `delay` (0–600000 ms), and effect parameters. Playback order follows node declaration order after flattening.
-
-- Entrance/emphasis/exit effects: `appear`, `fadeIn`, `flyIn`, `wipe`, `zoom`, `pulse`, `grow`, `spin`, `fadeOut`, `disappear`, `flyOut`, `wipeOut`, `zoomOut`, `motionPath`.
-- Parameters: `flyIn.from` and `flyOut.to` accept `top|right|bottom|left` (default bottom); `wipe`/`wipeOut.direction` accepts `up|right|down|left` (default down); `pulse.scale` defaults 1.08 and must be `>1` and `<=4`; `grow.scale` defaults 1.5 and must be `0.01..10`, not 1; `spin.degrees` defaults 360 and must be non-zero finite with absolute value `<=3600`; `motionPath.path` is `{ origin?:{x,y}, segments: readonly ({type:"L",x,y}|{type:"C",c1x,c1y,c2x,c2y,x,y})[] }`, non-empty, at most 32 segments, offsets as slide fractions. Instant effects reject `duration`.
-- Allowed targets: eligible text/shape/image nodes, native tables and classic/chartex chart nodes, and native groups, provided the target contains no native formula and is not a child of a native group. Formula-bearing nodes include formula nodes, shapes/text with inline math, tables with formula cells, and groups containing any of those. Native table/chart nodes carry motion but no whole-object opacity.
-- Rejected targets diagnose `MOTION_TARGET_UNSUPPORTED`: explicit motion on a formula node, a formula-bearing node, a layout container (stack/row/grid), or any node inside a native group. Animate an ordinary node or return a native `group` and animate the group. Slide transitions are independent of object motion.
-- Invalid effect names, parameters, and unknown motion fields diagnose `MOTION_*` codes. Playback is a desktop PowerPoint target-machine behavior and should only be reported as observed when actually played there.
-
-## 13. Output and diagnostics
-
-`compileDeck(source, options?)` and `compileProject(entry, options?)` are compiler APIs used by tools; authors normally run `faslide build`. Compilation is deterministic for identical input, assets, and fonts. Errors block PPTX writing atomically and leave an existing output untouched. Scene contains resolved values only (actual hex colors, font stacks/roles, concrete geometry, logical runs) with no author handles.
-
-Stable diagnostic codes include:
-
-| Area | Codes |
+| Effects | Parameters |
 |---|---|
-| Options and ranges | `UNKNOWN_OPTION`, `VALUE_INVALID`, `DOC_INVALID`, `DOC_MISSING_FRAME`, `DOC_DUPLICATE_ID`, `LAYOUT_OVERFLOW` |
-| Theme | `THEME_INVALID`, `THEME_INVALID_COLOR`, `THEME_UNKNOWN_FONT`, `THEME_UNKNOWN_ROLE`, `THEME_UNKNOWN_TYPE`, `THEME_UNKNOWN_SHADOW`, `THEME_REFERENCE_FOREIGN` |
-| Fonts and assets | `FONT_MISSING`, `FONT_MISSING_GLYPH`, `ASSET_MISSING`, `ASSET_UNSUPPORTED` |
-| Native lists | `LIST_INVALID_KIND`, `LIST_INVALID_LEVEL`, `LIST_INVALID_START` |
-| Capability modifiers | `OPACITY_UNSUPPORTED`, `MOTION_TARGET_UNSUPPORTED`, `MOTION_INVALID`, `MOTION_EFFECT_UNSUPPORTED`, `MOTION_PARAM_INVALID`, `MOTION_TARGET_MISSING`, `TRANSITION_UNSUPPORTED` |
-| Content formats | `FORMULA_INVALID`, `CHART_INVALID_DATA`, `CHART_UNSUPPORTED_TYPE`, `TABLE_INVALID_STRUCTURE`, `CAPABILITY_UNSUPPORTED` |
+| `appear, fadeIn, fadeOut, disappear, zoom, zoomOut` | none; appear/disappear reject `duration` |
+| `flyIn`, `flyOut` | `from` / `to?: top|right|bottom|left` (default `bottom`) |
+| `wipe`, `wipeOut` | `direction?: up|right|down|left` (default `down`) |
+| `pulse` | `scale?: >1..4` (default `1.08`) |
+| `grow` | `scale?: 0.01..10`, not 1 (default `1.5`) |
+| `spin` | `degrees?:` non-zero finite, `|degrees|<=3600` (default `360`) |
+| `motionPath` | `path:{origin?:{x,y},segments: readonly ({type:"L",x,y}|{type:"C",c1x,c1y,c2x,c2y,x,y})[]}`; non-empty, ≤32 segments, offsets are slide fractions |
 
-Diagnostics carry a code, severity, English message, and page/node context when available. Fix the authored value or structure rather than relying on a field being ignored.
+- **Targets:** text/shape/image nodes, native tables, native charts, and native groups without formula descendants. Formula nodes, formula-bearing shapes/tables/groups, layout containers, and any node inside a native group diagnose `MOTION_TARGET_UNSUPPORTED`. Native group motion animates the whole group.
+- Unknown effects/parameters diagnose `MOTION_*`; whole-table/chart opacity and ineligible group opacity diagnose `OPACITY_UNSUPPORTED`.
+
+## 10. Build and diagnostics
+
+`faslide build <deck.ts|dir> -o <out.pptx>` runs the compiler and writes atomically; errors or warnings block writing and leave an existing file untouched. `compileDeck(source, options?)` and `compileProject(entry, options?)` are the in-memory/tool APIs. Compilation is deterministic for identical inputs, assets, and fonts. Scene contains only resolved data (actual hex colors, font stacks/roles, numeric geometry, logical runs) and never author handles.
+
+| Area | Stable diagnostic codes |
+|---|---|
+| Options, identity, layout | `UNKNOWN_OPTION`, `VALUE_INVALID`, `DOC_INVALID`, `DOC_MISSING_FRAME`, `DOC_DUPLICATE_ID`, `LAYOUT_OVERFLOW` |
+| Theme | `THEME_INVALID`, `THEME_INVALID_COLOR`, `THEME_UNKNOWN_FONT`, `THEME_UNKNOWN_ROLE`, `THEME_UNKNOWN_TYPE`, `THEME_UNKNOWN_SHADOW`, `THEME_REFERENCE_FOREIGN` |
+| Assets/formats | `FONT_MISSING`, `FONT_MISSING_GLYPH`, `ASSET_MISSING`, `ASSET_UNSUPPORTED`, `FORMULA_INVALID`, `CHART_INVALID_DATA`, `CHART_UNSUPPORTED_TYPE`, `TABLE_INVALID_STRUCTURE`, `CAPABILITY_UNSUPPORTED` |
+| Lists/modifiers | `LIST_INVALID_KIND`, `LIST_INVALID_LEVEL`, `LIST_INVALID_START`, `OPACITY_UNSUPPORTED`, `MOTION_TARGET_UNSUPPORTED`, `MOTION_INVALID`, `MOTION_EFFECT_UNSUPPORTED`, `MOTION_PARAM_INVALID`, `MOTION_TARGET_MISSING`, `TRANSITION_UNSUPPORTED` |
+
+Diagnostics carry code, severity, an English message, and page/node context when available. Fix the authored value; options are never silently ignored or clamped.
