@@ -1,11 +1,17 @@
 /**
- * Internal theme defaults shared by SDK handle construction and compiler materialization.
- * Public authoring values describe intent; the compiler turns them into a resolved Theme.
+ * Internal bridges shared by SDK construction and compiler materialization.
+ * Nothing in this module is part of the authoring surface or re-exported from the SDK root.
  */
 
 export const THEME_DEFINITION = Symbol.for("@faslide.theme.definition");
+export const REF_BRAND = Symbol.for("@faslide.ref.brand");
 export const COLOR_REF_HEX = Symbol.for("@faslide.colorRef.hex");
 export const COLOR_REF_PALETTE = Symbol.for("@faslide.colorRef.palette");
+/** Non-enumerable brand on SDK-built nodes, cells, inline parts, decks, sections, slides and themes. */
+export const AUTHOR_BRAND = Symbol.for("@faslide.author.brand");
+export const THEME_BRAND = Symbol.for("@faslide.theme.brand");
+/** Non-enumerable arrow metadata carried only by the result of line(). */
+export const LINE_ARROWS = Symbol.for("@faslide.line.arrows");
 
 export const DEFAULT_COLORS = {
   background: "#ffffff",
@@ -77,8 +83,8 @@ export const DEFAULT_TEXT_STYLES = {
 
 export const DEFAULT_SURFACE_STYLES = {
   card: {
-    fill: { __type: "solid", color: "surface" },
-    stroke: { __type: "stroke", color: "border", width: 1 },
+    fill: "surface",
+    stroke: { color: "border", width: 1 },
     shadow: "soft",
   },
   plain: {},
@@ -86,17 +92,10 @@ export const DEFAULT_SURFACE_STYLES = {
 
 export const DEFAULT_TABLE_STYLES = {
   default: {
-    headerFill: { __type: "solid", color: "primary" },
-    headerStyle: "tableHeader",
-    headerColor: "onPrimary",
-    bodyFill: { __type: "solid", color: "surface" },
-    bodyStyle: "tableBody",
-    bodyColor: "text",
-    stripeFill: { __type: "solid", color: "background" },
-    borderColor: "border",
-    borderWidth: 1,
-    paddingX: 14,
-    paddingY: 10,
+    header: { fill: "primary", text: "tableHeader" },
+    body: { fill: "surface", text: "tableBody", stripeFill: "background" },
+    border: { color: "border", width: 1 },
+    cellPadding: { horizontal: 14, vertical: 10 },
   },
 } as const;
 
