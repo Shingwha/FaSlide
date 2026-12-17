@@ -5,7 +5,8 @@
 .DESCRIPTION
   Downloads (or uses a local) self-contained faslide-runtime-win32-<arch>.zip, verifies SHA256
   against SHA256SUMS, installs it under ~/.faslide/cli/versions/<version>, switches current.txt,
-  writes faslide.cmd launcher and optionally adds the launcher directory to USER PATH.
+  writes faslide.cmd plus a POSIX sh launcher (for Git Bash) and optionally adds the launcher
+  directory to USER PATH.
   It never runs npm, installs skills, downloads fonts, or creates projects. Use `faslide skill install`
   after installing the CLI to install the SKILL into your agent directory.
 
@@ -62,7 +63,7 @@ if ($DryRun) {
   Say "  asset   : $assetName"
   if ($isLocal) { Say "  archive : $ArchivePath" } elseif ($Version) { Say "  source  : https://github.com/$Repo/releases/download/v$Version/$assetName" } else { Say "  source  : https://github.com/$Repo/releases/latest/download/$assetName" }
   Say "  Node    : $nodeVersion"
-  Say "  actions : download/verify -> unpack versions/<version> -> write current.txt + faslide.cmd -> add bin to user PATH (unless -NoPath)"
+  Say "  actions : download/verify -> unpack versions/<version> -> write current.txt + faslide.cmd + faslide -> add bin to user PATH (unless -NoPath)"
   exit 0
 }
 
@@ -121,6 +122,13 @@ try {
     'node "%SF_CLI_HOME%\versions\%SF_VERSION%\bin\faslide.mjs" %*'
   ) -join "`r`n"
   [IO.File]::WriteAllText((Join-Path $binDir "faslide.cmd"), $launcher + "`r`n", [Text.Encoding]::ASCII)
+  $posixLauncher = @(
+    '#!/bin/sh'
+    'SF_CLI_HOME="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"'
+    'SF_VERSION="$(tr -d "\r\n" < "$SF_CLI_HOME/current.txt")"'
+    'exec node "$SF_CLI_HOME/versions/$SF_VERSION/bin/faslide.mjs" "$@"'
+  ) -join "`n"
+  [IO.File]::WriteAllText((Join-Path $binDir "faslide"), $posixLauncher + "`n", [Text.Encoding]::ASCII)
   if (-not $NoPath) {
     $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
     $parts = @($userPath -split ';' | Where-Object { $_ })
@@ -134,7 +142,8 @@ try {
   Say "FaSlide CLI $Version installed."
   Say "  runtime : $target"
   Say "  launcher: $binDir\faslide.cmd"
-  if (-not $NoPath) { Say "Open a new terminal, then run: faslide skill install" } else { Say "Run this launcher directly: $binDir\faslide.cmd" }
+  Say "  git bash: $binDir\faslide"
+  if (-not $NoPath) { Say "Open a new terminal, then run: faslide skill install" } else { Say "Run a launcher directly: $binDir\faslide.cmd (Windows) or $binDir\faslide (Git Bash)" }
 } finally {
   if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 }
