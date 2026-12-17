@@ -194,7 +194,9 @@ describe("CLI commands", () => {
       expect(help.stdout).toContain("FaSlide 0.1 · Code-driven native editable PPTX");
       expect(help.stdout).toContain("Usage:");
       expect(help.stdout).toContain("Validate and generate a PPTX");
-      expect(help.stdout).toContain("Open the local preview and editing studio");
+      expect(help.stdout).toContain("Preview a read-only code project locally");
+      expect(help.stdout).toContain("never edits deck sources");
+      expect(help.stdout).not.toContain("editing studio");
       expect(help.stdout).toContain("Inspect font cache status");
       expect(help.stdout).toContain("Install the bundled SKILL into an agent directory");
       expect(help.stdout).toContain("Show this help");
