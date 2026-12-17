@@ -39,7 +39,6 @@ const isXYType = (type: ResolvedChartType): boolean => type === "scatter" || typ
 const KNOWN_UNSUPPORTED_TYPES: ReadonlySet<string> = new Set(["line3D", "funnel", "map", "stock3D", "heatmap", "sankey"]);
 const RADAR_STYLES: ReadonlySet<string> = new Set(["standard", "marker", "filled"]);
 const COMBO_MARKS: ReadonlySet<string> = new Set(["column", "line", "area"]);
-const COMBO_AXES: ReadonlySet<string> = new Set(["primary", "secondary"]);
 const LEGEND_POSITIONS: ReadonlySet<string> = new Set<ResolvedLegendPosition>(["top", "bottom", "right"]);
 const NUMBER_FORMATS: ReadonlySet<string> = new Set(["number", "percent", "integer"]);
 
@@ -190,8 +189,6 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
         highValues?: unknown;
         lowValues?: unknown;
         type?: unknown;
-        chartType?: unknown;
-        axis?: unknown;
       };
       if (typeof series.name !== "string") {
         invalid(`series[${i}].name 必须是字符串`, { field: "series", index: i, property: "name" });
@@ -200,7 +197,7 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
         invalid(`series[${i}].color 必须是颜色角色字符串`, { field: "series", index: i, property: "color" });
       }
       if (type === "combo") {
-        const rawMark = series.type ?? series.chartType;
+        const rawMark = series.type;
         if (rawMark !== undefined && (typeof rawMark !== "string" || !COMBO_MARKS.has(rawMark))) {
           invalid(`combo series[${i}].type 仅支持 column/line/area（收到 ${String(rawMark)}）`, {
             field: "series",
@@ -209,13 +206,6 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
           });
         } else {
           comboMarks.push(typeof rawMark === "string" ? rawMark : i === 0 ? "column" : "line");
-        }
-        if (series.axis !== undefined && (typeof series.axis !== "string" || !COMBO_AXES.has(series.axis))) {
-          invalid(`combo series[${i}].axis 仅支持 primary/secondary（收到 ${String(series.axis)}）`, {
-            field: "series",
-            index: i,
-            property: "axis",
-          });
         }
       }
       const values: unknown = series.values;
@@ -479,9 +469,8 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
         resolvedSeriesItem.lowValues = [...source.lowValues!];
       }
       if (type === "combo") {
-        const mark = source.type ?? source.chartType ?? (i === 0 ? "column" : "line");
+        const mark = source.type ?? (i === 0 ? "column" : "line");
         resolvedSeriesItem.markType = mark;
-        resolvedSeriesItem.axis = "primary";
       }
       resolvedSeries.push(resolvedSeriesItem);
     }
@@ -494,6 +483,7 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     titleColor: { role: chartTheme.titleColor, source: "data.chart.titleColor" },
     labelColor: { role: chartTheme.labelColor, source: "data.chart.labelColor" },
     axisColor: { role: chartTheme.axisColor, source: "data.chart.axisColor" },
+    legendColor: { role: chartTheme.legendColor, source: "data.chart.legendColor" },
     gridColor: { role: chartTheme.gridColor, source: "data.chart.gridColor" },
   } as const;
   const resolvedColors: Partial<Record<keyof typeof styleColors, string>> = {};
@@ -545,9 +535,20 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     }
   }
 
+  const registeredFamily = (stackId: string | undefined): string | undefined => {
+    if (!stackId) return undefined;
+    const candidate = theme.fontStacks?.[stackId];
+    const candidateFace = candidate?.latin !== undefined ? theme.fontFaces?.[candidate.latin] : undefined;
+    return typeof candidateFace?.family === "string" && candidateFace.family.length > 0 ? candidateFace.family : undefined;
+  };
+
   const style: ResolvedChartStyle = {
     fontStack: fontStackId,
     fontFamily,
+    titleFontFamily: registeredFamily(chartTheme.titleFontStack) ?? fontFamily,
+    labelFontFamily: registeredFamily(chartTheme.labelFontStack) ?? fontFamily,
+    axisFontFamily: registeredFamily(chartTheme.axisFontStack) ?? fontFamily,
+    legendFontFamily: registeredFamily(chartTheme.legendFontStack) ?? fontFamily,
     titleSize: chartTheme.titleSize,
     labelSize: chartTheme.labelSize,
     axisSize: chartTheme.axisSize,
@@ -555,6 +556,7 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     titleColor: resolvedColors.titleColor!,
     labelColor: resolvedColors.labelColor!,
     axisColor: resolvedColors.axisColor!,
+    legendColor: resolvedColors.legendColor!,
     gridColor: resolvedColors.gridColor!,
   };
 

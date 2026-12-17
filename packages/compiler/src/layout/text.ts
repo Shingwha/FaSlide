@@ -110,7 +110,7 @@ function resolveRoleStyle(
 ): ResolvedStyle | null {
   const base = ctx.theme.type[role];
   if (!base) {
-    failStyle(ctx, "THEME_UNKNOWN_TYPE", `未知文字角色 type.${role}`);
+    failStyle(ctx, "THEME_UNKNOWN_TYPE", `Unknown text style role: ${role}.`);
     return null;
   }
   let fontStack = base.font;
@@ -121,7 +121,7 @@ function resolveRoleStyle(
   for (const mark of marks ?? []) {
     const markDef: MarkStyleDef | undefined = ctx.theme.marks[mark];
     if (!markDef) {
-      failStyle(ctx, "THEME_UNKNOWN_MARK", `未知行内标记 ${mark}`);
+      failStyle(ctx, "THEME_UNKNOWN_MARK", `Unknown inline text mark: ${mark}.`);
       continue;
     }
     if (markDef.font) fontStack = markDef.font;
@@ -132,25 +132,25 @@ function resolveRoleStyle(
   if (runColor !== undefined) {
     const override = getColorRole(ctx.theme, ctx.schemeName, runColor);
     if (!override) {
-      failStyle(ctx, "THEME_UNKNOWN_ROLE", `颜色 ${JSON.stringify(runColor)} 不存在：请使用主题 token（如 "primary"、"text"）或 #RRGGBB`);
+      failStyle(ctx, "THEME_UNKNOWN_ROLE", `Unknown text color: ${JSON.stringify(runColor)}.`);
       return null;
     }
     colorRole = runColor;
   }
   const rawColor = getColorRole(ctx.theme, ctx.schemeName, colorRole);
   if (!rawColor) {
-    failStyle(ctx, "THEME_UNKNOWN_ROLE", `文字角色 ${role} 的颜色不存在：${colorRole}`);
+    failStyle(ctx, "THEME_UNKNOWN_ROLE", `Text role ${role} references an unknown color: ${colorRole}.`);
     return null;
   }
   const color = rawColor;
   const stack = ctx.theme.fontStacks[fontStack];
   if (!stack) {
-    failStyle(ctx, "THEME_UNKNOWN_FONT", `字体栈不存在：${fontStack}`);
+    failStyle(ctx, "THEME_UNKNOWN_FONT", `Unknown font stack: ${fontStack}.`);
     return null;
   }
   const faceId = stack.latin;
   if (!ctx.fonts.has(faceId)) {
-    failStyle(ctx, "FONT_MISSING", `字体 face 未加载：${faceId}`);
+    failStyle(ctx, "FONT_MISSING", `Font face was not loaded: ${faceId}.`);
     return null;
   }
   const font = ctx.fonts.get(faceId);
@@ -176,7 +176,7 @@ function faceForChar(ch: string, stack: FontStackDef): string {
 
 function withFace(ctx: TextLayoutContext, style: ResolvedStyle, faceId: string): ResolvedStyle | null {
   if (!ctx.fonts.has(faceId)) {
-    failStyle(ctx, "FONT_MISSING", `字体 face 未加载：${faceId}`);
+    failStyle(ctx, "FONT_MISSING", `Font face was not loaded: ${faceId}.`);
     return null;
   }
   const font = ctx.fonts.get(faceId);
@@ -256,7 +256,7 @@ function shapeTextToken(ctx: TextLayoutContext, raw: RawTextToken): TextToken | 
     });
     advance += g.xAdvance + raw.style.tracking;
     if (g.glyphId === 0 && raw.tokenKind !== "space" && raw.text.trim() !== "") {
-      failStyle(ctx, "FONT_MISSING_GLYPH", `字体 ${font.familyName} 缺少字符“${raw.text}”`, {
+      failStyle(ctx, "FONT_MISSING_GLYPH", `Font ${font.familyName} lacks glyphs for ${JSON.stringify(raw.text)}.`, {
         fontFaceId: raw.style.fontFaceId,
         text: raw.text,
       });
@@ -271,7 +271,7 @@ function shapeTextToken(ctx: TextLayoutContext, raw: RawTextToken): TextToken | 
  */
 function formulaFallbackTokens(ctx: TextLayoutContext, raw: RawFormulaToken, message: string): TextToken[] {
   ctx.diagnostics.push(
-    diagnostic("error", "FORMULA_INVALID", `行内公式无法解析：${message}`, {
+    diagnostic("error", "FORMULA_INVALID", `Inline formula could not be parsed: ${message}`, {
       pageId: ctx.pageId,
       nodeId: ctx.nodeId,
       details: { latex: raw.latex },
@@ -400,9 +400,6 @@ function lineFromTokens(tokens: Token[], lineWidth: number): { spans: ResolvedTe
 function splitIntoRawTokens(paragraph: ParagraphDef, bodyColor: string | undefined, baseRole: string, ctx: TextLayoutContext): RawToken[] {
   const out: RawToken[] = [];
   const runs: RunDef[] = paragraph.runs.length ? paragraph.runs : [{ text: "" }];
-  // List markers are authored as real text so preview and PPTX retain the exact visible glyphs.
-  // 标记永远是正文；即使段落第一个 run 是公式，也先输出项目符号再输出公式。
-  let marker = paragraph.list ? (paragraph.list.kind === "bullet" ? "• " : "1. ") : "";
   const paragraphColor = paragraph.color ?? bodyColor;
   for (const runItem of runs) {
     const runColor = runItem.kind === "formula" ? undefined : runItem.color;
@@ -410,23 +407,10 @@ function splitIntoRawTokens(paragraph: ParagraphDef, bodyColor: string | undefin
     if (!style) continue;
     const stack = ctx.theme.fontStacks[style.fontStack]!;
     if (runItem.kind === "formula") {
-      if (marker) {
-        pushTokens(out, marker, style, stack, ctx);
-        marker = "";
-      }
       out.push({ kind: "formula", latex: runItem.latex, style });
     } else {
-      let text = runItem.text;
-      if (marker) {
-        text = marker + text;
-        marker = "";
-      }
-      if (text) pushTokens(out, text, style, stack, ctx);
+      if (runItem.text) pushTokens(out, runItem.text, style, stack, ctx);
     }
-  }
-  if (marker) {
-    const style = resolveRoleStyle(ctx, paragraph.role ?? baseRole, undefined, paragraphColor);
-    if (style) pushTokens(out, marker, style, ctx.theme.fontStacks[style.fontStack]!, ctx);
   }
   return out;
 }
@@ -533,12 +517,14 @@ export function layoutTextBody(body: TextBodyDef, frame: Rect, ctx: TextLayoutCo
   let cursorY = 0;
   let maxLineWidth = 0;
   let first = true;
+  let previousList: { kind: "bullet" | "number"; level: number } | undefined;
+  let activeNumberStart = 1;
 
   for (const paragraphDef of body.paragraphs) {
     const role = paragraphDef.role ?? baseRole;
     const typeStyle: TypeStyleDef | undefined = ctx.theme.type[role];
     if (!typeStyle) {
-      failStyle(ctx, "THEME_UNKNOWN_TYPE", `未知文字角色 type.${role}`);
+      failStyle(ctx, "THEME_UNKNOWN_TYPE", `Unknown text style role: ${role}.`);
       continue;
     }
     const align = paragraphDef.align ?? baseAlign;
@@ -559,12 +545,16 @@ export function layoutTextBody(body: TextBodyDef, frame: Rect, ctx: TextLayoutCo
     // orphan character in PowerPoint even when the measured advance fits exactly.
     const wrapWidth = Math.max(1, innerWidth * 0.97);
     const wrapped = wrapTokens(tokens, wrapWidth);
+    // Logical content keeps every authored run and whitespace character. PowerPoint performs the
+    // native wrapping; measured lines below are only used for overflow diagnostics and geometry.
+    const logicalWidth = tokens.reduce((sum, token) => sum + token.width, 0);
+    const logicalRuns = tokens.length ? lineFromTokens(tokens, logicalWidth).spans : [];
     const style = ctx.theme.type[role]!;
     const stack = ctx.theme.fontStacks[style.font] ?? ctx.theme.fontStacks[ctx.theme.type[baseRole]?.font ?? "sans"];
     const baseFaceId = stack?.cjk ?? stack?.latin ?? ctx.fonts.faceIds()[0];
     let font: FontFaceRuntime | undefined = baseFaceId && ctx.fonts.has(baseFaceId) ? ctx.fonts.get(baseFaceId) : undefined;
     if (!font) {
-      failStyle(ctx, "FONT_MISSING", `无法为文字角色 ${role} 找到字体 face`);
+      failStyle(ctx, "FONT_MISSING", `No font face is available for text role ${role}.`);
       font = ctx.fonts.has(ctx.theme.fontStacks[Object.keys(ctx.theme.fontStacks)[0]!]!.latin)
         ? ctx.fonts.get(ctx.theme.fontStacks[Object.keys(ctx.theme.fontStacks)[0]!]!.latin)
         : undefined;
@@ -612,7 +602,42 @@ export function layoutTextBody(body: TextBodyDef, frame: Rect, ctx: TextLayoutCo
     }
     cursorY += spaceAfter;
     first = false;
-    resolvedParagraphs.push({ role, align, spaceBefore, spaceAfter, lines });
+    let resolvedList: ResolvedParagraph["list"];
+    if (paragraphDef.list) {
+      const level = paragraphDef.list.level;
+      const hanging = Math.round(fontSize * 1.5 * 100) / 100;
+      const indent = Math.round(hanging * (level + 1) * 100) / 100;
+      if (paragraphDef.list.kind === "bullet") {
+        resolvedList = { kind: "bullet", level, start: 1, hanging, indent };
+        previousList = { kind: "bullet", level };
+      } else {
+        const explicit = paragraphDef.list.start;
+        const continues = previousList?.kind === "number" && previousList.level === level;
+        let start = explicit ?? 1;
+        let startsRun = false;
+        let startAt: number | undefined;
+        if (!continues) {
+          startsRun = true;
+          activeNumberStart = start;
+          if (start !== 1) startAt = start;
+        } else if (explicit !== undefined) {
+          startsRun = true;
+          activeNumberStart = start;
+          startAt = start;
+        } else {
+          start = activeNumberStart;
+        }
+        resolvedList = {
+          kind: "number", level, start, hanging, indent,
+          ...(startsRun ? { startsRun: true } : {}),
+          ...(startAt !== undefined ? { startAt } : {}),
+        };
+        previousList = { kind: "number", level };
+      }
+    } else {
+      previousList = undefined;
+    }
+    resolvedParagraphs.push({ role, align, spaceBefore, spaceAfter, lines, logicalRuns, ...(resolvedList ? { list: resolvedList } : {}) });
   }
 
   const contentHeight = cursorY;

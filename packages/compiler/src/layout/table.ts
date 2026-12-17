@@ -133,6 +133,7 @@ export function layoutTable(table: TableNodeDef, frame: Rect, ctx: TextLayoutCon
       color: resolveColor(theme, ctx.schemeName, def?.color ?? borderRole),
       width,
       dash: def?.dash ?? "solid",
+      ...(def?.opacity !== undefined ? { opacity: def.opacity } : {}),
     };
   };
   const tableBaseBorder = table.border === null ? null : resolveBorderDef(table.border);
@@ -152,7 +153,7 @@ export function layoutTable(table: TableNodeDef, frame: Rect, ctx: TextLayoutCon
   };
 
   if (colCount === 0 || rowCount === 0) {
-    pageNode("表格必须至少有一列和一行");
+    pageNode("A table must contain at least one column and one row.");
     return {
       columnWidths: [],
       rowHeights: [],
@@ -168,7 +169,7 @@ export function layoutTable(table: TableNodeDef, frame: Rect, ctx: TextLayoutCon
   const remaining = frame.width - explicitTotal;
   let autoWidth = autoCount > 0 ? remaining / autoCount : 0;
   if (autoCount > 0 && autoWidth < 1) {
-    pageNode(`表格列宽之和超过可用宽度（${explicitTotal} > ${frame.width}）`);
+    pageNode(`Table columns exceed the available width (${explicitTotal} > ${frame.width}).`);
     autoWidth = Math.max(1, remaining / autoCount);
   }
   const columnWidths = table.columns.map((column) => column.width ?? autoWidth);
@@ -182,13 +183,13 @@ export function layoutTable(table: TableNodeDef, frame: Rect, ctx: TextLayoutCon
     for (const cell of table.rows[r] ?? []) {
       while (c < colCount && occupancy.has(key(r, c))) c++;
       if (c >= colCount) {
-        pageNode(`第 ${r + 1} 行单元格超过列数 ${colCount}`);
+        pageNode(`Row ${r + 1} contains more cells than the ${colCount} available columns.`);
         break;
       }
       const colSpan = Math.max(1, Math.trunc(cell.colSpan ?? 1));
       const rowSpan = Math.max(1, Math.trunc(cell.rowSpan ?? 1));
       if (c + colSpan > colCount || r + rowSpan > rowCount) {
-        pageNode(`第 ${r + 1} 行第 ${c + 1} 列的合并单元格越界（span=${rowSpan}×${colSpan}）`);
+        pageNode(`Merged cell at row ${r + 1}, column ${c + 1} extends beyond the table bounds (${rowSpan}x${colSpan}).`);
         c++;
         continue;
       }
@@ -199,7 +200,7 @@ export function layoutTable(table: TableNodeDef, frame: Rect, ctx: TextLayoutCon
         }
       }
       if (overlap) {
-        pageNode(`第 ${r + 1} 行第 ${c + 1} 列与已有合并单元格重叠`);
+        pageNode(`Merged cell at row ${r + 1}, column ${c + 1} overlaps another merged cell.`);
         c += colSpan;
         continue;
       }
@@ -315,7 +316,7 @@ export function layoutTable(table: TableNodeDef, frame: Rect, ctx: TextLayoutCon
       return { kind: "solid", color: resolveColor(theme, ctx.schemeName, tableTheme.headerBackground) };
     }
     const bodyIndex = Math.max(0, p.row - headerRows);
-    const striped = bodyIndex % 2 === 1 && (table.stripeRows ?? true);
+    const striped = bodyIndex % 2 === 1 && table.stripeRows === true;
     if (striped) {
       if (table.stripeFill !== undefined) return table.stripeFill ? resolvePaint(theme, ctx.schemeName, table.stripeFill) : undefined;
       if (tableTheme.stripeBackground) return { kind: "solid", color: resolveColor(theme, ctx.schemeName, tableTheme.stripeBackground) };

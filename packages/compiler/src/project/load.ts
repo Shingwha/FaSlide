@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import type { DeckSpec } from "@faslide/sdk";
+import { AUTHOR_BRAND } from "@faslide/sdk/theme-defaults";
 
 declare const __FASLIDE_BUNDLE__: boolean;
 
@@ -57,22 +58,22 @@ export async function loadDeckEntry(entry: string): Promise<LoadedAuthorDeck> {
         logLevel: "silent",
         banner: { js: "import { createRequire as __faslideCreateRequire } from 'node:module'; const require = __faslideCreateRequire(import.meta.url);" },
       });
-      if (!result.outputFiles?.length) throw new Error("入口打包没有输出");
+      if (!result.outputFiles?.length) throw new Error("The entry bundle produced no output.");
       await writeFile(outfile, result.outputFiles[0]!.contents);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      throw new Error(`无法加载入口 ${entryPath}: ${message}`);
+      throw new Error(`Could not load entry ${entryPath}: ${message}`);
     }
     let mod: { default?: unknown };
     try {
       mod = (await import(`${pathToFileURL(outfile).href}?v=${Date.now()}-${Math.random()}`)) as { default?: unknown };
     } catch (error) {
-      throw new Error(`入口执行失败 ${entryPath}: ${error instanceof Error ? error.message : String(error)}`);
+      throw new Error(`Entry execution failed for ${entryPath}: ${error instanceof Error ? error.message : String(error)}`);
     }
     let source = mod.default as any;
     if (source && typeof source === "object" && "default" in source && source.default) source = source.default;
-    if (!source || typeof source !== "object" || source.kind !== "deck" || !Array.isArray(source.sections)) {
-      throw new Error("入口模块必须 default export defineDeck(...) 得到的 DeckSpec");
+    if (!source || typeof source !== "object" || (source as Record<PropertyKey, unknown>)[AUTHOR_BRAND] !== "deck" || !Array.isArray(source.sections)) {
+      throw new Error("The entry module must default-export the DeckSpec returned by defineDeck(...).");
     }
     return { source: source as DeckSpec, entryPath, rootDir: dirname(entryPath) };
   } finally {

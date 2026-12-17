@@ -1,4 +1,4 @@
-import { centipointsFromPx, emuFromPx, type ResolvedLine, type ResolvedParagraph, type ResolvedTextBody, type ResolvedTextSpan } from "@faslide/core";
+import { centipointsFromPx, emuFromPx, type ResolvedParagraph, type ResolvedTextBody, type ResolvedTextSpan } from "@faslide/core";
 import { mathmlToOmml } from "./formula/index";
 import { esc } from "./xml";
 import { solidFill } from "./xml";
@@ -71,6 +71,7 @@ export function styleOmml(omml: string, options: OmmlStyleOptions): string {
 export function textHasFormula(body: ResolvedTextBody | undefined): boolean {
   if (!body) return false;
   for (const paragraph of body.paragraphs) {
+    if (paragraph.logicalRuns?.some((span) => !!span.formula)) return true;
     for (const line of paragraph.lines) {
       for (const span of line.spans) if (span.formula) return true;
     }
@@ -95,7 +96,8 @@ function runXml(span: ResolvedTextSpan, lang: string, opacityMultiplier: number)
     solidFill(span.color, opacityMultiplier) +
     `<a:latin typeface="${esc(typeface)}"/><a:ea typeface="${esc(typeface)}"/><a:cs typeface="${esc(typeface)}"/>` +
     `</a:rPr>`;
-  return `<a:r>${rPr}<a:t>${esc(span.text)}</a:t></a:r>`;
+  const preserveSpace = /^\s|\s$/.test(span.text) ? ' xml:space="preserve"' : "";
+  return `<a:r>${rPr}<a:t${preserveSpace}>${esc(span.text)}</a:t></a:r>`;
 }
 
 /** Fallback 分支：公式使用 LaTeX 源码普通文字 run，保留段落中的其他正文。 */
@@ -111,7 +113,7 @@ function inlineMathXml(span: ResolvedTextSpan, opacityMultiplier: number): strin
   try {
     omml = styleOmml(mathmlToOmml(formula.mathml), { color: span.color, fontSize: span.fontSize, opacityMultiplier });
   } catch (error) {
-    throw new Error(`行内公式无法转换为 OMML（${formula.latex}）：${(error as Error).message}`);
+    throw new Error(`Inline formula could not be converted to OMML (${formula.latex}): ${(error as Error).message}`);
   }
   return `<a14:m xmlns:a14="${A14_NS}" xmlns:m="${M_NS}">${omml}</a14:m>`;
 }
@@ -124,7 +126,7 @@ function displayFormulaXml(span: ResolvedTextSpan, paragraph: ResolvedParagraph,
   try {
     omml = styleOmml(mathmlToOmml(formula.mathml), { color: span.color, fontSize: span.fontSize, opacityMultiplier });
   } catch (error) {
-    throw new Error(`行内公式无法转换为 OMML（${formula.latex}）：${(error as Error).message}`);
+    throw new Error(`Inline formula could not be converted to OMML (${formula.latex}): ${(error as Error).message}`);
   }
   return (
     `<a14:m xmlns:a14="${A14_NS}"><m:oMathPara xmlns:m="${M_NS}">` +
@@ -132,17 +134,41 @@ function displayFormulaXml(span: ResolvedTextSpan, paragraph: ResolvedParagraph,
   );
 }
 
-function lineParagraphXml(line: ResolvedLine, paragraph: ResolvedParagraph, lang: string, opacityMultiplier: number, formulaFallback: boolean): string {
-  const pPr =
-    `<a:pPr algn="${alignValue(paragraph.align)}" marL="0" indent="0">` +
-    `<a:lnSpc><a:spcPts val="${Math.max(100, centipointsFromPx(line.height))}"/></a:lnSpc>` +
-    `<a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft>` +
-    `</a:pPr>`;
-  // 一整行只有一个公式 run 时用原生 display 公式（m:oMathPara）；与文字混排时用行内 m:oMath。
-  const formulaSpans = line.spans.filter((span) => !!span.formula);
-  const onlyFormula = formulaSpans.length === 1 && line.spans.every((span) => !!span.formula || span.text.length === 0);
+const BULLET_CHARS = ["•", "◦", "▪", "–"] as const;
+
+function logicalSpansOf(paragraph: ResolvedParagraph): ResolvedTextSpan[] {
+  if (paragraph.logicalRuns) return paragraph.logicalRuns;
+  return paragraph.lines.flatMap((line) => line.spans);
+}
+
+function paragraphPropertiesXml(paragraph: ResolvedParagraph, fallbackHeight: number): string {
+  const list = paragraph.list;
+  const attrs = list
+    ? `marL="${Math.round(emuFromPx(list.indent))}" indent="${-Math.round(emuFromPx(list.hanging))}" lvl="${list.level}" algn="l"`
+    : `algn="${alignValue(paragraph.align)}" marL="0" indent="0"`;
+  const lineHeight = paragraph.lines[0]?.height ?? fallbackHeight;
+  const spacing =
+    `<a:lnSpc><a:spcPts val="${Math.max(100, centipointsFromPx(lineHeight))}"/></a:lnSpc>` +
+    `<a:spcBef><a:spcPts val="${Math.max(0, Math.round(paragraph.spaceBefore * 75))}"/></a:spcBef>` +
+    `<a:spcAft><a:spcPts val="${Math.max(0, Math.round(paragraph.spaceAfter * 75))}"/></a:spcAft>`;
+  let bullet = "<a:buNone/>";
+  if (list?.kind === "bullet") {
+    bullet = `<a:buFont typeface="Arial"/><a:buChar char="${BULLET_CHARS[list.level % BULLET_CHARS.length]}"/>`;
+  } else if (list?.kind === "number") {
+    bullet = `<a:buFont typeface="Arial"/><a:buAutoNum type="arabicPeriod"${list.startAt !== undefined ? ` startAt="${list.startAt}"` : ""}/>`;
+  }
+  return `<a:pPr ${attrs}>${spacing}${bullet}</a:pPr>`;
+}
+
+function paragraphXml(paragraph: ResolvedParagraph, lang: string, opacityMultiplier: number, formulaFallback: boolean): string {
+  const spans = logicalSpansOf(paragraph);
+  const pPr = paragraphPropertiesXml(paragraph, 18 * 1.4);
+  // A single native formula uses display math only when it is the whole non-list paragraph.
+  const formulaSpans = spans.filter((span) => !!span.formula);
+  const hasOtherText = spans.some((span) => !span.formula && span.text.length > 0);
+  const onlyFormula = formulaSpans.length === 1 && !hasOtherText && !paragraph.list;
   let runs = "";
-  for (const span of line.spans) {
+  for (const span of spans) {
     if (span.formula) {
       if (formulaFallback) runs += fallbackFormulaRunXml(span, lang, opacityMultiplier);
       else if (onlyFormula) runs += displayFormulaXml(span, paragraph, opacityMultiplier);
@@ -150,24 +176,21 @@ function lineParagraphXml(line: ResolvedLine, paragraph: ResolvedParagraph, lang
       continue;
     }
     if (!span.text) continue;
-    // Newlines inside a span would corrupt a single DrawingML run; resolved spans never contain them.
-    if (span.text.includes("\n")) {
-      const parts = span.text.split("\n");
-      for (let i = 0; i < parts.length; i++) {
-        if (parts[i]) runs += runXml({ ...span, text: parts[i]! }, lang, opacityMultiplier);
-        if (i < parts.length - 1) runs += "<a:br/>";
-      }
-    } else {
-      runs += runXml(span, lang, opacityMultiplier);
+    // Authored newlines are explicit breaks inside one logical native paragraph.
+    const parts = span.text.split("\n");
+    for (let i = 0; i < parts.length; i++) {
+      if (parts[i]) runs += runXml({ ...span, text: parts[i]! }, lang, opacityMultiplier);
+      if (i < parts.length - 1) runs += "<a:br/>";
     }
   }
-  const lastSpan = line.spans[line.spans.length - 1];
-  const endSize = lastSpan ? centipointsFromPx(lastSpan.fontSize) : Math.max(100, Math.round(line.height * 75));
+  const lastSpan = spans[spans.length - 1];
+  const lastLine = paragraph.lines[paragraph.lines.length - 1];
+  const endSize = lastSpan ? centipointsFromPx(lastSpan.fontSize) : Math.max(100, Math.round((lastLine?.height ?? 18 * 1.4) * 75));
   const endContent = onlyFormula && !formulaFallback
     ? solidFill(formulaSpans[0]!.color, opacityMultiplier) + MATH_FONT
     : '<a:solidFill><a:schemeClr val="tx1"/></a:solidFill>';
   const end = `<a:endParaRPr lang="${esc(lang)}" altLang="en-US" sz="${endSize}" dirty="0">${endContent}</a:endParaRPr>`;
-  return `<a:p>${pPr}${runs || '<a:r><a:rPr lang="zh-CN" sz="100"/><a:t></a:t></a:r>'}${end}</a:p>`;
+  return `<a:p>${pPr}${runs || `<a:r><a:rPr lang="${esc(lang)}" sz="100"/><a:t></a:t></a:r>`}${end}</a:p>`;
 }
 
 export interface TextXmlOptions {
@@ -177,17 +200,13 @@ export interface TextXmlOptions {
   formulaFallback?: boolean;
 }
 
-/** Body paragraphs for a shape text box. Each visual line is an exactly-spaced native paragraph. */
+/** Native body paragraphs: one a:p per logical paragraph; PowerPoint performs line wrapping. */
 export function paragraphsXml(body: ResolvedTextBody, options: TextXmlOptions = {}): string {
   const lang = options.lang || "zh-CN";
   const opacity = options.opacityMultiplier ?? 1;
   const formulaFallback = options.formulaFallback === true;
   let out = "";
-  for (const paragraph of body.paragraphs) {
-    for (const line of paragraph.lines) {
-      out += lineParagraphXml(line, paragraph, lang, opacity, formulaFallback);
-    }
-  }
+  for (const paragraph of body.paragraphs) out += paragraphXml(paragraph, lang, opacity, formulaFallback);
   if (!out) out = `<a:p><a:endParaRPr lang="${esc(lang)}" dirty="0"/></a:p>`;
   return out;
 }

@@ -93,32 +93,24 @@ function resolveChartNode(
   const override = (node as any).__chartStyle as Record<string, any> | undefined;
   if (override) {
     const effective: any = { ...ctx.theme.data.chart };
-    for (const [from, to] of [["titleSize", "titleSize"], ["labelSize", "labelSize"], ["axisSize", "axisSize"], ["legendSize", "legendSize"], ["titleColor", "titleColor"], ["labelColor", "labelColor"], ["axisColor", "axisColor"], ["gridColor", "gridColor"]] as const) {
-      if (override[from] !== undefined) effective[to] = override[from];
-    }
-    for (const part of ["title", "label", "axis", "legend"] as const) {
-      const key = override[`${part}StyleKey`];
-      const role = key ? ctx.theme.type[key] : undefined;
-      if (role) {
-        if (part === "title" || part === "legend" || part === "axis") {
-          effective[`${part}Size`] = role.size;
-          effective[`${part}Color`] = role.color;
-        }
-        if (part === "label") {
-          effective.labelSize = role.size;
-          effective.labelColor = role.color;
-        }
-        if (part === "legend") effective.legendSize = role.size;
-      }
-    }
-    if (override.legendColor) effective.labelColor = override.legendColor;
-    if (typeof override.font === "string" && ctx.theme.fontStacks[override.font]) effective.fontStack = override.font;
+    effective.fontStack = override.fontStack;
+    effective.titleFontStack = override.roles.title.font;
+    effective.labelFontStack = override.roles.label.font;
+    effective.axisFontStack = override.roles.axis.font;
+    effective.legendFontStack = override.roles.legend.font;
+    effective.titleSize = override.roles.title.size;
+    effective.titleColor = override.roles.title.color;
+    effective.labelSize = override.roles.label.size;
+    effective.labelColor = override.roles.label.color;
+    effective.axisSize = override.roles.axis.size;
+    effective.axisColor = override.roles.axis.color;
+    effective.legendSize = override.roles.legend.size;
+    effective.legendColor = override.legendColor;
+    effective.gridColor = override.gridColor;
     const scheme = ctx.theme.colors[ctx.schemeName] as any;
     const data = {
       ...scheme.data,
-      ...(override.categorical ? { categorical: override.categorical } : {}),
-      ...(override.sequential ? { sequential: override.sequential } : {}),
-      ...(override.diverging ? { diverging: override.diverging } : {}),
+      ...(override.palette ? { categorical: [...override.palette] } : {}),
     };
     chartTheme = {
       ...ctx.theme,
@@ -239,7 +231,7 @@ interface ResolveCtx {
 function colorRoleOrDiag(ctx: ResolveCtx, role: string): string {
   const value = getColorRole(ctx.theme, ctx.schemeName, role);
   if (!value) {
-    ctx.bag.error("THEME_UNKNOWN_ROLE", `配色方案 ${ctx.schemeName} 中不存在颜色角色 ${role}`, {
+    ctx.bag.error("THEME_UNKNOWN_ROLE", `Color role ${JSON.stringify(role)} does not exist in scheme ${JSON.stringify(ctx.schemeName)}.`, {
       pageId: ctx.pageId,
       nodeId: ctx.nodeId,
     });
@@ -289,7 +281,7 @@ function resolveShadow(shadow: ShapeNodeDef["shadow"], ctx: ResolveCtx): Resolve
   if (typeof shadow === "string") {
     const token = ctx.theme.shadows[shadow];
     if (!token) {
-      ctx.bag.error("THEME_UNKNOWN_SHADOW", `Theme 中不存在阴影 token：${shadow}`, { pageId: ctx.pageId, nodeId: ctx.nodeId });
+      ctx.bag.error("THEME_UNKNOWN_SHADOW", `Unknown shadow token ${JSON.stringify(shadow)}.`, { pageId: ctx.pageId, nodeId: ctx.nodeId });
       return undefined;
     }
     def = { ...token };
@@ -327,7 +319,7 @@ function resolveBackground(
     } else {
       const asset = ctx.assets.get(layer.asset);
       if (!asset) {
-        ctx.bag.error("ASSET_MISSING", `背景图片资源缺失：${layer.asset}`, { pageId: ctx.pageId });
+        ctx.bag.error("ASSET_MISSING", `Missing background image asset: ${layer.asset}.`, { pageId: ctx.pageId });
         continue;
       }
       layers.push({
@@ -356,7 +348,7 @@ function resolveShape(node: ShapeNodeDef & { frame: Rect }, ctx: ComposeContext,
           diagnostic(
             "error",
             "LAYOUT_OVERFLOW",
-            `文字超出 Shape ${node.id ?? ""} 高度（需要 ${laid.requiredHeight.toFixed(1)}，实际 ${frame.height}）`,
+            `Text overflows shape ${node.id ?? ""}: required height ${laid.requiredHeight.toFixed(1)}px, available ${frame.height}px.`,
             { pageId: ctx.pageId, nodeId: node.id },
           ),
         );
@@ -374,8 +366,7 @@ function resolveShape(node: ShapeNodeDef & { frame: Rect }, ctx: ComposeContext,
     ...(node.tags ? { tags: [...node.tags] } : {}),
     ...(node.locked !== undefined ? { locked: node.locked } : {}),
     layer: node.layer ?? "content",
-    // Native ChartML has no whole-frame transparency. The optional modifier is ignored before Scene finalization.
-    opacity: 1,
+    opacity: node.opacity ?? 1,
     frame,
     geometry: cloneJson(node.geometry),
     ...(fill ? { fill } : {}),
@@ -388,11 +379,11 @@ function resolveShape(node: ShapeNodeDef & { frame: Rect }, ctx: ComposeContext,
 function resolveImage(node: ImageNodeDef & { frame: Rect }, resolve: ResolveCtx): SceneImageNode | null {
   const asset = resolve.assets.get(node.asset);
   if (!asset) {
-    resolve.bag.error("ASSET_MISSING", `图片资源缺失：${node.asset}`, { pageId: resolve.pageId, nodeId: resolve.nodeId });
+    resolve.bag.error("ASSET_MISSING", `Missing image asset: ${node.asset}.`, { pageId: resolve.pageId, nodeId: resolve.nodeId });
     return null;
   }
   if (asset.kind !== "image") {
-    resolve.bag.error("ASSET_UNSUPPORTED", `资源 ${node.asset} 不是图片`, { pageId: resolve.pageId, nodeId: resolve.nodeId });
+    resolve.bag.error("ASSET_UNSUPPORTED", `Asset ${node.asset} is not a supported image.`, { pageId: resolve.pageId, nodeId: resolve.nodeId });
     return null;
   }
   const dims = asset.width && asset.height ? { width: asset.width, height: asset.height } : null;
@@ -467,7 +458,7 @@ function resolveFormula(node: FormulaNodeDef & { frame: Rect }, ctx: ComposeCont
     };
   } catch (error) {
     ctx.diagnostics.push(
-      diagnostic("error", "FORMULA_INVALID", `公式节点 ${node.id ?? ""} 无法解析：${error instanceof Error ? error.message : String(error)}`, {
+      diagnostic("error", "FORMULA_INVALID", `Formula node ${node.id ?? ""} could not be parsed: ${error instanceof Error ? error.message : String(error)}`, {
         pageId: resolve.pageId,
         nodeId: node.id,
       }),
@@ -479,10 +470,6 @@ function resolveFormula(node: FormulaNodeDef & { frame: Rect }, ctx: ComposeCont
 /** 递归解析原生组合：子节点保持相对 group.frame 左上角的局部坐标，不经过流式排版。 */
 function resolveGroup(node: GroupNodeDef & { frame: Rect }, ctx: ComposeContext, resolve: ResolveCtx): SceneGroupNode | null {
   const absFrame = node.frame;
-  const opacityUnsupported = (child: SceneNode): boolean =>
-    child.kind === "table" || child.kind === "chart" || child.kind === "chartex" || child.kind === "formula" ||
-    (child.kind === "group" && child.children.some(opacityUnsupported));
-
   const resolveChild = (child: FramedVisualNode, origin: Rect): SceneNode | null => {
     if (child.kind === "group") {
       const nestedFrame = {
@@ -509,7 +496,7 @@ function resolveGroup(node: GroupNodeDef & { frame: Rect }, ctx: ComposeContext,
         continue;
       }
       if (!raw.frame) {
-        ctx.diagnostics.push(diagnostic("error", "DOC_MISSING_FRAME", `组合 ${absNode.id ?? ""} 的子节点 ${raw.id ?? ""} 缺少合法位置`, {
+        ctx.diagnostics.push(diagnostic("error", "DOC_MISSING_FRAME", `Child ${raw.id ?? ""} of group ${absNode.id ?? ""} has no valid frame.`, {
           pageId: resolve.pageId, nodeId: raw.id ?? absNode.id,
         }));
         continue;
@@ -517,7 +504,6 @@ function resolveGroup(node: GroupNodeDef & { frame: Rect }, ctx: ComposeContext,
       const resolved = resolveChild(raw, absFrame);
       if (resolved) children.push(resolved);
     }
-    const hasUnsupportedAlpha = children.some(opacityUnsupported);
     return {
       kind: "group",
       id: absNode.id ?? "group",
@@ -525,7 +511,7 @@ function resolveGroup(node: GroupNodeDef & { frame: Rect }, ctx: ComposeContext,
       ...(absNode.tags ? { tags: [...absNode.tags] } : {}),
       ...(absNode.locked !== undefined ? { locked: absNode.locked } : {}),
       layer: absNode.layer ?? "content",
-      opacity: hasUnsupportedAlpha ? 1 : absNode.opacity ?? 1,
+      opacity: absNode.opacity ?? 1,
       frame: { ...sceneFrame },
       children,
     };
@@ -548,7 +534,7 @@ function resolveVisualNode(node: FramedVisualNode, ctx: ComposeContext, resolve:
       if (chart) return chart;
       if (!ctx.diagnostics.some((d) => d.severity === "error" && d.nodeId === node.id && d.pageId === resolve.pageId)) {
         ctx.diagnostics.push(
-          diagnostic("error", "CAPABILITY_UNSUPPORTED", `图表节点 ${node.id ?? ""} 的图表类型不受支持`, {
+          diagnostic("error", "CAPABILITY_UNSUPPORTED", `Chart node ${node.id ?? ""} has an unsupported chart type.`, {
             pageId: resolve.pageId,
             nodeId: node.id,
           }),
@@ -588,13 +574,17 @@ export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOption
   const bag = new DiagnosticsBag();
   const assets: AssetTable = options.assets ?? new Map();
   if (!doc || doc.schema !== 1) {
-    bag.error("DOC_INVALID", `不支持的文档 schema：${String((doc as { schema?: unknown } | undefined)?.schema)}`);
+    bag.error("DOC_INVALID", `Unsupported document schema: ${String((doc as { schema?: unknown } | undefined)?.schema)}.`);
     const scene = buildEmptyScene(doc ?? ({} as DeckDoc));
     return { result: { scene, diagnostics: bag.uniqueSorted(), pageHashes: {} } };
   }
-  if (!doc.meta?.title) bag.error("DOC_INVALID", "DeckDoc.meta.title 不能为空");
+  if (!doc.meta?.title) bag.error("DOC_INVALID", "DeckDoc.meta.title must be non-empty.");
   const sizeOk = validSize(doc.size ?? { width: 0, height: 0 });
-  if (!sizeOk) bag.error("DOC_INVALID", "DeckDoc.size 必须为正数宽高");
+  if (!sizeOk) bag.error("DOC_INVALID", "DeckDoc.size must have positive finite width and height.");
+  if (!doc.theme || !doc.theme.colors || !doc.theme.fontFaces) {
+    bag.error("THEME_INVALID", "A materialized theme is required before compilation.");
+    return { result: { scene: buildEmptyScene(doc), diagnostics: bag.uniqueSorted(), pageHashes: {} } };
+  }
 
   let fonts: FontRegistry;
   if (options.fonts) {
@@ -621,11 +611,11 @@ export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOption
   for (const assetId of neededImages) {
     const asset = assets.get(assetId);
     if (!asset) {
-      bag.error("ASSET_MISSING", `缺少图片资源：${assetId}`);
+      bag.error("ASSET_MISSING", `Missing image asset: ${assetId}.`);
       continue;
     }
     if (asset.kind !== "image" || !asset.width || !asset.height) {
-      bag.error("ASSET_UNSUPPORTED", `图片资源缺少尺寸或类型：${assetId}`);
+      bag.error("ASSET_UNSUPPORTED", `Image asset is missing dimensions or has an unsupported type: ${assetId}.`);
       continue;
     }
     imageManifest[assetId] = {
@@ -651,7 +641,7 @@ export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOption
         hash: font.hash,
       };
     } catch {
-      bag.error("FONT_MISSING", `主题字体 face 未加载：${faceId}`);
+      bag.error("FONT_MISSING", `Theme font face was not loaded: ${faceId}.`);
     }
   }
 
@@ -661,17 +651,17 @@ export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOption
   let pageIndex = 0;
   for (const section of doc.sections ?? []) {
     if (section.id) {
-      if (ids.has(section.id)) bag.error("DOC_DUPLICATE_ID", `重复的 Section id：${section.id}`);
+      if (ids.has(section.id)) bag.error("DOC_DUPLICATE_ID", `Duplicate section id: ${section.id}.`);
       ids.add(section.id);
     }
     for (const slide of section.slides) {
       const schemeName = doc.theme.defaultScheme;
       if (!doc.theme.colors?.[schemeName]?.tokens) {
-        bag.error("THEME_UNKNOWN_SCHEME", `主题配色方案不存在：${schemeName}`, { pageId: slide.id });
+        bag.error("THEME_UNKNOWN_SCHEME", `Unknown theme color scheme: ${schemeName}.`, { pageId: slide.id });
       }
-      if (!slide.id) bag.error("DOC_INVALID", "Slide.id 不能为空", { pageId: slide.id });
+      if (!slide.id) bag.error("DOC_INVALID", "Slide id must be non-empty.", { pageId: slide.id });
       if (slide.id) {
-        if (ids.has(slide.id)) bag.error("DOC_DUPLICATE_ID", `重复的 id：${slide.id}`, { pageId: slide.id });
+        if (ids.has(slide.id)) bag.error("DOC_DUPLICATE_ID", `Duplicate section or slide id: ${slide.id}.`, { pageId: slide.id });
         ids.add(slide.id);
       }
       const nodeIds: string[] = [];
@@ -680,7 +670,7 @@ export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOption
       });
       const seenNodes = new Set<string>();
       for (const id of nodeIds) {
-        if (seenNodes.has(id)) bag.error("DOC_DUPLICATE_ID", `同一页存在重复节点 id：${id}`, { pageId: slide.id, nodeId: id });
+        if (seenNodes.has(id)) bag.error("DOC_DUPLICATE_ID", `Duplicate node id on the same page: ${id}.`, { pageId: slide.id, nodeId: id });
         seenNodes.add(id);
       }
       const ctx: ComposeContext = {
@@ -730,43 +720,19 @@ export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOption
         if (typeof slide.transition === "string" && SLIDE_TRANSITION_SET.has(slide.transition)) {
           page.transition = slide.transition as SlideTransitionType;
         } else {
-          bag.error("TRANSITION_UNSUPPORTED", `不支持的页面切换效果：${String(slide.transition)}；支持：${SLIDE_TRANSITIONS.join(", ")}`, { pageId: slide.id });
+          bag.error("TRANSITION_UNSUPPORTED", `Unsupported slide transition ${JSON.stringify(slide.transition)}; use one of ${SLIDE_TRANSITIONS.join(", ")}.`, { pageId: slide.id });
         }
       }
       const containerIds = new Set<string>();
       walkDocNodes(slide.nodes, (node) => {
         if (node.id && isLayoutKind(node.kind)) containerIds.add(node.id);
       });
-      // Formula-bearing nodes are wrapped in mc:AlternateContent for Office compatibility.
-      // PowerPoint rejects p:timing lookups into that wrapper, so reject those targets at compile time.
-      const unsupportedTargetReasons = new Map<string, string>();
-      const nodeHasFormula = (node: SceneNode): boolean =>
-        node.kind === "formula" ||
-        (node.kind === "shape" && !!node.text?.paragraphs.some((paragraph) => paragraph.lines.some((line) => line.spans.some((span) => span.formula)))) ||
-        (node.kind === "table" && node.cells.some((cell) => cell.text?.paragraphs.some((paragraph) => paragraph.lines.some((line) => line.spans.some((span) => span.formula))))) ||
-        (node.kind === "group" && node.children.some((child) => nodeHasFormula(child as SceneNode)));
-      for (const node of ordered) {
-        if (nodeHasFormula(node)) {
-          unsupportedTargetReasons.set(
-            node.id,
-            `目标 ${node.id} 含原生公式（mc:AlternateContent 包裹，含子组合内的公式），PowerPoint 无法安全地将对象动画绑定到该包装；请改为动画同页的普通元素，或移除该节点动画`,
-          );
-        }
-      }
-      const authorAnimations = ((slide as any).__animations ?? []).filter((motion: any) => motion.__allowed === true).map((motion: any) => {
-        const { __allowed: _allowed, ...spec } = motion;
-        return spec;
-      });
+      // Normalization already rejects unsupported motion targets with structured diagnostics.
+      const authorAnimations: unknown[] = (slide as any).__animations ?? [];
       if (authorAnimations.length > 0) {
-        const safeAnimations = authorAnimations.filter((motion: any) => {
-          const target = ordered.find((node) => node.id === motion.target);
-          return !(target && (unsupportedTargetReasons.has(motion.target) || nodeHasFormula(target)));
-        });
-        if (safeAnimations.length > 0) {
-          const motionResult = resolveSlideMotion(safeAnimations, { pageId: slide.id, nodeIds: new Set(ordered.map((node) => node.id)), containerIds, unsupportedTargetReasons: new Map() });
-          for (const item of motionResult.diagnostics) bag.add(item);
-          if (motionResult.animations.length > 0) page.motion = { animations: motionResult.animations };
-        }
+        const motionResult = resolveSlideMotion(authorAnimations, { pageId: slide.id, nodeIds: new Set(ordered.map((node) => node.id)), containerIds });
+        for (const item of motionResult.diagnostics) bag.add(item);
+        if (motionResult.animations.length > 0) page.motion = { animations: motionResult.animations };
       }
       pages.push(page);
       pageHashes[page.id] = hashString(JSON.stringify(page), 24);

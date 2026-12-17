@@ -56,9 +56,7 @@ function collectStrings(scene: Scene): string[] {
   const walkText = (text: SceneShapeNode["text"] | NonNullable<SceneTableNode["cells"][number]["text"]> | undefined) => {
     if (!text) return;
     for (const paragraph of text.paragraphs) {
-      for (const line of paragraph.lines) {
-        for (const span of line.spans) if (span.text) strings.add(span.text);
-      }
+      for (const span of paragraph.logicalRuns ?? []) if (span.text) strings.add(span.text);
     }
   };
   const walkNode = (node: SceneNode): void => {
@@ -95,13 +93,19 @@ function collectUsedFaces(scene: Scene): { ids: Set<string>; families: Set<strin
   const families = new Set<string>();
   const walk = (text: SceneShapeNode["text"] | NonNullable<SceneTableNode["cells"][number]["text"]> | undefined) => {
     if (!text) return;
-    for (const p of text.paragraphs) for (const line of p.lines) for (const span of line.spans) ids.add(span.fontFaceId);
+    for (const p of text.paragraphs) for (const span of p.logicalRuns ?? []) ids.add(span.fontFaceId);
   };
   for (const page of scene.pages) {
     const walkNode = (node: SceneNode): void => {
       if (node.kind === "shape") walk(node.text);
       else if (node.kind === "table") for (const cell of node.cells) walk(cell.text);
-      else if (node.kind === "chart" || node.kind === "chartex") families.add(node.chart.style.fontFamily);
+      else if (node.kind === "chart" || node.kind === "chartex") {
+        families.add(node.chart.style.fontFamily);
+        families.add(node.chart.style.titleFontFamily);
+        families.add(node.chart.style.labelFontFamily);
+        families.add(node.chart.style.axisFontFamily);
+        families.add(node.chart.style.legendFontFamily);
+      }
       else if (node.kind === "group") for (const child of node.children) walkNode(child);
     };
     for (const node of page.nodes) walkNode(node);

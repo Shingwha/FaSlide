@@ -20,18 +20,18 @@ function cpFromPx(value: number): number {
   return centipointsFromPx(value);
 }
 
-/** a:rPr / a:defRPr 内层：纯色 sRGB + latin/ea/cs（图表字体统一走 style.fontFamily）。 */
+/** a:rPr / a:defRPr inner fill and font families for one native chart text role. */
 function charStyleXml(color: string, fontFamily: string): string {
   const family = escAttr(fontFamily);
   return `${solidFill(color)}<a:latin typeface="${family}"/><a:ea typeface="${family}"/><a:cs typeface="${family}"/>`;
 }
 
 /** c:txPr：图表内非 rich 文本（图例、坐标轴刻度、数据标签、chartSpace 默认）的字体/字号/颜色。 */
-function txPrXml(style: ResolvedChartStyle, sizePx: number, color: string): string {
+function txPrXml(style: ResolvedChartStyle, sizePx: number, color: string, fontFamily = style.labelFontFamily ?? style.fontFamily): string {
   const sz = cpFromPx(sizePx);
   return (
     `<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr>` +
-    `<a:defRPr sz="${sz}">${charStyleXml(color, style.fontFamily)}</a:defRPr>` +
+    `<a:defRPr sz="${sz}">${charStyleXml(color, fontFamily)}</a:defRPr>` +
     `</a:pPr></a:p></c:txPr>`
   );
 }
@@ -122,7 +122,7 @@ function dataLabelsXml(style: ResolvedChartStyle, formatCode: string, position?:
   const kids: string[] = [
     `<c:numFmt formatCode="${escAttr(formatCode)}" sourceLinked="0"/>`,
     `<c:spPr><a:noFill/></c:spPr>`,
-    txPrXml(style, style.labelSize, style.labelColor),
+    txPrXml(style, style.labelSize, style.labelColor, style.labelFontFamily),
   ];
   if (position) kids.push(`<c:dLblPos val="${position}"/>`);
   kids.push(
@@ -141,7 +141,7 @@ function customLabelXml(index: number, text: string, style: ResolvedChartStyle, 
   const sz = cpFromPx(style.labelSize);
   return (
     `<c:dLbl><c:idx val="${index}"/><c:tx><c:rich><a:bodyPr/><a:lstStyle/>` +
-    `<a:p><a:pPr/><a:r><a:rPr lang="${escAttr(lang)}" sz="${sz}">${charStyleXml(color, style.fontFamily)}</a:rPr>` +
+    `<a:p><a:pPr/><a:r><a:rPr lang="${escAttr(lang)}" sz="${sz}">${charStyleXml(color, style.labelFontFamily)}</a:rPr>` +
     `<a:t>${esc(text)}</a:t></a:r></a:p></c:rich></c:tx>` +
     `<c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/>` +
     `<c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbl>`
@@ -157,7 +157,7 @@ function customPointLabelsXml(
 ): string {
   return (
     `<c:dLbls><c:numFmt formatCode="${escAttr(formatCode)}" sourceLinked="0"/><c:spPr><a:noFill/></c:spPr>` +
-    txPrXml(style, style.labelSize, style.labelColor) +
+    txPrXml(style, style.labelSize, style.labelColor, style.labelFontFamily) +
     texts.map((text, index) => customLabelXml(index, text, style, lang, colors[index] ?? style.labelColor)).join("") +
     `<c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/>` +
     `<c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>`
@@ -265,7 +265,7 @@ function axisLineXml(color: string, widthEmu: number): string {
 }
 
 function valueAxisTitleXml(text: string, style: ResolvedChartStyle, lang: string): string {
-  return richTitleXml(text, style.axisSize, style.axisColor, style.fontFamily, lang);
+  return richTitleXml(text, style.axisSize, style.axisColor, style.axisFontFamily, lang);
 }
 
 /**
@@ -285,7 +285,7 @@ function categoryAxisXml(style: ResolvedChartStyle, position: "b" | "l"): string
     `<c:minorTickMark val="none"/>`,
     `<c:tickLblPos val="nextTo"/>`,
     `<c:spPr>${axisLineXml(style.axisColor, 9525)}</c:spPr>`,
-    txPrXml(style, style.axisSize, style.axisColor),
+    txPrXml(style, style.axisSize, style.axisColor, style.axisFontFamily),
     `<c:crossAx val="${VAL_AXIS_ID}"/>`,
     `<c:crosses val="autoZero"/>`,
     `<c:auto val="1"/>`,
@@ -323,7 +323,7 @@ function valueAxisXml(chart: ResolvedChartSpec, position: "l" | "b", formatCode:
     `<c:minorTickMark val="none"/>`,
     `<c:tickLblPos val="nextTo"/>`,
     `<c:spPr>${axisLineXml(style.axisColor, 9525)}</c:spPr>`,
-    txPrXml(style, style.axisSize, style.axisColor),
+    txPrXml(style, style.axisSize, style.axisColor, style.axisFontFamily),
     `<c:crossAx val="${CAT_AXIS_ID}"/>`,
     `<c:crosses val="autoZero"/>`,
     `<c:crossBetween val="between"/>`,
@@ -344,7 +344,7 @@ function xValueAxisXml(style: ResolvedChartStyle): string {
     `<c:minorTickMark val="none"/>`,
     `<c:tickLblPos val="nextTo"/>`,
     `<c:spPr>${axisLineXml(style.axisColor, 9525)}</c:spPr>`,
-    txPrXml(style, style.axisSize, style.axisColor),
+    txPrXml(style, style.axisSize, style.axisColor, style.axisFontFamily),
     `<c:crossAx val="${VAL_AXIS_ID}"/>`,
     `<c:crosses val="autoZero"/>`,
     `<c:crossBetween val="between"/>`,
@@ -772,7 +772,7 @@ export function buildChartXml(chart: ResolvedChartSpec, language: string): strin
 
   const hasTitle = typeof chart.title === "string" && chart.title.length > 0;
   const titleXml = hasTitle
-    ? `${richTitleXml(chart.title!, style.titleSize, style.titleColor, style.fontFamily, lang)}<c:autoTitleDeleted val="0"/>`
+    ? `${richTitleXml(chart.title!, style.titleSize, style.titleColor, style.titleFontFamily, lang)}<c:autoTitleDeleted val="0"/>`
     : `<c:autoTitleDeleted val="1"/>`;
 
   let legendXml = "";
@@ -782,7 +782,7 @@ export function buildChartXml(chart: ResolvedChartSpec, language: string): strin
       `<c:legend><c:legendPos val="${legendPosition}"/>` +
       `${chart.type === "waterfall" ? `<c:legendEntry><c:idx val="0"/><c:delete val="1"/></c:legendEntry>` : ""}` +
       `<c:overlay val="0"/>` +
-      `${txPrXml(style, style.legendSize, style.labelColor)}</c:legend>`;
+      `${txPrXml(style, style.legendSize, style.legendColor, style.legendFontFamily)}</c:legend>`;
   }
 
   return (
@@ -796,7 +796,7 @@ export function buildChartXml(chart: ResolvedChartSpec, language: string): strin
     `<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/>` +
     `</c:chart>` +
     // chartSpace 级默认文本属性（位于 chart 之后、externalData 之前）；各文本节点仍带独立 txPr/rPr。
-    txPrXml(style, style.labelSize, style.labelColor) +
+    txPrXml(style, style.labelSize, style.labelColor, style.labelFontFamily) +
     `<c:externalData r:id="rId1"><c:autoUpdate val="0"/></c:externalData>` +
     `</c:chartSpace>`
   );

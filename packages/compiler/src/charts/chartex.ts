@@ -153,11 +153,12 @@ export function resolveChartExSpec(spec: ChartExSpecDef, theme: Theme, schemeNam
   /* ------------------------------- style ------------------------------- */
   const chartTheme = theme.data.chart;
   let styleFailed = false;
-  const colors: Partial<Record<"titleColor" | "labelColor" | "axisColor" | "gridColor", HexColor>> = {};
+  const colors: Partial<Record<"titleColor" | "labelColor" | "axisColor" | "legendColor" | "gridColor", HexColor>> = {};
   for (const [key, role] of Object.entries({
     titleColor: chartTheme.titleColor,
     labelColor: chartTheme.labelColor,
     axisColor: chartTheme.axisColor,
+    legendColor: chartTheme.legendColor,
     gridColor: chartTheme.gridColor,
   }) as Array<[keyof typeof colors, string]>) {
     const value = getColorRole(theme, schemeName, role);
@@ -183,9 +184,19 @@ export function resolveChartExSpec(spec: ChartExSpecDef, theme: Theme, schemeNam
     );
   }
   if (diagnostics.length > 0 || styleFailed || !fontFamily) return { chart: null, diagnostics };
+  const registeredFamily = (stackId: string | undefined): string | undefined => {
+    if (!stackId) return undefined;
+    const candidate = theme.fontStacks?.[stackId];
+    const candidateFace = candidate?.latin !== undefined ? theme.fontFaces?.[candidate.latin] : undefined;
+    return typeof candidateFace?.family === "string" && candidateFace.family.length > 0 ? candidateFace.family : undefined;
+  };
   const style: ResolvedChartStyle = {
     fontStack: chartTheme.fontStack,
     fontFamily,
+    titleFontFamily: registeredFamily(chartTheme.titleFontStack) ?? fontFamily,
+    labelFontFamily: registeredFamily(chartTheme.labelFontStack) ?? fontFamily,
+    axisFontFamily: registeredFamily(chartTheme.axisFontStack) ?? fontFamily,
+    legendFontFamily: registeredFamily(chartTheme.legendFontStack) ?? fontFamily,
     titleSize: chartTheme.titleSize,
     labelSize: chartTheme.labelSize,
     axisSize: chartTheme.axisSize,
@@ -193,6 +204,7 @@ export function resolveChartExSpec(spec: ChartExSpecDef, theme: Theme, schemeNam
     titleColor: colors.titleColor!,
     labelColor: colors.labelColor!,
     axisColor: colors.axisColor!,
+    legendColor: colors.legendColor!,
     gridColor: colors.gridColor!,
   };
 

@@ -149,6 +149,10 @@ export interface MarkStyleDef {
 
 export interface ChartThemeDef {
   fontStack: string;
+  titleFontStack?: string;
+  labelFontStack?: string;
+  axisFontStack?: string;
+  legendFontStack?: string;
   titleSize: number;
   labelSize: number;
   axisSize: number;
@@ -156,6 +160,7 @@ export interface ChartThemeDef {
   titleColor: ColorRole;
   labelColor: ColorRole;
   axisColor: ColorRole;
+  legendColor: ColorRole;
   gridColor: ColorRole;
 }
 
@@ -256,13 +261,20 @@ export interface FormulaRunDef {
 
 export type RunDef = TextRunDef | FormulaRunDef;
 
+export interface ParagraphListDef {
+  kind: "bullet" | "number";
+  level: number;
+  /** Explicit starting number; omitted for automatic new runs and for bullets. */
+  start?: number;
+}
+
 export interface ParagraphDef {
   runs: RunDef[];
   role?: string;
   align?: TextAlign;
   /** 覆盖该段落所有 run 的颜色：主题 token 或 #RRGGBB。 */
   color?: ColorRole;
-  list?: { kind: "bullet" | "number"; level?: number };
+  list?: ParagraphListDef;
   spaceBefore?: number;
   spaceAfter?: number;
 }
@@ -288,7 +300,7 @@ export type GeometryDef =
   | { kind: "rect" }
   | { kind: "roundRect"; radius: number }
   | { kind: "ellipse" }
-  | { kind: "path"; viewBox: Size; commands: PathCommand[]; fillRule?: "nonzero" | "evenodd" }
+  | { kind: "path"; viewBox: Size; commands: PathCommand[] }
   /** 原生直线/连接线：连接 frame 的一组对角点，从 (flipH ? w : 0, flipV ? h : 0) 指向另一角。 */
   | { kind: "line"; flipH?: boolean; flipV?: boolean };
 
@@ -318,7 +330,7 @@ export type ImageMaskDef =
   | { kind: "rect" }
   | { kind: "roundRect"; radius: number }
   | { kind: "ellipse" }
-  | { kind: "path"; viewBox: Size; commands: PathCommand[]; fillRule?: "nonzero" | "evenodd" };
+  | { kind: "path"; viewBox: Size; commands: PathCommand[] };
 
 export interface ImageNodeDef extends NodeBase {
   kind: "image";
@@ -358,6 +370,7 @@ export interface TableBorderDef {
   color?: ColorRole;
   width?: number;
   dash?: TableLineDash;
+  opacity?: number;
 }
 
 export interface TableCellBordersDef {
@@ -371,6 +384,7 @@ export interface ResolvedTableCellBorder {
   color: HexColor;
   width: number;
   dash: TableLineDash;
+  opacity?: number;
 }
 
 export interface ResolvedTableCellBorders {
@@ -417,10 +431,6 @@ export interface ChartSeriesDef {
    * 单类型图表忽略该字段。
    */
   type?: "column" | "line" | "area";
-  /** combo 专用 `type` 的别名（同时提供时以 `type` 为准）。 */
-  chartType?: "column" | "line" | "area";
-  /** combo 专用：保留主/次坐标轴语义；当前无法无损表达时按能力策略以主轴绘制。 */
-  axis?: "primary" | "secondary";
   /** 散点/气泡图：与 values 一一对应的数值 X 通道。 */
   xValues?: number[];
   /** 气泡图：与 values 一一对应的气泡面积原始值（非负有限数）。 */
@@ -670,6 +680,24 @@ export interface ResolvedParagraph {
   spaceBefore: number;
   spaceAfter: number;
   lines: ResolvedLine[];
+  /** Complete logical content including whitespace omitted at visual wrap boundaries. */
+  logicalRuns: ResolvedTextSpan[];
+  list?: ResolvedListDef;
+}
+
+export interface ResolvedListDef {
+  kind: "bullet" | "number";
+  level: number;
+  /** Effective first number of this item's number run (1 for bullets). */
+  start: number;
+  /** DrawingML hanging indent in logical px. */
+  hanging: number;
+  /** DrawingML first-line-to-left-margin indent in logical px. */
+  indent: number;
+  /** True when this number item begins a new numbering run. */
+  startsRun?: boolean;
+  /** Present only when native numbering needs an explicit DrawingML startAt. */
+  startAt?: number;
 }
 
 export interface ResolvedTextBody {
@@ -742,8 +770,6 @@ export interface ResolvedChartSeries {
   color: HexColor;
   /** combo 已解析 mark；仅 type="combo" 出现。 */
   markType?: "column" | "line" | "area";
-  /** combo 已解析坐标轴；仅 type="combo" 出现。 */
-  axis?: "primary" | "secondary";
   xValues?: number[];
   sizeValues?: number[];
   openValues?: number[];
@@ -770,6 +796,10 @@ export interface ResolvedChartStyle {
   fontStack: string;
   /** Concrete registered font family for native chart text (from Theme.fontFaces). */
   fontFamily: string;
+  titleFontFamily: string;
+  labelFontFamily: string;
+  axisFontFamily: string;
+  legendFontFamily: string;
   titleSize: number;
   labelSize: number;
   axisSize: number;
@@ -777,6 +807,7 @@ export interface ResolvedChartStyle {
   titleColor: HexColor;
   labelColor: HexColor;
   axisColor: HexColor;
+  legendColor: HexColor;
   gridColor: HexColor;
 }
 

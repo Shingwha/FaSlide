@@ -2,7 +2,7 @@ import { emuFromPx, type ResolvedTableCellBorder, type SceneTableNode } from "@f
 import { PptxUnsupportedError } from "./errors";
 import { cellAnchor, cellTxBodyXml, textHasFormula } from "./text";
 import { fillXml } from "./draw";
-import { escAttr } from "./xml";
+import { escAttr, solidFill } from "./xml";
 
 export interface TableEmitContext {
   nextId(): number;
@@ -15,7 +15,7 @@ function lnXml(side: "L" | "R" | "T" | "B", border: ResolvedTableCellBorder | nu
   if (!border || !(border.width > 0)) return `<a:ln${side}><a:noFill/></a:ln${side}>`;
   const w = Math.max(1, emuFromPx(border.width));
   const dash = TABLE_DASH_XML[border.dash] ?? "solid";
-  return `<a:ln${side} w="${w}" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="${border.color.replace(/^#/, "").toUpperCase()}"/></a:solidFill><a:prstDash val="${dash}"/><a:round/></a:ln${side}>`;
+  return `<a:ln${side} w="${w}" cap="flat" cmpd="sng" algn="ctr">${solidFill(border.color, border.opacity ?? 1)}<a:prstDash val="${dash}"/><a:round/></a:ln${side}>`;
 }
 
 function tcPrXml(defaults: { borderColor: string; borderWidth: number }, cell: SceneTableNode["cells"][number]): string {
