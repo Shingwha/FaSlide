@@ -38,7 +38,7 @@ studio-server -> compiler + pptx + fonts
 - `packages/studio-server` provides the CLI, code-project discovery/loading, local HTTP/SSE preview, font library and PPTX export. `compileProject(entry)` loads code, normalizes/materializes, loads root assets/fonts and compiles Scene. `loadDeckEntry` bundles the module graph fresh on every call with esbuild so edits to imported page modules are picked up by the next compile.
 - `apps/studio` is a read-only preview workbench: project storyboards, presentation/animation playback, font inventory and PPTX export. Authoring happens in TypeScript source.
 
-Detailed contracts live in [specs/](../specs/00-overview.md).
+Local design notes can be kept under the ignored `specs/` directory while developing; committed contracts live in this guide, [ARCHITECTURE.md](ARCHITECTURE.md), and the Skill references.
 
 ## 3. CLI and runtime
 

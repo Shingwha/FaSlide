@@ -1,6 +1,6 @@
 # FaSlide Architecture
 
-> Authoring contract: [SKILL.md](../skill/faslide/SKILL.md) and the specifications under [specs/](../specs/00-overview.md).
+> Authoring contract: [SKILL.md](../skill/faslide/SKILL.md) and [API reference](../skill/faslide/references/api.md).
 
 ## 1. Pipeline
 

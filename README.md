@@ -125,5 +125,4 @@ Components never read the deck theme implicitly. Pass token handles/styles expli
 
 - [Authoring skill](skill/faslide/SKILL.md) · [API reference](skill/faslide/references/api.md) · [Design guidance](skill/faslide/references/design.md)
 - [Architecture](docs/ARCHITECTURE.md) · [Development](docs/DEVELOPMENT.md) · [Verification](docs/VERIFICATION.md)
-- [Architecture specifications](specs/00-overview.md)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
