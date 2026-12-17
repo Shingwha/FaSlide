@@ -519,6 +519,8 @@ export function layoutTextBody(body: TextBodyDef, frame: Rect, ctx: TextLayoutCo
   let first = true;
   let previousList: { kind: "bullet" | "number"; level: number } | undefined;
   let activeNumberStart = 1;
+  let activeNativeLevel = 0;
+  let previousEmittedNumber: { nativeLevel: number; startAt?: number } | undefined;
 
   for (const paragraphDef of body.paragraphs) {
     const role = paragraphDef.role ?? baseRole;
@@ -610,32 +612,42 @@ export function layoutTextBody(body: TextBodyDef, frame: Rect, ctx: TextLayoutCo
       if (paragraphDef.list.kind === "bullet") {
         resolvedList = { kind: "bullet", level, start: 1, hanging, indent };
         previousList = { kind: "bullet", level };
+        previousEmittedNumber = undefined;
       } else {
         const explicit = paragraphDef.list.start;
-        const continues = previousList?.kind === "number" && previousList.level === level;
-        let start = explicit ?? 1;
+        // An explicit start always begins a new semantic run. PowerPoint groups consecutive
+        // buAutoNum paragraphs by native outline level and startAt value, repeating startAt on
+        // every paragraph of a run whose first number is greater than one.
+        const continues = explicit === undefined && previousList?.kind === "number" && previousList.level === level;
         let startsRun = false;
-        let startAt: number | undefined;
-        if (!continues) {
-          startsRun = true;
-          activeNumberStart = start;
-          if (start !== 1) startAt = start;
-        } else if (explicit !== undefined) {
-          startsRun = true;
-          activeNumberStart = start;
-          startAt = start;
+        let nativeLevel: number;
+        if (continues) {
+          nativeLevel = activeNativeLevel;
         } else {
-          start = activeNumberStart;
+          startsRun = true;
+          activeNumberStart = explicit ?? 1;
+          nativeLevel = level;
+          const emittedStartAt = activeNumberStart === 1 ? undefined : activeNumberStart;
+          if (previousEmittedNumber && previousEmittedNumber.nativeLevel === nativeLevel && previousEmittedNumber.startAt === emittedStartAt) {
+            // Two adjacent restarted runs with the same starting number need a distinct native
+            // list identity. Keep authored geometry from `level` and isolate this run's outline level.
+            nativeLevel = nativeLevel === 8 ? 7 : 8;
+          }
+          activeNativeLevel = nativeLevel;
         }
+        const emittedStartAt = activeNumberStart === 1 ? undefined : activeNumberStart;
         resolvedList = {
-          kind: "number", level, start, hanging, indent,
+          kind: "number", level, start: activeNumberStart, hanging, indent,
           ...(startsRun ? { startsRun: true } : {}),
-          ...(startAt !== undefined ? { startAt } : {}),
+          ...(nativeLevel !== level ? { nativeLevel } : {}),
+          ...(emittedStartAt !== undefined ? { startAt: emittedStartAt } : {}),
         };
+        previousEmittedNumber = { nativeLevel, ...(emittedStartAt !== undefined ? { startAt: emittedStartAt } : {}) };
         previousList = { kind: "number", level };
       }
     } else {
       previousList = undefined;
+      previousEmittedNumber = undefined;
     }
     resolvedParagraphs.push({ role, align, spaceBefore, spaceAfter, lines, logicalRuns, ...(resolvedList ? { list: resolvedList } : {}) });
   }

@@ -35,7 +35,7 @@ Build a presentation whose text includes:
 - a numbered run restarted at 1 after another numbered item;
 - an ordinary paragraph between numbered runs.
 
-Inspect the `.pptx` XML for native `a:buAutoNum type="arabicPeriod"`, `a:buChar`, `a:lvl`, negative `a:indent`, positive `a:marL`, and only the required `startAt` attributes. Open the actual exported file in PowerPoint and check the pages:
+Inspect the `.pptx` XML for native `a:buAutoNum type="arabicPeriod"`, `a:buChar`, `a:lvl`, negative `a:indent`, positive `a:marL`, and the `startAt` attributes repeated across each run that begins above 1. Adjacent restarted runs that would share a native start identity may use a distinct native `lvl` with unchanged indentation. Open the actual exported file in PowerPoint and check the pages:
 
 - sequential numbers increment once per logical item;
 - a wrapped item's continuation lines align under its hanging indent and carry no extra number or bullet;

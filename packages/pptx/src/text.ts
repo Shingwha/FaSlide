@@ -144,7 +144,7 @@ function logicalSpansOf(paragraph: ResolvedParagraph): ResolvedTextSpan[] {
 function paragraphPropertiesXml(paragraph: ResolvedParagraph, fallbackHeight: number): string {
   const list = paragraph.list;
   const attrs = list
-    ? `marL="${Math.round(emuFromPx(list.indent))}" indent="${-Math.round(emuFromPx(list.hanging))}" lvl="${list.level}" algn="l"`
+    ? `marL="${Math.round(emuFromPx(list.indent))}" indent="${-Math.round(emuFromPx(list.hanging))}" lvl="${list.nativeLevel ?? list.level}" algn="l"`
     : `algn="${alignValue(paragraph.align)}" marL="0" indent="0"`;
   const lineHeight = paragraph.lines[0]?.height ?? fallbackHeight;
   const spacing =

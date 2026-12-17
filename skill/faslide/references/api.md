@@ -302,11 +302,12 @@ Numbering semantics:
 
 - Consecutive numbered paragraphs with the same `level` form one run and increment in PowerPoint. Different levels form separate runs.
 - A bullet, ordinary paragraph, or a numbered item at another level interrupts the run.
-- On a new run, `start` selects its first number. When `start` is omitted, PowerPoint starts at 1. A non-1 new-run start is written as native `startAt`.
-- On a continuation item, specifying `start` explicitly restarts numbering at that value, including `start: 1`; the compiler writes `startAt` for the restart.
+- On a new run, `start` selects its first number. When `start` is omitted, PowerPoint starts at 1. A run whose first number is `k > 1` writes native `startAt="k"` on every numbered paragraph in that run. PowerPoint groups consecutive `buAutoNum` paragraphs by native outline level and effective starting value, so repeating `startAt="k"` yields `k, k+1, k+2, …`.
+- On a continuation item, specifying `start` explicitly restarts numbering at that value, including `start: 1` and reusing the same start value as the preceding run. Runs starting at 1 use PowerPoint's implicit default identity and omit `startAt`.
+- When two adjacent restarted runs would otherwise share the same native identity, the compiler isolates the later run with a distinct native DrawingML outline level while preserving authored `level`, hanging indent, and measured geometry. Bullets, ordinary paragraphs, and a change of authored level also end the previous numbering run.
 - Each logical paragraph exports one native `<a:p>`. PowerPoint wraps the full logical text; measured visual lines exist only for overflow diagnostics and are never emitted as extra paragraphs or hard breaks. Newlines authored inside a paragraph produce `<a:br/>`; a string split into multiple paragraphs produces multiple native paragraphs.
 
-DrawingML emitted for list items includes `<a:pPr>` with `lvl`, `marL`, negative `indent`, and left alignment; bullets use Arial `buFont` and `buChar` from the level glyph rotation `• ◦ ▪ –`; numbering uses Arial `buFont` and `buAutoNum type="arabicPeriod"` with optional `startAt`. Ordinary paragraphs use `<a:buNone/>` and no hanging indent.
+DrawingML emitted for list items includes `<a:pPr>` with `lvl`, `marL`, negative `indent`, and left alignment; bullets use Arial `buFont` and `buChar` from the level glyph rotation `• ◦ ▪ –`; numbering uses Arial `buFont` and `buAutoNum type="arabicPeriod"` with `startAt` on runs that begin above 1. `lvl` equals the authored `level` on ordinary runs; an adjacent restarted run that reuses the previous native start identity receives a distinct `lvl` solely to isolate it as a new native list, with the same `marL` and `indent` as its authored level. Ordinary paragraphs use `<a:buNone/>` and no hanging indent.
 
 List validation codes: `LIST_INVALID_KIND`, `LIST_INVALID_LEVEL`, `LIST_INVALID_START`; extra keys in the list object produce `UNKNOWN_OPTION`.
 

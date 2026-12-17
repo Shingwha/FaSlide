@@ -695,7 +695,13 @@ export interface ResolvedParagraph {
 
 export interface ResolvedListDef {
   kind: "bullet" | "number";
+  /** Authored indentation level, 0 through 8. */
   level: number;
+  /**
+   * Native DrawingML outline level used only when an adjacent restarted number run needs a distinct
+   * numbering identity at the same indent. Visual marL/indent still come from the authored level.
+   */
+  nativeLevel?: number;
   /** Effective first number of this item's number run (1 for bullets). */
   start: number;
   /** DrawingML hanging indent in logical px. */

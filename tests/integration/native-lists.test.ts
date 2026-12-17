@@ -54,8 +54,8 @@ describe("native list and logical paragraph contract", () => {
     expect(paragraphs[1].list).toEqual({ kind: "number", level: 0, start: 1, hanging: 30, indent: 30 });
     expect(paragraphs[2].list).toEqual({ kind: "bullet", level: 1, start: 1, hanging: 30, indent: 60 });
     expect(paragraphs[3].list).toEqual({ kind: "number", level: 0, start: 3, hanging: 30, indent: 30, startsRun: true, startAt: 3 });
-    expect(paragraphs[4].list).toEqual({ kind: "number", level: 0, start: 3, hanging: 30, indent: 30 });
-    expect(paragraphs[5].list).toEqual({ kind: "number", level: 0, start: 1, hanging: 30, indent: 30, startsRun: true, startAt: 1 });
+    expect(paragraphs[4].list).toEqual({ kind: "number", level: 0, start: 3, hanging: 30, indent: 30, startAt: 3 });
+    expect(paragraphs[5].list).toEqual({ kind: "number", level: 0, start: 1, hanging: 30, indent: 30, startsRun: true });
     expect(paragraphs[6].list).toBeUndefined();
     expect(paragraphs[7].list).toEqual({ kind: "number", level: 0, start: 1, hanging: 30, indent: 30, startsRun: true });
     expect(paragraphs[8].list).toEqual({ kind: "bullet", level: 2, start: 1, hanging: 30, indent: 90 });
@@ -79,8 +79,9 @@ describe("native list and logical paragraph contract", () => {
     expect(sub).toContain('marL="571500" indent="-285750" lvl="1"');
     expect(item("Deep bullet")).toContain('<a:buChar char="▪"/>');
     expect(item("Restart at three")).toContain('<a:buAutoNum type="arabicPeriod" startAt="3"/>');
-    expect(item("Continue at four")).not.toContain("startAt");
-    expect(item("Restart at one")).toContain('<a:buAutoNum type="arabicPeriod" startAt="1"/>');
+    expect(item("Continue at four")).toContain('<a:buAutoNum type="arabicPeriod" startAt="3"/>');
+    expect(item("Restart at one")).toContain('<a:buAutoNum type="arabicPeriod"/>');
+    expect(item("Restart at one")).not.toContain("startAt");
     const plain = item("Plain paragraph");
     expect(plain).toContain("<a:buNone/>");
     expect(plain).toContain('marL="0" indent="0"');
@@ -89,6 +90,46 @@ describe("native list and logical paragraph contract", () => {
     expect(xml).toContain("<m:oMathPara");
     expect(xml).toContain("<m:oMath>");
     expect(xml).toContain("E = ");
+  });
+
+  it("isolates adjacent restarted runs that reuse a native start value while keeping authored geometry", async () => {
+    const result = await compileOk(theme, [SDK.text({
+      id: "restarts", box: [50, 50, 760, 560], style: { size: 20, lineHeight: 1.5 },
+      text: [
+        SDK.paragraph({ parts: ["First run one"], list: { kind: "number" } }),
+        SDK.paragraph({ parts: ["First run two"], list: { kind: "number" } }),
+        SDK.paragraph({ parts: ["Restart at one"], list: { kind: "number", start: 1 } }),
+        SDK.paragraph({ parts: ["Restart continues two"], list: { kind: "number" } }),
+        SDK.paragraph({ parts: ["Restart at two"], list: { kind: "number", start: 2 } }),
+        SDK.paragraph({ parts: ["Restart at two again"], list: { kind: "number", start: 2 } }),
+        SDK.paragraph({ parts: ["Second two-run continues"], list: { kind: "number" } }),
+      ],
+    })], { fonts });
+    const paragraphs = ((result.scene.pages[0]!.nodes[0] as any).text.paragraphs as any[]);
+    expect(paragraphs.map((item) => item.list)).toEqual([
+      { kind: "number", level: 0, start: 1, hanging: 30, indent: 30, startsRun: true },
+      { kind: "number", level: 0, start: 1, hanging: 30, indent: 30 },
+      { kind: "number", level: 0, start: 1, nativeLevel: 8, hanging: 30, indent: 30, startsRun: true },
+      { kind: "number", level: 0, start: 1, nativeLevel: 8, hanging: 30, indent: 30 },
+      { kind: "number", level: 0, start: 2, hanging: 30, indent: 30, startsRun: true, startAt: 2 },
+      { kind: "number", level: 0, start: 2, nativeLevel: 8, hanging: 30, indent: 30, startsRun: true, startAt: 2 },
+      { kind: "number", level: 0, start: 2, nativeLevel: 8, hanging: 30, indent: 30, startAt: 2 },
+    ]);
+    const bytes = await writePptx(result.scene, { fonts, images: new Map() }, { deterministic: true });
+    const xml = strFromU8(unzipSync(bytes)["ppt/slides/slide1.xml"]!);
+    const paragraphsXml = [...xml.matchAll(/<a:p>(.*?)<\/a:p>/gs)].map((match) => match[1]!);
+    const item = (text: string) => paragraphsXml.find((paragraph) => paragraph.includes(text))!;
+    expect(item("First run one")).toContain('marL="285750" indent="-285750" lvl="0" algn="l"');
+    expect(item("First run two")).toContain('<a:buAutoNum type="arabicPeriod"/>');
+    expect(item("Restart at one")).toContain('marL="285750" indent="-285750" lvl="8" algn="l"');
+    expect(item("Restart at one")).toContain('<a:buAutoNum type="arabicPeriod"/>');
+    expect(item("Restart continues two")).toContain('lvl="8"');
+    expect(item("Restart at two")).toContain('lvl="0" algn="l"><');
+    expect(item("Restart at two")).toContain('<a:buAutoNum type="arabicPeriod" startAt="2"/>');
+    expect(item("Restart at two again")).toContain('lvl="8"');
+    expect(item("Restart at two again")).toContain('<a:buAutoNum type="arabicPeriod" startAt="2"/>');
+    expect(item("Second two-run continues")).toContain('lvl="8"');
+    expect(item("Second two-run continues")).toContain('<a:buAutoNum type="arabicPeriod" startAt="2"/>');
   });
 
   it("diagnoses invalid list metadata and unknown list options", async () => {
