@@ -230,12 +230,6 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
             index: i,
             property: "axis",
           });
-        } else if (series.axis === "secondary") {
-          invalid(`combo series[${i}] 的次坐标轴（axis="secondary"）尚未实现，请改用 primary`, {
-            field: "series",
-            index: i,
-            property: "axis",
-          });
         }
       }
       const values: unknown = series.values;

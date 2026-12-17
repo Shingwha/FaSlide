@@ -21,7 +21,7 @@ await build({
   legalComments: "none",
   banner: { js: "#!/usr/bin/env node" },
   define: { __FASLIDE_BUNDLE__: "true" },
-  external: ["fontkit", "harfbuzzjs", "tsx", "tsx/*"],
+  external: ["esbuild", "fontkit", "harfbuzzjs", "tsx", "tsx/*"],
   logLevel: "info",
 });
 try { chmodSync(outfile, 0o755); } catch { /* Windows ACLs */ }

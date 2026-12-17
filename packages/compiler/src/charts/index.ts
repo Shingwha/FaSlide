@@ -7,5 +7,3 @@
  * - chartFrameXml：SceneChartNode → 幻灯片内的 p:graphicFrame 片段。
  */
 export { resolveChartSpec, type ChartResolveResult } from "./resolve";
-export { buildChartParts, type ChartPartOptions, type ChartParts } from "./parts";
-export { chartFrameXml, type ChartFrameOptions } from "./frame";

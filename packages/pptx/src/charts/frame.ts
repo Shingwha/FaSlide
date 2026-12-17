@@ -18,11 +18,7 @@ export interface ChartFrameOptions {
 export function chartFrameXml(node: SceneChartNode, opts: ChartFrameOptions): string {
   if (!node || typeof node !== "object") throw new Error("[charts] chartFrameXml 需要 SceneChartNode");
   if (node.kind !== "chart") throw new Error(`[charts] chartFrameXml 只接受 kind="chart" 的节点，收到 ${String(node.kind)}`);
-  if (node.opacity !== 1) {
-    throw new Error(
-      `[charts] 图表节点 ${node.id} 的 opacity=${String(node.opacity)} 不受支持：Phase 1 原生图表仅支持 opacity=1（不支持透明度）`,
-    );
-  }
+  // Capability normalization drops unsupported native-chart transparency before Scene finalization.
   if (!opts || !Number.isInteger(opts.shapeId) || opts.shapeId < 1) {
     throw new RangeError(`[charts] chartFrameXml 需要正整数 shapeId，收到 ${String(opts?.shapeId)}`);
   }

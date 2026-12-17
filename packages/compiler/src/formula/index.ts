@@ -1,5 +1,4 @@
 import katex from "./vendor/katex.mjs";
-import { mathmlToOmml as legacyMathmlToOmml } from "./mathml2omml.js";
 import { measureMathml } from "./measure";
 
 export { measureMathml, type FormulaExtents } from "./measure";
@@ -14,17 +13,6 @@ export function latexToMathml(latex: string): string {
   const match = html.match(/<math[\s\S]*?<\/math>/);
   if (!match) throw new Error("KaTeX 未生成 MathML");
   return match[0];
-}
-
-/**
- * Convert MathML (from latexToMathml) to OMML for native PPTX writing.
- * Uses FaSlide's own MIT implementation ported from the old open-pptd formula engine
- * (no LGPL runtime dependency; the parser accepts MathML or a KaTeX <span> wrapper).
- */
-export function mathmlToOmml(mathml: string): string {
-  const result = legacyMathmlToOmml(mathml);
-  if (!result || !result.includes("<m:oMath")) throw new Error("MathML 无法转换为 OMML");
-  return result;
 }
 
 export interface InlineFormulaCompilation {

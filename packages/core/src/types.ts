@@ -419,7 +419,7 @@ export interface ChartSeriesDef {
   type?: "column" | "line" | "area";
   /** combo 专用 `type` 的别名（同时提供时以 `type` 为准）。 */
   chartType?: "column" | "line" | "area";
-  /** combo 专用：主/次坐标轴。当前仅 primary 已实现，secondary 会返回明确诊断。 */
+  /** combo 专用：保留主/次坐标轴语义；当前无法无损表达时按能力策略以主轴绘制。 */
   axis?: "primary" | "secondary";
   /** 散点/气泡图：与 values 一一对应的数值 X 通道。 */
   xValues?: number[];

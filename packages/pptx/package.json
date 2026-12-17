@@ -7,7 +7,6 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@faslide/compiler": "0.1.0",
     "@faslide/core": "0.1.0",
     "@faslide/fonts": "0.1.0"
   }

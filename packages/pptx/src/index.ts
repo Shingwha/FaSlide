@@ -9,7 +9,7 @@ import type {
   SceneChartNode,
 } from "@faslide/core";
 import { buildFntdata, type FontRegistry } from "@faslide/fonts";
-import { buildChartParts } from "@faslide/compiler";
+import { buildChartParts } from "./charts/index";
 import { PptxUnsupportedError } from "./errors";
 import {
   buildAppProps,

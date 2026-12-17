@@ -17,8 +17,8 @@ import {
   type SceneShapeNode,
   type SceneTableNode,
 } from "@faslide/core";
-import { chartFrameXml } from "@faslide/compiler";
-import { mathmlToOmml } from "@faslide/compiler";
+import { chartFrameXml } from "./charts/index";
+import { mathmlToOmml } from "./formula/index";
 import { PptxUnsupportedError } from "./errors";
 import {
   effectXml,

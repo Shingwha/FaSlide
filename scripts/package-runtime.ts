@@ -25,7 +25,7 @@ const runtimePkg = {
   private: true,
   type: "module",
   bin: { faslide: "./bin/faslide.mjs" },
-  dependencies: Object.fromEntries(["fontkit", "harfbuzzjs", "tsx"].map((name) => [name, pkg.dependencies[name]])),
+  dependencies: Object.fromEntries(["esbuild", "fontkit", "harfbuzzjs", "tsx"].map((name) => [name, pkg.dependencies[name]])),
 };
 writeFileSync(join(stage, "package.json"), JSON.stringify(runtimePkg, null, 2) + "\n", "utf8");
 
@@ -50,7 +50,7 @@ cpSync(join(root, "skill", "faslide"), join(stage, "skill", "faslide"), { recurs
 mkdirSync(join(stage, "assets", "fonts"), { recursive: true });
 for (const file of ["registry.json", "LICENSES.md"]) copyFileSync(join(root, "assets", "fonts", file), join(stage, "assets", "fonts", file));
 for (const file of ["README.md", "THIRD_PARTY_NOTICES.md"]) copyFileSync(join(root, file), join(stage, file));
-for (const name of ["core", "sdk"]) {
+for (const name of ["core", "sdk", "components"]) {
   mkdirSync(join(stage, "packages", name), { recursive: true });
   cpSync(join(root, "packages", name, "src"), join(stage, "packages", name, "src"), { recursive: true });
   copyFileSync(join(root, "packages", name, "package.json"), join(stage, "packages", name, "package.json"));

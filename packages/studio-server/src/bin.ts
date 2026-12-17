@@ -26,6 +26,7 @@ if (typeof __FASLIDE_BUNDLE__ !== "undefined" && __FASLIDE_BUNDLE__) {
     const sdkFiles: Record<string, string> = {
       "@faslide/sdk": "packages/sdk/src/index.ts",
       "@faslide/sdk/icons": "packages/sdk/src/icons-api.ts",
+      "@faslide/components": "packages/components/src/index.ts",
       "@faslide/core": "packages/core/src/index.ts",
       "@faslide/core/zip": "packages/core/src/zip.ts",
     };

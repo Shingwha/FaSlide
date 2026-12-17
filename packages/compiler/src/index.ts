@@ -12,6 +12,7 @@ import {
   type Crop,
   type DeckDoc,
   type Diagnostic,
+  type DocNode,
   type FormulaNodeDef,
   type GroupNodeDef,
   type HexColor,
@@ -46,6 +47,8 @@ import { resolveChartSpec } from "./charts/index";
 import { buildSchematicChart, schematicBaseFromNode } from "./charts/schematic";
 import { latexToMathml } from "./formula/index";
 import { resolveSlideMotion } from "./motion";
+import { normalizeAuthorDeck } from "./authoring/normalize";
+import type { DeckSpec } from "@faslide/sdk";
 import {
   layoutNodes,
   layoutTable,
@@ -82,22 +85,49 @@ function resolveChartNode(
   ctx: ComposeContext,
   resolve: ResolveCtx,
 ): SceneNode | null {
-  const resolved = resolveChartSpec(node.spec, ctx.theme, ctx.schemeName);
+  let chartTheme = ctx.theme;
+  const override = (node as any).__chartStyle as Record<string, any> | undefined;
+  if (override) {
+    const effective: any = { ...ctx.theme.data.chart };
+    for (const [from, to] of [["titleSize", "titleSize"], ["labelSize", "labelSize"], ["axisSize", "axisSize"], ["legendSize", "legendSize"], ["titleColor", "titleColor"], ["labelColor", "labelColor"], ["axisColor", "axisColor"], ["gridColor", "gridColor"]] as const) {
+      if (override[from] !== undefined) effective[to] = override[from];
+    }
+    for (const part of ["title", "label", "axis", "legend"] as const) {
+      const key = override[`${part}StyleKey`];
+      const role = key ? (ctx.theme.type as any)[key] : undefined;
+      if (role) {
+        if (part === "title" || part === "legend" || part === "axis") {
+          effective[`${part}Size`] = role.size;
+          effective[`${part}Color`] = role.color;
+        }
+        if (part === "label") {
+          effective.labelSize = role.size;
+          effective.labelColor = role.color;
+        }
+        if (part === "legend") effective.legendSize = role.size;
+      }
+    }
+    if (override.legendColor) effective.labelColor = override.legendColor;
+    const scheme = ctx.theme.colors[ctx.schemeName] as any;
+    const data = {
+      ...scheme.data,
+      ...(override.categorical ? { categorical: override.categorical } : {}),
+      ...(override.sequential ? { sequential: override.sequential } : {}),
+      ...(override.diverging ? { diverging: override.diverging } : {}),
+    };
+    chartTheme = {
+      ...ctx.theme,
+      data: { ...ctx.theme.data, chart: effective },
+      colors: { ...ctx.theme.colors, [ctx.schemeName]: { ...scheme, data } },
+    };
+  }
+  const resolved = resolveChartSpec(node.spec, chartTheme, ctx.schemeName);
   for (const item of resolved.diagnostics) {
     ctx.diagnostics.push({ ...item, pageId: ctx.pageId, nodeId: ctx.nodeId });
   }
   if (!resolved.chart) return null;
   if (resolved.chart.representation === "schematic") {
     return buildSchematicChart(resolved.chart, schematicBaseFromNode(node, resolved.chart), ctx);
-  }
-  if ((node.opacity ?? 1) !== 1) {
-    ctx.diagnostics.push(
-      diagnostic("error", "CAPABILITY_UNSUPPORTED", `图表节点 ${node.id ?? ""} 的透明度不受支持`, {
-        pageId: ctx.pageId,
-        nodeId: ctx.nodeId,
-      }),
-    );
-    return null;
   }
   return {
     kind: "chart",
@@ -351,7 +381,8 @@ function resolveShape(node: ShapeNodeDef & { frame: Rect }, ctx: ComposeContext,
     ...(node.tags ? { tags: [...node.tags] } : {}),
     ...(node.locked !== undefined ? { locked: node.locked } : {}),
     layer: node.layer ?? "content",
-    opacity: node.opacity ?? 1,
+    // Native ChartML has no whole-frame transparency. The optional modifier is ignored before Scene finalization.
+    opacity: 1,
     frame,
     geometry: cloneJson(node.geometry),
     ...(fill ? { fill } : {}),
@@ -410,7 +441,8 @@ function resolveTable(node: TableNodeDef & { frame: Rect }, ctx: ComposeContext,
     ...(node.tags ? { tags: [...node.tags] } : {}),
     ...(node.locked !== undefined ? { locked: node.locked } : {}),
     layer: node.layer ?? "content",
-    opacity: node.opacity ?? 1,
+    // Native tables cannot carry a whole-object alpha; ignore the optional modifier in the normalized Scene.
+    opacity: 1,
     frame: { ...node.frame, height: result.totalHeight },
     columnWidths: result.columnWidths,
     rowHeights: result.rowHeights,
@@ -457,46 +489,60 @@ function isLayoutNodeKind(kind: string): boolean {
 
 /** 递归解析原生组合：子节点保持相对 group.frame 左上角的局部坐标，不经过流式排版。 */
 function resolveGroup(node: GroupNodeDef & { frame: Rect }, ctx: ComposeContext, resolve: ResolveCtx): SceneGroupNode | null {
-  const children: SceneNode[] = [];
-  for (const raw of node.children ?? []) {
-    const child = raw as GroupNodeDef["children"][number] | (GroupNodeDef["children"][number] & { kind: string });
-    if (isLayoutNodeKind(child.kind)) {
-      ctx.diagnostics.push(
-        diagnostic("error", "GROUP_UNSUPPORTED_CHILD", `组合 ${node.id ?? ""} 的子节点 ${child.id ?? ""} 不支持布局容器；请使用自由定位的可视节点`, {
-          pageId: resolve.pageId,
-          nodeId: child.id ?? node.id,
-        }),
-      );
-      continue;
+  const absFrame = node.frame;
+  const opacityUnsupported = (child: SceneNode): boolean =>
+    child.kind === "table" || child.kind === "chart" || child.kind === "formula" ||
+    (child.kind === "group" && child.children.some(opacityUnsupported));
+
+  const resolveChild = (child: FramedVisualNode, origin: Rect): SceneNode | null => {
+    if (child.kind === "group") {
+      const nestedFrame = {
+        x: child.frame.x - origin.x, y: child.frame.y - origin.y,
+        width: child.frame.width, height: child.frame.height,
+      };
+      return buildGroup(child as unknown as GroupNodeDef & { frame: Rect }, nestedFrame);
     }
-    const frame = child.frame;
-    if (!frame || ![frame.x, frame.y, frame.width, frame.height].every(Number.isFinite) || !(frame.width > 0) || !(frame.height > 0)) {
-      ctx.diagnostics.push(
-        diagnostic("error", "DOC_MISSING_FRAME", `组合 ${node.id ?? ""} 的子节点 ${child.id ?? ""} 需要合法的局部 x/y/width/height`, {
-          pageId: resolve.pageId,
-          nodeId: child.id ?? node.id,
-        }),
-      );
-      continue;
-    }
-    const resolved = resolveVisualNode(
-      { ...child, frame: { ...frame } } as FramedVisualNode,
-      { ...ctx, nodeId: child.id ?? ctx.nodeId },
-      { ...resolve, nodeId: child.id ?? resolve.nodeId },
-    );
-    if (resolved) children.push(resolved);
-  }
-  return {
-    kind: "group",
-    id: node.id ?? "group",
-    ...(node.name ? { name: node.name } : {}),
-    ...(node.tags ? { tags: [...node.tags] } : {}),
-    ...(node.locked !== undefined ? { locked: node.locked } : {}),
-    layer: node.layer ?? "content",
-    opacity: node.opacity ?? 1,
-    frame: { ...node.frame },
-    children,
+    const local = { ...child, frame: { x: child.frame.x - origin.x, y: child.frame.y - origin.y, width: child.frame.width, height: child.frame.height } };
+    return resolveVisualNode(local as FramedVisualNode, { ...ctx, nodeId: child.id ?? ctx.nodeId }, { ...resolve, nodeId: child.id ?? resolve.nodeId });
   };
+
+  const buildGroup = (absNode: GroupNodeDef & { frame: Rect }, sceneFrame: Rect): SceneGroupNode => {
+    const children: SceneNode[] = [];
+    const rawChildren = (absNode.children ?? []) as unknown as FramedVisualNode[];
+    for (const raw of rawChildren) {
+      // Nested layout containers use canvas coordinates and expand here, before native group-local conversion.
+      if (isLayoutNodeKind(raw.kind)) {
+        const expanded = layoutNodes([raw as unknown as DocNode], { ...ctx, nodeId: raw.id ?? ctx.nodeId });
+        for (const child of expanded) {
+          const resolved = resolveChild(child, absFrame);
+          if (resolved) children.push(resolved);
+        }
+        continue;
+      }
+      if (!raw.frame) {
+        ctx.diagnostics.push(diagnostic("error", "DOC_MISSING_FRAME", `组合 ${absNode.id ?? ""} 的子节点 ${raw.id ?? ""} 缺少合法位置`, {
+          pageId: resolve.pageId, nodeId: raw.id ?? absNode.id,
+        }));
+        continue;
+      }
+      const resolved = resolveChild(raw, absFrame);
+      if (resolved) children.push(resolved);
+    }
+    const hasUnsupportedAlpha = children.some(opacityUnsupported);
+    return {
+      kind: "group",
+      id: absNode.id ?? "group",
+      ...(absNode.name ? { name: absNode.name } : {}),
+      ...(absNode.tags ? { tags: [...absNode.tags] } : {}),
+      ...(absNode.locked !== undefined ? { locked: absNode.locked } : {}),
+      layer: absNode.layer ?? "content",
+      opacity: hasUnsupportedAlpha ? 1 : absNode.opacity ?? 1,
+      frame: { ...sceneFrame },
+      children,
+    };
+  };
+
+  return buildGroup(node, { ...absFrame });
 }
 
 function resolveVisualNode(node: FramedVisualNode, ctx: ComposeContext, resolve: ResolveCtx): SceneNode | null {
@@ -543,7 +589,8 @@ function buildEmptyScene(doc: DeckDoc): Scene {
  * Compile a DeckDoc into the deterministic, resolved Scene.
  * Pure computation once assets/fonts are supplied; never writes files or starts services.
  */
-export async function compileDeck(doc: DeckDoc, options: CompileOptions = {}): Promise<CompileResult> {
+/** Internal phase entry: compile an already normalized DeckDoc. */
+export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOptions = {}): Promise<CompileResult> {
   const bag = new DiagnosticsBag();
   const assets: AssetTable = options.assets ?? new Map();
   if (!doc || doc.schema !== 1) {
@@ -718,10 +765,20 @@ export async function compileDeck(doc: DeckDoc, options: CompileOptions = {}): P
           );
         }
       }
-      const motionResult = resolveSlideMotion(slide.animations, { pageId: slide.id, nodeIds: new Set(ordered.map((node) => node.id)), containerIds, unsupportedTargetReasons });
-      for (const item of motionResult.diagnostics) bag.add(item);
-      if (slide.animations !== undefined) {
-        page.motion = { animations: motionResult.animations };
+      const authorAnimations = ((slide as any).__animations ?? []).filter((motion: any) => motion.__allowed === true).map((motion: any) => {
+        const { __allowed: _allowed, ...spec } = motion;
+        return spec;
+      });
+      if (authorAnimations.length > 0) {
+        const safeAnimations = authorAnimations.filter((motion: any) => {
+          const target = ordered.find((node) => node.id === motion.target);
+          return !(target && (unsupportedTargetReasons.has(motion.target) || nodeHasFormula(target)));
+        });
+        if (safeAnimations.length > 0) {
+          const motionResult = resolveSlideMotion(safeAnimations, { pageId: slide.id, nodeIds: new Set(ordered.map((node) => node.id)), containerIds, unsupportedTargetReasons: new Map() });
+          for (const item of motionResult.diagnostics) bag.add(item);
+          if (motionResult.animations.length > 0) page.motion = { animations: motionResult.animations };
+        }
       }
       pages.push(page);
       pageHashes[page.id] = hashString(JSON.stringify(page), 24);
@@ -741,9 +798,19 @@ export async function compileDeck(doc: DeckDoc, options: CompileOptions = {}): P
 
 export type { Diagnostic as CompileDiagnostic } from "@faslide/core";
 
+/**
+ * Compile an authored DeckSpec. This is the only public compiler input contract;
+ * normalization and capability elision happen before the Scene is finalized.
+ */
+export async function compileDeck(source: DeckSpec, options: CompileOptions = {}): Promise<CompileResult> {
+  const normalized = normalizeAuthorDeck(source);
+  const result = await compileNormalizedDeck(normalized.doc, options);
+  return { ...result, diagnostics: sortDiagnostics([...normalized.diagnostics, ...result.diagnostics]) };
+}
+
 /** Convenience: compile and throw on any error diagnostic. */
-export async function compileOrThrow(doc: DeckDoc, options: CompileOptions = {}): Promise<CompileResult> {
-  const result = await compileDeck(doc, options);
+export async function compileOrThrow(source: DeckSpec, options: CompileOptions = {}): Promise<CompileResult> {
+  const result = await compileDeck(source, options);
   const errors = result.diagnostics.filter((item) => item.severity === "error");
   if (errors.length) {
     throw new Error(`编译失败（${errors.length} 个错误）：${errors.slice(0, 3).map((e) => `${e.code}: ${e.message}`).join("; ")}`);
@@ -753,12 +820,9 @@ export async function compileOrThrow(doc: DeckDoc, options: CompileOptions = {})
 
 // Merged first-party packages: former theme/layout/charts/formula/project now share this package entry.
 export { resolveChartSpec, type ChartResolveResult } from "./charts/index";
-export { buildChartParts, type ChartPartOptions, type ChartParts } from "./charts/index";
-export { chartFrameXml, type ChartFrameOptions } from "./charts/index";
 export {
   compileInlineFormula,
   latexToMathml,
-  mathmlToOmml,
   measureMathml,
   type FormulaExtents,
   type InlineFormulaCompilation,
