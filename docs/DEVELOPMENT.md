@@ -53,7 +53,8 @@ Vitest runs `tests/unit/**/*.test.ts` and `tests/integration/**/*.test.ts`. Keep
 
 Current suites:
 
-- `tests/integration/authoring-contract.test.ts` — public SDK surface, explicit theme/style resolution, precedence, components, capability handling, content diagnostics, all data charts + diagrams, formulas/tables/rich text/group layouts, multi-file freshness.
+- `tests/integration/authoring-contract.test.ts` — public SDK surface, explicit theme/style resolution, precedence, components, capability handling, content diagnostics, all classic + ChartEx charts, formulas/tables/rich text/group layouts, multi-file freshness.
+- `tests/integration/feedback-regressions.test.ts` — circular palette/percent labels, waterfall custom-label formatting, native ChartEx parts/workbooks/determinism, hierarchy validation, deck-level fontEmbedding (default subset, explicit none/subset/full), themed/local table styles and surface descriptors.
 - `tests/integration/cli.test.ts` — project directory/entry check/build/scene determinism, diagnostics/no-write, fonts list, packaged CLI.
 - `tests/unit/studio-server/server.test.ts` — code-project payload, SSE events, failed recompile retains last Scene, native export ZIP structure.
 - `tests/unit/fonts/*` — font engine fixtures (no bundled binaries).
@@ -70,7 +71,9 @@ E2E temporary code projects stay under repo-local ignored `tmp/` so imports reso
 - `assets/fonts/registry.json` lists 27 on-demand registered fonts plus 12 OS-only references; no font binaries are shipped.
 - Cache: `$FASLIDE_HOME/assets/fonts` or `~/.faslide/assets/fonts`. `faslide fonts` is read-only; `faslide fonts <name...>` warms the cache. Cold-cache builds may fetch fonts, so preload before offline work.
 - Theme font values accept registered names/keys/files or project-local `{file}` TTF/OTF relative to project root. Custom files follow project boundary rules and embed through the same subset/EOT/OTF pipeline.
-- PowerPoint may not adopt embedded faces; verify actual rendering on the target machine.
+- Embedding policy lives in `deck.ts`: `defineDeck({ fontEmbedding: "none" | "subset" | "full" })`, default `"subset"`. Compiler carries it in Scene; CLI and Studio exports follow that declaration with no override flags. Default `"subset"` embeds used-glyph subsets of only the faces actually used by Scene text/charts; `"none"` must be explicit to disable embedding, and `"full"` embeds complete used faces.
+- TrueType/glyf faces are written with native-style **MicroType Express (MTX) compressed EOT**: `Flags=0x5` (MTX + subset) or `Flags=0x4` (MTX full), payload version byte `0x03`. `packages/fonts/src/mtx.ts` is a pure TypeScript encoder (CTF glyph/CVT/HDMX blocks + adaptive Huffman/LZCOMP container) adapted from sfntly's Apache-2.0 reference tools. This is what desktop PowerPoint accepts for embedded glyph use; the earlier raw TTF inside EOT (`Flags=0x1/0x0`) was only a packaging check and could render substitutes.
+- Current limitation: CFF/OTF (`font.def.format === "otf"`, e.g. xiaowei) still uses the legacy uncompressed EOT path and is not reliably adopted by PowerPoint. Variable fonts/TTC remain unsupported. Large CJK `full` embedding is CPU-intensive because LZCOMP runs over the whole font; `subset` is the default and recommended delivery mode.
 
 ## 6. Runtime and release
 

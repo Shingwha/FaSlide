@@ -41,7 +41,7 @@ const theme = defineTheme({
 - Returned `theme` has handles: `colors.<name>`, `fonts.<name>`, `spacing.<name>`, `radii.<name>`, `strokeWidths.<name>`, `shadows.<name>`, `chartPalettes.categorical/sequential/diverging`, `textStyles.<name>`, `surfaceStyles.<name>`, `tableStyles.<name>`, `chartStyles.<name>`. Use these handles as values; do not pass bare `"primary"` outside theme definitions. Foreign-theme references are rejected.
 - Theme is logical author config; ResolvedTheme/font instances/derived charts are compiler internals. Defining values does not apply them to any node/component.
 - Defaults: fonts `heading/body/emphasis/mono → MiSans`; spacing `xs4 sm8 md16 lg24 xl32 xxl48 huge64`; radii `none0 sm4 md12 lg20 xl28 pill9999`; strokeWidths `hairline1 regular1.5 strong2`; shadows `soft/lifted`; built-in text style names `display,h1,h2,h3,eyebrow,lead,body,small,caption,metric,tableHeader,tableBody`. Defaults are neutral design values; only explicitly referenced styles apply.
-- `fonts` values: registered library family/key/file/alias string or project-local `{file, family?}` TTF/OTF relative project root. Names are arbitrary map keys. No fonts are bundled; missing files/glyphs/faces report `THEME_UNKNOWN_FONT`/`FONT_MISSING`.
+- `fonts` values: registered library family/key/file/alias string or project-local `{file, family?}` TTF/OTF relative project root. Names are arbitrary map keys. No fonts are bundled; missing files/glyphs/faces report `THEME_UNKNOWN_FONT`/`FONT_MISSING`. Embedding is controlled by `defineDeck({ fontEmbedding: "none" | "subset" | "full" })` (default `"subset"`): only fonts actually used by the compiled Scene are embedded; the default subset mode embeds used glyphs as MTX-compressed EOT for TTF faces (`Flags=0x5`), explicit `"none"` disables embedding, and `"full"` embeds complete used faces. There are no CLI/Studio override flags; validate rendering on the target PowerPoint.
 - `chartPalettes` produce typed color handles. To use a palette define an explicit chart style, e.g. `defineChartStyle({ palette: theme.chartPalettes.categorical })` or set it in `theme.chartStyles`, then pass `style`.
 - Arrays/strict values for `chartPalettes` are validated by compiler. Theme-defined values do not enter Scene unless referenced.
 
@@ -57,9 +57,9 @@ defineChartStyle({ palette?/categorical?/sequential?/diverging?, font?, title?/l
 - Inside `defineTheme` inputs, token names of that theme may be written as strings (`font:"heading"`, `color:"text"`, `fill:"surface"`, `radius:"lg"`); outside use handles (`theme.fonts.heading`, `theme.colors.text`, etc.) or raw six-digit hex/numbers.
 - Local style helpers accept handles/raw values and return reusable typed values. Passing a style handle/value explicitly is the only way theme styling affects a node/component.
 - Resolution precedence: inline span explicit > paragraph explicit > node/component explicit props > referenced style > neutral baseline. `undefined` inherits; `null` clears fill/stroke/shadow where allowed. Text roles are replaced by style references; no freeform `marks` strings.
-- `ChartStyleInput`: `palette` is shorthand for categorical colors. `title/label/axis/legend` may refer to theme/local text styles; sizes/colors override. `gridColor` controls grid/axes chrome. Actual chart resolver consumes palette, font, title/label/axis/legend size and color mapping; unsupported per-element styling falls back to these supported fields.
-- `TableStyleInput`: unresolved fields fall back to node/neutral defaults. Referenced table style sets default fills/borders/padding and header/body text style roles for cells that do not override them. Explicit cell props override table style.
-- `SurfaceStyleInput`: fill/stroke/shadow/radius/padding; shape `appearance` applies style, explicit shape fields override. `padding` is available for components; raw shape text inset is explicit.
+- `ChartStyleInput`: `palette` is shorthand for categorical colors. `title/label/axis/legend` may refer to theme/local text styles; sizes/colors override. `gridColor` controls grid/axes chrome. Local `defineChartStyle` values use the same normalization as `theme.chartStyles`, so style palettes and `font`/color handles such as `theme.chartPalettes.categorical` or `theme.colors.text` resolve correctly. Supported fields are palette/fonts, title/label/axis/legend size and color mapping; unsupported per-element styling falls back to these fields.
+- `TableStyleInput`: unresolved fields fall back to node/neutral defaults. Theme-defined and local table styles both set fills, border color/width, horizontal/vertical padding (`paddingX`/`paddingY`), stripe enablement and header/body text style roles for cells without explicit overrides. Style `headerColor`/`bodyColor` override the color carried by the style role. Precedence is explicit cell style/fields > explicit table props (`headerStyle`/`headerColor`, `bodyStyle`/`bodyColor`, fills, `padding`, `stripeRows`) > referenced table style > neutral baseline. An unstyled header uses the neutral light-text header role (not the author's `textStyles.tableBody`). `padding` replaces style padding; cells still inherit the table style when only their own color/font/size is set.
+- `SurfaceStyleInput`: fill/stroke/shadow/radius/padding; shape `appearance` applies style, explicit shape fields override. Theme/local surface descriptors accept `fill: {color?, opacity?}` and `stroke: {color?, width?, dash?}` in addition to `solid`/`stroke(...)`/color strings/null. A descriptor stroke defaults to the theme `border` color and width `1`; `width` may be a `theme.strokeWidths` handle. `padding` is available for components; raw shape text inset is explicit.
 
 ## 4. Document & composition
 
@@ -140,28 +140,30 @@ formula({ latex, box?, fontSize?, color?, align?, opacity?, id?, motion? }): For
 - Block formula native OMML via KaTeX→MathML→compiler layout→pptx OMML. Default fontSize 32px clamped 8–200 by resolver; non-finite/invalid content should be corrected. Fixed formula font. Empty/invalid/unsupported LaTeX → `FORMULA_INVALID` and blocks export. Always give adequate box at top level/layout. No formula numbering/display environments beyond supported LaTeX.
 - Inline math: `inlineMath(latex)` inside paragraph parts using enclosing paragraph/text style size; no independent wrap control. Formula nodes/objects containing formula spans are native OMML with an Office fallback branch; motion targeting these is ignored.
 
-## 8. Charts and diagrams
+## 8. Charts
 
 ```ts
-chart({
-  type: "column"|"bar"|"line"|"area"|"pie"|"doughnut"|"scatter"|"bubble"|"radar"|"candlestick"|"waterfall"|"combo",
-  categories: string[], series, box?, title?, showLegend?, legendPosition?:"top"|"bottom"|"right",
-  showDataLabels?, yAxis?: {title?,min?,max?,numberFormat?:"number"|"percent"|"integer"}, style?,
-  radarStyle? only radar, id?, opacity?, motion?
-})
+// Classic ChartML charts (embedded workbook)
+chart({ type:"column"|"bar"|"line"|"area"|"pie"|"doughnut"|"scatter"|"bubble"|"radar"|"candlestick"|"waterfall"|"combo",
+  categories, series, box?, title?, showLegend?, legendPosition?, showDataLabels?,
+  yAxis?: {title?,min?,max?,numberFormat?:"number"|"percent"|"integer"}, style?, radarStyle?, id?, opacity?, motion? })
+
+// Native Microsoft ChartEx hierarchy charts (Office 2016+ PowerPoint)
+chart({ type:"treemap"|"sunburst", nodes: HierarchyNode[], name?, levels?, box?, title?,
+  showLegend?, legendPosition?, showDataLabels?, labelContent?:"category"|"value", style?, id?, opacity?, motion? })
+
+interface HierarchyNode { id?: string; name: string; value?: number; color?: ColorValue; children?: HierarchyNode[] }
 ```
 
-- `style` accepts `theme.chartStyles.<name>` or local `defineChartStyle`. Unstyled chart uses neutral baseline, not deck theme. Explicit style applies palette/typography via compiler. Series/cell colors explicit handle/hex override defaults.
-- Series variants:
-  - value series `{ name, values: number[] }` for column/bar/line/area/radar (`radarStyle: "standard"|"marker"|"filled"`); pie/doughnut require exactly one series; waterfall requires exactly one series of signed deltas.
-  - scatter: `{name, values:Y[], xValues:X[]}` equal lengths; bubble adds `sizeValues` nonnegative equal lengths.
-  - candlestick: `{name, values:Close[], highValues[], lowValues[], openValues?[]}`; each series OHLC or all HLC; high ≥ max(open,close), low ≤ min(open,close), high ≥ low.
-  - combo: series add `type:"column"|"line"|"area"` and optional `axis:"primary"|"secondary"`. `secondary` is currently accepted but rendered on primary axis (ignored capability, no error). Marks share primary axes; no stacking/secondary ChartML yet.
-- All numbers finite; categories nonempty unique-ish names; series values lengths match categories. `yAxis` value axis only; permissive ignored for pie/doughnut. `showDataLabels` labels values on native charts. Percent expects decimal values (0.25→25%). No gap/null semantics. Invalid data → `CHART_INVALID_DATA` / unsupported type → `CHART_UNSUPPORTED_TYPE`.
-- Native classic types write ChartML + embedded xlsx editable data: column/bar/line/area/pie/doughnut/scatter/bubble/radar/candlestick/combo. Waterfall lowers to native stacked bar approximation (transparent base + visible height); negative deltas use `danger` color; no native waterfall connectors/totals. Native chart whole-object opacity ignored (Scene opacity 1); animations target whole chart.
-- `diagram({ type:"heatmap"|"treemap"|"sunburst"|"sankey", categories, series?, flows?, box?, title?, style?, id?, opacity?, motion? })`
-  - heatmap/treemap/sunburst: typed values series; data requirements same as previous engine (heatmap matrix, treemap single positive series, sunburst parent/child levels). Output native editable shape groups, not ChartML/workbook; no axis/legend controls. Explicit style applied only where meaningful; native shapes support schematic colors.
-  - sankey: categories = nodes, flows `{from,to,value,color?}` positive numbers referencing categories; series optional; output shapes/nodes/links. No flow labels/legends. Invalid data diagnosed. Whole diagram motion/opacity accepted as native group behavior (opacity on generated group).
+- **Only `chart()` remains.** `diagram()` and the old schematic heatmap/treemap/sunburst/sankey shape renderer were removed. `heatmap` and `sankey` are rejected with `CHART_UNSUPPORTED_TYPE`.
+- **ChartEx treemap/sunburst:** native Microsoft extension `ppt/charts/chartExN.xml` (`cx:chartSpace`, `cx:series layoutId="treemap"|"sunburst"`) + `styleN.xml` + `colorsN.xml` + embedded xlsx in `mc:AlternateContent Requires="cx4"`. Target is modern desktop PowerPoint 2016+/Microsoft 365. The fallback branch is an inert transparent placeholder; no old-client compatibility is promised.
+- Hierarchy rules: at least one root; unique explicit ids (missing ids derive from tree paths); non-empty names; non-leaf nodes must omit `value` (subtree sum is computed); leaf `value` finite nonnegative; at least one positive leaf; `levels` positive integer truncates display depth and sums subtrees at the boundary. Node colors use theme categorical palette for first-level branches and darker variants below; explicit `color` overrides.
+- ChartEx data: workbook rows are root→leaf + value; `cx:strDim` levels are deepest→shallowest; numeric dimension is `size`; leaf data points use preorder indices and deterministic GUIDs derived from content. `name` is the value-column/series name (default 面积/层级), `labelContent` defaults category, `showDataLabels` defaults true. PowerPoint controls tile geometry and final label layout; Studio SVG is an approximation. Tile label color is global via chartStyle `cs:dataLabel`, not per-tile auto contrast.
+- Classic `style` accepts `theme.chartStyles.<name>` or local `defineChartStyle`; both normalize palettes, fonts and color handles identically. Unstyled charts use neutral baseline. `showDataLabels` defaults false for classic charts. `yAxis.numberFormat` formats decimal values (`0.25→25%`); pie/doughnut retain only numberFormat for data labels. Invalid data → `CHART_INVALID_DATA`.
+- Series variants: value series for column/bar/line/area/radar (`radarStyle: standard|marker|filled`); pie/doughnut exactly one series; waterfall exactly one signed-delta series; scatter `xValues`, bubble `sizeValues`, candlestick OHLC/HLC, combo marks `column|line|area` with secondary-axis requests rendered on primary.
+- Circular palette: uncolored pie/doughnut slices cycle the referenced style palette; explicit `series[0].color` intentionally makes the whole chart monochrome.
+- Classic native charts (column/bar/line/area/pie/doughnut/scatter/bubble/radar/candlestick/combo) write classic ChartML + xlsx. Waterfall remains a native **stacked `c:barChart` approximation** (transparent base + visible signed height; negative uses `danger`; no connectors/totals/independent positive color). Rich delta labels are literal formatted text matching preview; embedded Base/Height columns are static derived values. Chart/table whole opacity is ignored before Scene; motion targets the whole chart.
+- Studio renders classic and ChartEx charts as read-only SVG previews; native export never rasterizes them. Theme/local table styles and surface descriptors are covered in §3.
 
 ## 9. Layout & groups
 

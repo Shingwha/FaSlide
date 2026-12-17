@@ -512,27 +512,12 @@ function renderWaterfall(chart: ResolvedChartSpec, dim: ChartDim, root: SVGSVGEl
   const band = (frame.right - frame.left) / Math.max(1, chart.categories.length);
   const barWidth = Math.max(4, band * 0.52);
   const format = chart.yAxis?.numberFormat;
-  let previousEnd: number | undefined;
   steps.forEach((step, index) => {
     const cx = frame.left + band * (index + 0.5);
     const yStart = valueToY(step.start, frame, domain);
     const yEnd = valueToY(step.end, frame, domain);
     const top = Math.min(yStart, yEnd);
     const height = Math.max(1, Math.abs(yEnd - yStart));
-    if (previousEnd !== undefined) {
-      const yConnector = valueToY(previousEnd, frame, domain);
-      root.appendChild(
-        svg("line", {
-          x1: cx - band,
-          y1: yConnector,
-          x2: cx,
-          y2: yConnector,
-          stroke: style.axisColor,
-          "stroke-width": 1,
-          "stroke-dasharray": "4 3",
-        }),
-      );
-    }
     root.appendChild(svg("rect", { x: cx - barWidth / 2, y: top, width: barWidth, height, rx: Math.min(2.5, barWidth * 0.12), fill: step.color }));
     if (chart.showDataLabels) {
       const label = step.delta > 0 ? `+${fmtData(step.delta, format)}` : fmtData(step.delta, format);
@@ -547,7 +532,6 @@ function renderWaterfall(chart: ResolvedChartSpec, dim: ChartDim, root: SVGSVGEl
         }, label),
       );
     }
-    previousEnd = step.end;
   });
 }
 
@@ -782,7 +766,7 @@ function renderPie(chart: ResolvedChartSpec, dim: ChartDim, root: SVGSVGElement)
       const mid = angle + sweep / 2;
       const lx = cx + (radius + 14) * Math.cos(mid);
       const ly = cy + (radius + 14) * Math.sin(mid) + style.labelSize * 0.34;
-      root.appendChild(svg("text", { x: lx, y: ly, "text-anchor": "middle", "font-family": style.fontFamily, "font-size": style.labelSize, fill: style.labelColor }, fmtData(raw, undefined)));
+      root.appendChild(svg("text", { x: lx, y: ly, "text-anchor": "middle", "font-family": style.fontFamily, "font-size": style.labelSize, fill: style.labelColor }, fmtData(raw, chart.yAxis?.numberFormat)));
     }
     angle = end;
   });
@@ -790,11 +774,6 @@ function renderPie(chart: ResolvedChartSpec, dim: ChartDim, root: SVGSVGElement)
 
 /** Browser-native SVG projection of a resolved chart spec (read-only; layout already resolved upstream). */
 export function renderChartSvg(chart: ResolvedChartSpec, width: number, height: number): SVGSVGElement {
-  if (chart.representation === "schematic") {
-    throw new Error(
-      `[charts] ${chart.type} 是无原生 ChartML 的示意图：请通过 compileDeck 生成 Scene 原生形状组，不能直接调用 renderChartSvg`,
-    );
-  }
   const root = svg("svg", {
     xmlns: SVG_NS,
     width,

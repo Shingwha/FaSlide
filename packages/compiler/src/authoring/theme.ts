@@ -353,14 +353,15 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
         const color = ctx.resolveColor(value, `${where}.color`, at);
         return color ? { color, width: 1, dash: "solid" } : undefined;
       }
-      if (!isRecord(value) || value[STYLE_TAG] !== "stroke") {
+      if (!isRecord(value) || (value[STYLE_TAG] !== "stroke" && (value[STYLE_TAG] !== undefined || value.kind !== undefined))) {
         diag("THEME_INVALID", `${where} 需要使用 stroke(...) 或 null`, at);
         return undefined;
       }
-      const s = value as StrokeValue;
-      const color = ctx.resolveColor(s.color, `${where}.color`, at);
+      // Theme/local surface styles also accept the public plain descriptor `{ color?, width?, dash? }`.
+      const s = value as Partial<StrokeValue>;
+      const color = ctx.resolveColor(s.color ?? "border", `${where}.color`, at);
       if (!color) return undefined;
-      const width = ctx.resolveNumber(s.width, "strokeWidth", `${where}.width`, at);
+      const width = ctx.resolveNumber(s.width ?? 1, "strokeWidth", `${where}.width`, at);
       if (width === undefined || width < 0) { if (width !== undefined) diag("THEME_INVALID", `${where}.width 不能为负`, at); return undefined; }
       return { color, width, dash: s.dash ?? "solid", ...(s.opacity !== undefined ? { opacity: s.opacity } : {}), ...(s.startArrow && s.startArrow !== "none" ? { startArrow: s.startArrow } : {}), ...(s.endArrow && s.endArrow !== "none" ? { endArrow: s.endArrow } : {}) };
     },
@@ -390,8 +391,11 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
         if (!found) { diag("THEME_UNKNOWN_ROLE", `${where} 引用了不存在的表格样式 ${value.name}`, at); return undefined; }
         def = { ...found.def };
       } else {
-        def = { ...value };
-        delete def[STYLE_TAG];
+        const raw = { ...value };
+        delete raw[STYLE_TAG];
+        const normalized = normalizeTableStyle(ctx, raw, where);
+        if (!normalized) return undefined;
+        def = normalized;
       }
       return def;
     },
@@ -404,7 +408,12 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
         return { ...found.def };
       }
       if (value[STYLE_TAG] !== "chartStyle") { diag("THEME_INVALID", `${where} 不是图表样式`, at); return undefined; }
-      return { ...value };
+      // Local chart styles carry public values (hex/ColorRef palette entries, color handles, text-style
+      // handles). Materialize them through the same normalizer as theme.chartStyles so callers never
+      // see raw handles in the resolved chart palette or typography.
+      const raw = { ...value };
+      delete raw[STYLE_TAG];
+      return normalizeChartStyle(ctx, raw, where);
     },
     registerTextStyle(value, overrides, where, at = {}) {
       // Returns an internal type key; spans use registerTextMark below when no role is needed.
@@ -413,7 +422,7 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
   };
 
   function normalizePaint(value: any, where: string): any {
-    if (value === null || typeof value === "string" || isRecord(value) && value.kind === "color") {
+    if (value === null || typeof value === "string" || (isRecord(value) && value.kind === "color")) {
       if (value === null) return null;
       const color = ctx.resolveColor(value, where);
       return color ? { kind: "solid", color } : undefined;
@@ -433,6 +442,11 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
         stops.push({ position: stop.position, color, ...(stop.opacity !== undefined ? { opacity: stop.opacity } : {}) });
       }
       return { kind: "linearGradient", angle: Number(value.angle), stops };
+    }
+    if (isRecord(value) && value[STYLE_TAG] === undefined && value.kind === undefined && ("color" in value || "opacity" in value)) {
+      // SurfaceStyleInput.fill permits a plain `{ color?, opacity? }` solid descriptor.
+      const color = ctx.resolveColor(value.color ?? "surface", `${where}.color`);
+      return color ? { kind: "solid", color, ...(value.opacity !== undefined ? { opacity: value.opacity } : {}) } : undefined;
     }
     diag("THEME_INVALID", `${where} 不是合法填充`);
     return undefined;
@@ -483,8 +497,11 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
   theme.data.table = {
     headerBackground: "#2456d6", headerColor: "#ffffff", cellBackground: "#ffffff",
     stripeBackground: "#f6f7f9", borderColor: "#d5cdbd", borderWidth: 1,
-    paddingX: 14, paddingY: 10, bodyRole: "__baseline", headerRole: "__baseline",
+    paddingX: 14, paddingY: 10, bodyRole: "__baseline", headerRole: "__tableHeaderBaseline",
   };
+  // Neutral table headers pair the default blue header fill with light text instead of inheriting
+  // the deck author's textStyles.tableHeader/tableBody tokens.
+  theme.type.__tableHeaderBaseline = { ...theme.type.__baseline, color: theme.data.table.headerColor };
 
   // Materialize chart styles.
   const chartConfig: Record<string, unknown> = { ...(defaults.chartStyles ?? {}), ...(isRecord(raw.chartStyles) ? raw.chartStyles : {}) };
@@ -584,14 +601,14 @@ function normalizeTableStyle(ctx: AuthorThemeContext, input: Record<string, any>
   }
   for (const [field, token] of [["headerColor", "headerColor"], ["bodyColor", "bodyColor"], ["borderColor", "borderColor"]] as const) {
     if (input[field] !== undefined) {
-      const key = input[field];
-      if (typeof key === "string" && !isStrictHex6(key)) out[token] = key;
-      else out[token] = typeof key === "string" ? key.toLowerCase() : ctx.resolveColor(key, `${where}.${field}`);
+      const resolved = resolveStyleColor(ctx, input[field], `${where}.${field}`);
+      if (resolved !== undefined) out[token] = resolved;
     }
   }
   if (input.borderWidth !== undefined) { const n = ctx.resolveNumber(input.borderWidth, "strokeWidth", `${where}.borderWidth`); if (n !== undefined) out.borderWidth = n; }
   if (input.paddingX !== undefined) { const n = ctx.resolveNumber(input.paddingX, "spacing", `${where}.paddingX`); if (n !== undefined) out.paddingX = n; }
   if (input.paddingY !== undefined) { const n = ctx.resolveNumber(input.paddingY, "spacing", `${where}.paddingY`); if (n !== undefined) out.paddingY = n; }
+  if (typeof input.stripeRows === "boolean") out.stripeRows = input.stripeRows;
   return out;
 }
 

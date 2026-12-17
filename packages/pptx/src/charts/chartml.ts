@@ -60,6 +60,13 @@ function valueFormatOf(yAxis: ChartYAxisDef | undefined): string {
   }
 }
 
+/** Match the preview's value-label formatter (used by custom rich-text labels such as waterfall deltas). */
+function formatDataLabel(value: number, format: ChartYAxisDef["numberFormat"]): string {
+  if (format === "percent") return `${Number((value * 100).toFixed(1))}%`;
+  if (format === "integer") return String(Math.round(value));
+  return String(Number(value.toFixed(2)));
+}
+
 /* ------------------------------ 缓存的公式引用 ------------------------------ */
 
 /** 系列名：Sheet1!$<col>$1 + strRef/strCache（单个点）。 */
@@ -384,9 +391,9 @@ function waterfallChartXml(chart: ResolvedChartSpec, formatCode: string, lang: s
   });
   if (chart.showDataLabels) {
     const texts = steps.map((step) => {
-      const value = Number(step.delta.toFixed(4));
-      if (value > 0) return `+${value}`;
-      return String(value);
+      // These are literal rich-text labels: c:numFmt does not transform their characters.
+      const text = formatDataLabel(step.delta, chart.yAxis?.numberFormat);
+      return step.delta > 0 ? `+${text}` : text;
     });
     const labelColors = steps.map((step) =>
       contrastRatio("#FFFFFF", step.color) >= contrastRatio(chart.style.labelColor, step.color)

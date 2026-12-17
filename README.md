@@ -115,8 +115,8 @@ Components never read the deck theme implicitly. Pass token handles/styles expli
 
 - Native text with structured paragraphs/spans, inline math, shapes, lines, preset shapes, groups and Stack/Row/Grid layout.
 - Editable images, tables with merges/formulas, block and inline OMML formulas.
-- Native editable data charts: column, bar, line, area, pie, doughnut, scatter, bubble, radar, candlestick and combo; waterfall via a documented stacked-bar lowering.
-- Heatmap, treemap, sunburst and sankey diagrams output as native editable shapes.
+- Native editable data charts: classic ChartML for column, bar, line, area, pie, doughnut, scatter, bubble, radar, candlestick, waterfall (stacked-bar approximation) and combo; native ChartEx for treemap and sunburst (hierarchy nodes, Office 2016+ PowerPoint).
+- Font embedding is authored per deck with `fontEmbedding: "none" | "subset" | "full"`. It defaults to `"subset"`, which embeds a glyph subset (MTX-compressed EOT for TTF) of only the faces actually used by the compiled Scene. Set `"none"` explicitly to disable embedding, or `"full"` to embed complete used faces.
 - Native slide transitions and object animations. Unsupported optional refinements are ignored before Scene; content errors still fail.
 - Themes support palette/custom colors, registered or project-local fonts, text styles, surface styles, table/chart styles, spacing, radii, stroke widths, shadows and chart palettes.
 - Studio is a local preview and export workbench for code projects, with font tools and native PPTX export.

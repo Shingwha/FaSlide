@@ -1,6 +1,6 @@
 /**
  * @faslide/fonts — font loading, real HarfBuzz shaping, SVG glyph outlines and
- * PPTX `.fntdata` (subset TTF + EOT v2.2) embedding. Public contract: ref/interfaces.md §2.
+ * PPTX `.fntdata` (subset/complete TrueType + MicroType Express compressed EOT v2.2; legacy raw EOT for CFF/OTF) embedding.
  * Node 侧另提供 27 款字体库注册表读取、查找、可用性探测与按需缓存/下载解析（不随包分发任何字体字节）。
  */
 export type {

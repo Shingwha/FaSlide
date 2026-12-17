@@ -31,7 +31,7 @@ This is design judgment, not a preset catalog. Technical behavior lives in [api.
 - Inline emphasis is semantic and typed: `span(text, { font?, color?, italic?, underline? })`. Choose colors/styles deliberately; do not apply emphasis to whole paragraphs. For paragraph-level lead-in styles or spacing, configure `paragraph`.
 - Body copy must remain comfortably readable. Captions can be smaller but should still be legible on the target display; never hide material limitations or units in tiny/low-contrast text.
 - Text boxes measure with real fonts. When content does not fit, shorten or restructure, enlarge the box or use layout with room. FaSlide does not auto-shrink text. `fit:"growShape"` only grows height and does not move neighbors.
-- Wrapping can differ in PowerPoint even with embedded fonts; allow horizontal slack and inspect target machine.
+- Wrapping can differ in PowerPoint even with embedded fonts. Font adoption can vary by PowerPoint version/device; choose `fontEmbedding: "none" | "subset" | "full"` in `defineDeck` (default `"subset"` embeds used-glyph MTX subsets of only the faces actually used by the Scene; `"none"` must be explicit to disable embedding, and `"full"` embeds complete used faces), leave horizontal slack for substitution, and inspect real rendered glyphs on the target.
 
 ## 4. Layout, whitespace, groups
 
@@ -48,7 +48,7 @@ This is design judgment, not a preset catalog. Technical behavior lives in [api.
   - few categories compare → column/bar; change over time → line; part-to-whole with few slices → pie/doughnut; correlation → scatter; third magnitude → bubble; profile → radar; OHLC → candlestick; same-unit mix → combo with primary axis.
 - Secondary-axis requests currently render on the primary axis; do not put unlike units on one axis pretending it is dual. Split charts, normalize with clear labels, or annotate.
 - Start magnitude axes at zero. Truncate only when analytically justified and visibly labeled. `%` format uses decimal input (0.25→25%). Label units/period/source and mark forecasts/estimates. Never fabricate data or provenance.
-- `waterfall` is a stacked-bar approximation: no native connectors/totals; explain/label subtotal construction. `heatmap/treemap/sunburst/sankey` are editable shape diagrams, not data-linked charts; provide exact values/units in text/table when decisions depend on precision. Check auto-label legibility.
+- `waterfall` remains a stacked-bar approximation: no native connectors/totals; explain/label subtotal construction. Native ChartEx treemap/sunburst require modern Microsoft PowerPoint and are best for hierarchical data; PowerPoint controls layout and global label styling, so keep labels sparse and verify target rendering. Heatmap/sankey are removed—use a table or ordinary shapes with clear values when those visual forms are needed.
 - Define explicit `chartStyles` in the theme for your data palette/typography and pass `style: theme.chartStyles.x` where intended. Otherwise charts use neutral baseline. Keep color meanings stable across pages; don't cycle random hues without semantic reason.
 - Tables: native grids for structured comparison. Right-align numbers, left-align text, state units once in headers. Use table styles or explicit cell overrides only to reveal structure (grouping/highlight), not confetti. Allow rows to grow and verify column widths/content fit.
 

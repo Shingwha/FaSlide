@@ -211,6 +211,9 @@ export interface DeckMeta {
   subject?: string;
 }
 
+/** Deck-level font embedding policy. Omitted fontEmbedding defaults to "subset"; "none" must be explicit. */
+export type FontEmbeddingMode = "none" | "subset" | "full";
+
 export type BackgroundLayerDef =
   | { kind: "solid"; color: ColorRole; opacity?: number }
   | { kind: "linearGradient"; angle: number; stops: GradientStopDef[] }
@@ -430,32 +433,22 @@ export interface ChartSeriesDef {
   lowValues?: number[];
 }
 
-/** 桑基图的一条有向流量；from/to 必须是 spec.categories 中的节点标签。 */
-export interface ChartFlowDef {
-  from: string;
-  to: string;
-  value: number;
-  color?: ColorRole;
-}
+export type ClassicChartType =
+  | "column"
+  | "bar"
+  | "line"
+  | "area"
+  | "pie"
+  | "doughnut"
+  | "scatter"
+  | "bubble"
+  | "radar"
+  | "candlestick"
+  | "waterfall"
+  | "combo";
 
 export interface ChartSpecDef {
-  type:
-    | "column"
-    | "bar"
-    | "line"
-    | "area"
-    | "pie"
-    | "doughnut"
-    | "scatter"
-    | "bubble"
-    | "radar"
-    | "candlestick"
-    | "waterfall"
-    | "combo"
-    | "heatmap"
-    | "treemap"
-    | "sunburst"
-    | "sankey";
+  type: ClassicChartType;
   categories: string[];
   series: ChartSeriesDef[];
   title?: string;
@@ -465,14 +458,33 @@ export interface ChartSpecDef {
   yAxis?: ChartYAxisDef;
   /** 雷达图样式；默认 marker（折线+圆点）。 */
   radarStyle?: "standard" | "marker" | "filled";
-  /** 桑基图有向流量。 */
-  flows?: ChartFlowDef[];
+}
+
+export interface HierarchyNodeDef {
+  id: string;
+  name: string;
+  value?: number;
+  color?: ColorRole;
+  children?: HierarchyNodeDef[];
+}
+
+/** Microsoft ChartEx (Office 2016+) hierarchy chart input consumed by the compiler. */
+export interface ChartExSpecDef {
+  type: "treemap" | "sunburst";
+  name?: string;
+  nodes: HierarchyNodeDef[];
+  title?: string;
+  showLegend?: boolean;
+  legendPosition?: "top" | "bottom" | "right";
+  showDataLabels?: boolean;
+  labelContent?: "category" | "value";
+  levels?: number;
 }
 
 export interface ChartNodeDef extends NodeBase {
   kind: "chart";
   frame?: Rect;
-  spec: ChartSpecDef;
+  spec: ChartSpecDef | ChartExSpecDef;
 }
 
 /** Native math formula: LaTeX source compiled to MathML (browser) and OMML (PPTX). */
@@ -563,6 +575,8 @@ export interface DeckDoc {
   meta: DeckMeta;
   size: Size;
   theme: Theme;
+  /** Font embedding policy; omitted defaults to "subset". */
+  fontEmbedding?: FontEmbeddingMode;
   defaults?: DeckDefaults;
   sections: SectionDoc[];
 }
@@ -721,23 +735,7 @@ export interface SceneTableNode extends SceneNodeBase {
   borderWidth: number;
 }
 
-export type ResolvedChartType =
-  | "column"
-  | "bar"
-  | "line"
-  | "area"
-  | "pie"
-  | "doughnut"
-  | "scatter"
-  | "bubble"
-  | "radar"
-  | "candlestick"
-  | "waterfall"
-  | "combo"
-  | "heatmap"
-  | "treemap"
-  | "sunburst"
-  | "sankey";
+export type ResolvedChartType = ClassicChartType;
 export type ResolvedLegendPosition = "top" | "bottom" | "right";
 
 export interface ResolvedChartSeries {
@@ -755,13 +753,6 @@ export interface ResolvedChartSeries {
   lowValues?: number[];
 }
 
-export interface ResolvedChartFlow {
-  from: string;
-  to: string;
-  value: number;
-  color: HexColor;
-}
-
 /** 瀑布图逐分类的派生几何；由 resolveChartSpec 统一计算，ChartML/SVG 共享。 */
 export interface ResolvedWaterfallStep {
   /** 本段开始累计值。 */
@@ -775,16 +766,6 @@ export interface ResolvedWaterfallStep {
   /** 可见柱高度（非负）。 */
   height: number;
   color: HexColor;
-}
-
-export interface ResolvedSchematicPalette {
-  /** 分类色（treemap/sunburst/sankey 默认）。 */
-  categorical: HexColor[];
-  /** 顺序色阶（heatmap 使用，低→高）。 */
-  sequential: HexColor[];
-  positive: HexColor;
-  negative: HexColor;
-  neutral: HexColor;
 }
 
 export interface ResolvedChartStyle {
@@ -816,18 +797,54 @@ export interface ResolvedChartSpec {
   radarStyle?: "standard" | "marker" | "filled";
   /** 瀑布图派生步骤（仅 type="waterfall" 出现）。 */
   waterfall?: ResolvedWaterfallStep[];
-  /** 桑基图已解析流量（仅 type="sankey" 出现）。 */
-  flows?: ResolvedChartFlow[];
-  /** 示意图类型的已解析颜色池（仅 heatmap/treemap/sunburst/sankey 出现）。 */
-  schematicPalette?: ResolvedSchematicPalette;
-  /** 仅无原生经典 ChartML 的示意图类型出现："schematic" 表示由 Scene 原生形状组合绘制，不是数据图表对象。 */
-  representation?: "schematic";
   style: ResolvedChartStyle;
 }
 
 export interface SceneChartNode extends SceneNodeBase {
   kind: "chart";
   chart: ResolvedChartSpec;
+}
+
+export interface ResolvedHierarchyNode {
+  id: string;
+  name: string;
+  /** Displayed level after levels truncation (root = 0). */
+  level: number;
+  /** Leaf value, or aggregated subtree sum when truncated at levels. */
+  value: number;
+  /** True when this node is emitted as a leaf row to ChartEx. */
+  leaf: boolean;
+  color: HexColor;
+  children?: ResolvedHierarchyNode[];
+}
+
+export interface ResolvedHierarchyRow {
+  /** Root → leaf names; padded to the displayed depth with the shallowest/root name. */
+  path: string[];
+  value: number;
+  color: HexColor;
+  /** Preorder DFS index over all displayed nodes (internal + leaves). */
+  index: number;
+}
+
+/** Resolved native ChartEx hierarchy chart (treemap / sunburst, Office 2016+). */
+export interface ResolvedChartExSpec {
+  type: "treemap" | "sunburst";
+  name: string;
+  roots: ResolvedHierarchyNode[];
+  rows: ResolvedHierarchyRow[];
+  depth: number;
+  title?: string;
+  showLegend: boolean;
+  legendPosition: ResolvedLegendPosition;
+  showDataLabels: boolean;
+  labelContent: "category" | "value";
+  style: ResolvedChartStyle;
+}
+
+export interface SceneChartExNode extends SceneNodeBase {
+  kind: "chartex";
+  chart: ResolvedChartExSpec;
 }
 
 export interface SceneFormulaNode extends SceneNodeBase {
@@ -845,7 +862,7 @@ export interface SceneGroupNode extends SceneNodeBase {
   children: SceneNode[];
 }
 
-export type SceneNode = SceneShapeNode | SceneImageNode | SceneTableNode | SceneChartNode | SceneFormulaNode | SceneGroupNode;
+export type SceneNode = SceneShapeNode | SceneImageNode | SceneTableNode | SceneChartNode | SceneChartExNode | SceneFormulaNode | SceneGroupNode;
 
 export type ResolvedBackgroundLayer =
   | { kind: "solid"; color: HexColor; opacity?: number }
@@ -972,6 +989,8 @@ export interface Scene {
   name: string;
   size: Size;
   meta: DeckMeta;
+  /** Deck-level font embedding policy authored in deck.ts; defaults to "subset" when omitted. */
+  fontEmbedding: FontEmbeddingMode;
   pages: ScenePage[];
   assets: SceneAssetManifest;
 }

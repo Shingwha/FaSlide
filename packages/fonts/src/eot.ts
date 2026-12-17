@@ -12,11 +12,14 @@ import {
   u32le,
   type SfntInfo,
 } from "./sfnt";
+import { compressMtx } from "./mtx";
 
 /** EOT Version field for v2.2 (major 2, minor 2). */
 export const EOT_VERSION_2_2 = 0x00020002;
 /** EOT Flags bit: FontData is a subset. */
 export const EOT_FLAG_SUBSET = 0x00000001;
+/** EOT Flags bit: FontData is MicroType Express compressed (used by native PowerPoint). */
+export const EOT_FLAG_COMPRESSED = 0x00000004;
 
 /**
  * Check whether an OS/2 fsType value allows embedding outlines in a PPTX font part.
@@ -67,6 +70,27 @@ export function buildEot(ttf: Uint8Array, info: SfntInfo | null = null, flags = 
     fi = null;
   }
   const meta = fi ?? parseFontInfo(fontBytes);
+  return wrapEotPayload(fontBytes, meta, flags);
+}
+
+/**
+ * Compress a TrueType-flavoured sfnt to MTX and wrap it as EOT v2.2.
+ * Native PowerPoint writes Flags 0x4 (full) or 0x5 (subset) for compressed payloads.
+ */
+export function buildCompressedEot(ttf: Uint8Array, info: SfntInfo | null = null, flags = EOT_FLAG_COMPRESSED): Uint8Array {
+  let fontBytes = ttf;
+  let fi = info;
+  const normalised = normalizeFontNames(fontBytes);
+  if (normalised) {
+    fontBytes = normalised;
+    fi = null;
+  }
+  const meta = fi ?? parseFontInfo(fontBytes);
+  const compressed = compressMtx(fontBytes);
+  return wrapEotPayload(compressed, meta, flags);
+}
+
+function wrapEotPayload(payload: Uint8Array, meta: SfntInfo, flags: number): Uint8Array {
   const headerChunks: Uint8Array[] = [
     u32le(0), // EOTSize (patched below)
     u32le(0), // FontDataSize (patched below)
@@ -98,11 +122,11 @@ export function buildEot(ttf: Uint8Array, info: SfntInfo | null = null, flags = 
     u32le(0), // EUDCFontSize
   );
   const header = concatBytes(headerChunks);
-  const eot = new Uint8Array(header.length + fontBytes.length);
+  const eot = new Uint8Array(header.length + payload.length);
   eot.set(header, 0);
-  eot.set(fontBytes, header.length);
+  eot.set(payload, header.length);
   const view = dataView(eot);
   view.setUint32(0, eot.length, true);
-  view.setUint32(4, fontBytes.length, true);
+  view.setUint32(4, payload.length, true);
   return eot;
 }

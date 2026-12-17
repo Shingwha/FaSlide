@@ -7,3 +7,4 @@
  * - chartFrameXml：SceneChartNode → 幻灯片内的 p:graphicFrame 片段。
  */
 export { resolveChartSpec, type ChartResolveResult } from "./resolve";
+export { resolveChartExSpec, type ChartExResolveResult } from "./chartex";

@@ -27,7 +27,6 @@ import type {
   CellSpec,
   ChartSpec,
   DeckSpec,
-  DiagramSpec,
   GroupSpec,
   ImageSpec,
   Paragraph,
@@ -286,12 +285,12 @@ function normalizeFormula(ctx: AuthorThemeContext, input: any, where: string, at
   return out;
 }
 
-function normalizeCell(ctx: AuthorThemeContext, input: CellSpec, where: string, at: any): TableCellDef {
+function normalizeCell(ctx: AuthorThemeContext, input: CellSpec, where: string, at: any, baseStyle: string): TableCellDef {
   const overrides: Record<string, any> = {};
   for (const key of ["font", "size", "color", "italic", "underline"]) if ((input as any)[key] !== undefined) overrides[key] = (input as any)[key];
   if (input.verticalAlign) overrides.verticalAlign = input.verticalAlign;
   if (input.align) overrides.align = input.align;
-  const body = normalizeTextBody(ctx, input.text, { style: input.style ?? "tableBody", ...overrides, ...(input.align ? { align: input.align } : {}), ...(input.verticalAlign ? { verticalAlign: input.verticalAlign } : {}) }, `${where}.text`, at);
+  const body = normalizeTextBody(ctx, input.text, { style: input.style ?? baseStyle, ...overrides, ...(input.align ? { align: input.align } : {}), ...(input.verticalAlign ? { verticalAlign: input.verticalAlign } : {}) }, `${where}.text`, at);
   const out: any = { text: body };
   if (input.colSpan !== undefined) out.colSpan = input.colSpan;
   if (input.rowSpan !== undefined) out.rowSpan = input.rowSpan;
@@ -326,11 +325,22 @@ function normalizeTable(ctx: AuthorThemeContext, input: TableSpec, where: string
   if (input.headerRows !== undefined) out.headerRows = input.headerRows;
   if (input.rowHeights !== undefined) out.rowHeights = [...input.rowHeights];
   if (input.stripeRows !== undefined) out.stripeRows = input.stripeRows;
-  if (input.padding !== undefined) { const p = ctx.resolveInsets(input.padding, `${where}.padding`, at); if (p) out.padding = p; }
+  else if (styleDef?.stripeRows !== undefined) out.stripeRows = styleDef.stripeRows;
+  if (input.padding !== undefined) {
+    const p = ctx.resolveInsets(input.padding, `${where}.padding`, at);
+    if (p) out.padding = p;
+  } else if (styleDef?.paddingX !== undefined || styleDef?.paddingY !== undefined) {
+    const padding: Record<string, number> = {};
+    if (styleDef.paddingX !== undefined) { padding.left = styleDef.paddingX; padding.right = styleDef.paddingX; }
+    if (styleDef.paddingY !== undefined) { padding.top = styleDef.paddingY; padding.bottom = styleDef.paddingY; }
+    out.padding = padding;
+  }
   const paintField = (value: any, name: string) => { if (value === undefined) return; const p = (ctx as any).normalizePaint(value, `${where}.${name}`, at); if (p !== undefined) out[name] = p; };
-  paintField(styleDef?.headerFill, "headerFill");
-  paintField(styleDef?.bodyFill, "bodyFill");
-  paintField(styleDef?.stripeFill, "stripeFill");
+  // Resolved table styles already carry normalized PaintDef values (including null for transparent).
+  // Only explicit table props go through the public paint normalizer here.
+  for (const field of ["headerFill", "bodyFill", "stripeFill"] as const) {
+    if (styleDef?.[field] !== undefined) out[field] = styleDef[field];
+  }
   paintField(input.headerFill, "headerFill");
   paintField(input.bodyFill, "bodyFill");
   paintField(input.stripeFill, "stripeFill");
@@ -346,13 +356,38 @@ function normalizeTable(ctx: AuthorThemeContext, input: TableSpec, where: string
   }
   out.columns = (input.columns ?? []).map((col) => typeof col === "number" ? { width: col } : { ...col });
   const headerRows = Math.max(0, Math.trunc(input.headerRows ?? 1));
-  out.rows = (input.rows ?? []).map((row, ri) => row.map((cell, ci) => {
-    const normalized = normalizeCell(ctx, cell, `${where}.rows[${ri}][${ci}]`, at);
-    if (!cell.style && styleDef) {
-      const key = ri < headerRows ? styleDef.headerStyleKey : styleDef.bodyStyleKey;
-      if (key && normalized.text) normalized.text.role = key;
+  const resolveDefaultTextStyle = (header: boolean): string => {
+    const kind = header ? "header" : "body";
+    const directStyle = header ? input.headerStyle : input.bodyStyle;
+    const directColor = header ? input.headerColor : input.bodyColor;
+    const baseline = header ? ctx.theme.data.table.headerRole : ctx.theme.data.table.bodyRole;
+    let key: string | undefined;
+    let color: string | undefined;
+    if (directStyle !== undefined) {
+      // Explicit table-level text style replaces the referenced style's role (and its color).
+      key = ctx.registerTextStyle(directStyle, undefined, `${where}.${kind}Style`, at);
+      color = directColor === undefined ? undefined : ctx.resolveColor(directColor, `${where}.${kind}Color`, at);
+    } else {
+      key = header ? styleDef?.headerStyleKey : styleDef?.bodyStyleKey;
+      color = directColor === undefined
+        ? (header ? styleDef?.headerColor : styleDef?.bodyColor)
+        : ctx.resolveColor(directColor, `${where}.${kind}Color`, at);
     }
-    return normalized;
+    let resolvedKey = key ?? baseline;
+    if (resolvedKey === undefined) {
+      ctx.diag("THEME_UNKNOWN_TYPE", `${where}.${kind}Style 无法解析为文字样式`, at);
+      resolvedKey = "__baseline";
+    }
+    if (color !== undefined) {
+      const withColor = ctx.registerTextStyle(resolvedKey, { color }, `${where}.${kind}Style`, at);
+      if (withColor) resolvedKey = withColor;
+    }
+    return resolvedKey;
+  };
+  const headerBaseStyle = resolveDefaultTextStyle(true);
+  const bodyBaseStyle = resolveDefaultTextStyle(false);
+  out.rows = (input.rows ?? []).map((row, ri) => row.map((cell, ci) => {
+    return normalizeCell(ctx, cell, `${where}.rows[${ri}][${ci}]`, at, ri < headerRows ? headerBaseStyle : bodyBaseStyle);
   }));
   normalizeMotion(ctx, input, out, at);
   return out;
@@ -376,7 +411,7 @@ function resolveChartStyleDef(ctx: AuthorThemeContext, style: any, where: string
   return ctx.resolveChartStyle(style, `${where}.style`, at);
 }
 
-function normalizeChartLike(ctx: AuthorThemeContext, input: ChartSpec | DiagramSpec | any, where: string, at: any): ChartNodeDef | undefined {
+function normalizeChartLike(ctx: AuthorThemeContext, input: ChartSpec | any, where: string, at: any): ChartNodeDef | undefined {
   const out: any = { kind: "chart" };
   const frame = boxToFrame(input.box);
   if (frame) out.frame = frame;
@@ -391,10 +426,12 @@ function normalizeChartLike(ctx: AuthorThemeContext, input: ChartSpec | DiagramS
     if (input[key] !== undefined) spec[key] = input[key];
   }
   const fallbackPalette: string[] | undefined = styleDef?.categorical;
-  const isValueChart = ["column", "bar", "line", "area", "pie", "doughnut", "radar", "waterfall"].includes(input.type);
+  // Pie/doughnut must keep series[0].color as an explicit author override: injecting the first
+  // palette color here would make the resolver treat a single-series circular chart as monochrome.
+  // Uncolored circular charts receive their categorical palette through the resolved chart theme instead.
+  const isValueChart = ["column", "bar", "line", "area", "radar", "waterfall"].includes(input.type);
   if (input.series !== undefined) {
     spec.series = resolveSeriesColors(ctx, input.series, where, at, isValueChart ? fallbackPalette : undefined);
-    // Pie/doughnut explicit series color is monochrome by existing semantics; palette stays resolver default unless explicit.
   }
   if (input.flows !== undefined) {
     spec.flows = input.flows.map((f: any, i: number) => {
@@ -408,6 +445,41 @@ function normalizeChartLike(ctx: AuthorThemeContext, input: ChartSpec | DiagramS
   }
   // Unknown-for-type fields are already prevented by authoring types; defensive checks live in resolver.
   out.spec = spec;
+  if (styleDef) out.__chartStyle = styleDef;
+  normalizeMotion(ctx, input, out, at);
+  return out;
+}
+
+function normalizeHierarchyNodes(ctx: AuthorThemeContext, nodes: any, where: string, at: any, parentPath: string): any[] | undefined {
+  if (nodes === undefined) return undefined;
+  if (!Array.isArray(nodes)) return nodes as any;
+  return nodes.map((input: any, index: number) => {
+    const path = parentPath ? `${parentPath}-${index}` : `n${index}`;
+    if (!isRecord(input)) return input;
+    const out: any = {
+      id: typeof input.id === "string" && input.id.trim().length > 0 ? input.id : path,
+      name: input.name,
+    };
+    if (input.value !== undefined) out.value = input.value;
+    if (input.color !== undefined) {
+      const color = ctx.resolveColor(input.color, `${where}[${index}].color`, at);
+      if (color) out.color = color;
+    }
+    if (input.children !== undefined) out.children = normalizeHierarchyNodes(ctx, input.children, `${where}[${index}].children`, at, path);
+    return out;
+  });
+}
+
+function normalizeHierarchyChart(ctx: AuthorThemeContext, input: any, where: string, at: any): ChartNodeDef | undefined {
+  const out: any = { kind: "chart", spec: { type: input.type, nodes: normalizeHierarchyNodes(ctx, input.nodes, `${where}.nodes`, at, "") } };
+  const frame = boxToFrame(input.box);
+  if (frame) out.frame = frame;
+  if (input.id !== undefined) out.id = input.id;
+  if (input.opacity !== undefined) out.opacity = input.opacity;
+  const styleDef = resolveChartStyleDef(ctx, input.style, where, at);
+  for (const key of ["name", "title", "showLegend", "legendPosition", "showDataLabels", "labelContent", "levels"]) {
+    if (input[key] !== undefined) out.spec[key] = input[key];
+  }
   if (styleDef) out.__chartStyle = styleDef;
   normalizeMotion(ctx, input, out, at);
   return out;
@@ -470,7 +542,9 @@ function normalizeNode(ctx: AuthorThemeContext, input: any, where: string, at: a
     case "formula": return normalizeFormula(ctx, input, where, nodeAt);
     case "table": return normalizeTable(ctx, input as TableSpec, where, nodeAt);
     case "chart":
-    case "diagram": return normalizeChartLike(ctx, input, where, nodeAt);
+      return input.type === "treemap" || input.type === "sunburst"
+        ? normalizeHierarchyChart(ctx, input, where, nodeAt)
+        : normalizeChartLike(ctx, input, where, nodeAt);
     case "stack":
     case "row":
     case "grid": return normalizeLayout(ctx, input, where, nodeAt);
@@ -533,6 +607,12 @@ export function normalizeAuthorDeck(source: DeckSpec): NormalizeResult {
   for (const key of ["language", "author", "subject"] as const) if (source[key] !== undefined) meta[key] = source[key];
   const defaults: any = source.defaults?.background !== undefined ? { background: normalizeBackground(themeCtx, source.defaults.background, "defaults.background", {}) } : undefined;
   const sections: SectionDoc[] = [];
+  let fontEmbedding: "none" | "subset" | "full" = "subset";
+  if (source.fontEmbedding !== undefined && source.fontEmbedding !== "none" && source.fontEmbedding !== "subset" && source.fontEmbedding !== "full") {
+    diagnostics.push(diagnostic("error", "DOC_INVALID", `fontEmbedding 仅支持 none/subset/full（收到 ${String(source.fontEmbedding)}）`));
+  } else if (source.fontEmbedding !== undefined) {
+    fontEmbedding = source.fontEmbedding;
+  }
   (source.sections ?? []).forEach((sec: any, si: number) => {
     const sid = typeof sec.id === "string" && sec.id ? sec.id : `section-${si + 1}`;
     const section: any = { id: sid, ...(sec.title ? { title: sec.title } : {}), slides: [] };
@@ -582,6 +662,6 @@ export function normalizeAuthorDeck(source: DeckSpec): NormalizeResult {
     });
     sections.push(section);
   });
-  const doc: any = { schema: 1, meta, size, theme: themeCtx.theme, ...(defaults ? { defaults } : {}), sections };
+  const doc: any = { schema: 1, meta, size, theme: themeCtx.theme, fontEmbedding, ...(defaults ? { defaults } : {}), sections };
   return { doc, diagnostics, themeCtx };
 }

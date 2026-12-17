@@ -2,7 +2,7 @@
  * PPTX `.fntdata` builder: subsetting + EOT v2.2 wrapping.
  */
 import type { FontFaceRuntime } from "./types";
-import { buildEot, checkEmbeddable, EOT_FLAG_SUBSET } from "./eot";
+import { buildCompressedEot, buildEot, checkEmbeddable, EOT_FLAG_COMPRESSED, EOT_FLAG_SUBSET } from "./eot";
 import { parseFontInfo } from "./sfnt";
 import { shapeText } from "./shaper";
 import { subsetTrueType } from "./subset";
@@ -82,12 +82,15 @@ export function buildFntdata(
     try {
       const result = subsetTrueType(font.bytes, inputs.codePoints, inputs.shapedGlyphs);
       const info = parseFontInfo(result.ttf);
-      return { bytes: buildEot(result.ttf, info, EOT_FLAG_SUBSET), subset: true };
+      return { bytes: buildCompressedEot(result.ttf, info, EOT_FLAG_COMPRESSED | EOT_FLAG_SUBSET), subset: true };
     } catch {
-      // Subsetting is only an optimisation when fsType allows outline embedding; fall back to
-      // the full font and report it truthfully via the `subset` flag.
+      // Subsetting is only an optimisation when fsType allows outline embedding; fall through
+      // to full MTX embedding and report it truthfully via the `subset` flag.
     }
   }
   const info = parseFontInfo(font.bytes);
+  if (font.def.format === "ttf") {
+    return { bytes: buildCompressedEot(font.bytes, info, EOT_FLAG_COMPRESSED), subset: false };
+  }
   return { bytes: buildEot(font.bytes, info, 0), subset: false };
 }

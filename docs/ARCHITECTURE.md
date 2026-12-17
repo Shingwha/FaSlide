@@ -25,7 +25,7 @@ project/deck.ts (+ pages/*.ts, theme.ts, components/*.ts) + project-root assets
 |---|---|
 | `@faslide/sdk` | Public authoring API. Pure data builders and theme/style handles. No compiler/Scene/persistence types. `icons` subpath owns the Lucide catalog generator path and does not import root. |
 | `@faslide/compiler` | Project module loading (fresh bundled graph per compile), author normalization/theme materialization, validation, layout, motion, chart/diagram resolution, final Scene. No OOXML/ChartML/OMML/workbook generation. |
-| `@faslide/pptx` | Native OOXML writer + ChartML parts, formula MathML→OMML, embedded xlsx workbook, font embedding, slide timing. Does not import compiler or sdk. |
+| `@faslide/pptx` | Native OOXML writer + ChartML parts, formula MathML→OMML, embedded xlsx workbook, best-effort EOT font parts, slide timing. Does not import compiler or sdk. |
 | `@faslide/scene-web` | DOM/SVG/MathML projection of Scene; Studio preview. |
 | `@faslide/fonts` | Font parsing/shaping, registry/cache/download, TTF subsetting, EOT/OTF embedding. |
 | `@faslide/components` | Optional higher-level helpers (`metricCard`, `footer`) built only on public SDK. No implicit deck theme reads. |
@@ -46,7 +46,7 @@ project/deck.ts (+ pages/*.ts, theme.ts, components/*.ts) + project-root assets
 ### Capability handling
 
 - Content errors (missing/unsupported assets, malformed color/number/style references, invalid LaTeX, invalid chart data/merge structure, missing frames, layout overflow) produce compiler diagnostics and block writes.
-- Fillable/lang-normalize cases: nested layouts/auto groups; source order/id normalization; text precedence; custom theme fonts/styles; chart style palette/typography; all existing chart/diagram types.
+- Fillable/lang-normalize cases: nested layouts/auto groups; source order/id normalization; text precedence; custom theme fonts/styles; chart style palette/typography; classic and ChartEx chart types.
 - Default ignored optional modifiers (tests assert no blocking and consistent Scene):
   - native chart/table whole-object `opacity` (Scene opacity = 1);
   - group opacity when descendants include native table/chart/formula (whole group ignored; ordinary shape-only groups keep opacity);
@@ -66,5 +66,5 @@ project/deck.ts (+ pages/*.ts, theme.ts, components/*.ts) + project-root assets
 ## 5. Tooling and assets
 
 - `scripts/build-cli.mjs` bundles the CLI; `scripts/build-studio.mjs` builds Studio; `scripts/package-runtime.ts` packages CLI, Studio, fonts registry, Skill and `packages/{core,sdk,components}` for the installed runtime.
-- Fonts are not bundled; registry/cache/download remain as documented in DEVELOPMENT. Custom project fonts are read through the same asset boundary and embedded via existing font pipeline.
+- Fonts are not bundled; registry/cache/download remain as documented in DEVELOPMENT. Custom project fonts flow into the existing EOT pipeline. Decks choose `fontEmbedding: "none" | "subset" | "full"` in `defineDeck`; it defaults to `"subset"` (a used-glyph MTX subset of only the faces actually used by Scene), `"none"` must be explicit to disable embedding, and `"full"` embeds complete used faces. The compiler stores that policy in Scene and exporters follow it.
 - Third-party runtime code remains limited to fontkit/HarfBuzz, tsx/esbuild tooling, vendored KaTeX/OMML converter and React in Studio; see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).

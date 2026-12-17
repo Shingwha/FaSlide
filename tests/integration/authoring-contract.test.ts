@@ -48,7 +48,7 @@ describe("public authoring contract", () => {
   it("exposes the complete public SDK surface", async () => {
     expect(Object.keys(SDK).sort()).toEqual([
       "cell", "chart", "defineChartStyle", "defineDeck", "defineSurfaceStyle", "defineTableStyle",
-      "defineTextStyle", "defineTheme", "diagram", "ellipse", "formula", "grid", "group", "image",
+      "defineTextStyle", "defineTheme", "ellipse", "formula", "grid", "group", "image",
       "inlineMath", "line", "linearGradient", "paragraph", "path", "presetShape", "rect", "roundRect",
       "row", "section", "shadow", "shape", "slide", "solid", "span", "stack", "stroke", "table", "text",
     ].sort());
@@ -171,10 +171,8 @@ describe("public authoring contract", () => {
       SDK.chart({ id: "c-candle", box: [900, 180, 210, 140], type: "candlestick", categories: ["D1", "D2", "D3"], series: [{ name: "OHLC", values: [101, 104, 103], openValues: [100, 101, 105], highValues: [103, 106, 106], lowValues: [98, 100, 101] }] }),
       SDK.chart({ id: "c-waterfall", box: [20, 340, 210, 140], type: "waterfall", categories: ["Open", "Growth", "Cost"], series: [{ name: "Delta", values: [10, 5, -3] }] }),
       SDK.chart({ id: "c-combo", box: [240, 340, 210, 140], type: "combo", categories: ["A", "B", "C"], series: [{ name: "Revenue", values: [12, 18, 22], type: "column" }, { name: "Margin", values: [3, 5, 7], type: "line", axis: "secondary" }] }),
-      SDK.diagram({ id: "d-heatmap", box: [460, 340, 210, 140], type: "heatmap", categories: ["A", "B", "C"], series: [{ name: "Row", values: [1, 2, 3] }] }),
-      SDK.diagram({ id: "d-treemap", box: [680, 340, 210, 140], type: "treemap", categories: ["A", "B", "C"], series: [{ name: "Weight", values: [5, 3, 2] }] }),
-      SDK.diagram({ id: "d-sunburst", box: [900, 340, 210, 140], type: "sunburst", categories: ["A", "B"], series: [{ name: "Parent", values: [3, 2] }] }),
-      SDK.diagram({ id: "d-sankey", box: [20, 500, 210, 140], type: "sankey", categories: ["A", "B", "C"], flows: [{ from: "A", to: "B", value: 5 }, { from: "B", to: "C", value: 3 }] }),
+      SDK.chart({ id: "c-treemap", box: [460, 340, 210, 140], type: "treemap", nodes: [{ name: "Parent", children: [{ name: "A", value: 5 }, { name: "B", value: 3 }, { name: "C", value: 2 }] }] }),
+      SDK.chart({ id: "c-sunburst", box: [900, 340, 210, 140], type: "sunburst", nodes: [{ name: "Parent", children: [{ name: "A", value: 3 }, { name: "B", value: 2 }] }] }),
       SDK.formula({ id: "block-formula", latex: "\\frac{a}{b}", box: [250, 500, 200, 80], color: theme.colors.primary }),
       SDK.table({ id: "rich-table", box: [470, 500, 300, 120], columns: [150, 150], rows: [[SDK.cell({ text: "Metric" }), SDK.cell({ text: "Value" })], [SDK.cell({ text: "Formula" }), SDK.cell({ text: [SDK.paragraph({ parts: ["E = ", SDK.inlineMath("mc^2")] })] })]] }),
       SDK.group({ id: "auto-group", children: [
@@ -185,8 +183,9 @@ describe("public authoring contract", () => {
     const result = await compileDeck(deckOf(theme, children), { fonts, assets });
     expect(result.diagnostics.map((d) => `${d.code}:${d.message}`)).toEqual([]);
     const ids = result.scene.pages[0]!.nodes.map((n) => n.id);
-    expect(ids).toEqual(expect.arrayContaining(["c-column", "c-bar", "c-line", "c-area", "c-pie", "c-doughnut", "c-scatter", "c-bubble", "c-radar", "c-candle", "c-waterfall", "c-combo", "block-formula", "rich-table", "auto-group"]));
-    expect(result.scene.pages[0]!.nodes.filter((n) => n.kind === "group").length).toBeGreaterThanOrEqual(4);
+    expect(ids).toEqual(expect.arrayContaining(["c-column", "c-bar", "c-line", "c-area", "c-pie", "c-doughnut", "c-scatter", "c-bubble", "c-radar", "c-candle", "c-waterfall", "c-combo", "c-treemap", "c-sunburst", "block-formula", "rich-table", "auto-group"]));
+    expect(result.scene.pages[0]!.nodes.filter((n) => n.kind === "chartex").map((n) => n.id)).toEqual(["c-treemap", "c-sunburst"]);
+    expect(result.scene.pages[0]!.nodes.filter((n) => n.kind === "group").map((n) => n.id)).toContain("auto-group");
     const column = result.scene.pages[0]!.nodes.find((n) => n.id === "c-column") as any;
     expect(column.chart.series[0].color).toBe("#aa3300");
     const autoGroup = result.scene.pages[0]!.nodes.find((n) => n.id === "auto-group") as any;

@@ -124,10 +124,10 @@ export interface SurfaceStyle extends Omit<SurfaceStyleInput, "fill" | "stroke" 
 
 export interface TableStyleInput {
   headerFill?: PaintValue;
-  headerStyle?: string | TextStyleRef;
+  headerStyle?: string | TextStyleRef | TextStyle;
   headerColor?: colorValueInput;
   bodyFill?: PaintValue;
-  bodyStyle?: string | TextStyleRef;
+  bodyStyle?: string | TextStyleRef | TextStyle;
   bodyColor?: colorValueInput;
   stripeFill?: PaintValue;
   borderColor?: colorValueInput;

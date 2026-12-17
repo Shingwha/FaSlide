@@ -8,6 +8,7 @@ import {
   type ResolvedShadow,
   type ResolvedStroke,
   type Scene,
+  type SceneChartExNode,
   type SceneChartNode,
   type SceneGroupNode,
   type SceneImageNode,
@@ -17,7 +18,7 @@ import {
   type SceneShapeNode,
   type SceneTableNode,
 } from "@faslide/core";
-import { chartFrameXml } from "./charts/index";
+import { chartExFrameXml, chartFrameXml, CHARTEX_FALLBACK_MEDIA_NAME } from "./charts/index";
 import { mathmlToOmml } from "./formula/index";
 import { PptxUnsupportedError } from "./errors";
 import {
@@ -64,6 +65,7 @@ export interface SlideContext {
   internImage(assetId: string): { target: string; asset: LoadedAsset };
   /** Register a chart part for this slide and return the relationship target (e.g. "../charts/chart1.xml"). */
   internChart(node: SceneChartNode): string;
+  internChartEx(node: SceneChartExNode): string;
   lang: string;
 }
 
@@ -142,6 +144,8 @@ class SlideEmitter {
   ];
   private imageRelIds = new Map<string, string>();
   private chartRelIds = new Map<string, string>();
+  private chartExRelIds = new Map<string, string>();
+  private fallbackImageRelId?: string;
 
   constructor(
     private readonly page: ScenePage,
@@ -228,6 +232,26 @@ class SlideEmitter {
     }
   }
 
+  private fallbackImageRel(): string {
+    if (this.fallbackImageRelId) return this.fallbackImageRelId;
+    const id = `rIdChartExFallback${this.nextRel++}`;
+    this.rels.push({ id, type: `${NS.r}/image`, target: `../media/${CHARTEX_FALLBACK_MEDIA_NAME}` });
+    this.fallbackImageRelId = id;
+    return id;
+  }
+
+  private chartExNodeXml(node: SceneChartExNode, opacityMultiplier = 1): string {
+    if (opacityMultiplier < 0.9995) throw new PptxUnsupportedError(`组合透明度无法应用到原生 ChartEx 图表节点 ${node.id}`);
+    let relId = this.chartExRelIds.get(node.id);
+    if (!relId) {
+      relId = `rIdChartEx${this.nextRel++}`;
+      const target = this.ctx.internChartEx(node);
+      this.rels.push({ id: relId, type: "http://schemas.microsoft.com/office/2014/relationships/chartEx", target });
+      this.chartExRelIds.set(node.id, relId);
+    }
+    return chartExFrameXml(node, { shapeId: this.eidFor(node.id), relId, fallbackRelId: this.fallbackImageRel() });
+  }
+
   private formulaNodeXml(node: SceneFormulaNode, opacityMultiplier = 1): string {
     if (opacityMultiplier < 0.9995) throw new PptxUnsupportedError(`组合透明度无法应用到原生公式节点 ${node.id}`);
     const id = this.eidFor(node.id);
@@ -273,8 +297,8 @@ class SlideEmitter {
   }
 
   nodeXml(node: SceneNode, opacityMultiplier = 1): string {
-    if (opacityMultiplier < 0.9995 && (node.kind === "chart" || node.kind === "formula")) {
-      throw new PptxUnsupportedError(`组合透明度无法应用到原生${node.kind === "chart" ? "图表" : "公式"}节点 ${node.id}`);
+    if (opacityMultiplier < 0.9995 && (node.kind === "chart" || node.kind === "chartex" || node.kind === "formula")) {
+      throw new PptxUnsupportedError(`组合透明度无法应用到原生${node.kind === "chart" || node.kind === "chartex" ? "图表" : "公式"}节点 ${node.id}`);
     }
     switch (node.kind) {
       case "shape": {
@@ -289,6 +313,8 @@ class SlideEmitter {
         return this.tableNodeXml(node, opacityMultiplier);
       case "chart":
         return this.chartNodeXml(node, opacityMultiplier);
+      case "chartex":
+        return this.chartExNodeXml(node, opacityMultiplier);
       case "formula":
         return this.formulaNodeXml(node, opacityMultiplier);
       case "group":

@@ -245,8 +245,9 @@ export interface ChartCommon extends CommonProps {
   style?: ChartStyleLike;
   yAxis?: ChartYAxis;
 }
-export type ChartType = "column" | "bar" | "line" | "area" | "pie" | "doughnut" | "scatter" | "bubble" | "radar" | "candlestick" | "waterfall" | "combo";
-export type ChartSpec = ChartCommon & (
+export type ClassicChartType = "column" | "bar" | "line" | "area" | "pie" | "doughnut" | "scatter" | "bubble" | "radar" | "candlestick" | "waterfall" | "combo";
+export type ChartType = ClassicChartType | "treemap" | "sunburst";
+export type ClassicChartSpec = ChartCommon & (
   | { readonly __author: "chart"; type: "column" | "bar" | "line" | "area" | "waterfall"; series: ValueSeries[] }
   | { readonly __author: "chart"; type: "pie" | "doughnut"; series: [ValueSeries] }
   | { readonly __author: "chart"; type: "scatter"; series: XYSeries[] }
@@ -256,29 +257,30 @@ export type ChartSpec = ChartCommon & (
   | { readonly __author: "chart"; type: "combo"; series: ComboSeries[] }
 );
 
-export interface DiagramFlow {
-  from: string;
-  to: string;
-  value: number;
+export interface HierarchyNode {
+  id?: string;
+  name: string;
+  value?: number;
   color?: ColorValue;
+  children?: HierarchyNode[];
 }
-export interface DiagramCommon extends CommonProps {
-  readonly __author: "diagram";
-  categories: string[];
+export interface HierarchyChartSpec extends CommonProps {
+  readonly __author: "chart";
+  type: "treemap" | "sunburst";
+  nodes: HierarchyNode[];
+  name?: string;
   box?: BoxInput;
   title?: string;
   style?: ChartStyleLike;
   showLegend?: boolean;
   legendPosition?: "top" | "bottom" | "right";
   showDataLabels?: boolean;
-  yAxis?: ChartYAxis;
+  labelContent?: "category" | "value";
+  levels?: number;
 }
-export type DiagramSpec = DiagramCommon & (
-  | { type: "heatmap" | "treemap" | "sunburst"; series: ValueSeries[]; flows?: never }
-  | { type: "sankey"; series?: ValueSeries[]; flows: DiagramFlow[] }
-);
+export type ChartSpec = ClassicChartSpec | HierarchyChartSpec;
 
-export type AuthorNode = TextSpec | ShapeSpec | ImageSpec | FormulaSpec | TableSpec | ChartSpec | DiagramSpec | StackSpec | RowSpec | GridSpec | GroupSpec;
+export type AuthorNode = TextSpec | ShapeSpec | ImageSpec | FormulaSpec | TableSpec | ChartSpec | StackSpec | RowSpec | GridSpec | GroupSpec;
 
 export interface StackSpec extends CommonProps {
   readonly __author: "stack";
@@ -403,9 +405,6 @@ type WithoutAuthor<T> = T extends unknown ? Omit<T, "__author"> : never;
 export function chart(input: WithoutAuthor<ChartSpec>): ChartSpec {
   return { ...input, __author: "chart" } as ChartSpec;
 }
-export function diagram(input: WithoutAuthor<DiagramSpec>): DiagramSpec {
-  return { ...input, __author: "diagram" } as DiagramSpec;
-}
 export function stack(input: Omit<StackSpec, "__author">): StackSpec {
   return { ...input, __author: "stack", children: [...(input.children ?? [])] };
 }
@@ -425,6 +424,8 @@ export interface DeckDefaults {
 export interface DeckInput {
   title: string;
   theme: Theme;
+  /** Font payload policy for PPTX export: "subset" (default) embeds used-glyph MTX subsets of faces actually used by the Scene, "none" disables embedding (must be explicit), and "full" embeds complete used faces. */
+  fontEmbedding?: "none" | "subset" | "full";
   size?: PageSizeInput;
   language?: string;
   author?: string;

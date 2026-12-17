@@ -6,6 +6,8 @@ import {
   type AssetTable,
   type BackgroundDef,
   type BackgroundLayerDef,
+  type ChartSpecDef,
+  type ChartExSpecDef,
   type ChartNodeDef,
   type ColorScheme,
   type CompileResult,
@@ -44,7 +46,7 @@ import {
 import { resolveColor, validateTheme, getColorRole } from "@faslide/core";
 import { loadFontRegistry, resolveLibraryFontBytes, type FontRegistry } from "@faslide/fonts";
 import { resolveChartSpec } from "./charts/index";
-import { buildSchematicChart, schematicBaseFromNode } from "./charts/schematic";
+import { resolveChartExSpec } from "./charts/chartex";
 import { latexToMathml } from "./formula/index";
 import { resolveSlideMotion } from "./motion";
 import { normalizeAuthorDeck } from "./authoring/normalize";
@@ -108,6 +110,7 @@ function resolveChartNode(
       }
     }
     if (override.legendColor) effective.labelColor = override.legendColor;
+    if (typeof override.font === "string" && ctx.theme.fontStacks[override.font]) effective.fontStack = override.font;
     const scheme = ctx.theme.colors[ctx.schemeName] as any;
     const data = {
       ...scheme.data,
@@ -121,14 +124,29 @@ function resolveChartNode(
       colors: { ...ctx.theme.colors, [ctx.schemeName]: { ...scheme, data } },
     };
   }
-  const resolved = resolveChartSpec(node.spec, chartTheme, ctx.schemeName);
+  if (node.spec.type === "treemap" || node.spec.type === "sunburst") {
+    const resolved = resolveChartExSpec(node.spec as ChartExSpecDef, chartTheme, ctx.schemeName);
+    for (const item of resolved.diagnostics) {
+      ctx.diagnostics.push({ ...item, pageId: ctx.pageId, nodeId: ctx.nodeId });
+    }
+    if (!resolved.chart) return null;
+    return {
+      kind: "chartex",
+      id: node.id ?? "chart",
+      ...(node.name ? { name: node.name } : {}),
+      ...(node.tags ? { tags: [...node.tags] } : {}),
+      ...(node.locked !== undefined ? { locked: node.locked } : {}),
+      layer: node.layer ?? "content",
+      opacity: 1,
+      frame: { ...node.frame! },
+      chart: resolved.chart,
+    };
+  }
+  const resolved = resolveChartSpec(node.spec as ChartSpecDef, chartTheme, ctx.schemeName);
   for (const item of resolved.diagnostics) {
     ctx.diagnostics.push({ ...item, pageId: ctx.pageId, nodeId: ctx.nodeId });
   }
   if (!resolved.chart) return null;
-  if (resolved.chart.representation === "schematic") {
-    return buildSchematicChart(resolved.chart, schematicBaseFromNode(node, resolved.chart), ctx);
-  }
   return {
     kind: "chart",
     id: node.id ?? "chart",
@@ -491,7 +509,7 @@ function isLayoutNodeKind(kind: string): boolean {
 function resolveGroup(node: GroupNodeDef & { frame: Rect }, ctx: ComposeContext, resolve: ResolveCtx): SceneGroupNode | null {
   const absFrame = node.frame;
   const opacityUnsupported = (child: SceneNode): boolean =>
-    child.kind === "table" || child.kind === "chart" || child.kind === "formula" ||
+    child.kind === "table" || child.kind === "chart" || child.kind === "chartex" || child.kind === "formula" ||
     (child.kind === "group" && child.children.some(opacityUnsupported));
 
   const resolveChild = (child: FramedVisualNode, origin: Rect): SceneNode | null => {
@@ -580,6 +598,7 @@ function buildEmptyScene(doc: DeckDoc): Scene {
     name: doc.meta?.title ?? "Untitled",
     size: { width: doc.size?.width ?? 1280, height: doc.size?.height ?? 720 },
     meta: { ...doc.meta, title: doc.meta?.title ?? "Untitled" },
+    fontEmbedding: doc.fontEmbedding ?? "subset",
     pages: [],
     assets: { fonts: {}, images: {} },
   };
@@ -790,6 +809,7 @@ export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOption
     name: doc.meta.title,
     size: { ...doc.size },
     meta: { ...doc.meta },
+    fontEmbedding: doc.fontEmbedding ?? "subset",
     pages,
     assets: { fonts: fontManifest, images: imageManifest },
   };

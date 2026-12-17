@@ -32,18 +32,11 @@ const SUPPORTED_TYPES: ReadonlySet<string> = new Set<ResolvedChartType>([
   "candlestick",
   "waterfall",
   "combo",
-  "heatmap",
-  "treemap",
-  "sunburst",
-  "sankey",
 ]);
 const isCircularType = (type: ResolvedChartType): boolean => type === "pie" || type === "doughnut";
 const isXYType = (type: ResolvedChartType): boolean => type === "scatter" || type === "bubble";
-const isSchematicType = (type: ResolvedChartType): boolean =>
-  type === "heatmap" || type === "treemap" || type === "sunburst" || type === "sankey";
-const isAxislessType = (type: ResolvedChartType): boolean => isCircularType(type) || isSchematicType(type);
 /** 明确拒绝的未支持类型，不做静默近似。 */
-const KNOWN_UNSUPPORTED_TYPES: ReadonlySet<string> = new Set(["line3D", "funnel", "map", "stock3D"]);
+const KNOWN_UNSUPPORTED_TYPES: ReadonlySet<string> = new Set(["line3D", "funnel", "map", "stock3D", "heatmap", "sankey"]);
 const RADAR_STYLES: ReadonlySet<string> = new Set(["standard", "marker", "filled"]);
 const COMBO_MARKS: ReadonlySet<string> = new Set(["column", "line", "area"]);
 const COMBO_AXES: ReadonlySet<string> = new Set(["primary", "secondary"]);
@@ -168,14 +161,10 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     }
     return channelValid ? (raw as number[]) : null;
   };
-  const sankeyWithFlows =
-    type === "sankey" &&
-    Array.isArray((spec as { flows?: unknown }).flows) &&
-    ((spec as { flows?: unknown[] }).flows?.length ?? 0) > 0;
-  if ((!Array.isArray(rawSeries) || rawSeries.length === 0) && !sankeyWithFlows) {
-    invalid("图表 series 至少需要 1 个系列", { field: "series" });
-  } else if (!Array.isArray(rawSeries) && !sankeyWithFlows) {
+  if (!Array.isArray(rawSeries)) {
     invalid("图表 series 必须是系列数组", { field: "series" });
+  } else if (rawSeries.length === 0) {
+    invalid("图表 series 至少需要 1 个系列", { field: "series" });
   } else {
     const seriesList = Array.isArray(rawSeries) ? rawSeries : [];
     if (isCircularType(type) && seriesList.length !== 1) {
@@ -183,9 +172,6 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     }
     if (type === "waterfall" && seriesList.length !== 1) {
       invalid(`waterfall 仅允许单系列（分类即瀑布步骤），收到 ${seriesList.length} 个系列`, { field: "series", type });
-    }
-    if (type === "treemap" && seriesList.length !== 1) {
-      invalid(`treemap 仅允许单系列（分类即矩形），收到 ${seriesList.length} 个系列`, { field: "series", type });
     }
     const comboMarks: string[] = [];
     for (let i = 0; i < seriesList.length; i++) {
@@ -259,13 +245,6 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
             });
           }
         }
-        if (
-          (type === "treemap" || type === "sunburst") &&
-          values.some((value) => typeof value === "number" && Number.isFinite(value) && value < 0)
-        ) {
-          valuesValid = false;
-          invalid(`${type} 的 values 必须是非负数（分类/层级面积不支持负值）`, { field: "series", index: i, property: "values" });
-        }
       }
       if (isXYType(type)) {
         readNumericChannel(i, "xValues", series.xValues, true);
@@ -319,7 +298,6 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
       }
     }
   }
-
   const rawLegendPosition: unknown = (spec as { legendPosition?: unknown }).legendPosition;
   if (rawLegendPosition !== undefined && (typeof rawLegendPosition !== "string" || !LEGEND_POSITIONS.has(rawLegendPosition))) {
     invalid(`legendPosition 仅支持 top/bottom/right（收到 ${String(rawLegendPosition)}）`, {
@@ -342,7 +320,17 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     }
   }
   const rawYAxis: unknown = (spec as { yAxis?: unknown }).yAxis;
-  if (!isAxislessType(type) && rawYAxis !== undefined && rawYAxis !== null) {
+  if (isCircularType(type) && rawYAxis !== undefined && rawYAxis !== null && typeof rawYAxis === "object" && !Array.isArray(rawYAxis)) {
+    // Circular charts have no value axis, but yAxis.numberFormat is still useful for their data labels.
+    // Other value-axis fields remain permissively ignored for compatibility.
+    const format = (rawYAxis as { numberFormat?: unknown }).numberFormat;
+    if (format !== undefined && (typeof format !== "string" || !NUMBER_FORMATS.has(format))) {
+      invalid(`yAxis.numberFormat 仅支持 number/percent/integer（收到 ${String(format)}）`, {
+        field: "yAxis",
+        property: "numberFormat",
+      });
+    }
+  } else if (!isCircularType(type) && rawYAxis !== undefined && rawYAxis !== null) {
     if (typeof rawYAxis !== "object" || Array.isArray(rawYAxis)) {
       invalid("yAxis 必须是对象", { field: "yAxis" });
     } else {
@@ -364,37 +352,6 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
       }
     }
   }
-  if (type === "sankey") {
-    const rawFlows: unknown = (spec as { flows?: unknown }).flows;
-    if (!Array.isArray(rawFlows) || rawFlows.length === 0) {
-      invalid("sankey 需要非空 flows 数组（from/to/value）", { field: "flows" });
-    } else {
-      const nodeNames = new Set(categories);
-      for (let i = 0; i < rawFlows.length; i++) {
-        const item: unknown = rawFlows[i];
-        if (!item || typeof item !== "object" || Array.isArray(item)) {
-          invalid(`flows[${i}] 必须是对象`, { field: "flows", index: i });
-          continue;
-        }
-        const flow = item as { from?: unknown; to?: unknown; value?: unknown; color?: unknown };
-        if (typeof flow.from !== "string" || !nodeNames.has(flow.from)) {
-          invalid(`flows[${i}].from 必须是 categories 中的节点标签`, { field: "flows", index: i, property: "from" });
-        }
-        if (typeof flow.to !== "string" || !nodeNames.has(flow.to)) {
-          invalid(`flows[${i}].to 必须是 categories 中的节点标签`, { field: "flows", index: i, property: "to" });
-        }
-        if (typeof flow.value !== "number" || !Number.isFinite(flow.value) || flow.value <= 0) {
-          invalid(`flows[${i}].value 必须是正有限数值`, { field: "flows", index: i, property: "value" });
-        }
-        if (flow.color !== undefined && flow.color !== null && typeof flow.color !== "string") {
-          invalid(`flows[${i}].color 必须是颜色角色字符串`, { field: "flows", index: i, property: "color" });
-        }
-      }
-    }
-  } else if ((spec as { flows?: unknown }).flows !== undefined) {
-    invalid("flows 仅用于 type=\"sankey\"", { field: "flows" });
-  }
-
   if (diagnostics.length > 0 || !categoriesValid) {
     return { chart: null, diagnostics };
   }
@@ -601,55 +558,6 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     gridColor: resolvedColors.gridColor!,
   };
 
-  let schematicPalette: ResolvedChartSpec["schematicPalette"] | undefined;
-  if (isSchematicType(type)) {
-    const categoricalColors = categorical.filter((value): value is string => typeof value === "string");
-    const sequentialRaw: unknown = (scheme as { data?: { sequential?: unknown } }).data?.sequential;
-    const sequential: string[] = [];
-    if (Array.isArray(sequentialRaw)) {
-      for (const value of sequentialRaw) {
-        if (typeof value === "string" && isHexColor(value)) sequential.push(normalizeHex(value));
-      }
-    }
-    const positive = resolveRole("positive");
-    const negative = resolveRole("danger");
-    const neutral = resolveRole("muted");
-    if (categoricalColors.length === 0) {
-      diagnostics.push(
-        error("THEME_UNKNOWN_ROLE", `当前配色方案 ${schemeName} 缺少示意图分类色 data.categorical`, {
-          scheme: schemeName,
-          role: "data.categorical",
-          source: "data.categorical",
-        }),
-      );
-    }
-    if (sequential.length === 0) {
-      diagnostics.push(
-        error("THEME_UNKNOWN_ROLE", `当前配色方案 ${schemeName} 缺少示意图顺序色阶 data.sequential`, {
-          scheme: schemeName,
-          role: "data.sequential",
-          source: "data.sequential",
-        }),
-      );
-    }
-    if (!positive || !negative || !neutral) {
-      diagnostics.push(
-        error("THEME_UNKNOWN_ROLE", `当前配色方案 ${schemeName} 缺少示意图状态/中性色角色`, {
-          scheme: schemeName,
-          source: "status/ink",
-        }),
-      );
-    }
-    if (diagnostics.length > 0) return { chart: null, diagnostics };
-    schematicPalette = {
-      categorical: categoricalColors,
-      sequential,
-      positive: positive!,
-      negative: negative!,
-      neutral: neutral!,
-    };
-  }
-
   let waterfall: ResolvedChartSpec["waterfall"];
   if (type === "waterfall") {
     const negativeColor = resolveRole("danger");
@@ -679,22 +587,19 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     });
   }
 
-  let flows: ResolvedChartSpec["flows"];
-  if (type === "sankey") {
-    const categoricalColors = schematicPalette?.categorical ?? categorical.filter((value): value is string => typeof value === "string");
-    flows = ((spec as { flows?: Array<{ from: string; to: string; value: number; color?: string }> }).flows ?? []).map((flow, index) => {
-      let color = flow.color ? resolveRole(flow.color) : categoricalColors[index % Math.max(1, categoricalColors.length)];
-      if (!color) color = categoricalColors[0] ?? "#2b6b78";
-      return { from: flow.from, to: flow.to, value: flow.value, color };
-    });
-  }
-
-  if ((type === "treemap" || type === "sunburst") && !resolvedSeries.some((series) => series.values.some((value) => value > 0))) {
-    diagnostics.push(error("CHART_INVALID_DATA", `${type} 至少需要一个正数面积/扇区值`, { field: "series", type }));
-    return { chart: null, diagnostics };
-  }
-
-  const yAxis: ChartYAxisDef | undefined = isAxislessType(type) ? undefined : rawYAxis != null ? { ...(rawYAxis as ChartYAxisDef) } : undefined;
+  const circularFormat =
+    isCircularType(type) && typeof rawYAxis === "object" && rawYAxis !== null && !Array.isArray(rawYAxis)
+      ? (rawYAxis as { numberFormat?: unknown }).numberFormat
+      : undefined;
+  const yAxis: ChartYAxisDef | undefined = isCircularType(type)
+    ?
+      typeof circularFormat === "string" &&
+      NUMBER_FORMATS.has(circularFormat)
+      ? { numberFormat: circularFormat as NonNullable<ChartYAxisDef["numberFormat"]> }
+      : undefined
+    : rawYAxis != null
+      ? { ...(rawYAxis as ChartYAxisDef) }
+      : undefined;
   const resolved: ChartWithPieMeta = {
     type,
     categories: [...categories],
@@ -706,9 +611,6 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     ...(yAxis !== undefined ? { yAxis } : {}),
     ...(type === "radar" ? { radarStyle: (rawRadarStyle as "standard" | "marker" | "filled" | undefined) ?? "marker" } : {}),
     ...(waterfall ? { waterfall } : {}),
-    ...(flows ? { flows } : {}),
-    ...(schematicPalette ? { schematicPalette } : {}),
-    ...(isSchematicType(type) ? { representation: "schematic" as const } : {}),
     style,
     ...(isCircularType(type) && pieMeta ? { sliceColors: pieMeta.explicit ? categories.map(() => resolvedSeries[0]!.color) : [...pieMeta.palette] } : {}),
   };

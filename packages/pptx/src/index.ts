@@ -3,13 +3,14 @@ import type {
   Diagnostic,
   LoadedAsset,
   Scene,
+  SceneChartExNode,
   SceneNode,
   SceneShapeNode,
   SceneTableNode,
   SceneChartNode,
 } from "@faslide/core";
 import { buildFntdata, type FontRegistry } from "@faslide/fonts";
-import { buildChartParts } from "./charts/index";
+import { buildChartExParts, buildChartParts, CHARTEX_FALLBACK_MEDIA_NAME, CHARTEX_FALLBACK_PNG_BASE64 } from "./charts/index";
 import { PptxUnsupportedError } from "./errors";
 import {
   buildAppProps,
@@ -38,6 +39,7 @@ export interface PptxOptions {
   deterministic?: boolean;
   title?: string;
   creator?: string;
+  /** Optional override: false disables embedding, true forces subset; otherwise use scene.fontEmbedding (default "subset"). */
   embedFonts?: boolean;
 }
 
@@ -73,6 +75,13 @@ function collectStrings(scene: Scene): string[] {
         strings.add(ser.name);
         for (const value of ser.values) strings.add(String(value));
       }
+    } else if (node.kind === "chartex") {
+      if (node.chart.title) strings.add(node.chart.title);
+      strings.add(node.chart.name);
+      for (const row of node.chart.rows) {
+        for (const name of row.path) strings.add(name);
+        strings.add(String(row.value));
+      }
     } else if (node.kind === "group") {
       for (const child of node.children) walkNode(child);
     }
@@ -84,21 +93,23 @@ function collectStrings(scene: Scene): string[] {
   return [...strings];
 }
 
-function collectUsedFaces(scene: Scene): Set<string> {
-  const used = new Set<string>();
+function collectUsedFaces(scene: Scene): { ids: Set<string>; families: Set<string> } {
+  const ids = new Set<string>();
+  const families = new Set<string>();
   const walk = (text: SceneShapeNode["text"] | NonNullable<SceneTableNode["cells"][number]["text"]> | undefined) => {
     if (!text) return;
-    for (const p of text.paragraphs) for (const line of p.lines) for (const span of line.spans) used.add(span.fontFaceId);
+    for (const p of text.paragraphs) for (const line of p.lines) for (const span of line.spans) ids.add(span.fontFaceId);
   };
   for (const page of scene.pages) {
     const walkNode = (node: SceneNode): void => {
       if (node.kind === "shape") walk(node.text);
       else if (node.kind === "table") for (const cell of node.cells) walk(cell.text);
+      else if (node.kind === "chart" || node.kind === "chartex") families.add(node.chart.style.fontFamily);
       else if (node.kind === "group") for (const child of node.children) walkNode(child);
     };
     for (const node of page.nodes) walkNode(node);
   }
-  return used;
+  return { ids, families };
 }
 
 function mimeToExt(mime: string | undefined, bytes: Uint8Array): string {
@@ -148,9 +159,11 @@ export async function writePptx(scene: Scene, resources: PptxResources, options:
   const fontRels: Array<{ id: string; target: string }> = [];
   const embeddedEntries: EmbeddedFontEntry[] = [];
   let anySubset = false;
-  if (options.embedFonts !== false) {
+  const fontEmbedding = options.embedFonts === false ? "none" : options.embedFonts === true ? "subset" : scene.fontEmbedding ?? "subset";
+  if (fontEmbedding !== "none") {
     const strings = collectStrings(scene);
-    const faces = Object.values(scene.assets.fonts).filter((face) => face.embed);
+    const used = collectUsedFaces(scene);
+    const faces = Object.values(scene.assets.fonts).filter((face) => face.embed && (used.ids.has(face.id) || used.families.has(face.family)));
     const familyCounts = new Map<string, number>();
     for (const face of faces) familyCounts.set(face.family, (familyCounts.get(face.family) ?? 0) + 1);
     const familyEntries = new Map<string, EmbeddedFontEntry>();
@@ -159,7 +172,7 @@ export async function writePptx(scene: Scene, resources: PptxResources, options:
       const runtime = resources.fonts.get(face.id);
       let result: { bytes: Uint8Array; subset: boolean };
       try {
-        result = buildFntdata(runtime, strings, true);
+        result = buildFntdata(runtime, strings, fontEmbedding === "subset");
       } catch (error) {
         throw new PptxUnsupportedError(`字体 ${face.family} 嵌入失败：${(error as Error).message}`);
       }
@@ -203,6 +216,7 @@ export async function writePptx(scene: Scene, resources: PptxResources, options:
   /* ----------------------------- charts --------------------------------- */
   let nextChartId = 0;
   const chartParts: Array<{ chartId: number; parts: ReturnType<typeof buildChartParts> }> = [];
+  const chartExParts: Array<{ chartId: number; parts: ReturnType<typeof buildChartExParts> }> = [];
   const internChart = (node: SceneChartNode): string => {
     const chartId = ++nextChartId;
     let parts: ReturnType<typeof buildChartParts>;
@@ -213,6 +227,17 @@ export async function writePptx(scene: Scene, resources: PptxResources, options:
     }
     chartParts.push({ chartId, parts });
     return `../charts/chart${chartId}.xml`;
+  };
+  const internChartEx = (node: SceneChartExNode): string => {
+    const chartId = ++nextChartId;
+    let parts: ReturnType<typeof buildChartExParts>;
+    try {
+      parts = buildChartExParts(node.chart, { chartId, language: lang });
+    } catch (error) {
+      throw new PptxUnsupportedError(`ChartEx 图表节点 ${node.id} 写出失败：${(error as Error).message}`);
+    }
+    chartExParts.push({ chartId, parts });
+    return `../charts/chartEx${chartId}.xml`;
   };
 
   /* ----------------------------- slides --------------------------------- */
@@ -230,6 +255,7 @@ export async function writePptx(scene: Scene, resources: PptxResources, options:
         return { target: part.targetFromSlide, asset };
       },
       internChart,
+      internChartEx,
       lang,
     };
     let result;
@@ -255,7 +281,14 @@ export async function writePptx(scene: Scene, resources: PptxResources, options:
     "[Content_Types].xml",
     buildContentTypes(scene.pages.length, notesSlides, fontParts.length, {
       mediaExts,
-      chartOverrides: chartParts.map(({ chartId, parts }) => ({ path: `/ppt/charts/chart${chartId}.xml`, contentType: parts.contentType })),
+      chartOverrides: [
+        ...chartParts.map(({ chartId, parts }) => ({ path: `/ppt/charts/chart${chartId}.xml`, contentType: parts.contentType })),
+        ...chartExParts.flatMap(({ chartId, parts }) => [
+          { path: `/ppt/charts/chartEx${chartId}.xml`, contentType: parts.contentType },
+          { path: `/ppt/charts/${parts.styleName}`, contentType: parts.styleContentType },
+          { path: `/ppt/charts/${parts.colorsName}`, contentType: parts.colorStyleContentType },
+        ]),
+      ],
     }),
   );
   put("_rels/.rels", buildRootRels());
@@ -280,6 +313,14 @@ export async function writePptx(scene: Scene, resources: PptxResources, options:
     put(`ppt/charts/_rels/chart${chartId}.xml.rels`, chartPart.relsXml);
     put(`ppt/embeddings/${chartPart.workbookName}`, chartPart.workbook);
   }
+  for (const { chartId, parts: chartPart } of chartExParts) {
+    put(`ppt/charts/chartEx${chartId}.xml`, chartPart.chartXml);
+    put(`ppt/charts/_rels/chartEx${chartId}.xml.rels`, chartPart.relsXml);
+    put(`ppt/charts/${chartPart.styleName}`, chartPart.styleXml);
+    put(`ppt/charts/${chartPart.colorsName}`, chartPart.colorsXml);
+    put(`ppt/embeddings/${chartPart.workbookName}`, chartPart.workbook);
+  }
+  if (chartExParts.length > 0) put(`ppt/media/${CHARTEX_FALLBACK_MEDIA_NAME}`, Buffer.from(CHARTEX_FALLBACK_PNG_BASE64, "base64"));
 
   const ordered: Record<string, Uint8Array> = {};
   for (const key of [...parts.keys()].sort()) ordered[key] = parts.get(key)!;

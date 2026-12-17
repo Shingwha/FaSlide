@@ -6,6 +6,7 @@ import type {
   ResolvedPaint,
   ResolvedTableCellBorder,
   Scene,
+  SceneChartExNode,
   SceneChartNode,
   SceneFormulaNode,
   SceneGroupNode,
@@ -16,6 +17,7 @@ import type {
   SceneTableNode,
 } from "@faslide/core";
 import { renderChartSvg } from "./chart";
+import { renderChartExSvg } from "./chartex";
 import {
   cssGradient,
   paintToSvg,
@@ -444,6 +446,15 @@ function renderChart(node: SceneChartNode): HTMLElement {
   return el;
 }
 
+function renderChartEx(node: SceneChartExNode): HTMLElement {
+  const el = document.createElement("div");
+  el.className = "sf-node sf-chart";
+  el.dataset.nodeId = node.id;
+  el.dataset.nodeKind = "chartex";
+  el.appendChild(renderChartExSvg(node.chart, node.frame.width, node.frame.height));
+  return el;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Backgrounds & pages                                                        */
 /* -------------------------------------------------------------------------- */
@@ -502,7 +513,9 @@ function buildNode(node: SceneNode, resources: SceneResources): HTMLElement {
           ? renderTable(node)
           : node.kind === "chart"
             ? renderChart(node)
-            : renderFormula(node);
+            : node.kind === "chartex"
+              ? renderChartEx(node)
+              : renderFormula(node);
   el.style.left = `${node.frame.x}px`;
   el.style.top = `${node.frame.y}px`;
   el.style.width = `${node.frame.width}px`;
