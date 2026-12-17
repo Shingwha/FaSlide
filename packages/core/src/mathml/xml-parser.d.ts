@@ -1,4 +1,4 @@
-/** Minimal XML node emitted by formula/xml-parser.js（只覆盖公式度量需要的字段）。 */
+/** Minimal XML node used by MathML measurement and lowering. */
 export interface MathmlXmlNode {
   name: string;
   attrs: Record<string, string>;

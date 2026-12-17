@@ -8,18 +8,14 @@
     "node": ">=22"
   },
   "workspaces": [
-    "packages/*",
-    "apps/*"
+    "packages/*"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "npm run build:studio && npm run build:cli && vitest run",
+    "test": "npm run build:cli && vitest run",
     "test:watch": "vitest",
     "check": "npm run typecheck && npm test",
     "faslide": "node dist/cli/faslide.mjs",
-    "studio": "npm run build:cli --silent && node dist/cli/faslide.mjs studio --port 4160",
-    "build:studio": "node scripts/build-studio.mjs",
-    "test:e2e": "npm run build:studio && tsx tests/e2e/smoke.ts",
     "package:release": "tsx scripts/package-release.ts",
     "build:cli": "node scripts/build-cli.mjs",
     "package:runtime": "tsx scripts/package-runtime.ts"

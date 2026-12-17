@@ -52,25 +52,26 @@ function utf16leName(s: string): Uint8Array {
   return out;
 }
 
+function normalizeForEot(ttf: Uint8Array, info: SfntInfo | null): { bytes: Uint8Array; meta: SfntInfo } {
+  const normalised = normalizeFontNames(ttf);
+  if (normalised) {
+    return { bytes: normalised, meta: parseFontInfo(normalised) };
+  }
+  return { bytes: ttf, meta: info ?? parseFontInfo(ttf) };
+}
+
 /**
- * Wrap TTF bytes into EOT v2.2. When the font exposes a legacy family name that only adds a
- * style suffix to the typographic family (name ID 16), the Windows name IDs are normalised
- * first so the embedded registration name and the EOT header agree.
+ * Wrap TTF bytes into uncompressed EOT v2.2. When the font exposes a Windows family name that
+ * only adds a style suffix to the typographic family (name ID 16), the Windows name IDs are
+ * normalised first so the embedded registration name and the EOT header agree.
  *
  * @param ttf TrueType font data.
- * @param info Optional pre-parsed metadata for `ttf` (ignored if names get normalised).
- * @param flags EOT Flags (0 for a full font, EOT_FLAG_SUBSET for a subset).
+ * @param info Optional pre-parsed metadata for `ttf` (recomputed if names get normalised).
+ * @param flags EOT Flags (0 for uncompressed full font; MTX flags are set by buildCompressedEot).
  */
 export function buildEot(ttf: Uint8Array, info: SfntInfo | null = null, flags = 0): Uint8Array {
-  let fontBytes = ttf;
-  let fi = info;
-  const normalised = normalizeFontNames(fontBytes);
-  if (normalised) {
-    fontBytes = normalised;
-    fi = null;
-  }
-  const meta = fi ?? parseFontInfo(fontBytes);
-  return wrapEotPayload(fontBytes, meta, flags);
+  const prepared = normalizeForEot(ttf, info);
+  return wrapEotPayload(prepared.bytes, prepared.meta, flags);
 }
 
 /**
@@ -78,16 +79,8 @@ export function buildEot(ttf: Uint8Array, info: SfntInfo | null = null, flags = 
  * Native PowerPoint writes Flags 0x4 (full) or 0x5 (subset) for compressed payloads.
  */
 export function buildCompressedEot(ttf: Uint8Array, info: SfntInfo | null = null, flags = EOT_FLAG_COMPRESSED): Uint8Array {
-  let fontBytes = ttf;
-  let fi = info;
-  const normalised = normalizeFontNames(fontBytes);
-  if (normalised) {
-    fontBytes = normalised;
-    fi = null;
-  }
-  const meta = fi ?? parseFontInfo(fontBytes);
-  const compressed = compressMtx(fontBytes);
-  return wrapEotPayload(compressed, meta, flags);
+  const prepared = normalizeForEot(ttf, info);
+  return wrapEotPayload(compressMtx(prepared.bytes), prepared.meta, flags);
 }
 
 function wrapEotPayload(payload: Uint8Array, meta: SfntInfo, flags: number): Uint8Array {

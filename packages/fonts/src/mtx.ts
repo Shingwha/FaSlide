@@ -106,10 +106,8 @@ interface HuffNode {
 class AdaptiveHuffmanEncoder {
   private readonly tree: HuffNode[] = [];
   private readonly symbolIndex: Int32Array;
-  private readonly range: number;
 
   constructor(private readonly bits: BitWriter, range: number) {
-    this.range = range;
     const limit = 2 * range;
     for (let i = 0; i < limit; i++) this.tree.push({ up: 0, left: 0, right: 0, code: 0, weight: 0 });
     for (let i = 2; i < limit; i++) {
@@ -580,13 +578,6 @@ function u16(bytes: Uint8Array, offset: number): number {
 function u32(bytes: Uint8Array, offset: number): number {
   return dataView(bytes).getUint32(offset, false);
 }
-function i8(bytes: Uint8Array, offset: number): number {
-  return dataView(bytes).getInt8(offset);
-}
-function i32(bytes: Uint8Array, offset: number): number {
-  return dataView(bytes).getInt32(offset, false);
-}
-
 function parseSimpleGlyph(glyph: Uint8Array, numContours: number, bbox: [number, number, number, number]): GlyphData {
   let p = 10;
   const endPts: number[] = [];
@@ -940,10 +931,6 @@ function encodeHdmx(tables: SfntTables, font: Uint8Array): Uint8Array | null {
 function tagToInt(tag: string): number {
   return ((tag.charCodeAt(0) << 24) | (tag.charCodeAt(1) << 16) | (tag.charCodeAt(2) << 8) | tag.charCodeAt(3)) >>> 0;
 }
-function intToTag(value: number): string {
-  return String.fromCharCode((value >>> 24) & 0xff, (value >>> 16) & 0xff, (value >>> 8) & 0xff, value & 0xff);
-}
-
 function buildMtxFontBlock(tables: SfntTables, font: Uint8Array, glyfBytes: Uint8Array, cvtBytes: Uint8Array | undefined, hdmxBytes: Uint8Array | null): Uint8Array {
   const remove = new Set(["VDMX", "glyf", "cvt ", "loca", "hdmx", "head"]);
   const map = new Map<number, Uint8Array | null>();

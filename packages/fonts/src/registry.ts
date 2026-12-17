@@ -1,7 +1,7 @@
 /**
  * Node 侧字体 face 加载：本包不随包内置、也不从仓库读取任何字体字节，所有 source（包括主题里的
  * `builtin:<file>` 约定引用）都必须由调用方提供的 `loadBytes` 按需返回；编译器可把 `builtin:`
- * 映射到字体库的缓存/URL 解析（`resolveLibraryFontBytes`），27 款均无 bundled 特例。
+ * 映射到字体库的缓存/URL 解析（`resolveLibraryFontBytes`）。
  * 任何失败都带 face id 与 source 明确上抛，不静默跳过；接受静态 TrueType（TTF）与
  * OpenType（OTF，CFF 或 TrueType 轮廓）。
  */

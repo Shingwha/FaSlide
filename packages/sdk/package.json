@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./icons": "./src/icons-api.ts"
+    "./icons": "./src/icons-api.ts",
+    "./theme-defaults": "./src/theme-defaults.ts"
   },
   "dependencies": {
     "@faslide/core": "0.1.0"

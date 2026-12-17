@@ -8,7 +8,7 @@ import type { DeckSpec } from "@faslide/sdk";
 
 declare const __FASLIDE_BUNDLE__: boolean;
 
-export interface LoadedAuthorDeck {
+interface LoadedAuthorDeck {
   source: DeckSpec;
   entryPath: string;
   rootDir: string;
@@ -31,7 +31,7 @@ function resolveCodeEntry(entry: string): string {
 
 /**
  * Load a code-project module graph into a fresh self-contained ESM bundle. Static imports of
- * pages/components are therefore re-evaluated on every compile (Studio hot reload included).
+ * pages/components are therefore re-evaluated on every compile.
  * Project-local assets are still resolved against the original entry directory, not this temp bundle.
  */
 export async function loadDeckEntry(entry: string): Promise<LoadedAuthorDeck> {

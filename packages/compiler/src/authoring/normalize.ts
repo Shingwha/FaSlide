@@ -2,19 +2,14 @@ import {
   diagnostic,
   type BackgroundDef,
   type ChartNodeDef,
-  type ChartSpecDef,
   type Diagnostic,
-  type DocNode,
   type FormulaNodeDef,
-  type GroupNodeDef,
   type ImageNodeDef,
-  type PaintDef,
   type ParagraphDef,
   type Rect,
   type RunDef,
   type SectionDoc,
   type ShapeNodeDef,
-  type SlideDoc,
   type TableCellDef,
   type TableNodeDef,
   type TextBodyDef,
@@ -22,7 +17,6 @@ import {
 } from "@faslide/core";
 import type {
   AuthorNode,
-  BackgroundInput,
   BoxInput,
   CellSpec,
   ChartSpec,
@@ -34,6 +28,7 @@ import type {
   TextContent,
 } from "@faslide/sdk";
 import { materializeTheme, type AuthorThemeContext } from "./theme";
+import { shortHash } from "../hash";
 
 export interface NormalizeResult {
   doc: DeckDoc;
@@ -50,10 +45,6 @@ function boxToFrame(input: BoxInput | undefined): Rect | undefined {
   if (Array.isArray(input)) return { x: input[0], y: input[1], width: input[2], height: input[3] };
   if (isRecord(input)) return { x: input.x, y: input.y, width: input.width, height: input.height };
   return undefined;
-}
-
-function cloneFrame(frame: Rect | undefined): Rect | undefined {
-  return frame ? { ...frame } : undefined;
 }
 
 function contentItems(content: TextContent): Array<string | Paragraph> {
@@ -115,15 +106,9 @@ function registerMark(ctx: AuthorThemeContext, props: Record<string, any>, where
   if (props.italic !== undefined) mark.italic = props.italic === true;
   if (props.underline !== undefined) mark.underline = props.underline === true;
   if (!Object.keys(mark).length) return undefined;
-  const key = `__mark_${hash(JSON.stringify(mark))}`;
-  (ctx.theme.marks as any)[key] = mark;
+  const key = `__mark_${shortHash(JSON.stringify(mark))}`;
+  ctx.theme.marks[key] = mark;
   return key;
-}
-
-function hash(value: string): string {
-  let h = 2166136261;
-  for (let i = 0; i < value.length; i++) { h ^= value.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return (h >>> 0).toString(36);
 }
 
 function normalizeParagraph(ctx: AuthorThemeContext, input: Paragraph, where: string, at: { pageId?: string; nodeId?: string }): ParagraphDef {
@@ -190,7 +175,7 @@ function normalizeGeometry(ctx: AuthorThemeContext, geo: any, where: string, at:
 
 function normalizeCommonStrokeAndShadow(ctx: AuthorThemeContext, input: any, out: any, where: string, at: any): void {
   if (input.fill !== undefined) {
-    const paint = (ctx as any).normalizePaint(input.fill, `${where}.fill`, at);
+    const paint = ctx.normalizePaint(input.fill, `${where}.fill`, at);
     if (paint !== undefined) out.fill = paint;
   }
   if (input.stroke !== undefined) {
@@ -205,7 +190,7 @@ function normalizeCommonStrokeAndShadow(ctx: AuthorThemeContext, input: any, out
   if (input.id !== undefined) out.id = input.id;
 }
 
-function normalizeMotion(ctx: AuthorThemeContext, input: any, out: any, at: any): void {
+function normalizeMotion(input: any, out: any): void {
   if (input.motion === undefined) return;
   const list = Array.isArray(input.motion) ? input.motion : [input.motion];
   out.__motion = list.map((m: any) => ({ ...m }));
@@ -234,7 +219,7 @@ function normalizeShape(ctx: AuthorThemeContext, input: any, where: string, at: 
       verticalAlign: input.verticalAlign, inset: input.inset, fit: input.fit,
     }, `${where}.text`, at);
   }
-  normalizeMotion(ctx, input, out, at);
+  normalizeMotion(input, out);
   return out;
 }
 
@@ -245,7 +230,7 @@ function normalizeText(ctx: AuthorThemeContext, input: any, where: string, at: a
   if (input.id !== undefined) out.id = input.id;
   if (input.opacity !== undefined) out.opacity = input.opacity;
   out.text = normalizeTextBody(ctx, input.text, input, `${where}.text`, at);
-  normalizeMotion(ctx, input, out, at);
+  normalizeMotion(input, out);
   return out;
 }
 
@@ -268,7 +253,7 @@ function normalizeImage(ctx: AuthorThemeContext, input: ImageSpec, where: string
     else { ctx.diag("DOC_INVALID", `${where}.shape 不受支持：${String(input.shape)}`, at); }
   }
   if (input.mask !== undefined) out.mask = input.mask;
-  normalizeMotion(ctx, input, out, at);
+  normalizeMotion(input, out);
   return out;
 }
 
@@ -281,7 +266,7 @@ function normalizeFormula(ctx: AuthorThemeContext, input: any, where: string, at
   if (input.color !== undefined) { const c = ctx.resolveColor(input.color, `${where}.color`, at); if (c) out.color = c; }
   if (input.align !== undefined) out.align = input.align;
   if (input.opacity !== undefined) out.opacity = input.opacity;
-  normalizeMotion(ctx, input, out, at);
+  normalizeMotion(input, out);
   return out;
 }
 
@@ -295,7 +280,7 @@ function normalizeCell(ctx: AuthorThemeContext, input: CellSpec, where: string, 
   if (input.colSpan !== undefined) out.colSpan = input.colSpan;
   if (input.rowSpan !== undefined) out.rowSpan = input.rowSpan;
   if (input.align !== undefined) out.align = input.align;
-  if (input.fill !== undefined) { const p = (ctx as any).normalizePaint(input.fill, `${where}.fill`, at); if (p !== undefined) out.fill = p; }
+  if (input.fill !== undefined) { const p = ctx.normalizePaint(input.fill, `${where}.fill`, at); if (p !== undefined) out.fill = p; }
   if (input.padding !== undefined) { const p = ctx.resolveInsets(input.padding, `${where}.padding`, at); if (p) out.padding = p; }
   if (input.borders !== undefined) {
     if (input.borders === null) out.borders = null;
@@ -335,7 +320,7 @@ function normalizeTable(ctx: AuthorThemeContext, input: TableSpec, where: string
     if (styleDef.paddingY !== undefined) { padding.top = styleDef.paddingY; padding.bottom = styleDef.paddingY; }
     out.padding = padding;
   }
-  const paintField = (value: any, name: string) => { if (value === undefined) return; const p = (ctx as any).normalizePaint(value, `${where}.${name}`, at); if (p !== undefined) out[name] = p; };
+  const paintField = (value: any, name: string) => { if (value === undefined) return; const p = ctx.normalizePaint(value, `${where}.${name}`, at); if (p !== undefined) out[name] = p; };
   // Resolved table styles already carry normalized PaintDef values (including null for transparent).
   // Only explicit table props go through the public paint normalizer here.
   for (const field of ["headerFill", "bodyFill", "stripeFill"] as const) {
@@ -389,7 +374,7 @@ function normalizeTable(ctx: AuthorThemeContext, input: TableSpec, where: string
   out.rows = (input.rows ?? []).map((row, ri) => row.map((cell, ci) => {
     return normalizeCell(ctx, cell, `${where}.rows[${ri}][${ci}]`, at, ri < headerRows ? headerBaseStyle : bodyBaseStyle);
   }));
-  normalizeMotion(ctx, input, out, at);
+  normalizeMotion(input, out);
   return out;
 }
 
@@ -446,7 +431,7 @@ function normalizeChartLike(ctx: AuthorThemeContext, input: ChartSpec | any, whe
   // Unknown-for-type fields are already prevented by authoring types; defensive checks live in resolver.
   out.spec = spec;
   if (styleDef) out.__chartStyle = styleDef;
-  normalizeMotion(ctx, input, out, at);
+  normalizeMotion(input, out);
   return out;
 }
 
@@ -481,7 +466,7 @@ function normalizeHierarchyChart(ctx: AuthorThemeContext, input: any, where: str
     if (input[key] !== undefined) out.spec[key] = input[key];
   }
   if (styleDef) out.__chartStyle = styleDef;
-  normalizeMotion(ctx, input, out, at);
+  normalizeMotion(input, out);
   return out;
 }
 
@@ -525,7 +510,7 @@ function normalizeGroup(ctx: AuthorThemeContext, input: GroupSpec, where: string
   if (frame) out.frame = frame;
   if (input.id !== undefined) out.id = input.id;
   if (input.opacity !== undefined) out.opacity = input.opacity;
-  normalizeMotion(ctx, input, out, at);
+  normalizeMotion(input, out);
   return out;
 }
 

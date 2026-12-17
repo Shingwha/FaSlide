@@ -1,6 +1,6 @@
 import { path, type CommonProps, type PathCommand } from "./authoring";
 import { LIBRARY_ICON_NAMES, tupleCommands, type LibraryIconName } from "./icon-library";
-import { stroke, type ColorValue, type Theme } from "./theme";
+import { stroke, type ColorValue } from "./theme";
 
 export { LIBRARY_ICON_NAMES };
 export type { LibraryIconName };
@@ -11,8 +11,6 @@ export interface IconOptions extends CommonProps {
   box?: [number, number, number, number] | { x: number; y: number; width: number; height: number };
   color?: ColorValue;
   strokeWidth?: number;
-  /** Optional theme metadata (unused by rendering; retained on the author value for validation). */
-  theme?: Theme;
 }
 
 /** Build a native editable outline shape from the bundled Lucide catalog. */

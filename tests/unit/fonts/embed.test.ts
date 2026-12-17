@@ -119,7 +119,7 @@ describe("font embedding", () => {
     expect(sha256Hex(body.bytes)).toBe(originalHash);
   });
 
-  it("keeps real OTF/CFF faces fully embedded in legacy EOT while shaping and outlines still work", async () => {
+  it("embeds real OTF/CFF faces as full uncompressed EOT while shaping and outlines still work", async () => {
     const otf = new Uint8Array(readFileSync(join(FONT_TEST_FIXTURES_DIR, "Extra.otf")));
     const definition: FontFaceDef = {
       id: "otf",

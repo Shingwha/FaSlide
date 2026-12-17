@@ -5,8 +5,8 @@ import { solidFill } from "./xml";
 
 const A14_NS = "http://schemas.microsoft.com/office/drawing/2010/main";
 const M_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math";
-// Math-region fonts: every m:r's a:rPr must declare Cambria Math explicitly — without it
-// PowerPoint falls back to the paragraph/cell font (old open-pptd finding for table formulas).
+// Math-region fonts: every m:r's a:rPr declares Cambria Math explicitly; without it
+// PowerPoint uses the paragraph/cell font for formula runs.
 const MATH_FONT = '<a:latin typeface="Cambria Math"/><a:ea typeface="Cambria Math"/>';
 
 function alignValue(align: ResolvedParagraph["align"]): string {

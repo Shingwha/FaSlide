@@ -1,5 +1,5 @@
 // Build a self-contained, no-npm CLI runtime archive for the current OS/architecture.
-// Usage: npm run build:studio && npm run build:cli && npm run package:runtime
+// Usage: npm run build:cli && npm run package:runtime
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -15,7 +15,6 @@ const archiveName = `faslide-runtime-${platform}.zip`;
 const archive = join(outDir, archiveName);
 
 if (!existsSync(join(root, "dist", "cli", "faslide.mjs"))) throw new Error("请先运行 npm run build:cli");
-if (!existsSync(join(root, "apps", "studio", "dist", "index.html"))) throw new Error("请先运行 npm run build:studio");
 rmSync(stage, { recursive: true, force: true });
 mkdirSync(join(stage, "bin"), { recursive: true });
 
@@ -44,8 +43,6 @@ for (const extra of ["package-lock.json", "node_modules/.package-lock.json"]) {
 
 copyFileSync(join(root, "dist", "cli", "faslide.mjs"), join(stage, "bin", "faslide.mjs"));
 try { chmodSync(join(stage, "bin", "faslide.mjs"), 0o755); } catch { /* Windows ACLs */ }
-mkdirSync(join(stage, "apps", "studio"), { recursive: true });
-cpSync(join(root, "apps", "studio", "dist"), join(stage, "apps", "studio", "dist"), { recursive: true });
 cpSync(join(root, "skill", "faslide"), join(stage, "skill", "faslide"), { recursive: true });
 mkdirSync(join(stage, "assets", "fonts"), { recursive: true });
 for (const file of ["registry.json", "LICENSES.md"]) copyFileSync(join(root, "assets", "fonts", file), join(stage, "assets", "fonts", file));

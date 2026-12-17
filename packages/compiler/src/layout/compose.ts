@@ -2,16 +2,13 @@ import {
   diagnostic,
   normalizeInsets,
   type AssetTable,
-  type ChartNodeDef,
   type DocNode,
   type GridNodeDef,
-  type ImageNodeDef,
   type LayoutNode,
   type Rect,
   type RowNodeDef,
   type ShapeNodeDef,
   type StackNodeDef,
-  type TableNodeDef,
   type VisualNodeDef,
 } from "@faslide/core";
 import { layoutTable } from "./table";

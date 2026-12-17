@@ -1,11 +1,11 @@
 import type { ChartYAxisDef, ResolvedChartSeries, ResolvedChartSpec, ResolvedChartStyle } from "@faslide/core";
 import { centipointsFromPx, contrastRatio } from "@faslide/core";
-import { PIE_PALETTE_META, bubbleAreaSizes, extendedColumnLayout, type ChartWithPieMeta } from "./internal";
-import { colLetter, escAttr, escText, parseHexColor, solidFillXml, XML_DECL, A_NS, C_NS, R_NS } from "./xml";
+import { PIE_PALETTE_META, bubbleAreaSizes, extendedColumnLayout, type ChartWithPieMeta } from "@faslide/core";
+import { colLetter, esc, escAttr, NS, parseHexColor, solidFill, XML_DECL } from "../xml";
 
 /**
  * DrawingML Chart 2006（c: / a: / r:）经典图表写出。
- * 元素顺序逐项对照 ECMA-376 dml-chart.xsd，并沿用经 PowerPoint 实测的 writer/chart 经典结构。
+ * 元素顺序逐项对照 ECMA-376 dml-chart.xsd，并采用经 PowerPoint 实测的经典图表结构。
  */
 
 const CAT_AXIS_ID = 1;
@@ -23,7 +23,7 @@ function cpFromPx(value: number): number {
 /** a:rPr / a:defRPr 内层：纯色 sRGB + latin/ea/cs（图表字体统一走 style.fontFamily）。 */
 function charStyleXml(color: string, fontFamily: string): string {
   const family = escAttr(fontFamily);
-  return `${solidFillXml(color)}<a:latin typeface="${family}"/><a:ea typeface="${family}"/><a:cs typeface="${family}"/>`;
+  return `${solidFill(color)}<a:latin typeface="${family}"/><a:ea typeface="${family}"/><a:cs typeface="${family}"/>`;
 }
 
 /** c:txPr：图表内非 rich 文本（图例、坐标轴刻度、数据标签、chartSpace 默认）的字体/字号/颜色。 */
@@ -42,7 +42,7 @@ function richTitleXml(text: string, sizePx: number, color: string, fontFamily: s
   return (
     `<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/>` +
     `<a:p><a:pPr/><a:r><a:rPr lang="${escAttr(lang)}" sz="${sz}">${charStyleXml(color, fontFamily)}</a:rPr>` +
-    `<a:t>${escText(text)}</a:t></a:r></a:p>` +
+    `<a:t>${esc(text)}</a:t></a:r></a:p>` +
     `</c:rich></c:tx><c:layout/><c:overlay val="0"/></c:title>`
   );
 }
@@ -60,7 +60,7 @@ function valueFormatOf(yAxis: ChartYAxisDef | undefined): string {
   }
 }
 
-/** Match the preview's value-label formatter (used by custom rich-text labels such as waterfall deltas). */
+/** Deterministic value-label formatter for custom rich-text labels such as waterfall deltas. */
 function formatDataLabel(value: number, format: ChartYAxisDef["numberFormat"]): string {
   if (format === "percent") return `${Number((value * 100).toFixed(1))}%`;
   if (format === "integer") return String(Math.round(value));
@@ -79,7 +79,7 @@ function seriesNameRefXml(name: string, columnIndex: number): string {
   const col = colLetter(columnIndex);
   return (
     `<c:tx><c:strRef><c:f>Sheet1!$${col}$1</c:f>` +
-    `<c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>${escText(name)}</c:v></c:pt></c:strCache>` +
+    `<c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>${esc(name)}</c:v></c:pt></c:strCache>` +
     `</c:strRef></c:tx>`
   );
 }
@@ -88,7 +88,7 @@ function seriesNameRefXml(name: string, columnIndex: number): string {
 function categoriesXml(categories: readonly string[]): string {
   const lastRow = categories.length + 1;
   const points = categories
-    .map((value, index) => `<c:pt idx="${index}"><c:v>${escText(value)}</c:v></c:pt>`)
+    .map((value, index) => `<c:pt idx="${index}"><c:v>${esc(value)}</c:v></c:pt>`)
     .join("");
   return (
     `<c:cat><c:strRef><c:f>Sheet1!$A$2:$A$${lastRow}</c:f>` +
@@ -142,7 +142,7 @@ function customLabelXml(index: number, text: string, style: ResolvedChartStyle, 
   return (
     `<c:dLbl><c:idx val="${index}"/><c:tx><c:rich><a:bodyPr/><a:lstStyle/>` +
     `<a:p><a:pPr/><a:r><a:rPr lang="${escAttr(lang)}" sz="${sz}">${charStyleXml(color, style.fontFamily)}</a:rPr>` +
-    `<a:t>${escText(text)}</a:t></a:r></a:p></c:rich></c:tx>` +
+    `<a:t>${esc(text)}</a:t></a:r></a:p></c:rich></c:tx>` +
     `<c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/>` +
     `<c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbl>`
   );
@@ -171,7 +171,7 @@ function barSeriesXml(chart: ResolvedChartSpec, series: ResolvedChartSeries, ind
     `<c:idx val="${index}"/>`,
     `<c:order val="${index}"/>`,
     seriesNameXml(series, index + 1),
-    `<c:spPr>${solidFillXml(series.color)}</c:spPr>`,
+    `<c:spPr>${solidFill(series.color)}</c:spPr>`,
   ];
   if (chart.showDataLabels) kids.push(dataLabelsXml(chart.style, formatCode));
   kids.push(categoriesXml(chart.categories), valuesXml(series.values, index + 1));
@@ -179,7 +179,7 @@ function barSeriesXml(chart: ResolvedChartSpec, series: ResolvedChartSeries, ind
 }
 
 function lineMarkerXml(color: string): string {
-  return `<c:marker><c:symbol val="circle"/><c:size val="6"/><c:spPr>${solidFillXml(color)}</c:spPr></c:marker>`;
+  return `<c:marker><c:symbol val="circle"/><c:size val="6"/><c:spPr>${solidFill(color)}</c:spPr></c:marker>`;
 }
 
 function lineSeriesXml(
@@ -194,7 +194,7 @@ function lineSeriesXml(
     `<c:order val="${index}"/>`,
     seriesNameXml(series, index + 1),
     // 折线：2pt 实线，颜色取系列主题色；a:ln 内先填充后可选 prstDash。
-    `<c:spPr><a:ln w="25400" cap="flat" cmpd="sng" algn="ctr">${solidFillXml(series.color)}</a:ln></c:spPr>`,
+    `<c:spPr><a:ln w="25400" cap="flat" cmpd="sng" algn="ctr">${solidFill(series.color)}</a:ln></c:spPr>`,
     lineMarkerXml(series.color),
   ];
   if (chart.showDataLabels) kids.push(dataLabelsXml(chart.style, formatCode, labelPosition));
@@ -245,12 +245,12 @@ function pieSeriesXml(chart: ResolvedChartSpec, formatCode: string): string {
     `<c:idx val="0"/>`,
     `<c:order val="0"/>`,
     seriesNameXml(series, 1),
-    `<c:spPr>${solidFillXml(series.color)}</c:spPr>`,
+    `<c:spPr>${solidFill(series.color)}</c:spPr>`,
   ];
   const pointColors = piePointColors(chart, series.values.length);
   for (let index = 0; index < pointColors.length; index++) {
     kids.push(
-      `<c:dPt><c:idx val="${index}"/><c:bubble3D val="0"/><c:spPr>${solidFillXml(pointColors[index]!)}</c:spPr></c:dPt>`,
+      `<c:dPt><c:idx val="${index}"/><c:bubble3D val="0"/><c:spPr>${solidFill(pointColors[index]!)}</c:spPr></c:dPt>`,
     );
   }
   if (chart.showDataLabels) kids.push(dataLabelsXml(chart.style, formatCode, chart.type === "doughnut" ? undefined : "outEnd"));
@@ -261,7 +261,7 @@ function pieSeriesXml(chart: ResolvedChartSpec, formatCode: string): string {
 /* ---------------------------------- 坐标轴 --------------------------------- */
 
 function axisLineXml(color: string, widthEmu: number): string {
-  return `<a:ln w="${widthEmu}" cap="flat" cmpd="sng" algn="ctr">${solidFillXml(color)}</a:ln>`;
+  return `<a:ln w="${widthEmu}" cap="flat" cmpd="sng" algn="ctr">${solidFill(color)}</a:ln>`;
 }
 
 function valueAxisTitleXml(text: string, style: ResolvedChartStyle, lang: string): string {
@@ -386,7 +386,7 @@ function waterfallChartXml(chart: ResolvedChartSpec, formatCode: string, lang: s
   ];
   steps.forEach((step, index) => {
     visibleKids.push(
-      `<c:dPt><c:idx val="${index}"/><c:invertIfNegative val="0"/><c:spPr>${solidFillXml(step.color)}</c:spPr></c:dPt>`,
+      `<c:dPt><c:idx val="${index}"/><c:invertIfNegative val="0"/><c:spPr>${solidFill(step.color)}</c:spPr></c:dPt>`,
     );
   });
   if (chart.showDataLabels) {
@@ -458,7 +458,7 @@ function areaSeriesXml(chart: ResolvedChartSpec, series: ResolvedChartSeries, in
     `<c:idx val="${index}"/>`,
     `<c:order val="${index}"/>`,
     seriesNameXml(series, index + 1),
-    `<c:spPr>${solidFillXml(`${series.color}38`)}<a:ln w="25400" cap="flat" cmpd="sng" algn="ctr">${solidFillXml(series.color)}</a:ln></c:spPr>`,
+    `<c:spPr>${solidFill(`${series.color}38`)}<a:ln w="25400" cap="flat" cmpd="sng" algn="ctr">${solidFill(series.color)}</a:ln></c:spPr>`,
   ];
   if (chart.showDataLabels) kids.push(dataLabelsXml(chart.style, formatCode));
   kids.push(categoriesXml(chart.categories), valuesXml(series.values, index + 1));
@@ -469,7 +469,7 @@ function areaSeriesXml(chart: ResolvedChartSpec, series: ResolvedChartSeries, in
 function pointMarkerXml(color: string): string {
   return (
     `<c:marker><c:symbol val="circle"/><c:size val="7"/>` +
-    `<c:spPr>${solidFillXml(color)}<a:ln w="9525" cap="flat">${solidFillXml("#FFFFFF")}</a:ln></c:spPr></c:marker>`
+    `<c:spPr>${solidFill(color)}<a:ln w="9525" cap="flat">${solidFill("#FFFFFF")}</a:ln></c:spPr></c:marker>`
   );
 }
 
@@ -486,7 +486,7 @@ function scatterSeriesXml(
     `<c:order val="${index}"/>`,
     seriesNameRefXml(series.name, yColumn),
     // 纯散点仅保留标记：scatterStyle=lineMarker 时用系列级 noFill 线关闭连线。
-    `<c:spPr>${solidFillXml(series.color)}<a:ln><a:noFill/></a:ln></c:spPr>`,
+    `<c:spPr>${solidFill(series.color)}<a:ln><a:noFill/></a:ln></c:spPr>`,
     pointMarkerXml(series.color),
   ];
   if (chart.showDataLabels) kids.push(dataLabelsXml(chart.style, formatCode));
@@ -511,7 +511,7 @@ function bubbleSeriesXml(
     `<c:idx val="${index}"/>`,
     `<c:order val="${index}"/>`,
     seriesNameRefXml(series.name, yColumn),
-    `<c:spPr>${solidFillXml(series.color)}</c:spPr>`,
+    `<c:spPr>${solidFill(series.color)}</c:spPr>`,
   ];
   if (chart.showDataLabels) kids.push(dataLabelsXml(chart.style, formatCode));
   kids.push(
@@ -559,8 +559,8 @@ function bubbleChartXml(chart: ResolvedChartSpec, formatCode: string): string {
 
 function radarSeriesXml(chart: ResolvedChartSpec, series: ResolvedChartSeries, index: number, formatCode: string): string {
   const radarStyle = chart.radarStyle ?? "marker";
-  const line = `<a:ln w="25400" cap="flat" cmpd="sng" algn="ctr">${solidFillXml(series.color)}</a:ln>`;
-  const spPr = radarStyle === "filled" ? `${solidFillXml(`${series.color}38`)}${line}` : `<a:noFill/>${line}`;
+  const line = `<a:ln w="25400" cap="flat" cmpd="sng" algn="ctr">${solidFill(series.color)}</a:ln>`;
+  const spPr = radarStyle === "filled" ? `${solidFill(`${series.color}38`)}${line}` : `<a:noFill/>${line}`;
   const kids: string[] = [
     `<c:idx val="${index}"/>`,
     `<c:order val="${index}"/>`,
@@ -585,7 +585,6 @@ function radarChartXml(chart: ResolvedChartSpec, formatCode: string): string {
 /** 单条股价通道 c:ser（stockChart 将 OHLC/HLC 展开为 3/4 条折线通道，实际由 hiLowLines/upDownBars 绘制）。 */
 function stockChannelSeriesXml(
   chart: ResolvedChartSpec,
-  series: ResolvedChartSeries,
   name: string,
   values: readonly number[],
   valueColumn: number,
@@ -605,11 +604,11 @@ function stockChannelSeriesXml(
 }
 
 function upDownBarsXml(): string {
-  const border = `<a:ln w="12700" cap="flat" cmpd="sng" algn="ctr">${solidFillXml("#666666")}</a:ln>`;
+  const border = `<a:ln w="12700" cap="flat" cmpd="sng" algn="ctr">${solidFill("#666666")}</a:ln>`;
   return (
     `<c:upDownBars><c:gapWidth val="150"/>` +
-    `<c:upBars><c:spPr>${solidFillXml("#FFFFFF")}${border}</c:spPr></c:upBars>` +
-    `<c:downBars><c:spPr>${solidFillXml("#404040")}${border}</c:spPr></c:downBars>` +
+    `<c:upBars><c:spPr>${solidFill("#FFFFFF")}${border}</c:spPr></c:upBars>` +
+    `<c:downBars><c:spPr>${solidFill("#404040")}${border}</c:spPr></c:downBars>` +
     `</c:upDownBars>`
   );
 }
@@ -624,17 +623,17 @@ function stockChartXml(chart: ResolvedChartSpec, formatCode: string): string {
     const columns = layout[index]!;
     if (columns.open !== undefined) {
       parts.push(
-        stockChannelSeriesXml(chart, series, label(series.name, "Open"), series.openValues ?? [], columns.open, nextIdx++, formatCode),
+        stockChannelSeriesXml(chart, label(series.name, "Open"), series.openValues ?? [], columns.open, nextIdx++, formatCode),
       );
     }
-    parts.push(stockChannelSeriesXml(chart, series, label(series.name, "High"), series.highValues ?? [], columns.high!, nextIdx++, formatCode));
-    parts.push(stockChannelSeriesXml(chart, series, label(series.name, "Low"), series.lowValues ?? [], columns.low!, nextIdx++, formatCode));
-    parts.push(stockChannelSeriesXml(chart, series, label(series.name, "Close"), series.values, columns.close!, nextIdx++, formatCode));
+    parts.push(stockChannelSeriesXml(chart, label(series.name, "High"), series.highValues ?? [], columns.high!, nextIdx++, formatCode));
+    parts.push(stockChannelSeriesXml(chart, label(series.name, "Low"), series.lowValues ?? [], columns.low!, nextIdx++, formatCode));
+    parts.push(stockChannelSeriesXml(chart, label(series.name, "Close"), series.values, columns.close!, nextIdx++, formatCode));
   });
   const hasOpen = chart.series.some((series) => series.openValues !== undefined);
   return (
     `<c:stockChart>${parts.join("")}` +
-    `<c:hiLowLines><c:spPr><a:ln w="9525" cap="flat" cmpd="sng" algn="ctr">${solidFillXml("#808080")}</a:ln></c:spPr></c:hiLowLines>` +
+    `<c:hiLowLines><c:spPr><a:ln w="9525" cap="flat" cmpd="sng" algn="ctr">${solidFill("#808080")}</a:ln></c:spPr></c:hiLowLines>` +
     `${hasOpen ? upDownBarsXml() : ""}<c:axId val="1"/><c:axId val="2"/></c:stockChart>`
   );
 }
@@ -788,7 +787,7 @@ export function buildChartXml(chart: ResolvedChartSpec, language: string): strin
 
   return (
     XML_DECL +
-    `<c:chartSpace xmlns:c="${C_NS}" xmlns:a="${A_NS}" xmlns:r="${R_NS}">` +
+    `<c:chartSpace xmlns:c="${NS.c}" xmlns:a="${NS.a}" xmlns:r="${NS.r}">` +
     `<c:date1904 val="0"/><c:lang val="${escAttr(lang)}"/><c:roundedCorners val="0"/>` +
     `<c:chart>` +
     titleXml +

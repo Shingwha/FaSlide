@@ -1,5 +1,5 @@
 import { strToU8, zipSync } from "@faslide/core/zip";
-import { XML_DECL, colLetter, escAttr, escText } from "./xml";
+import { colLetter, esc, escAttr, XML_DECL } from "../xml";
 
 /**
  * 内嵌图表工作簿（最小但完整可读的 .xlsx，内置 ZIP + zlib）。
@@ -46,7 +46,7 @@ function numberCellText(value: number): string {
 }
 
 function escapeCellText(text: string): string {
-  const escaped = escText(text);
+  const escaped = esc(text);
   const preserve = /^\s|\s$/.test(text) ? ' xml:space="preserve"' : "";
   return `<t${preserve}>${escaped}</t>`;
 }

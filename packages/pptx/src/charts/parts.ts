@@ -1,8 +1,8 @@
 import type { ResolvedChartSpec } from "@faslide/core";
 import { buildChartXml } from "./chartml";
-import { bubbleAreaSizes, extendedColumnLayout } from "./internal";
+import { bubbleAreaSizes, extendedColumnLayout } from "@faslide/core";
 import { buildWorkbookBytes, type WorkbookColumn } from "./workbook";
-import { CHART_CONTENT_TYPE, PACKAGE_REL_TYPE, PKG_RELS_NS, XML_DECL, escAttr } from "./xml";
+import { CHART_CONTENT_TYPE, escAttr, NS, PACKAGE_REL_TYPE, XML_DECL } from "../xml";
 
 /** buildChartParts 的选项：chartId 决定部件/工作簿文件名；language 写入 c:lang 与文本运行语言。 */
 export interface ChartPartOptions {
@@ -83,7 +83,7 @@ export function buildChartParts(chart: ResolvedChartSpec, options: ChartPartOpti
   const chartXml = buildChartXml(chart, language);
   const relsXml =
     XML_DECL +
-    `<Relationships xmlns="${PKG_RELS_NS}">` +
+    `<Relationships xmlns="${NS.rel}">` +
     `<Relationship Id="rId1" Type="${escAttr(PACKAGE_REL_TYPE)}" Target="../embeddings/${escAttr(workbookName)}"/>` +
     `</Relationships>`;
 

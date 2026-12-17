@@ -48,7 +48,7 @@ This is design judgment, not a preset catalog. Technical behavior lives in [api.
   - few categories compare → column/bar; change over time → line; part-to-whole with few slices → pie/doughnut; correlation → scatter; third magnitude → bubble; profile → radar; OHLC → candlestick; same-unit mix → combo with primary axis.
 - Secondary-axis requests currently render on the primary axis; do not put unlike units on one axis pretending it is dual. Split charts, normalize with clear labels, or annotate.
 - Start magnitude axes at zero. Truncate only when analytically justified and visibly labeled. `%` format uses decimal input (0.25→25%). Label units/period/source and mark forecasts/estimates. Never fabricate data or provenance.
-- `waterfall` remains a stacked-bar approximation: no native connectors/totals; explain/label subtotal construction. Native ChartEx treemap/sunburst require modern Microsoft PowerPoint and are best for hierarchical data; PowerPoint controls layout and global label styling, so keep labels sparse and verify target rendering. Heatmap/sankey are removed—use a table or ordinary shapes with clear values when those visual forms are needed.
+- `waterfall` exports as a stacked-bar approximation with no native connectors or totals; explain or label subtotal construction. Native ChartEx treemap/sunburst require modern Microsoft PowerPoint and are best for hierarchical data; PowerPoint controls layout and global label styling, so keep labels sparse and verify target rendering. Use a table or ordinary shapes with clear values for heatmap and sankey views.
 - Define explicit `chartStyles` in the theme for your data palette/typography and pass `style: theme.chartStyles.x` where intended. Otherwise charts use neutral baseline. Keep color meanings stable across pages; don't cycle random hues without semantic reason.
 - Tables: native grids for structured comparison. Right-align numbers, left-align text, state units once in headers. Use table styles or explicit cell overrides only to reveal structure (grouping/highlight), not confetti. Allow rows to grow and verify column widths/content fit.
 
@@ -73,7 +73,7 @@ This is design judgment, not a preset catalog. Technical behavior lives in [api.
 - [ ] Contrast checked against actual backgrounds/images/tints; status not color-only.
 - [ ] Hierarchy clear at thumbnail size; body/captions readable; no overflow, clipping, unintended overlap or awkward wrapping.
 - [ ] Margins/alignment/whitespace consistent; no unnecessary card wall, decorative glow/gradient, icon noise or star wallpaper.
-- [ ] Charts fit data/task; axes honest; units/periods labeled; schematic/waterfall limits acknowledged where relevant.
+- [ ] Charts fit data/task; axes honest; units/periods labeled; waterfall approximation limits acknowledged where relevant.
 - [ ] Images meaningful and legible; alt text present; icons restrained; formulas verified in PowerPoint when complex.
 - [ ] Motion purposeful and verified on target slideshow.
 - [ ] `faslide build` exits 0 and the authoritative `.pptx` was opened in target PowerPoint (or explicitly report what could not be verified).

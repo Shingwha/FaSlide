@@ -229,8 +229,6 @@ export interface BackgroundDef {
   layers: BackgroundLayerDef[];
 }
 
-export interface GradientBackgroundDef extends BackgroundDef {}
-
 export type TextAlign = "start" | "center" | "end";
 export type TextVerticalAlign = "top" | "middle" | "bottom";
 
@@ -544,7 +542,7 @@ export type DocNode = ShapeNodeDef | ImageNodeDef | TableNodeDef | ChartNodeDef 
 export type LayoutNode = StackNodeDef | RowNodeDef | GridNodeDef;
 export type VisualNodeDef = ShapeNodeDef | ImageNodeDef | TableNodeDef | ChartNodeDef | FormulaNodeDef | GroupNodeDef;
 
-/** Native full-page transition effects supported by Studio preview and PPTX export. */
+/** Native full-page transition effects supported by PPTX export. */
 export type SlideTransitionType = "fade" | "push" | "wipe" | "cover" | "dissolve" | "zoom";
 
 export interface SlideDoc {
@@ -552,7 +550,7 @@ export interface SlideDoc {
   name?: string;
   background?: BackgroundDef;
   notes?: string;
-  /** Optional page transition rendered by Studio and exported as native p:transition. */
+  /** Optional page transition exported as native p:transition. */
   transition?: SlideTransitionType;
   /** Object-level animations in playback order; validated by the compiler into ScenePage.motion. */
   animations?: MotionSpec[];

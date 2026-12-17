@@ -266,7 +266,6 @@ class SlideEmitter {
       throw new PptxUnsupportedError(`公式节点 ${node.id} 无法转换为 OMML：${(error as Error).message}`);
     }
     const mathFont = '<a:latin typeface="Cambria Math"/><a:ea typeface="Cambria Math"/>';
-    const fillXml = `<a:solidFill><a:srgbClr val="${color}"/></a:solidFill>`;
     const spPr = shapePropsXml(node.frame, { kind: "rect" }, undefined, undefined, undefined, Math.max(0, Math.min(1, node.opacity ?? 1)));
     const txBody =
       `<p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr"/><a:lstStyle/>` +
@@ -427,9 +426,4 @@ export function buildNotesSlideRels(index1Based: number): string {
     { id: "rId1", type: `${NS.r}/notesMaster`, target: "../notesMasters/notesMaster1.xml" },
     { id: "rId2", type: `${NS.r}/slide`, target: `../slides/slide${index1Based}.xml` },
   ]);
-}
-
-/** Small helper for tests/inspection. */
-export function slideOffsetXml(x: number, y: number): string {
-  return `<a:off x="${emuFromPx(x)}" y="${emuFromPx(y)}"/>`;
 }

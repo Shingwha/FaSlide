@@ -11,7 +11,7 @@ rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
 await build({
   absWorkingDir: repoRoot,
-  entryPoints: [join(repoRoot, "packages", "studio-server", "src", "bin.ts")],
+  entryPoints: [join(repoRoot, "packages", "cli", "src", "bin.ts")],
   outfile,
   bundle: true,
   format: "esm",

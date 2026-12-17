@@ -232,7 +232,7 @@ export function buildThemeXml(family: string): string {
   );
 }
 
-export function buildNotesMaster(family: string): string {
+export function buildNotesMaster(): string {
   const ph = (id: number, name: string, phXml: string, body: string, extra = "") =>
     `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${name}"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr>${phXml}</p:nvPr></p:nvSpPr>` +
     `<p:spPr>${extra}</p:spPr>` +

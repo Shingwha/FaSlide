@@ -1,7 +1,6 @@
-# @faslide/formula
+# Formula pipeline
 
-LaTeX → MathML（KaTeX 0.18.2，MIT License）与 MathML → OMML（Office Math Markup）。
-
-- `src/vendor/katex.mjs` 沿用旧 open-pptd v3.0.2 的 MIT 单文件 MathML 构建（617 KB），不在 npm 依赖中再引入 KaTeX；浏览器与 PPTX 使用同一份公式结果。
-- `src/mathml2omml.js`、`src/xml-parser.js`、`src/escape.js` 移植自旧 open-pptd v3.0.2（MIT）的零依赖自研公式解析器；保留原文件头说明。
-- 输出供 `@faslide/compiler` 生成 MathML Scene、`@faslide/pptx` 写入原生可编辑公式；渲染/写出时需补齐 OMML 样式及 `mc:AlternateContent` 包装。
+- `vendor/katex.mjs` is a vendored MIT single-file KaTeX build (0.18.2) that produces MathML for `latexToMathml`; it adds no npm KaTeX dependency and no CSS or font payload.
+- `measure.ts` computes deterministic inline formula metrics from Presentation MathML using the shared XML parser in `@faslide/core/mathml`.
+- `@faslide/pptx` lowers the same MathML to native editable OMML with `packages/pptx/src/formula/mathml2omml.js`, a zero-dependency port of the open-pptd v3.0.2 converter (MIT).
+- Shared entity escaping and MathML XML parsing live in `packages/core/src/mathml/`. The exporter adds OMML styling and `mc:AlternateContent` wrapping.

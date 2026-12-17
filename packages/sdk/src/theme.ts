@@ -1,4 +1,19 @@
 /* Public authoring theme and reusable style values. No compiler types are imported here. */
+import {
+  COLOR_REF_HEX,
+  COLOR_REF_PALETTE,
+  DEFAULT_CHART_STYLES,
+  DEFAULT_COLORS as DEFAULT_COLOR_VALUES,
+  DEFAULT_FONTS as DEFAULT_FONT_VALUES,
+  DEFAULT_RADII,
+  DEFAULT_SHADOWS,
+  DEFAULT_SPACING,
+  DEFAULT_STROKES,
+  DEFAULT_SURFACE_STYLES,
+  DEFAULT_TABLE_STYLES,
+  DEFAULT_TEXT_STYLES,
+  THEME_DEFINITION,
+} from "./theme-defaults";
 
 export type HexColor = `#${string}`;
 
@@ -228,10 +243,6 @@ export interface ThemeInput {
 export type DefineThemeInput = ThemeInput;
 export type DefineThemeOptions = ThemeInput;
 
-export const THEME_DEFINITION = Symbol.for("@faslide.theme.definition");
-export const THEME_DEFAULTS = Symbol.for("@faslide.theme.defaults");
-export const COLOR_REF_HEX = Symbol.for("@faslide.colorRef.hex");
-
 export type DefaultColorName =
   | "background" | "surface" | "text" | "muted" | "primary" | "onPrimary"
   | "accent" | "onAccent" | "border" | "positive" | "warning" | "danger" | "info";
@@ -261,58 +272,6 @@ export interface Theme {
   readonly [THEME_DEFINITION]: ThemeInput;
 }
 
-const DEFAULT_COLORS: Record<DefaultColorName, string> = {
-  background: "#ffffff", surface: "#ffffff", text: "#111827", muted: "#52606d",
-  primary: "#2456d6", onPrimary: "#ffffff", accent: "#2456d6", onAccent: "#ffffff",
-  border: "#d7dde8", positive: "#15803d", warning: "#b45309", danger: "#dc2626", info: "#2563eb",
-};
-const DEFAULT_FONTS: Record<DefaultFontName, FontDefinitionInput> = {
-  heading: "MiSans", body: "MiSans", emphasis: "MiSans", mono: "MiSans",
-};
-const DEFAULT_SPACING = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48, huge: 64 } as const;
-const DEFAULT_RADII = { none: 0, sm: 4, md: 12, lg: 20, xl: 28, pill: 9999 } as const;
-const DEFAULT_STROKES = { hairline: 1, regular: 1.5, strong: 2 } as const;
-const DEFAULT_SHADOWS: Record<DefaultShadowName, ShadowTokenInput> = {
-  soft: { color: "#000000", blur: 24, offsetX: 0, offsetY: 8, opacity: 0.08 },
-  lifted: { color: "#000000", blur: 36, offsetX: 0, offsetY: 14, opacity: 0.12 },
-};
-const DEFAULT_TEXT_STYLES: Record<DefaultTextStyleName, TextStyleInput> = {
-  display: { font: "heading", size: 72, color: "text", lineHeight: 1.12, tracking: -1.0 },
-  h1: { font: "heading", size: 48, color: "text", lineHeight: 1.2, tracking: -0.5 },
-  h2: { font: "heading", size: 34, color: "text", lineHeight: 1.28, tracking: -0.2 },
-  h3: { font: "heading", size: 24, color: "text", lineHeight: 1.32 },
-  eyebrow: { font: "emphasis", size: 14, color: "accent", lineHeight: 1.35, tracking: 2.0 },
-  lead: { font: "body", size: 26, color: "text", lineHeight: 1.55 },
-  body: { font: "body", size: 20, color: "text", lineHeight: 1.62 },
-  small: { font: "body", size: 16, color: "text", lineHeight: 1.5 },
-  caption: { font: "body", size: 13, color: "muted", lineHeight: 1.45 },
-  metric: { font: "emphasis", size: 50, color: "text", lineHeight: 1.05 },
-  tableHeader: { font: "emphasis", size: 15, color: "onPrimary", lineHeight: 1.35 },
-  tableBody: { font: "body", size: 15, color: "text", lineHeight: 1.4 },
-};
-const DEFAULT_SURFACE_STYLES: Record<DefaultSurfaceStyleName, SurfaceStyleInput> = {
-  card: { fill: { __type: "solid", color: "surface" as unknown as ColorRef }, stroke: { __type: "stroke", color: "border" as unknown as ColorRef, width: 1 }, shadow: "soft" as unknown as ShadowRef },
-  plain: {},
-};
-const DEFAULT_TABLE_STYLES: Record<"default", TableStyleInput> = {
-  default: {
-    headerFill: { __type: "solid", color: "primary" as unknown as ColorRef },
-    headerStyle: "tableHeader", headerColor: "onPrimary" as unknown as ColorRef,
-    bodyFill: { __type: "solid", color: "surface" as unknown as ColorRef },
-    bodyStyle: "tableBody", bodyColor: "text" as unknown as ColorRef,
-    stripeFill: { __type: "solid", color: "background" as unknown as ColorRef },
-    borderColor: "border" as unknown as ColorRef, borderWidth: 1, paddingX: 14, paddingY: 10,
-  },
-};
-const DEFAULT_CHART_STYLES: Record<"default", ChartStyleInput> = {
-  default: {
-    font: "body", titleSize: 20, labelSize: 13, axisSize: 12, legendSize: 13,
-    titleColor: "text" as unknown as ColorRef, labelColor: "text" as unknown as ColorRef,
-    axisColor: "muted" as unknown as ColorRef, gridColor: "border" as unknown as ColorRef,
-    legendColor: "text" as unknown as ColorRef,
-  },
-};
-
 function ref<K extends string, T extends { kind: string; theme: Theme; name: K }>(kind: T["kind"], theme: Theme, name: K): T {
   return { kind, theme, name } as T;
 }
@@ -333,7 +292,7 @@ export function defineTheme(input: ThemeInput): Theme {
       }
       return value;
     },
-    ownKeys: () => [...new Set([...Object.keys(config.colors ?? {}), ...Object.keys(DEFAULT_COLORS), ...Object.keys(config.fonts ?? {})])],
+    ownKeys: () => [...new Set([...Object.keys(config.colors ?? {}), ...Object.keys(DEFAULT_COLOR_VALUES)])],
     getOwnPropertyDescriptor: () => ({ configurable: true, enumerable: true }),
   });
 
@@ -342,7 +301,7 @@ export function defineTheme(input: ThemeInput): Theme {
     for (const key of new Set(keys)) out[key] = ref(kind as never, theme as unknown as Theme, key);
     return out;
   };
-  theme.fonts = makeHandles("font", [...Object.keys(DEFAULT_FONTS), ...Object.keys(config.fonts ?? {})]);
+  theme.fonts = makeHandles("font", [...Object.keys(DEFAULT_FONT_VALUES), ...Object.keys(config.fonts ?? {})]);
   theme.spacing = makeHandles("spacing", [...Object.keys(DEFAULT_SPACING), ...Object.keys(config.spacing ?? {})]);
   theme.radii = makeHandles("radius", [...Object.keys(DEFAULT_RADII), ...Object.keys(config.radii ?? {})]);
   theme.strokeWidths = makeHandles("strokeWidth", [...Object.keys(DEFAULT_STROKES), ...Object.keys(config.strokeWidths ?? {})]);
@@ -354,7 +313,7 @@ export function defineTheme(input: ThemeInput): Theme {
   const paletteHandle = (kind: string, hex: string, i: number): ColorRef => {
     const handle = ref("color", theme as unknown as Theme, String(i)) as ColorRef;
     Object.defineProperty(handle, COLOR_REF_HEX, { value: hex, enumerable: false });
-    Object.defineProperty(handle, Symbol.for("@faslide.colorRef.palette"), { value: kind, enumerable: false });
+    Object.defineProperty(handle, COLOR_REF_PALETTE, { value: kind, enumerable: false });
     return handle;
   };
   theme.chartPalettes = {
@@ -362,33 +321,9 @@ export function defineTheme(input: ThemeInput): Theme {
     sequential: (config.chartPalettes?.sequential ?? []).map((hex, i) => paletteHandle("sequential", hex, i)),
     diverging: (config.chartPalettes?.diverging ?? []).map((hex, i) => paletteHandle("diverging", hex, i)),
   };
-  Object.defineProperty(theme, THEME_DEFAULTS, {
-    value: {
-      colors: DEFAULT_COLORS, fonts: DEFAULT_FONTS, spacing: DEFAULT_SPACING, radii: DEFAULT_RADII,
-      strokeWidths: DEFAULT_STROKES, shadows: DEFAULT_SHADOWS, textStyles: DEFAULT_TEXT_STYLES,
-      surfaceStyles: DEFAULT_SURFACE_STYLES, tableStyles: DEFAULT_TABLE_STYLES, chartStyles: DEFAULT_CHART_STYLES,
-    },
-    enumerable: false,
-  });
   Object.defineProperty(theme, THEME_DEFINITION, { value: config, enumerable: false });
   Object.freeze(theme);
   return theme;
-}
-
-export const paletteRefs = new WeakMap<object, { hex: string; theme: Theme }>();
-
-export function isColorRef(value: unknown): value is ColorRef {
-  return !!value && typeof value === "object" && (value as any).kind === "color" && !!(value as any).theme;
-}
-export function isPaintValue(value: unknown): value is PaintValue {
-  return value === null || typeof value === "string" || isColorRef(value) ||
-    (!!value && typeof value === "object" && ["solid", "linearGradient"].includes((value as any).__type));
-}
-export function isTheme(value: unknown): value is Theme {
-  return !!value && typeof value === "object" && (value as any).kind === "theme" && !!((value as any)[THEME_DEFINITION]);
-}
-export function refTheme(value: unknown): Theme | undefined {
-  return value && typeof value === "object" && (value as any).theme && typeof (value as any).theme === "object" ? (value as any).theme as Theme : undefined;
 }
 
 export function solid(color: ColorValue, opacity?: number): SolidPaint {
@@ -422,12 +357,3 @@ export function defineChartStyle(input: ChartStyleInput): ChartStyle {
   if (input.palette && Array.isArray(input.palette)) out.categorical = input.palette;
   return out as ChartStyle;
 }
-
-export const DEFAULT_THEME_PARTS = {
-  colors: DEFAULT_COLORS, fonts: DEFAULT_FONTS, spacing: DEFAULT_SPACING,
-  radii: DEFAULT_RADII, strokeWidths: DEFAULT_STROKES, shadows: DEFAULT_SHADOWS,
-  textStyles: DEFAULT_TEXT_STYLES, surfaceStyles: DEFAULT_SURFACE_STYLES,
-  tableStyles: DEFAULT_TABLE_STYLES, chartStyles: DEFAULT_CHART_STYLES,
-} as const;
-
-export function themeKeys(theme: Theme): string[] { return Object.keys(theme.colors); }

@@ -11,7 +11,7 @@ import type {
 } from "@faslide/core";
 import { diagnostic } from "@faslide/core";
 import { getColorRole, isHexColor, normalizeHex } from "@faslide/core";
-import { PIE_PALETTE_META, type ChartWithPieMeta, type PiePaletteMeta } from "./internal";
+import { PIE_PALETTE_META, type ChartWithPieMeta, type PiePaletteMeta } from "@faslide/core";
 
 /** resolveChartSpec 的返回结构：任何 error 都应被视为不可导出；字体退回时 chart 仍可用于诊断/检视。 */
 export interface ChartResolveResult {

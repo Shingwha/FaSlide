@@ -2,7 +2,7 @@
  * Node 侧字体库：读取随包 `assets/fonts/registry.json`（仅元数据与下载源，不含字体字节），
  * 提供查找、可用性探测以及 “`<home>/assets/fonts` 缓存 → url/mirrors 顺序下载并原子落盘”的字节解析。
  *
- * 字体字节按需获取：27 款字体命中本机缓存或经注册表 URL/镜像下载并原子写入。
+ * 字体字节按需获取：命中本机缓存，或经注册表 URL/镜像下载并原子写入。
  * 默认 home 为 `$FASLIDE_HOME` 或 `~/.faslide`，通过 sfnt 校验与镜像回退保证完整性。
  */
 import { randomBytes } from "node:crypto";
@@ -205,7 +205,7 @@ export function loadFontLibraryRegistry(): FontLibraryRegistry {
   return normalizeRegistry(raw);
 }
 
-/** Type guard：判断注册项是否为字体库的 27 款可缓存/下载字体之一（相对不提供字节的系统参考项）。 */
+/** Type guard：判断注册项是否为提供缓存/下载源的字体库条目（区别于不提供字节的系统参考项）。 */
 export function isBuiltinFontEntry(entry: FontLibraryEntry | null | undefined): entry is BuiltinFontEntry {
   return !!entry && typeof (entry as BuiltinFontEntry).file === "string";
 }
@@ -246,7 +246,7 @@ function systemMatches(entry: SystemFontEntry, candidate: string, fold: boolean)
 }
 
 /**
- * 按 family / key / file（取 basename，允许路径前缀）/ alias 查找注册项；先内置 27 款，再 12 款系统参考。
+ * 按 family / key / file（取 basename，允许路径前缀）/ alias 查找注册项；先查内置字体库，再查系统参考。
  * 优先精确匹配，未命中时再做大小写不敏感匹配；未知引用返回 undefined。
  */
 export function findFontLibraryEntry(
@@ -490,7 +490,7 @@ async function downloadFromSource(source: string, fetchImpl: typeof fetch, limit
 /**
  * 探测字体可用性（同步、只读、不联网）：
  * - 缓存 `<home>/assets/fonts/<file>` 存在且长度/魔数合法 → `cached`；
- * - 否则注册表有下载源 → `downloadable`（27 款冷缓存初始均为此状态，需经 URL 下载）；
+ * - 否则注册表有下载源 → `downloadable`（冷缓存下的初始状态，需经 URL 下载）；
  * - 系统参考字体、未知引用或无下载源 → `missing`。
  *
  * 仅探测缓存与注册表来源；字体字节由缓存或按需下载提供。
@@ -524,7 +524,7 @@ export function libraryFontAvailability(
 }
 
 /**
- * 解析字体字节：缓存 → 顺序下载 `url`/`mirrors` 并原子写入缓存。全部 27 款走同一路径，
+ * 解析字体字节：缓存 → 顺序下载 `url`/`mirrors` 并原子写入缓存。注册表字体走同一路径，
  * 不读取也不回退到任何随包/仓库字体文件。
  *
  * - 系统字体仅声明不嵌入，抛出 `ERR_FONT_SYSTEM_ONLY`；未知引用抛出 `ERR_FONT_NOT_FOUND`。

@@ -1,6 +1,5 @@
 import { zipSync } from "@faslide/core/zip";
 import type {
-  Diagnostic,
   LoadedAsset,
   Scene,
   SceneChartExNode,
@@ -39,8 +38,6 @@ export interface PptxOptions {
   deterministic?: boolean;
   title?: string;
   creator?: string;
-  /** Optional override: false disables embedding, true forces subset; otherwise use scene.fontEmbedding (default "subset"). */
-  embedFonts?: boolean;
 }
 
 export { PptxUnsupportedError } from "./errors";
@@ -122,12 +119,6 @@ function mimeToExt(mime: string | undefined, bytes: Uint8Array): string {
   throw new PptxUnsupportedError(`不支持的图片格式（mime=${mime ?? "未提供"}）；仅支持 PNG/JPEG/GIF`);
 }
 
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.byteLength !== b.byteLength) return false;
-  for (let i = 0; i < a.byteLength; i++) if (a[i] !== b[i]) return false;
-  return true;
-}
-
 interface MediaPart {
   path: string;
   targetFromSlide: string;
@@ -159,7 +150,7 @@ export async function writePptx(scene: Scene, resources: PptxResources, options:
   const fontRels: Array<{ id: string; target: string }> = [];
   const embeddedEntries: EmbeddedFontEntry[] = [];
   let anySubset = false;
-  const fontEmbedding = options.embedFonts === false ? "none" : options.embedFonts === true ? "subset" : scene.fontEmbedding ?? "subset";
+  const fontEmbedding = scene.fontEmbedding ?? "subset";
   if (fontEmbedding !== "none") {
     const strings = collectStrings(scene);
     const used = collectUsedFaces(scene);
@@ -303,7 +294,7 @@ export async function writePptx(scene: Scene, resources: PptxResources, options:
   put("ppt/theme/theme1.xml", buildThemeXml(family));
   if (notesSlides.length) {
     put("ppt/theme/theme2.xml", buildThemeXml(family));
-    put("ppt/notesMasters/notesMaster1.xml", buildNotesMaster(family));
+    put("ppt/notesMasters/notesMaster1.xml", buildNotesMaster());
     put("ppt/notesMasters/_rels/notesMaster1.xml.rels", buildNotesMasterRels());
   }
   for (const part of fontParts) put(part.path, part.bytes);
@@ -328,8 +319,3 @@ export async function writePptx(scene: Scene, resources: PptxResources, options:
   const bytes = zipSync(ordered, { level: 6, mtime: deterministic ? fixedMtime : new Date() });
   return bytes;
 }
-
-export { buildContentTypes, buildPresentation, embeddedFontsXml } from "./parts";
-export { esc, escAttr, xmlHeader } from "./xml";
-export { tableXml } from "./table";
-export { timingXml, type MotionTargetInfo } from "./motion";

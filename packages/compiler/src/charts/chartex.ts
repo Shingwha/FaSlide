@@ -37,7 +37,7 @@ function darken(color: HexColor, level: number): HexColor {
 /**
  * Resolve a native Microsoft ChartEx hierarchy chart (treemap / sunburst).
  * Nested input is validated, subtree sums are derived, and leaf rows are produced in a deterministic
- * shape consumable by both the browser preview and the PPTX chartEx writer.
+ * shape consumed by the native ChartEx writer and any Scene backend.
  */
 export function resolveChartExSpec(spec: ChartExSpecDef, theme: Theme, schemeName: string): ChartExResolveResult {
   const diagnostics: Diagnostic[] = [];

@@ -21,11 +21,10 @@
 //      a whitespace-only mtext gets no m:nor
 // ============================================================================
 
-import { parseXml } from "./xml-parser.js";
-import { escText } from "./escape.js";
+import { escText, parseXml } from "@faslide/core/mathml";
 
 // -- 2. Helpers --------------------------------------------------------------
-const esc = escText; // OMML text-node escaping (& < >; quotes need no escaping), single implementation in escape.js
+const esc = escText; // OMML text-node escaping (& < >; quotes need no escaping)
 
 // XSLT string value: all descendant text concatenated in document order (a token with child
 // elements is flattened straight to text in the official output)

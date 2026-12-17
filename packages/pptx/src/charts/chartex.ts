@@ -2,7 +2,7 @@ import type { ResolvedChartExSpec, ResolvedChartStyle, SceneChartExNode } from "
 import { contrastRatio, emuFromPx } from "@faslide/core";
 import { buildWorkbookBytes, type WorkbookColumn } from "./workbook";
 import { buildChartExColorStyleXml, buildChartExStyleXml } from "./chartex-style";
-import { colLetter, escAttr, escText, parseHexColor, XML_DECL, A_NS, R_NS } from "./xml";
+import { colLetter, esc, escAttr, NS, parseHexColor, XML_DECL } from "../xml";
 
 export const CHARTEX_NS = "http://schemas.microsoft.com/office/drawing/2014/chartex";
 export const CHARTEX_REL_TYPE = "http://schemas.microsoft.com/office/2014/relationships/chartEx";
@@ -59,7 +59,7 @@ function richXml(text: string, style: ResolvedChartStyle, size: number, color: s
   const sz = cpFromPx(size);
   return (
     `<cx:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${sz}" b="0" i="0" u="none" strike="noStrike">${charStyleXml(style, color)}</a:defRPr></a:pPr>` +
-    `<a:r><a:rPr lang="${escAttr(lang)}" sz="${sz}">${charStyleXml(style, color)}</a:rPr><a:t>${escText(text)}</a:t></a:r>` +
+    `<a:r><a:rPr lang="${escAttr(lang)}" sz="${sz}">${charStyleXml(style, color)}</a:rPr><a:t>${esc(text)}</a:t></a:r>` +
     `<a:endParaRPr lang="${escAttr(lang)}"/></a:p></cx:rich>`
   );
 }
@@ -75,7 +75,7 @@ function strDimXml(chart: ResolvedChartExSpec): string {
   for (let level = 0; level < chart.depth; level++) {
     const values = chart.rows.map((row) => row.path[chart.depth - 1 - level] ?? "");
     levels.push(
-      `<cx:lvl ptCount="${values.length}">${values.map((value, index) => `<cx:pt idx="${index}">${escText(value)}</cx:pt>`).join("")}</cx:lvl>`,
+      `<cx:lvl ptCount="${values.length}">${values.map((value, index) => `<cx:pt idx="${index}">${esc(value)}</cx:pt>`).join("")}</cx:lvl>`,
     );
   }
   return `<cx:strDim type="cat"><cx:f>${tableRange(0, chart.depth - 1, lastRow)}</cx:f>${levels.join("")}</cx:strDim>`;
@@ -102,7 +102,6 @@ function legendPositionXml(pos: ResolvedChartExSpec["legendPosition"]): "t" | "b
 
 function buildChartExXml(chart: ResolvedChartExSpec, chartId: number, lang: string): string {
   const style = chart.style;
-  const lastRow = chart.rows.length + 1;
   const valueCol = chart.depth;
   const dataId = stableGuid(`${chartId}:${chart.type}:${chart.name}:${chart.rows.map((row) => `${row.path.join("/")}=${row.value}`).join("|")}`);
   const seriesId = stableGuid(`${chartId}:series:${dataId}`);
@@ -119,11 +118,11 @@ function buildChartExXml(chart: ResolvedChartExSpec, chartId: number, lang: stri
     : "";
   return (
     XML_DECL +
-    `<cx:chartSpace xmlns:a="${A_NS}" xmlns:r="${R_NS}" xmlns:cx="${CHARTEX_NS}">` +
+    `<cx:chartSpace xmlns:a="${NS.a}" xmlns:r="${NS.r}" xmlns:cx="${CHARTEX_NS}">` +
     `<cx:chartData><cx:externalData r:id="rId1" cx:autoUpdate="0"/><cx:data id="0">${strDimXml(chart)}${sizeDimXml(chart)}</cx:data></cx:chartData>` +
     `<cx:chart>${title}<cx:plotArea><cx:plotAreaRegion>` +
     `<cx:series layoutId="${chart.type}" uniqueId="${seriesId}" formatIdx="0">` +
-    `<cx:tx><cx:txData><cx:f>Sheet1!$${colLetter(valueCol)}$1</cx:f><cx:v>${escText(chart.name)}</cx:v></cx:txData></cx:tx>` +
+    `<cx:tx><cx:txData><cx:f>Sheet1!$${colLetter(valueCol)}$1</cx:f><cx:v>${esc(chart.name)}</cx:v></cx:txData></cx:tx>` +
     `${dataPointsXml(chart)}${labels}<cx:dataId val="0"/>${layoutPr}</cx:series>` +
     `</cx:plotAreaRegion></cx:plotArea>${legend}</cx:chart>` +
     `<cx:fmtOvrs><cx:fmtOvr idx="0"><cx:spPr><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></cx:spPr></cx:fmtOvr></cx:fmtOvrs>` +
@@ -204,7 +203,7 @@ export function chartExFrameXml(node: SceneChartExNode, opts: { shapeId: number;
   const xfrm = `<p:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></p:xfrm>`;
   const choice =
     `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${opts.shapeId}" name="${name}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>` +
-    `${xfrm}<a:graphic><a:graphicData uri="${CHARTEX_NS}"><cx:chart xmlns:cx="${CHARTEX_NS}" xmlns:r="${R_NS}" r:id="${escAttr(opts.relId)}"/></a:graphicData></a:graphic></p:graphicFrame>`;
+    `${xfrm}<a:graphic><a:graphicData uri="${CHARTEX_NS}"><cx:chart xmlns:cx="${CHARTEX_NS}" xmlns:r="${NS.r}" r:id="${escAttr(opts.relId)}"/></a:graphicData></a:graphic></p:graphicFrame>`;
   const fallback =
     `<p:pic><p:nvPicPr><p:cNvPr id="${opts.shapeId}" name="${name}"/><p:cNvPicPr><a:picLocks noGrp="1" noRot="1" noChangeAspect="1" noMove="1" noResize="1" noEditPoints="1" noAdjustHandles="1" noChangeShapeType="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>` +
     `<p:blipFill><a:blip r:embed="${escAttr(opts.fallbackRelId)}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>` +

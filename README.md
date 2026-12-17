@@ -2,11 +2,11 @@
 
 Describe presentations in TypeScript and generate native, editable PowerPoint slides.
 
-`deck.ts` is the only source of truth. One file or a project of page modules produce one resolved Scene and one `.pptx`; the browser preview and PPTX writer consume the same result.
+`deck.ts` is the only source of truth. One file or a project of page modules produces one resolved Scene and one `.pptx`.
 
 ## Install CLI
 
-Requires Node.js 22 or newer. The installer only sets up the `faslide` CLI runtime; no npm install is needed.
+Requires Node.js 22 or newer. The installer sets up the `faslide` CLI runtime; no npm install is needed.
 
 Windows (PowerShell):
 
@@ -32,7 +32,6 @@ faslide skill install --dir ~/.claude/skills    # ~/.claude/skills/faslide
 ```powershell
 faslide build deck.ts -o deck.pptx     # validate and write one native PPTX
 faslide build project-dir -o deck.pptx # directory resolves deck.ts
-faslide studio project-dir             # read-only code preview + export
 faslide fonts                          # show cached and downloadable fonts
 faslide fonts "Source Han Serif CN"    # preload a font into the local cache
 ```
@@ -93,7 +92,7 @@ project/
   assets/             # images / custom fonts, paths relative to project root
 ```
 
-Main files compose pages with normal TypeScript imports. Page modules and components are re-evaluated on each compile, including Studio hot reload.
+Main files compose pages with normal TypeScript imports. Each build re-evaluates page modules and components as a fresh module graph.
 
 ### Optional components
 
@@ -119,7 +118,6 @@ Components never read the deck theme implicitly. Pass token handles/styles expli
 - Font embedding is authored per deck with `fontEmbedding: "none" | "subset" | "full"`. It defaults to `"subset"`, which embeds a glyph subset (MTX-compressed EOT for TTF) of only the faces actually used by the compiled Scene. Set `"none"` explicitly to disable embedding, or `"full"` to embed complete used faces.
 - Native slide transitions and object animations. Unsupported optional refinements are ignored before Scene; content errors still fail.
 - Themes support palette/custom colors, registered or project-local fonts, text styles, surface styles, table/chart styles, spacing, radii, stroke widths, shadows and chart palettes.
-- Studio is a local preview and export workbench for code projects, with font tools and native PPTX export.
 
 ## Documentation
 

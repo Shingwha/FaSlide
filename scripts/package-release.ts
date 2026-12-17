@@ -1,5 +1,5 @@
-// Build a reproducible source + built-artifact release archive without publishing or tagging.
-// Usage: npm run build:studio && npm run build:cli && npm run package:release
+// Build a source + built-artifact release archive without publishing or tagging.
+// Usage: npm run build:cli && npm run package:release
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, relative, resolve, sep } from "node:path";
 import { zipSync, strToU8 } from "@faslide/core/zip";
@@ -24,7 +24,6 @@ function walk(dir: string, base = "", skip = new Set(["node_modules", ".git", "o
   }
 }
 
-if (!existsSync(join(root, "apps", "studio", "dist", "index.html"))) throw new Error("请先运行 npm run build:studio");
 if (!existsSync(join(root, "dist", "cli", "faslide.mjs"))) throw new Error("请先运行 npm run build:cli");
 
 // root docs and config
@@ -38,12 +37,7 @@ for (const name of readdirSync(join(root, "packages"))) {
   addFile(`packages/${name}/package.json`, readFileSync(join(dir, "package.json")));
   walk(join(dir, "src"), `packages/${name}/src`);
 }
-// Studio app source + built frontend
-for (const file of ["package.json", "index.html"]) addFile(`apps/studio/${file}`, readFileSync(join(root, "apps", "studio", file)));
-walk(join(root, "apps", "studio", "src"), "apps/studio/src");
-walk(join(root, "apps", "studio", "dist"), "apps/studio/dist");
-// Runtime assets: bundled TTFs + registry and licences. The 27-font library is downloaded/cached
-// on demand by @faslide/fonts, so no other binaries belong in the source archive.
+// Font registry and licences; font bytes stay in the on-demand cache/library.
 walk(join(root, "assets", "fonts"), "assets/fonts");
 // docs, skill, scripts and the packaged CLI
 walk(join(root, "docs"), "docs");
@@ -54,9 +48,9 @@ addFile("dist/cli/faslide.mjs", readFileSync(join(root, "dist", "cli", "faslide.
 const manifest = {
   product: "FaSlide",
   version: pkg.version,
-  format: "source+prebuilt",
+  format: "source+prebuilt-cli",
   builtAt: new Date().toISOString(),
-  note: "源码 + 预构建 Studio 前端 + 打包后的 faslide CLI；不含 node_modules、字体二进制或展示样张；解压后 npm ci，然后使用 npm exec -- faslide <命令>。",
+  note: "源码 + 打包后的 faslide CLI；不含 node_modules、字体二进制或展示样张；解压后 npm ci，然后使用 npm exec -- faslide <命令>。",
   files: [...files.keys()].sort(),
 };
 addFile("RELEASE.json", JSON.stringify(manifest, null, 2) + "\n");

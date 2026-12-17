@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
-import { basename, resolve, sep } from "node:path";
-import type { BackgroundDef, DeckDoc, DocNode, LoadedAsset } from "@faslide/core";
+import { resolve, sep } from "node:path";
+import type { DeckDoc, LoadedAsset } from "@faslide/core";
+import { collectDocumentImageRefs } from "../walk";
 
 function pngSize(bytes: Uint8Array): { width: number; height: number } | null {
   if (bytes.length < 24) return null;
@@ -45,7 +46,7 @@ function gifSize(bytes: Uint8Array): { width: number; height: number } | null {
   return width > 0 && height > 0 ? { width, height } : null;
 }
 
-export function imageSizeAndMime(bytes: Uint8Array): { width: number; height: number; mime: string; ext: "png" | "jpg" | "gif" } | null {
+function imageSizeAndMime(bytes: Uint8Array): { width: number; height: number; mime: string; ext: "png" | "jpg" | "gif" } | null {
   const png = pngSize(bytes);
   if (png) return { ...png, mime: "image/png", ext: "png" };
   const jpg = jpegSize(bytes);
@@ -55,32 +56,13 @@ export function imageSizeAndMime(bytes: Uint8Array): { width: number; height: nu
   return null;
 }
 
-export function sha256Hex(bytes: Uint8Array): string {
+function sha256Hex(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-function collectBg(bg: BackgroundDef | undefined, out: Set<string>): void {
-  for (const layer of bg?.layers ?? []) if (layer.kind === "image") out.add(layer.asset);
-}
-
-function collectNodes(nodes: DocNode[], out: Set<string>): void {
-  for (const node of nodes) {
-    if (node.kind === "image") out.add(node.asset);
-    else if (node.kind === "stack" || node.kind === "row" || node.kind === "grid" || node.kind === "group") collectNodes(node.children, out);
-  }
-}
-
 /** Collect every local image and custom font source referenced by a DeckDoc. */
-export function collectAssetPaths(doc: DeckDoc): { images: string[]; fonts: string[] } {
-  const images = new Set<string>();
-  collectBg(doc.defaults?.background, images);
-  for (const section of doc.sections) {
-    collectBg(section.background, images);
-    for (const slide of section.slides) {
-      collectBg(slide.background, images);
-      collectNodes(slide.nodes, images);
-    }
-  }
+function collectAssetPaths(doc: DeckDoc): { images: string[]; fonts: string[] } {
+  const images = collectDocumentImageRefs(doc);
   const fonts = Object.values(doc.theme.fontFaces)
     .map((face) => face.source)
     .filter((source) => source && !source.startsWith("builtin:"));
@@ -128,8 +110,4 @@ export function loadAssets(doc: DeckDoc, baseDir: string): Map<string, LoadedAss
     assets.set(relative, { id: relative, kind: "font", bytes, hash: sha256Hex(bytes) });
   }
   return assets;
-}
-
-export function describeAsset(path: string): string {
-  return basename(path);
 }

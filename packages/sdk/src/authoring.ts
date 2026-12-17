@@ -7,10 +7,6 @@ import type {
   SlideTransitionType,
 } from "@faslide/core";
 import {
-  defineChartStyle,
-  defineSurfaceStyle,
-  defineTableStyle,
-  defineTextStyle,
   type ChartStyle,
   type ChartStyleInput,
   type ChartStyleRef,
@@ -463,10 +459,6 @@ export function section(input: SectionInput): SectionSpec {
 }
 export function slide(input: SlideInput): SlideSpec {
   return { ...input, kind: "slide", children: [...(input.children ?? [])] };
-}
-
-export function isDeckSpec(value: unknown): value is DeckSpec {
-  return !!value && typeof value === "object" && (value as any).kind === "deck" && Array.isArray((value as any).sections) && !!(value as any).theme;
 }
 
 // Re-export author style types for public type consumers without exposing internal normalized types.

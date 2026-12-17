@@ -52,7 +52,7 @@ export interface ShapedRun {
 
 /**
  * `assets/fonts/registry.json` 中的一款字体库字体。注册表只携带元数据与下载源，
- * 仓库与发布包均不随包分发字体字节；27 款全部按需从缓存读取或经 URL 下载。
+ * 仓库与发布包只携带元数据；字体字节按需从缓存读取或经 URL 下载。
  */
 export interface BuiltinFontEntry {
   /** 中文展示名，也是注册表查找键。 */

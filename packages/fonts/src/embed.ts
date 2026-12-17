@@ -47,14 +47,13 @@ function collectUsedInputs(font: FontFaceRuntime, usedCharacters: Iterable<strin
 /**
  * Build the EOT v2.2 payload for a PPTX `ppt/fonts/fontN.fntdata` part.
  *
- * - Refuses fonts whose OS/2 fsType forbids outline embedding (throws, never falls back).
- * - `font.def.format === "otf"` never attempts glyf subsetting: embeds the complete font with
- *   EOT Flags 0 and returns `subset: false` (沿旧 fontToFntdata 的 CFF/OTF 全量嵌入语义).
- * - TTF with `subset !== false` produces a TrueType subset limited to `usedCharacters` plus glyphs
- *   HarfBuzz produces for multi-character string items and GSUB ligature closure; fsType
- *   bit 0x0100 (no subsetting) or an fsType-allowed fallback embeds the full font and returns
- *   `subset: false`.
- * - `subset === false` always embeds the full font with EOT Flags 0; a subset uses Flags 0x1.
+ * - Refuses fonts whose OS/2 fsType forbids outline embedding.
+ * - CFF/OTF faces embed complete in uncompressed EOT (`Flags=0`) and return `subset: false`.
+ * - TrueType faces with subsetting enabled produce a glyf subset for `usedCharacters`, HarfBuzz
+ *   glyphs from whole-string items and GSUB ligature closure, then wrap it in MTX-compressed EOT
+ *   (`Flags=0x5`). fsType bit 0x0100 (no subsetting) or a forbidden/simplified subset path embeds
+ *   the complete TrueType face as MTX-compressed EOT (`Flags=0x4`) and returns `subset: false`.
+ * - `subset === false` embeds the complete TrueType face as MTX-compressed EOT (`Flags=0x4`).
  *
  * Output is deterministic for the same runtime and the same `usedCharacters` input: code points
  * are de-duplicated and sorted, so a set of single-character items is independent of iteration

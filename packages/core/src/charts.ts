@@ -1,15 +1,14 @@
-import type { ResolvedChartSpec } from "@faslide/core";
+import type { ResolvedChartSpec } from "./types";
 
 /**
- * 解析阶段附在 ResolvedChartSpec 上的非枚举内部元数据：只服务于饼图逐点配色，
- * 不改变 core 的公共形状（Object.keys / JSON / toEqual 均不可见）。
- * 如果调用方手工构造 ResolvedChartSpec 或深拷贝丢失元数据，写层会从 series[0].color
- * 派生确定性的逐点色板。
+ * Non-enumerable metadata attached during chart resolution for per-slice pie colors.
+ * The serialized chart shape stays unchanged; the writer falls back to deterministic
+ * series-derived colors when metadata is absent.
  */
 export interface PiePaletteMeta {
-  /** 每个扇区对应的主题分类色（已规范化为小写 #rrggbb），长度等于 categories 数。 */
+  /** Categorical theme colors normalized to lowercase #rrggbb, one per category. */
   readonly palette: readonly string[];
-  /** true 表示作者显式指定了 series[0].color（整张饼图使用该色）。 */
+  /** True when the author set series[0].color, giving the whole pie one color. */
   readonly explicit: boolean;
 }
 
@@ -20,8 +19,9 @@ export type ChartWithPieMeta = ResolvedChartSpec & {
 };
 
 /**
- * 气泡图写出/工作簿共享的面积归一值：全局最大 size → 100，其余按面积线性缩放；
- * 正的极小值至少为 2，零保持 0。保留三位小数，保证 ChartML 缓存与 xlsx 单元格一致。
+ * Normalize bubble sizes against the global maximum: the largest area is 100,
+ * positive values keep at least 2, zero stays 0, and all results use up to three decimals
+ * so ChartML caches and xlsx cells carry the same numbers.
  */
 export function bubbleAreaSizes(sizeSeries: ReadonlyArray<readonly number[] | undefined>): number[][] {
   let max = 0;
@@ -36,7 +36,7 @@ export function bubbleAreaSizes(sizeSeries: ReadonlyArray<readonly number[] | un
   );
 }
 
-/** 扩展经典图表各系列在 Sheet1 中占用的 0-based 列号（A=0，分类固定为 A）。 */
+/** Zero-based Sheet1 columns for extended series; categories occupy column A. */
 export interface ExtendedSeriesColumns {
   x?: number;
   y?: number;

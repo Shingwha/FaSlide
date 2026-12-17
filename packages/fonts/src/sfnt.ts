@@ -176,8 +176,8 @@ export function parseFontInfo(bytes: Uint8Array): SfntInfo {
 }
 
 /**
- * Old-style family normalisation used by the reference embedder: when a font exposes a
- * typographic family (ID 16) and its legacy Windows family (ID 1) is just that name plus a
+ * Windows family-name normalisation: when a font exposes a
+ * typographic family (ID 16) and its Windows family (ID 1) is just that name plus a
  * style suffix, rewrite Windows ID 1 to the typographic family and ID 2 to "Regular".
  * Returns the new table, or null when the name table should stay untouched.
  */
@@ -325,7 +325,7 @@ export function assembleSfnt(tables: Record<string, Uint8Array>, sfntVersion = 0
 }
 
 /**
- * Apply the legacy family-name normalisation by rebuilding the whole sfnt (checksums are
+ * Apply the Windows family-name normalisation by rebuilding the whole sfnt (checksums are
  * recomputed). Returns null when no change is needed; the input bytes are never mutated.
  */
 export function normalizeFontNames(bytes: Uint8Array): Uint8Array | null {

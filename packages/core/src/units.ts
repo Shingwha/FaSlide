@@ -1,8 +1,6 @@
 /** Canonical unit helpers. All layout values are logical CSS pixels at 96 DPI. */
 
 export const EMU_PER_PX = 9525;
-export const DEFAULT_PAGE_WIDTH = 1280;
-export const DEFAULT_PAGE_HEIGHT = 720;
 
 export interface Size {
   width: number;
@@ -52,12 +50,6 @@ export function centipointsFromPx(value: number): number {
 
 export function rect(x: number, y: number, width: number, height: number): Rect {
   return { x, y, width, height };
-}
-
-export function boxToRect(value: [number, number, number, number] | Rect): Rect {
-  return Array.isArray(value)
-    ? { x: value[0], y: value[1], width: value[2], height: value[3] }
-    : { ...value };
 }
 
 export function normalizeInsets(value?: number | Partial<Insets> | null): Insets {

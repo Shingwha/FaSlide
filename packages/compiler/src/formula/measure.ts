@@ -1,15 +1,15 @@
-import { parseXml, type MathmlXmlNode } from "./xml-parser.js";
+import { parseXml, type MathmlXmlNode } from "@faslide/core/mathml";
 
 /**
  * 行内公式的确定性度量（单位：em，相对公式自身字号）。
  *
  * 设计取舍：
- * - 纯函数、零 DOM、零字体依赖：浏览器预览（scene-web）与 PPTX 导出读到同一份 ResolvedInlineFormula，
- *   因此不会出现前后端测量不一致。
+ * - 纯函数、零 DOM、零字体依赖：编译器布局与 PPTX 导出使用同一份 ResolvedInlineFormula 度量，
+ *   因此不同输出后端得到一致的换行与行高预算。
  * - 使用 Presentation MathML（KaTeX 产出）的结构化度量：分式、根号、上下标、大型运算符与矩阵
  *   按结构累加宽高；普通符号用 Cambria Math 风格的近似字宽表。
- * - 这是"排版用"的估算，不冒充 PowerPoint 的精确字形度量；真正渲染由浏览器 MathML 与
- *   PowerPoint 原生 OMML 完成。行盒只借助它保证换行与高度余量。
+ * - 这是排版用的估算，并非 PowerPoint 的精确字形度量；最终渲染由 PowerPoint 原生 OMML 完成。
+ *   行盒借助它保证换行与高度余量。
  */
 export interface FormulaExtents {
   /** 公式宽度（em）。 */

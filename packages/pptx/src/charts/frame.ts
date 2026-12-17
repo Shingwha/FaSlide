@@ -1,6 +1,6 @@
 import type { SceneChartNode } from "@faslide/core";
 import { emuFromPx } from "@faslide/core";
-import { A_NS, CHART_URI, P_NS, R_NS, C_NS, escAttr } from "./xml";
+import { CHART_URI, escAttr, NS } from "../xml";
 
 /** chartFrameXml 的调用方参数：幻灯片内唯一的形状 id 与图表关系 id（slide rels 中指向 chartN.xml）。 */
 export interface ChartFrameOptions {
@@ -33,7 +33,7 @@ export function chartFrameXml(node: SceneChartNode, opts: ChartFrameOptions): st
   const off = `<a:off x="${emuFromPx(frame.x)}" y="${emuFromPx(frame.y)}"/>`;
   const ext = `<a:ext cx="${emuFromPx(frame.width)}" cy="${emuFromPx(frame.height)}"/>`;
   return (
-    `<p:graphicFrame xmlns:p="${P_NS}" xmlns:a="${A_NS}">` +
+    `<p:graphicFrame xmlns:p="${NS.p}" xmlns:a="${NS.a}">` +
     `<p:nvGraphicFramePr>` +
     `<p:cNvPr id="${opts.shapeId}" name="${escAttr(name)}"/>` +
     `<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr>` +
@@ -41,7 +41,7 @@ export function chartFrameXml(node: SceneChartNode, opts: ChartFrameOptions): st
     `</p:nvGraphicFramePr>` +
     `<p:xfrm>${off}${ext}</p:xfrm>` +
     `<a:graphic><a:graphicData uri="${CHART_URI}">` +
-    `<c:chart xmlns:c="${C_NS}" xmlns:r="${R_NS}" r:id="${escAttr(opts.relId)}"/>` +
+    `<c:chart xmlns:c="${NS.c}" xmlns:r="${NS.r}" r:id="${escAttr(opts.relId)}"/>` +
     `</a:graphicData></a:graphic>` +
     `</p:graphicFrame>`
   );

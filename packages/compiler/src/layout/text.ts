@@ -1,7 +1,6 @@
 import {
   diagnostic,
   normalizeInsets,
-  type ColorScheme,
   type Diagnostic,
   type FontStackDef,
   type HexColor,
@@ -170,7 +169,7 @@ function resolveRoleStyle(
   };
 }
 
-function faceForChar(style: ResolvedStyle, ch: string, stack: FontStackDef): string {
+function faceForChar(ch: string, stack: FontStackDef): string {
   if (isCJK(ch) && stack.cjk) return stack.cjk;
   return stack.latin;
 }
@@ -182,14 +181,6 @@ function withFace(ctx: TextLayoutContext, style: ResolvedStyle, faceId: string):
   }
   const font = ctx.fonts.get(faceId);
   return { ...style, fontFaceId: faceId, fontFamily: font.familyName, fontWeight: font.def.weight };
-}
-
-function tokenKind(text: string): Token["kind"] {
-  if (isSpace(text[0]!)) return "space";
-  if (OPEN_PUNCT.has(text)) return "punctOpen";
-  if (CLOSE_PUNCT.has(text)) return "punctClose";
-  if (isCJK(text)) return "cjk";
-  return "word";
 }
 
 function pushTokens(
@@ -223,7 +214,7 @@ function pushTokens(
       if (j === i) j = i + 1;
     }
     const part = text.slice(i, j);
-    const faceId = faceForChar(style, part[0]!, stack);
+    const faceId = faceForChar(part[0]!, stack);
     const faceStyle = faceId === style.fontFaceId ? style : withFace(ctx, style, faceId);
     if (!faceStyle) {
       i = j;

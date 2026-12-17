@@ -23,7 +23,7 @@ function int(value: number): number {
   return Math.round(value);
 }
 
-function customGeometryXml(geometry: Extract<GeometryDef, { kind: "path" }>, frame: Rect, filled: boolean, stroked: boolean): string {
+function customGeometryXml(geometry: Extract<GeometryDef, { kind: "path" }>, filled: boolean, stroked: boolean): string {
   const { viewBox, commands } = geometry;
   if (!(viewBox.width > 0) || !(viewBox.height > 0)) throw new PptxUnsupportedError("path.viewBox 必须为正数宽高");
   const pathW = Math.max(1, Math.round(viewBox.width * 1000));
@@ -75,7 +75,7 @@ export function geometryXml(geometry: GeometryDef, frame: Rect, filled: boolean,
       return roundRectGeometryXml(geometry.radius, frame);
     }
     case "path":
-      return customGeometryXml(geometry, frame, filled, stroked);
+      return customGeometryXml(geometry, filled, stroked);
     case "line":
       // 直线由 slide.ts 写成原生 p:cxnSp；此处仅作为普通 spPr 的兜底几何。
       return '<a:prstGeom prst="line"><a:avLst/></a:prstGeom>';
@@ -87,7 +87,7 @@ export function imageMaskGeometryXml(mask: ImageMaskDef | undefined, frame: Rect
   if (!mask || mask.kind === "rect") return '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>';
   if (mask.kind === "roundRect") return roundRectGeometryXml(mask.radius, frame);
   if (mask.kind === "ellipse") return '<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom>';
-  if (mask.kind === "path") return customGeometryXml(mask, frame, true, false);
+  if (mask.kind === "path") return customGeometryXml(mask, true, false);
   return '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>';
 }
 
@@ -167,10 +167,6 @@ export function shapePropsXml(frame: Rect, geometry: GeometryDef, paint: Resolve
     `<p:spPr>${xfrmXml(frame)}${geometryXml(geometry, frame, filled, stroked)}` +
     `${fillXml(paint, opacity)}${lineXml(stroke, opacity)}${effectXml(shadow, opacity)}</p:spPr>`
   );
-}
-
-export function clrMapXml(): string {
-  return '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>';
 }
 
 export function groupTreeXml(): string {

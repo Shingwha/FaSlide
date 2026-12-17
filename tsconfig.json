@@ -3,5 +3,5 @@
   "compilerOptions": {
     "noEmit": true
   },
-  "include": ["packages/*/src/**/*.ts", "apps/studio/src/**/*.ts", "apps/studio/src/**/*.tsx", "tests/**/*.ts"]
+  "include": ["packages/*/src/**/*.ts", "tests/**/*.ts"]
 }

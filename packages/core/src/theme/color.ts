@@ -33,11 +33,6 @@ export function toHex(color: RGBA): HexColor {
   return `#${c(color.r)}${c(color.g)}${c(color.b)}${color.a < 0.999 ? c(color.a * 255) : ""}`;
 }
 
-export function withAlpha(value: string, alpha: number): HexColor {
-  const c = parseHex(value);
-  return toHex({ ...c, a: Math.max(0, Math.min(1, c.a * alpha)) });
-}
-
 /** Blend in sRGB; enough for theme derivation, not used as a perceptual generator. */
 export function mixColors(a: string, b: string, t: number): HexColor {
   const ca = parseHex(a);

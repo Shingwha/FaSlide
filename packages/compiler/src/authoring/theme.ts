@@ -1,82 +1,102 @@
 import {
   builtinFontFormat,
-  defineTheme as defineCoreTheme,
+  defaultStateColors,
+  deriveOnAccent,
   diagnostic,
   findBuiltinFontMeta,
   isStrictHex6,
   type ColorScheme,
   type Diagnostic,
   type FontFaceDef,
-  type MarkStyleDef,
+  type Insets,
+  type PaintDef,
+  type ResolvedStroke,
   type ShadowTokenDef,
   type Theme,
-  type TypeStyleDef,
+  type ThemeDataColors,
   type ThemePalette,
+  type TypeStyleDef,
 } from "@faslide/core";
-import type {
-  ColorValue,
-  FontRef,
-  InsetsValue,
-  NumberRef,
-  ShadowSpec,
-  ShadowValue,
-  StrokeValue,
-  SurfaceStyle,
-  SurfaceStyleRef,
-  TableStyle,
-  TableStyleRef,
-  TextStyle,
-  TextStyleRef,
-  Theme as PublicTheme,
-  ChartStyle,
-  ChartStyleRef,
-} from "@faslide/sdk";
+import type { ShadowSpec, StrokeValue, TextStyle, TextStyleRef, Theme as PublicTheme } from "@faslide/sdk";
+import { COLOR_REF_HEX, DEFAULT_THEME_PARTS, THEME_DEFINITION } from "@faslide/sdk/theme-defaults";
+import { shortHash } from "../hash";
 
-const THEME_DEFINITION = Symbol.for("@faslide.theme.definition");
-const THEME_DEFAULTS = Symbol.for("@faslide.theme.defaults");
-const COLOR_REF_HEX = Symbol.for("@faslide.colorRef.hex");
 const STYLE_TAG = "__type";
-
-type Hex = `#${string}`;
 const COLOR_NAME_RE = /^[A-Za-z][A-Za-z0-9_-]*$/;
-const SHADOW_DEFAULT: Record<string, ShadowTokenDef> = {
-  soft: { color: "#000000", blur: 24, offsetX: 0, offsetY: 8, opacity: 0.08 },
-  lifted: { color: "#000000", blur: 36, offsetX: 0, offsetY: 14, opacity: 0.12 },
+const REQUIRED_COLOR_TOKENS = ["background", "surface", "text", "muted", "primary", "onPrimary", "border"] as const;
+/** Unthemed charts use neutral palettes; author-specific colors come from referenced chart styles. */
+const NEUTRAL_CHART_DATA: ThemeDataColors = {
+  categorical: ["#2456d6", "#b4532a", "#1f6b4f", "#5b6d9e", "#8a5d8c", "#3f7e8c"],
+  sequential: ["#eef3fa", "#c7d8ea", "#95b8da", "#5b90c4", "#2456d6"],
+  diverging: {
+    negative: ["#f6e4df", "#e6b5a8", "#cc7760", "#b4532a"],
+    neutral: "#f2f2f2",
+    positive: ["#dcece5", "#a8d1c1", "#5ea68a", "#1f6b4f"],
+  },
+};
+
+type StyleLocation = { pageId?: string; nodeId?: string };
+type NormalizedSurfaceStyle = {
+  fill?: PaintDef | null;
+  stroke?: ResolvedStroke | null;
+  shadow?: ShadowTokenDef | null;
+  radius?: number;
+  padding?: Insets;
+};
+type NormalizedTableStyle = {
+  headerFill?: PaintDef | null;
+  bodyFill?: PaintDef | null;
+  stripeFill?: PaintDef | null;
+  headerStyleKey?: string;
+  bodyStyleKey?: string;
+  headerColor?: string;
+  bodyColor?: string;
+  borderColor?: string;
+  borderWidth?: number;
+  paddingX?: number;
+  paddingY?: number;
+  stripeRows?: boolean;
+};
+type NormalizedChartStyle = {
+  categorical?: string[];
+  sequential?: string[];
+  diverging?: string[];
+  font?: string;
+  titleStyleKey?: string;
+  labelStyleKey?: string;
+  axisStyleKey?: string;
+  legendStyleKey?: string;
+  titleSize?: number;
+  labelSize?: number;
+  axisSize?: number;
+  legendSize?: number;
+  titleColor?: string;
+  labelColor?: string;
+  axisColor?: string;
+  legendColor?: string;
+  gridColor?: string;
 };
 
 export interface AuthorThemeContext {
   theme: Theme;
   publicTheme: PublicTheme;
-  raw: Record<string, any>;
-  defaults: Record<string, any>;
   tokenValues: Record<string, string>;
-  diag(code: string, message: string, where?: { pageId?: string; nodeId?: string; details?: Record<string, unknown> }): void;
-  resolveColor(value: unknown, where: string, at?: { pageId?: string; nodeId?: string }): string | undefined;
-  resolveFontName(value: unknown, where: string, at?: { pageId?: string; nodeId?: string }): string | undefined;
-  resolveNumber(value: unknown, bucket: "spacing" | "radius" | "strokeWidth", where: string, at?: { pageId?: string; nodeId?: string }): number | undefined;
-  resolveInsets(value: unknown, where: string, at?: { pageId?: string; nodeId?: string }): { top: number; right: number; bottom: number; left: number } | undefined;
-  resolveShadow(value: unknown, where: string, at?: { pageId?: string; nodeId?: string }): ShadowTokenDef | null | undefined;
-  resolveStroke(value: unknown, where: string, at?: { pageId?: string; nodeId?: string }): any;
-  resolveSurfaceStyle(value: unknown, where: string, at?: { pageId?: string; nodeId?: string }): any;
-  resolveTableStyle(value: unknown, where: string, at?: { pageId?: string; nodeId?: string }): any;
-  resolveChartStyle(value: unknown, where: string, at?: { pageId?: string; nodeId?: string }): any;
-  registerTextStyle(value: TextStyle | TextStyleRef | string, overrides: Record<string, unknown> | undefined, where: string, at?: { pageId?: string; nodeId?: string }): string | undefined;
-  properties: Map<string, { kind: string; def: Record<string, any> }>;
+  diag(code: string, message: string, where?: StyleLocation & { details?: Record<string, unknown> }): void;
+  resolveColor(value: unknown, where: string, at?: StyleLocation): string | undefined;
+  resolveFontName(value: unknown, where: string, at?: StyleLocation): string | undefined;
+  resolveNumber(value: unknown, bucket: "spacing" | "radius" | "strokeWidth", where: string, at?: StyleLocation): number | undefined;
+  resolveInsets(value: unknown, where: string, at?: StyleLocation): Insets | undefined;
+  resolveShadow(value: unknown, where: string, at?: StyleLocation): ShadowTokenDef | null | undefined;
+  resolveStroke(value: unknown, where: string, at?: StyleLocation): ResolvedStroke | null | undefined;
+  resolveSurfaceStyle(value: unknown, where: string, at?: StyleLocation): NormalizedSurfaceStyle | undefined;
+  resolveTableStyle(value: unknown, where: string, at?: StyleLocation): NormalizedTableStyle | undefined;
+  resolveChartStyle(value: unknown, where: string, at?: StyleLocation): NormalizedChartStyle | undefined;
+  normalizePaint(value: unknown, where: string, at?: StyleLocation): PaintDef | null | undefined;
+  registerTextStyle(value: TextStyle | TextStyleRef | string, overrides: Record<string, unknown> | undefined, where: string, at?: StyleLocation): string | undefined;
 }
 
 function isRecord(value: unknown): value is Record<string, any> {
   return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
-function validOptionalColor(value: unknown): value is string {
-  return value === undefined || isStrictHex6(value);
-}
-
-function pickCoreColors(rawColors: Record<string, unknown>): Record<string, any> {
-  const known = ["background", "surface", "text", "muted", "primary", "onPrimary", "accent", "onAccent", "border", "positive", "warning", "danger", "info"];
-  const out: Record<string, any> = {};
-  for (const key of known) if (rawColors[key] !== undefined) out[key] = rawColors[key];
-  return out;
 }
 
 function fontFaceId(prefix: string, raw: string): string {
@@ -84,8 +104,7 @@ function fontFaceId(prefix: string, raw: string): string {
 }
 
 export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): AuthorThemeContext {
-  const raw = ((publicTheme as any)[THEME_DEFINITION] ?? { colors: {} }) as Record<string, any>;
-  const defaults = ((publicTheme as any)[THEME_DEFAULTS] ?? {}) as Record<string, any>;
+  const raw = (((publicTheme as unknown as Record<symbol, unknown>)[THEME_DEFINITION] as Record<string, any> | undefined) ?? { colors: {} });
   const themeName = typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : "Deck theme";
   const rawColors = isRecord(raw.colors) ? raw.colors : {};
   const tokenValues: Record<string, string> = {};
@@ -106,7 +125,6 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
     tokenValues[key] = String(value).toLowerCase();
   }
   const palettes = isRecord(raw.chartPalettes) ? raw.chartPalettes : {};
-  const paletteCategorical: string[] = [];
   for (const kind of ["categorical", "sequential", "diverging"] as const) {
     const list = palettes[kind];
     if (list === undefined) continue;
@@ -116,44 +134,55 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
     }
     for (let i = 0; i < list.length; i++) {
       if (!isStrictHex6(list[i])) diag("THEME_INVALID_COLOR", `chartPalettes.${kind}[${i}] 必须是 #RRGGBB`);
-      else if (kind === "categorical") paletteCategorical.push(String(list[i]).toLowerCase());
     }
   }
 
-  let base: Theme;
-  try {
-    const coreInput: Record<string, unknown> = { name: themeName, colors: pickCoreColors(rawColors) };
-    if (paletteCategorical.length) (coreInput.colors as Record<string, unknown>).chart = paletteCategorical;
-    base = defineCoreTheme(coreInput as never);
-  } catch (error) {
-    diag("THEME_INVALID_COLOR", String((error as Error).message ?? error));
-    base = defineCoreTheme({ name: themeName, colors: { background: "#ffffff", surface: "#ffffff", text: "#111827", muted: "#52606d", primary: "#2456d6", onPrimary: "#ffffff", border: "#d7dde8" } });
+  // Fill neutral defaults, derive accent/state colors, and expose bare token names to theme styles.
+  for (const key of REQUIRED_COLOR_TOKENS) {
+    if (!tokenValues[key]) diag("THEME_INVALID_COLOR", `colors.${key} is required (expected #RRGGBB)`);
   }
-  const theme = structuredClone(base) as unknown as Record<string, any>;
-  Object.assign(tokenValues, theme.colors.default.tokens);
-
-  // Custom sequential palette (derived palette is the default when not supplied).
-  if (Array.isArray(palettes.sequential) && palettes.sequential.length >= 2 && palettes.sequential.every(isStrictHex6)) {
-    theme.colors.default.data.sequential = palettes.sequential.map((c: string) => c.toLowerCase());
-  }
-  if (Array.isArray(palettes.diverging) && palettes.diverging.length >= 2 && palettes.diverging.every(isStrictHex6)) {
-    const arr = palettes.diverging.map((c: string) => c.toLowerCase());
-    const mid = Math.max(1, Math.floor(arr.length / 2));
-    theme.colors.default.data.diverging = {
-      negative: arr.slice(0, mid),
-      neutral: arr[mid] ?? arr[mid - 1]!,
-      positive: arr.slice(mid).reverse(),
-    };
-  }
-  // Unthemed charts use this neutral palette; explicit chartStyles supply all author-specific colors.
-  theme.colors.default.data = {
-    categorical: ["#2456d6", "#b4532a", "#1f6b4f", "#5b6d9e", "#8a5d8c", "#3f7e8c"],
-    sequential: ["#eef3fa", "#c7d8ea", "#95b8da", "#5b90c4", "#2456d6"],
-    diverging: { negative: ["#f6e4df", "#e6b5a8", "#cc7760", "#b4532a"], neutral: "#f2f2f2", positive: ["#dcece5", "#a8d1c1", "#5ea68a", "#1f6b4f"] },
+  const colorDefaults = DEFAULT_THEME_PARTS.colors;
+  const background = tokenValues.background ?? colorDefaults.background;
+  const primary = tokenValues.primary ?? colorDefaults.primary;
+  const accent = tokenValues.accent ?? primary;
+  const states = defaultStateColors(background);
+  const tokens: ThemePalette = {
+    background,
+    surface: tokenValues.surface ?? colorDefaults.surface,
+    text: tokenValues.text ?? colorDefaults.text,
+    muted: tokenValues.muted ?? colorDefaults.muted,
+    primary,
+    onPrimary: tokenValues.onPrimary ?? colorDefaults.onPrimary,
+    accent,
+    onAccent: tokenValues.onAccent ?? deriveOnAccent(accent),
+    border: tokenValues.border ?? colorDefaults.border,
+    positive: tokenValues.positive ?? states.positive,
+    warning: tokenValues.warning ?? states.warning,
+    danger: tokenValues.danger ?? states.danger,
+    info: tokenValues.info ?? states.info,
+  };
+  Object.assign(tokenValues, tokens);
+  const scheme: ColorScheme = { tokens, data: NEUTRAL_CHART_DATA };
+  const theme: Theme = {
+    name: themeName,
+    colors: { default: scheme },
+    defaultScheme: "default",
+    fontFaces: {},
+    fontStacks: {},
+    type: {},
+    marks: {},
+    space: {},
+    radius: {},
+    stroke: {},
+    shadows: {},
+    data: {
+      chart: { fontStack: "__baseline", titleSize: 20, labelSize: 13, axisSize: 12, legendSize: 13, titleColor: "#17272b", labelColor: "#17272b", axisColor: "#52606a", gridColor: "#d5cdbd" },
+      table: { headerBackground: "#2456d6", headerColor: "#ffffff", cellBackground: "#ffffff", stripeBackground: "#f6f7f9", borderColor: "#d5cdbd", borderWidth: 1, paddingX: 14, paddingY: 10, bodyRole: "__baseline", headerRole: "__tableHeaderBaseline" },
+    },
   };
 
   // Fonts: defaults plus theme overrides/custom names.
-  const fontConfig: Record<string, unknown> = { ...(defaults.fonts ?? {}), ...(isRecord(raw.fonts) ? raw.fonts : {}) };
+  const fontConfig: Record<string, unknown> = { ...DEFAULT_THEME_PARTS.fonts, ...(isRecord(raw.fonts) ? raw.fonts : {}) };
   const fontFaces: Record<string, FontFaceDef> = {};
   const fontStacks: Theme["fontStacks"] = {};
   const fontEntries = Object.entries(fontConfig);
@@ -193,9 +222,13 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
     }
   }
   if (Object.keys(fontStacks).length === 0) {
-    const fallback = base.fontStacks;
-    Object.assign(fontStacks, fallback);
-    Object.assign(fontFaces, base.fontFaces);
+    for (const [name, value] of Object.entries(DEFAULT_THEME_PARTS.fonts)) {
+      const meta = findBuiltinFontMeta(value);
+      if (!meta) continue;
+      const id = fontFaceId("lib", meta.file);
+      fontFaces[id] ??= { id, family: meta.family, weight: meta.weight, style: meta.italic ? "italic" : "normal", format: builtinFontFormat(meta), source: `builtin:${meta.file}`, embed: true };
+      fontStacks[name] = { latin: id, cjk: id };
+    }
   }
   theme.fontFaces = fontFaces;
   theme.fontStacks = fontStacks;
@@ -210,10 +243,10 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
   theme.fontStacks.__baseline = { latin: baselineFace, cjk: baselineFace };
 
   // Simple numeric/shadow foundation tokens.
-  theme.space = { ...defaults.spacing, ...(isRecord(raw.spacing) ? raw.spacing : {}) };
-  theme.radius = { ...defaults.radii, ...(isRecord(raw.radii) ? raw.radii : {}) };
-  theme.stroke = { ...defaults.strokeWidths, ...(isRecord(raw.strokeWidths) ? raw.strokeWidths : {}) };
-  theme.shadows = { ...SHADOW_DEFAULT };
+  theme.space = { ...DEFAULT_THEME_PARTS.spacing, ...(isRecord(raw.spacing) ? raw.spacing : {}) };
+  theme.radius = { ...DEFAULT_THEME_PARTS.radii, ...(isRecord(raw.radii) ? raw.radii : {}) };
+  theme.stroke = { ...DEFAULT_THEME_PARTS.strokeWidths, ...(isRecord(raw.strokeWidths) ? raw.strokeWidths : {}) };
+  theme.shadows = { ...DEFAULT_THEME_PARTS.shadows };
   for (const [name, def] of Object.entries({ ...(isRecord(raw.shadows) ? raw.shadows : {}) })) {
     if (!isRecord(def) || typeof def.blur !== "number" || !Number.isFinite(def.blur)) {
       diag("THEME_INVALID", `shadows.${name} 需要有限 blur`);
@@ -227,15 +260,15 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
     theme.shadows[name] = { color, blur: def.blur, offsetX: Number.isFinite(def.offsetX) ? def.offsetX : 0, offsetY: Number.isFinite(def.offsetY) ? def.offsetY : 0, ...(def.opacity !== undefined ? { opacity: def.opacity } : {}) };
   }
 
-  const properties = new Map<string, { kind: string; def: Record<string, any> }>();
+  const surfaceStyles = new Map<string, NormalizedSurfaceStyle>();
+  const tableStyles = new Map<string, NormalizedTableStyle>();
+  const chartStyles = new Map<string, NormalizedChartStyle>();
   const ctx: AuthorThemeContext = {
-    theme: theme as Theme,
+    theme,
     publicTheme,
-    raw,
-    defaults,
     tokenValues,
     diag,
-    properties,
+    normalizePaint,
     resolveColor(value, where, at = {}) {
       if (typeof value === "string") {
         if (!isStrictHex6(value)) {
@@ -251,7 +284,7 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
           diag("THEME_REFERENCE_FOREIGN", `${where} 引用了其他主题的颜色`, at);
           return undefined;
         }
-        const embedded = (value as any)[COLOR_REF_HEX];
+        const embedded = (value as Record<symbol, unknown>)[COLOR_REF_HEX];
         if (typeof embedded === "string") {
           if (!isStrictHex6(embedded)) { diag("THEME_INVALID_COLOR", `${where} 的主题色板值不是 #RRGGBB`, at); return undefined; }
           return embedded.toLowerCase();
@@ -369,13 +402,13 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
       if (!isRecord(value)) { diag("THEME_INVALID", `${where} 不是表面样式`, at); return undefined; }
       if (value.kind === "surfaceStyle") {
         if (value.theme !== publicTheme) { diag("THEME_REFERENCE_FOREIGN", `${where} 引用了其他主题的样式`, at); return undefined; }
-        const found = properties.get(`surface:${value.name}`) ?? (value.name === "plain" ? { kind: "surface", def: {} } : value.name === "card" ? properties.get("surface:card") : undefined);
+        const found = surfaceStyles.get(value.name);
         if (!found) { diag("THEME_UNKNOWN_ROLE", `${where} 引用了不存在的表面样式 ${value.name}`, at); return undefined; }
-        return { ...found.def };
+        return { ...found };
       }
       if (value[STYLE_TAG] !== "surfaceStyle") { diag("THEME_INVALID", `${where} 不是表面样式`, at); return undefined; }
-      const def: Record<string, any> = {};
-      if (value.fill !== undefined) { const fill = normalizePaint(value.fill, `${where}.fill`); if (fill !== undefined) def.fill = fill; }
+      const def: NormalizedSurfaceStyle = {};
+      if (value.fill !== undefined) { const fill = normalizePaint(value.fill, `${where}.fill`, at); if (fill !== undefined) def.fill = fill; }
       if (value.stroke !== undefined) { const s = ctx.resolveStroke(value.stroke, `${where}.stroke`, at); if (s !== undefined) def.stroke = s; }
       if (value.shadow !== undefined) { const sh = ctx.resolveShadow(value.shadow, `${where}.shadow`, at); if (sh !== undefined) def.shadow = sh; }
       if (value.radius !== undefined) { const r = ctx.resolveNumber(value.radius, "radius", `${where}.radius`, at); if (r !== undefined) def.radius = Math.max(0, r); }
@@ -384,36 +417,31 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
     },
     resolveTableStyle(value, where, at = {}) {
       if (!isRecord(value)) { diag("THEME_INVALID", `${where} 不是表格样式`, at); return undefined; }
-      let def: Record<string, any>;
       if (value.kind === "tableStyle") {
         if (value.theme !== publicTheme) { diag("THEME_REFERENCE_FOREIGN", `${where} 引用了其他主题的表格样式`, at); return undefined; }
-        const found = properties.get(`table:${value.name}`);
+        const found = tableStyles.get(value.name);
         if (!found) { diag("THEME_UNKNOWN_ROLE", `${where} 引用了不存在的表格样式 ${value.name}`, at); return undefined; }
-        def = { ...found.def };
-      } else {
-        const raw = { ...value };
-        delete raw[STYLE_TAG];
-        const normalized = normalizeTableStyle(ctx, raw, where);
-        if (!normalized) return undefined;
-        def = normalized;
+        return { ...found };
       }
-      return def;
+      const rawStyle = { ...value };
+      delete rawStyle[STYLE_TAG];
+      return normalizeTableStyle(ctx, rawStyle, where);
     },
     resolveChartStyle(value, where, at = {}) {
       if (!isRecord(value)) { diag("THEME_INVALID", `${where} 不是图表样式`, at); return undefined; }
       if (value.kind === "chartStyle") {
         if (value.theme !== publicTheme) { diag("THEME_REFERENCE_FOREIGN", `${where} 引用了其他主题的图表样式`, at); return undefined; }
-        const found = properties.get(`chart:${value.name}`);
+        const found = chartStyles.get(value.name);
         if (!found) { diag("THEME_UNKNOWN_ROLE", `${where} 引用了不存在的图表样式 ${value.name}`, at); return undefined; }
-        return { ...found.def };
+        return { ...found };
       }
       if (value[STYLE_TAG] !== "chartStyle") { diag("THEME_INVALID", `${where} 不是图表样式`, at); return undefined; }
       // Local chart styles carry public values (hex/ColorRef palette entries, color handles, text-style
       // handles). Materialize them through the same normalizer as theme.chartStyles so callers never
       // see raw handles in the resolved chart palette or typography.
-      const raw = { ...value };
-      delete raw[STYLE_TAG];
-      return normalizeChartStyle(ctx, raw, where);
+      const rawStyle = { ...value };
+      delete rawStyle[STYLE_TAG];
+      return normalizeChartStyle(ctx, rawStyle, where);
     },
     registerTextStyle(value, overrides, where, at = {}) {
       // Returns an internal type key; spans use registerTextMark below when no role is needed.
@@ -421,41 +449,41 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
     },
   };
 
-  function normalizePaint(value: any, where: string): any {
+  function normalizePaint(value: unknown, where: string, at?: StyleLocation): PaintDef | null | undefined {
     if (value === null || typeof value === "string" || (isRecord(value) && value.kind === "color")) {
       if (value === null) return null;
-      const color = ctx.resolveColor(value, where);
+      const color = ctx.resolveColor(value, where, at);
       return color ? { kind: "solid", color } : undefined;
     }
     if (isRecord(value) && value[STYLE_TAG] === "solid") {
-      const color = ctx.resolveColor(value.color, `${where}.color`);
-      return color ? { kind: "solid", color, ...(value.opacity !== undefined ? { opacity: value.opacity } : {}) } : undefined;
+      const color = ctx.resolveColor(value.color, `${where}.color`, at);
+      return color ? { kind: "solid", color, ...(typeof value.opacity === "number" ? { opacity: value.opacity } : {}) } : undefined;
     }
     if (isRecord(value) && value[STYLE_TAG] === "linearGradient") {
-      if (!Array.isArray(value.stops) || value.stops.length < 2) { diag("THEME_INVALID", `${where} 渐变至少需要两个色标`); return undefined; }
-      const stops: any[] = [];
+      if (!Array.isArray(value.stops) || value.stops.length < 2) { diag("THEME_INVALID", `${where} 渐变至少需要两个色标`, at); return undefined; }
+      const stops: Array<{ position: number; color: string; opacity?: number }> = [];
       for (let i = 0; i < value.stops.length; i++) {
-        const stop = value.stops[i];
-        const color = ctx.resolveColor(stop?.color, `${where}.stops[${i}].color`);
+        const stop: unknown = value.stops[i];
+        if (!isRecord(stop)) { diag("THEME_INVALID", `${where}.stops[${i}] 必须是色标对象`, at); return undefined; }
+        const color = ctx.resolveColor(stop.color, `${where}.stops[${i}].color`, at);
         if (!color) return undefined;
-        if (!Number.isFinite(stop.position) || stop.position < 0 || stop.position > 1) { diag("THEME_INVALID", `${where}.stops[${i}].position 必须在 0–1`); return undefined; }
-        stops.push({ position: stop.position, color, ...(stop.opacity !== undefined ? { opacity: stop.opacity } : {}) });
+        if (typeof stop.position !== "number" || !Number.isFinite(stop.position) || stop.position < 0 || stop.position > 1) { diag("THEME_INVALID", `${where}.stops[${i}].position 必须在 0–1`, at); return undefined; }
+        stops.push({ position: stop.position, color, ...(typeof stop.opacity === "number" ? { opacity: stop.opacity } : {}) });
       }
       return { kind: "linearGradient", angle: Number(value.angle), stops };
     }
     if (isRecord(value) && value[STYLE_TAG] === undefined && value.kind === undefined && ("color" in value || "opacity" in value)) {
       // SurfaceStyleInput.fill permits a plain `{ color?, opacity? }` solid descriptor.
-      const color = ctx.resolveColor(value.color ?? "surface", `${where}.color`);
-      return color ? { kind: "solid", color, ...(value.opacity !== undefined ? { opacity: value.opacity } : {}) } : undefined;
+      const color = ctx.resolveColor(value.color ?? "surface", `${where}.color`, at);
+      return color ? { kind: "solid", color, ...(typeof value.opacity === "number" ? { opacity: value.opacity } : {}) } : undefined;
     }
-    diag("THEME_INVALID", `${where} 不是合法填充`);
+    diag("THEME_INVALID", `${where} 不是合法填充`, at);
     return undefined;
   }
-  // Expose paint normalizer through a property on context for the authoring normalizer.
-  (ctx as any).normalizePaint = normalizePaint;
 
   // Materialize default + configured text styles.
-  const styleConfig: Record<string, unknown> = { ...(defaults.textStyles ?? {}), ...(isRecord(raw.textStyles) ? raw.textStyles : {}) };
+  const defaultTextStyles: Record<string, unknown> = { ...DEFAULT_THEME_PARTS.textStyles };
+  const styleConfig: Record<string, unknown> = { ...defaultTextStyles, ...(isRecord(raw.textStyles) ? raw.textStyles : {}) };
   theme.type = {};
   theme.type.__baseline = { font: "__baseline", size: 18, color: "#111827", lineHeight: 1.4 };
   theme.marks = {};
@@ -466,55 +494,46 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
   }
   for (const required of ["display", "h1", "h2", "h3", "eyebrow", "lead", "body", "small", "caption", "metric", "tableHeader", "tableBody"]) {
     if (!theme.type[required]) {
-      const input = (defaults.textStyles ?? {})[required];
+      const input = defaultTextStyles[required];
       const type = input ? normalizeTypeStyle(ctx, input, `textStyles.${required}`) : normalizeTypeStyle(ctx, {}, `textStyles.${required}`);
       if (type) theme.type[required] = type;
     }
   }
 
   // Materialize surface styles into a lookup registry.
-  const surfaceConfig: Record<string, unknown> = { ...(defaults.surfaceStyles ?? {}), ...(isRecord(raw.surfaceStyles) ? raw.surfaceStyles : {}) };
-  properties.set("surface:plain", { kind: "surface", def: {} });
+  const surfaceConfig: Record<string, unknown> = { ...DEFAULT_THEME_PARTS.surfaceStyles, ...(isRecord(raw.surfaceStyles) ? raw.surfaceStyles : {}) };
+  surfaceStyles.set("plain", {});
   for (const [name, input] of Object.entries(surfaceConfig)) {
     if (!isRecord(input)) { diag("THEME_INVALID", `surfaceStyles.${name} 必须是对象`); continue; }
-    const def: Record<string, any> = {};
+    const def: NormalizedSurfaceStyle = {};
     if (input.fill !== undefined) { const p = normalizePaint(input.fill, `surfaceStyles.${name}.fill`); if (p !== undefined) def.fill = p; }
     if (input.stroke !== undefined) { const s = ctx.resolveStroke(input.stroke, `surfaceStyles.${name}.stroke`); if (s !== undefined) def.stroke = s; }
     if (input.shadow !== undefined) { const s = ctx.resolveShadow(input.shadow, `surfaceStyles.${name}.shadow`); if (s !== undefined) def.shadow = s; }
     if (input.radius !== undefined) { const r = ctx.resolveNumber(input.radius, "radius", `surfaceStyles.${name}.radius`); if (r !== undefined) def.radius = Math.max(0, r); }
     if (input.padding !== undefined) { const p = ctx.resolveInsets(input.padding, `surfaceStyles.${name}.padding`); if (p) def.padding = p; }
-    properties.set(`surface:${name}`, { kind: "surface", def });
+    surfaceStyles.set(name, def);
   }
 
   // Materialize table styles.
-  const tableConfig: Record<string, unknown> = { ...(defaults.tableStyles ?? {}), ...(isRecord(raw.tableStyles) ? raw.tableStyles : {}) };
+  const tableConfig: Record<string, unknown> = { ...DEFAULT_THEME_PARTS.tableStyles, ...(isRecord(raw.tableStyles) ? raw.tableStyles : {}) };
   for (const [name, input] of Object.entries(tableConfig)) {
     if (!isRecord(input)) { diag("THEME_INVALID", `tableStyles.${name} 必须是对象`); continue; }
     const def = normalizeTableStyle(ctx, input, `tableStyles.${name}`);
-    if (def) properties.set(`table:${name}`, { kind: "table", def });
+    if (def) tableStyles.set(name, def);
   }
   // Fixed neutral baseline for unstyled tables. Author table styles only apply when explicitly referenced.
-  theme.data.table = {
-    headerBackground: "#2456d6", headerColor: "#ffffff", cellBackground: "#ffffff",
-    stripeBackground: "#f6f7f9", borderColor: "#d5cdbd", borderWidth: 1,
-    paddingX: 14, paddingY: 10, bodyRole: "__baseline", headerRole: "__tableHeaderBaseline",
-  };
   // Neutral table headers pair the default blue header fill with light text instead of inheriting
   // the deck author's textStyles.tableHeader/tableBody tokens.
   theme.type.__tableHeaderBaseline = { ...theme.type.__baseline, color: theme.data.table.headerColor };
 
   // Materialize chart styles.
-  const chartConfig: Record<string, unknown> = { ...(defaults.chartStyles ?? {}), ...(isRecord(raw.chartStyles) ? raw.chartStyles : {}) };
+  const chartConfig: Record<string, unknown> = { ...DEFAULT_THEME_PARTS.chartStyles, ...(isRecord(raw.chartStyles) ? raw.chartStyles : {}) };
   for (const [name, input] of Object.entries(chartConfig)) {
     if (!isRecord(input)) { diag("THEME_INVALID", `chartStyles.${name} 必须是对象`); continue; }
     const def = normalizeChartStyle(ctx, input, `chartStyles.${name}`);
-    if (def) properties.set(`chart:${name}`, { kind: "chart", def });
+    if (def) chartStyles.set(name, def);
   }
   // Fixed neutral baseline for unstyled charts. Explicit theme.chartStyles.* values are resolved per node.
-  theme.data.chart = {
-    fontStack: "__baseline", titleSize: 20, labelSize: 13, axisSize: 12, legendSize: 13,
-    titleColor: "#17272b", labelColor: "#17272b", axisColor: "#52606a", gridColor: "#d5cdbd",
-  };
   return ctx;
 }
 
@@ -537,14 +556,12 @@ function registerTextStyleInternal(ctx: AuthorThemeContext, value: any, override
   let base: Record<string, any> = {};
   if (typeof value === "string") {
     const key = value.replace(/^\$/, "");
-    const stored = (ctx.theme.type as any)[key];
+    const stored = ctx.theme.type[key];
     if (!stored) { ctx.diag("THEME_UNKNOWN_TYPE", `${where} 引用了未知文字样式 ${value}`, at); return undefined; }
-    base = { font: { kind: "font", name: stored.font, theme: ctx.publicTheme }, size: stored.size, color: stored.color === undefined ? undefined : ({ kind: "color", name: stored.color, theme: ctx.publicTheme, [COLOR_REF_HEX]: /^#/.test(stored.color) ? stored.color : undefined } as any), lineHeight: stored.lineHeight, tracking: stored.tracking, italic: stored.italic, underline: stored.underline };
-    // Resolve stored color robustly whether it was a hex or token.
-    if (stored.color) base.color = /^#/.test(stored.color) ? stored.color : (ctx.publicTheme.colors as any)[stored.color] ?? stored.color;
+    base = { font: { kind: "font", name: stored.font, theme: ctx.publicTheme }, size: stored.size, color: stored.color, lineHeight: stored.lineHeight, tracking: stored.tracking, italic: stored.italic, underline: stored.underline };
   } else if (isRecord(value) && value.kind === "textStyle" && value.theme === ctx.publicTheme) {
     const ref = value as TextStyleRef;
-    if (!(ctx.theme.type as any)[ref.name]) { ctx.diag("THEME_UNKNOWN_TYPE", `${where} 引用了不存在的文字样式 ${ref.name}`, at); return undefined; }
+    if (!ctx.theme.type[ref.name]) { ctx.diag("THEME_UNKNOWN_TYPE", `${where} 引用了不存在的文字样式 ${ref.name}`, at); return undefined; }
     return ref.name as string;
   } else if (isRecord(value) && value[STYLE_TAG] === "textStyle") {
     base = { ...value };
@@ -566,25 +583,18 @@ function registerTextStyleInternal(ctx: AuthorThemeContext, value: any, override
   const resolvedColor = ctx.resolveColor(color, `${where}.color`, at);
   if (!resolvedColor) return undefined;
   const tracking = typeof merged.tracking === "number" && Number.isFinite(merged.tracking) ? merged.tracking : undefined;
-  const newName = `__ts_${ctx.theme.type && Object.keys(ctx.theme.type).length}_${Math.random().toString(36).slice(2, 7)}`;
   const def: TypeStyleDef = { font, size, color: resolvedColor, lineHeight, ...(tracking !== undefined ? { tracking } : {}), ...(merged.italic === true ? { italic: true } : {}), ...(merged.underline === true ? { underline: true } : {}) };
   // Derive stable deterministic names from the resolved definition content.
-  const stable = `__style_${hashString(JSON.stringify(def))}`;
-  (ctx.theme.type as any)[stable] = def;
+  const stable = `__style_${shortHash(JSON.stringify(def))}`;
+  ctx.theme.type[stable] = def;
   return stable;
 }
 
-function hashString(value: string): string {
-  let hash = 2166136261;
-  for (let i = 0; i < value.length; i++) { hash ^= value.charCodeAt(i); hash = Math.imul(hash, 16777619); }
-  return (hash >>> 0).toString(36);
-}
-
-function normalizeTableStyle(ctx: AuthorThemeContext, input: Record<string, any>, where: string): Record<string, any> | undefined {
-  const out: Record<string, any> = {};
-  const paint = (value: any, field: string) => {
+function normalizeTableStyle(ctx: AuthorThemeContext, input: Record<string, any>, where: string): NormalizedTableStyle | undefined {
+  const out: NormalizedTableStyle = {};
+  const paint = (value: any, field: "headerFill" | "bodyFill" | "stripeFill") => {
     if (value === undefined) return undefined;
-    const resolved = (ctx as any).normalizePaint(value, `${where}.${field}`);
+    const resolved = ctx.normalizePaint(value, `${where}.${field}`);
     if (resolved !== undefined) out[field] = resolved;
     return resolved;
   };
@@ -624,8 +634,8 @@ function resolveStyleColor(ctx: AuthorThemeContext, value: any, where: string): 
   return ctx.resolveColor(value, where);
 }
 
-function normalizeChartStyle(ctx: AuthorThemeContext, input: Record<string, any>, where: string): Record<string, any> | undefined {
-  const out: Record<string, any> = {};
+function normalizeChartStyle(ctx: AuthorThemeContext, input: Record<string, any>, where: string): NormalizedChartStyle | undefined {
+  const out: NormalizedChartStyle = {};
   const resolveArr = (value: any, field: string): string[] | undefined => {
     if (!Array.isArray(value)) return undefined;
     const outArr: string[] = [];
@@ -655,8 +665,4 @@ function normalizeChartStyle(ctx: AuthorThemeContext, input: Record<string, any>
   }
   if (input.gridColor !== undefined) { const c = resolveStyleColor(ctx, input.gridColor, `${where}.gridColor`); if (c) out.gridColor = c; }
   return out;
-}
-
-export function resolveThemePaint(ctx: AuthorThemeContext, value: unknown, where: string, at?: { pageId?: string; nodeId?: string }): any {
-  return (ctx as any).normalizePaint(value, where, at);
 }
