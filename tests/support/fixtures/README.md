@@ -1,3 +1,5 @@
-# OTF/CFF 测试夹具
+# Font Test Fixtures
 
-`Extra.otf`（1332 字节，sfnt 标签 `OTTO`，`CFF ` 轮廓，fontkit `unitsPerEm=1000`，family=`Extra`）取自 KaTeX 0.16.22 包的 `src/fonts/lib/Extra.otf`，仅作为 `@faslide/fonts` 的静态 OpenType/CFF 单元测试输入，不是产品字体库资产。KaTeX 以 MIT 许可发布；该文件不随发布字体包分发。
+`Extra.otf` (1332 bytes, sfnt tag `OTTO`, `CFF ` outlines, fontkit `unitsPerEm=1000`, family `Extra`) comes from KaTeX 0.16.22 at `src/fonts/lib/Extra.otf`. It is a static OpenType/CFF input for `@faslide/fonts` unit tests, not a product font-library asset. KaTeX is distributed under the MIT License; this fixture is not shipped in the runtime font package.
+
+The larger generated tiny fonts used by shaping, embedding, and integration tests are built in memory by `tests/support/tiny-font.ts` and `tests/support/fonts.ts`. They provide deterministic ASCII metrics without depending on developer-installed fonts or the network.

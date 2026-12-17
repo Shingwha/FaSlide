@@ -1,89 +1,91 @@
 # FaSlide Visual Design Guide
 
-This is design judgment, not a preset catalog. Technical behavior lives in [api.md](api.md). The SDK provides neutral defaults and a theme authored from your brief.
+This is design judgment, not a preset catalog. Technical behavior lives in [api.md](api.md). FaSlide provides neutral defaults and a theme authored from the brief; the design is expressed through explicit choices in the deck's TypeScript.
 
-### Consult before choosing
+## 1. Choose a direction before choosing components
 
-For a new deck or substantial redesign, ask one round of questions with a concrete recommendation for every topic. Propose two or three complete visual directions rather than adjectives alone: name the intended impression, light or dark tone, palette direction, density, typographic character, and a font pairing. At most two font families is a useful default. Let the user choose a direction or defer to your recommendation; do not ask them to pick low-level spacing values or SDK identifiers.
+For a new deck or substantial redesign, make one round of concrete recommendations. Propose two or three complete directions rather than adjectives alone: intended impression, light or dark tone, palette direction, density, typographic character, and a font pairing by role. A useful default is at most two families: one for expressive headings and one for readable body text.
 
-Before proposing a pairing, run `faslide fonts list`. The canonical family names printed there are the real built-in choices. You may discuss a font by a familiar human name, but write the listed canonical family in the design contract and code. For a project-local font, describe the supplied file and brand role. When a direction is accepted, run `faslide fonts fetch` for the selected library families before building.
+Run `faslide fonts list` before proposing families. Use the canonical names printed there in conversation notes, the design contract, and the code. A supplied project font is described by its brand role and file. Once the direction is accepted, fetch the selected missing library families explicitly with `faslide fonts fetch`; the build itself is offline.
 
-Treat evidence, brand requirements, and supplied assets differently from taste. Offer defaults for style and scope, but ask for missing real data, logos, and evidence rather than filling them in. Speaker notes default to none. Motion and other optional features need a content reason, not a default decoration budget.
+Style and scope can have defaults; facts cannot. Ask for missing real data, logos, citations, and approved material instead of filling gaps with invented content. Speaker notes default to none. Charts, tables, formulas, images, and motion enter when they serve the message.
 
-## 1. Design the theme for this material
+## 2. Design a theme for this material
 
-1. Read the brief: audience, decision, setting, brand constraints. Name the intended impression in one or two sentences.
-2. Choose a palette from content/brand: usually a quiet dominant ground, one primary brand/action color, a restrained accent and semantic status colors. Use `#RRGGBB`; contrast matters more than novelty.
-3. Choose fonts by role: `heading`, `body`, optional `emphasis`, `mono`, or any valid custom role token. MiSans is the default, not a required style. Assign either an exact library family string from `faslide fonts list` or `{ file: "assets/fonts/Name.ttf" }` for a project-local TTF/OTF. Family metadata for a local font comes directly from the supplied file. Use script coverage, weights, licensing, and glyph availability when judging a candidate. In nodes and local style helpers, refer to `theme.fonts.<role>`.
-4. Define only reusable decisions in `theme.ts`:
-   - colors: semantic foundation plus custom tokens only when reused;
-   - fonts and text styles: named typographic roles (`display`, `heading`, `body`, `caption`, etc.) with font/size/lineHeight/tracking/color;
-   - surface styles: fill/stroke/radius/shadow/padding for common containers;
-   - spacing/radii/strokeWidths/shadows: tokens used across layout and shapes;
-   - chart styles: explicit palettes and text/grid colors;
-   - table styles: header/body surfaces and text/cell rules.
-5. Most colors, type sizes, spacing and corners should come from explicit theme handles. A raw hex/px is fine for a one-off annotation, illustration tint or isolated dark overlay; do not turn every exception into a token.
-6. **Theme definitions are opt-in.** Passing `theme` to `defineDeck` makes handles usable; it does not silently restyle unstyled elements or components. For each text/shape/table/chart explicitly reference the style you want. Unstyled content uses neutral SDK baseline. This is intentional: a special page can use only the tokens it needs.
+1. **Read the brief.** Identify audience, setting, intended decision, and brand constraints. Name the intended impression in one or two sentences.
+2. **Choose color by meaning.** Build a dominant ground, text hierarchy, one primary color, and a restrained accent. Add semantic status colors only where the content uses them. Start with `#RRGGBB` or semantic token handles; check contrast against the real backdrop.
+3. **Choose fonts by role.** Typical roles are `heading`, `body`, optional `emphasis`, and `mono`; custom role names are fine. Assign a canonical library family or local `{ file }` in `defineTheme`. Refer to the role with `theme.fonts.<role>` in nodes and local styles. MiSans is the neutral default, not a required aesthetic.
+4. **Define reusable decisions in `theme.ts`:**
+   - colors, fonts, and named text styles with explicit size, line height, tracking, color, and emphasis;
+   - surface styles for recurring containers, including fill, stroke, shadow, radius, and embedded-text padding;
+   - spacing, radii, stroke widths, and shadows as semantic tokens;
+   - grouped table styles for recurring data structures;
+   - chart styles for categorical palettes and chart typography.
+5. **Use explicit handles at the point of use.** `theme.colors.primary`, `theme.textStyles.heading`, `theme.surfaceStyles.card`, `theme.spacing.lg`, and similar handles connect content to decisions. Hex values and pixel numbers are appropriate for a one-off annotation or tint. Avoid turning every exception into a token.
+6. **Theme definitions are opt-in.** Passing `theme` to `defineDeck` makes handles available; it does not restyle unstyled nodes. Reference the intended style explicitly. Unstyled content sits on the readable neutral baseline so isolated pages can use only the tokens they need.
 
-## 2. Color
+## 3. Color
 
-- Semantic foundation colors: `background` (page ground), `surface` (cards/panels), `text`, `muted` (secondary copy/captions), `primary`, `onPrimary`, `border`, optional `accent/onAccent`, `positive/warning/danger/info`.
-- Always judge contrast against the actual backdrop: text and type on background/surface, `onPrimary` on primary solid fills, and light text on dark/photo panels. Dark backgrounds do not automatically invert existing text; set explicit light colors on dark surfaces.
-- Color is never the only carrier: pair status with labels/icons/shape. Avoid using red/green semantics decoratively.
-- Accent is a focal resource. Usually one accent + dominant neutral carries a page; rainbow charts, gradients behind every card and glow effects reduce hierarchy.
-- Use theme color handles for repeated semantics. Use direct six-digit hex for genuine local exceptions. Do not write bare token strings in node props.
+- Foundation tokens: `background` for page ground, `surface` for cards or panels, `text`, `muted`, `primary`, `onPrimary`, `border`, and optional `accent`, `onAccent`, `positive`, `warning`, `danger`, `info`. Custom keys are valid when they carry recurring meaning.
+- Always judge foreground against its actual backdrop. Light text on a dark or photographic panel is set explicitly. `onPrimary` belongs on primary fills; `onAccent` belongs on accent fills. Dark grounds do not invert text automatically.
+- Color is never the only status carrier. Pair it with text, an icon, or shape. Reserve red and green for meanings that deserve them.
+- Accent is a focal resource. One accent against a quiet neutral ground usually creates clearer hierarchy than many equally loud colors. Gradients and shadows are strongest when used sparingly for depth or emphasis.
+- Outside `defineTheme`, colors are six-digit hex strings or same-theme handles. Bare token names belong to theme configuration.
 
-## 3. Typography
+## 4. Typography
 
-- Use named text styles for hierarchy and reuse: cover assertion/display, page assertion/h1, section headings, lead, body, small support, captions/sources, metrics, table header/body. Add custom styles when the content has a recurring need (e.g. pull quote, callout, code snippet).
-- Inline emphasis is semantic and typed: `span(text, { font?, color?, italic?, underline? })`. Choose colors/styles deliberately; do not apply emphasis to whole paragraphs. For paragraph-level lead-in styles or spacing, configure `paragraph`.
-- Body copy must remain comfortably readable. Captions can be smaller but should still be legible on the target display; never hide material limitations or units in tiny/low-contrast text.
-- Text boxes measure with real fonts. When content does not fit, shorten or restructure, enlarge the box or use layout with room. FaSlide does not auto-shrink text. `fit:"growShape"` only grows height and does not move neighbors.
-- Wrapping can differ in PowerPoint even with embedded fonts. Font adoption can vary by PowerPoint version/device; choose `fontEmbedding: "none" | "subset" | "full"` in `defineDeck` (default `"subset"` embeds used-glyph MTX subsets of only the faces actually used by the Scene; `"none"` must be explicit to disable embedding, and `"full"` embeds complete used faces). Leave horizontal slack for substitution. When real rendering matters or the user asks for rendered inspection, open the exported file in local PowerPoint software and look at the affected text; otherwise report that rendered glyphs were not inspected.
+- Named text styles make hierarchy repeatable: cover assertion or display, page assertion or h1, section heading, lead, body, supporting detail, caption/source, metric, table header, and table body. Add names for recurring content types such as pull quotes or code captions.
+- Use inline `span(text, { font?, color?, italic?, underline? })` for semantic emphasis within a paragraph. Use paragraph-level `style`, `align`, spacing, and color for larger shifts. A plain local text style is a patch: changing italic never resets inherited font, size, or color.
+- Body copy stays comfortably readable at presentation distance. Captions remain legible; units, caveats, and sources are never hidden in tiny low-contrast type.
+- Give text boxes room for the chosen font, size, line height, and wrapping. When content overflows, shorten or restructure it, widen the box, or give it more height. Text does not auto-shrink. `fit:"growShape"` increases only the node's own height.
+- Use native lists for sequences. Numbered steps use `kind:"number"` and bullets use `kind:"bullet"`; parts carry the content itself. Choose explicit `start` only when the visible numbering needs it. Check wrapped items and restarted runs in rendered output when the list is central to the page.
+- Typographic centering aligns line boxes. Large glyphs can have an optical offset between their ink and the line-box center; adjust placement intentionally when it matters visually.
 
-## 4. Layout, whitespace, groups
+## 5. Layout, whitespace, and groups
 
-- One page should make one clear point quickly: usually an assertion title, evidence, and an implication/next step. Page map should record that judgment.
-- Build from a consistent grid (for 1280×720, side margins often around 72–88px and a 12-column rhythm works; these are starting points, not prescriptions). Align titles, body, charts and footers.
-- Prefer proximity and spacing to boxed containers. Cards are appropriate for independent/comparable items, not for wrapping every paragraph. Avoid rows of identical rounded boxes that flatten hierarchy.
-- Stack/Row/Grid compute layout at compile time. Use them for structured groups of content; supply sensible boxes and keep room for wrapping/overflow. Do not overlay paragraphs manually when one shape's embedded text communicates the object better.
-- Native `group` is a logical/selectable unit. Children share the same canvas coordinates; compiler derives bounds and nested layouts. Use groups for semantic objects you may animate/move together, not as a substitute for layout.
-- Check whitespace: large empty areas should frame content, not look accidental. Align top edges, baselines and optical centers intentionally.
+- Each page makes one clear point quickly: usually an assertion title, evidence, and an implication or next step. Keep a page map recording each judgment.
+- Build on a consistent grid. For a 1280×720 canvas, side margins around 72–88 px are a useful starting point. Align headings, text columns, charts, and footers.
+- Prefer proximity and spacing to boxed containers. Cards suit independent or comparable items; a card around every paragraph flattens hierarchy. Avoid repetitive rounded boxes that carry no grouping meaning.
+- `stack`, `row`, and `grid` are compile-time layout helpers. Give them sensible boxes and room for wrapping and overflow. Use a shape's embedded text when a label belongs to that shape.
+- `group(...)` is a selectable native unit whose children share canvas coordinates. Use it for objects that move or animate together, not as a substitute for layout.
+- Whitespace should frame content deliberately. Align top edges, baselines, and optical centers with intent; check that empty areas read as breathing room rather than an accident.
 
-## 5. Data and evidence
+## 6. Data and evidence
 
-- Use native editable data charts for quantitative relationships:
-  - few categories compare → column/bar; change over time → line; part-to-whole with few slices → pie/doughnut; correlation → scatter; third magnitude → bubble; profile → radar; OHLC → candlestick; same-unit mix → combo with primary axis.
-- Secondary-axis requests currently render on the primary axis; do not put unlike units on one axis pretending it is dual. Split charts, normalize with clear labels, or annotate.
-- Start magnitude axes at zero. Truncate only when analytically justified and visibly labeled. `%` format uses decimal input (0.25→25%). Label units/period/source and mark forecasts/estimates. Never fabricate data or provenance.
-- `waterfall` exports as a stacked-bar approximation with no native connectors or totals; explain or label subtotal construction. Native ChartEx treemap/sunburst require modern Microsoft PowerPoint and are best for hierarchical data; PowerPoint controls layout and global label styling, so keep labels sparse and verify target rendering. Use a table or ordinary shapes with clear values for heatmap and sankey views.
-- Define explicit `chartStyles` in the theme for your data palette/typography and pass `style: theme.chartStyles.x` where intended. Otherwise charts use neutral baseline. Keep color meanings stable across pages; don't cycle random hues without semantic reason.
-- Tables: native grids for structured comparison. Right-align numbers, left-align text, state units once in headers. Use table styles or explicit cell overrides only to reveal structure (grouping/highlight), not confetti. Allow rows to grow and verify column widths/content fit.
+- Choose a native editable chart for the relationship: few categories compare → column or bar; change over time → line; part-to-whole with few slices → pie or doughnut; correlation → scatter; third magnitude → bubble; profile → radar; OHLC → candlestick; a same-unit mixture of marks → combo on one shared scale.
+- The combo model uses primary axes. When units differ, split into aligned panels, normalize with clearly labeled indices, or use annotations rather than implying a dual scale.
+- Start magnitude axes at zero unless truncation is analytically justified and visibly labeled. Percent formats use decimal inputs (`0.25` displays 25%). Label units, periods, and sources; mark forecasts or estimates. Never fabricate data or provenance.
+- `waterfall` is a native stacked-column approximation with derived signed labels and no native connectors or total bars. Make the subtotal construction clear when the approximation would matter.
+- `treemap` and `sunburst` use native ChartEx and target modern desktop PowerPoint. PowerPoint controls final layout and label placement. Keep hierarchy labels sparse and verify the target rendering when hierarchy charts matter.
+- Define chart styles explicitly when the deck reuses a palette or typography, and pass the handle. Unstyled charts use a neutral baseline. Keep color meanings stable across pages.
+- Use native tables for structured comparison. Right-align numeric values, left-align text, and state units once in headers. Table styles reveal structure through header/body roles, stripes, borders, and padding; cell text patches should highlight only meaningful exceptions. Let rows grow with wrapped content and give columns enough width.
+- Custom dark header fills need explicitly chosen light header text. Contrast is a design decision, not something to leave to accidental defaults.
 
-## 6. Images, icons, shapes, formulas
+## 7. Images, icons, shapes, formulas
 
-- Images: relevant, licensed, sufficiently sharp evidence over generic decoration. `cover` crops to fill, `contain` fits entire asset (use for screenshots/logos/charts). Write meaningful `alt`. Text over images needs a solid/gradient scrim with verified contrast. GIF is static.
-- Icons: run `faslide icons list` to see the real names accepted by `libraryIcon`. These are Lucide outline icons for semantic support, not every bullet. Keep stroke width/size coherent and color them with explicit color handles/values. Do not use icons as the sole carrier of status, or decorative symbols to imply unearned certification. If the needed symbol or a filled, colored, or brand-logo style is unavailable, say so and discuss an alternative instead of making up a name.
-- Shapes: rect/roundRect/ellipse for disciplined structure; run `faslide shapes list` to see the native preset names accepted by `presetShape`, and use one when its geometry adds meaning to a diagram or callout. Straight `line` connectors only—keep arrows aligned with actual flow, avoid crossings. Preset text remains rectangular inside silhouette: use short labels, not paragraphs inside diamonds/stars.
-- Formulas: block `formula()` for display math; `inlineMath()` for short expressions in sentences. Define symbols/assumptions nearby. Complex matrices/large operators need real PowerPoint verification.
-- Optional components (`@faslide/components`): use when their structure fits; pass explicit appearance/text styles for themed look. If the design needs different anatomy or colors, compose SDK primitives rather than fighting hidden defaults.
+- **Images:** use relevant, licensed, sufficiently sharp evidence. `cover` fills the frame and crops overflow; `contain` keeps the full asset visible. Use `contain` for screenshots, logos, and whole charts. Write meaningful `alt` text. Place text over images on a scrim with verified contrast. GIF renders statically.
+- **Icons:** run `faslide icons list` for the actual outline names accepted by `libraryIcon`. Use them as semantic support, not as every bullet. Keep stroke weight and size coherent. Status never depends on an icon alone, and decoration should not imply unearned certification. When the library lacks a suitable symbol, choose another honest visual or explain the limitation.
+- **Shapes:** `rect`, `roundRect`, and `ellipse` provide disciplined structure. `faslide shapes list` shows native presets accepted by `presetShape` when a recognisable silhouette adds meaning. Lines are straight editable connectors; align arrows with actual flow and avoid crossings. Keep labels inside preset silhouettes short, because text remains in the rectangular frame.
+- **Formulas:** use block `formula()` for display equations and `inlineMath()` inside sentences. Define symbols and assumptions nearby. Matrices, large operators, and complex equation layout deserve actual PowerPoint inspection when they matter to delivery.
+- **Reusable UI:** when a card, header, footer, or data display repeats with the same anatomy, extract an ordinary project function returning authored nodes. Pass explicit props and styles. See [components.md](components.md).
 
-## 7. Motion
+## 8. Motion
 
-- Motion should explain change or guide attention, not decorate. Short fades/wipes/fly-ins for reveals; pulse/grow/spin reserved for genuinely dynamic concepts. Sequence by narrative order using node declaration order and start semantics.
-- Attach motion inline to the intended node/group. Formula-bearing objects and children inside native groups are ignored targets; animate an ordinary object/whole group instead.
-- Transitions (fade/push/wipe/cover/dissolve/zoom) should support pacing; consistent or none often best. No looping, sound, trigger or morph. Motion is optional and should be verified in local PowerPoint when playback is material to the request; never claim playback was observed otherwise.
+- Motion explains change or guides attention. Short fades, wipes, or fly-ins suit reveals; pulse, grow, and spin belong to genuinely dynamic ideas. Sequence by narrative order through declaration order and start mode.
+- Attach `motion` inline to the intended eligible node or whole native group. Formula-bearing objects, layout containers, and children inside native groups reject individual motion; choose an ordinary element or animate the whole group instead. Unsupported targets are reported, never silently ignored.
+- Transitions (`fade`, `push`, `wipe`, `cover`, `dissolve`, `zoom`) support pacing. Consistent transitions or none often read best. Motion is optional; verify playback in desktop PowerPoint when it matters to the request and report only what was observed.
 
-## 8. Delivery review
+## 9. Delivery review
 
-Use this checklist while designing and after a successful build. Items about rendered appearance are design checks until the exported file has actually been inspected in desktop PowerPoint.
+Use this checklist while designing and after a successful build. Rendered-appearance items become observed facts only after inspecting the exported file in desktop PowerPoint.
 
-- [ ] Page makes one clear, truthful point; every chart/table/source is real and labeled.
-- [ ] Theme definitions used explicitly where intended; repeated colors/styles coherent; one-off exceptions intentional.
-- [ ] Contrast checked against actual backgrounds/images/tints; status not color-only.
-- [ ] Hierarchy clear at thumbnail size; body/captions readable; no overflow, clipping, unintended overlap or awkward wrapping.
-- [ ] Margins/alignment/whitespace consistent; no unnecessary card wall, decorative glow/gradient, icon noise or star wallpaper.
-- [ ] Charts fit data/task; axes honest; units/periods labeled; waterfall approximation limits acknowledged where relevant.
-- [ ] Images meaningful and legible; alt text present; icons restrained from the real CLI catalog; fonts and assets present in the deck folder.
-- [ ] Formulas and motion are intentional; inspect them in desktop PowerPoint when complex formulas or playback matter to the user's request.
-- [ ] `faslide build` exits 0 and the authoritative PPTX exists. Open the exported PPTX in local PowerPoint software when the user asks for rendered inspection or a concrete rendering risk justifies it; otherwise finish after export. State clearly what was inspected and what was not.
+- [ ] Each page makes one clear truthful point; every number, chart, table, and source is real and labeled.
+- [ ] Theme handles are explicit where intended; repeated styles cohere and local exceptions are deliberate.
+- [ ] Contrast is checked against actual backgrounds, tints, and images; status has a non-color cue.
+- [ ] Hierarchy is clear at thumbnail size; body and captions are readable with no unintended clipping or overlap.
+- [ ] Margins, alignment, and whitespace are consistent; there is no unnecessary card wall, glow, gradient clutter, or icon noise.
+- [ ] Charts fit the data and task, use honest axes, and label units, periods, and estimates. Waterfall approximation and ChartEx target limits are clear when relevant.
+- [ ] Images are meaningful and legible with alt text; icons come from the catalog; fonts and assets live in the deck folder.
+- [ ] Lists and numbered runs read correctly, including wrapped items and restarts.
+- [ ] Formulas and motion are intentional; inspect them in PowerPoint when complex layout or playback matters.
+- [ ] `faslide build` exits 0 and the authoritative PPTX exists. State exactly whether and how desktop PowerPoint inspection was performed.
