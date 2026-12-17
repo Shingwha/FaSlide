@@ -173,5 +173,6 @@ export type {
   SlideInput,
   SlideSpec,
   PresetShapeName,
-  PresetShapeGroupId,
+  PresetAdjustmentName,
+  PresetAdjustmentValues,
 } from "./authoring";

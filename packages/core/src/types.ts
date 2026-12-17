@@ -1,4 +1,5 @@
 import type { Crop, Insets, Rect, Size } from "./units";
+import type { PresetShapeName } from "./preset-shapes.generated";
 
 /* -------------------------------------------------------------------------- */
 /* Colour and paint                                                            */
@@ -307,6 +308,7 @@ export type GeometryDef =
   | { kind: "rect" }
   | { kind: "roundRect"; radius: number }
   | { kind: "ellipse" }
+  | { kind: "preset"; name: PresetShapeName; adjustments?: Readonly<Record<string, number>> }
   | { kind: "path"; viewBox: Size; commands: PathCommand[] }
   /** 原生直线/连接线：连接 frame 的一组对角点，从 (flipH ? w : 0, flipV ? h : 0) 指向另一角。 */
   | { kind: "line"; flipH?: boolean; flipV?: boolean };

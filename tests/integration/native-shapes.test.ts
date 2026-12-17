@@ -1,0 +1,166 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import * as SDK from "@faslide/sdk";
+import { compileDeck } from "@faslide/compiler";
+import { PRESET_SHAPE_NAMES, PRESET_SHAPES, resolvePresetTextRect } from "@faslide/core";
+import { strFromU8, unzipSync } from "@faslide/core/zip";
+import type { FontRegistry } from "@faslide/fonts";
+import { writePptx } from "@faslide/pptx";
+import { COLORS, compileOk, createTestFonts, deckOf } from "../support/compiler";
+
+let fonts: FontRegistry;
+beforeAll(async () => {
+  fonts = await createTestFonts();
+});
+
+const theme = SDK.defineTheme({ colors: { ...COLORS } });
+const CONNECTORS = [
+  "line", "straightConnector1",
+  "bentConnector2", "bentConnector3", "bentConnector4", "bentConnector5",
+  "curvedConnector2", "curvedConnector3", "curvedConnector4", "curvedConnector5",
+];
+
+describe("native preset shape contract", () => {
+  it("exposes exactly 177 official non-connector presets with valid metadata", () => {
+    expect(PRESET_SHAPE_NAMES).toHaveLength(177);
+    expect(new Set(PRESET_SHAPE_NAMES).size).toBe(177);
+    for (const name of CONNECTORS) expect(PRESET_SHAPE_NAMES).not.toContain(name);
+    for (const name of PRESET_SHAPE_NAMES) {
+      const def = PRESET_SHAPES[name];
+      expect(def.label, name).toBeTruthy();
+      expect(def.category, name).toBeTruthy();
+      expect(Array.isArray(def.adjustmentNames), name).toBe(true);
+      expect(Object.keys(def.adjustmentDefaults), name).toEqual(def.adjustmentNames);
+      expect(Array.isArray(def.guides), name).toBe(true);
+      expect(Object.values(def.textRectFormula).every((value) => typeof value === "string"), name).toBe(true);
+      for (const value of Object.values(def.textRect)) expect(Number.isFinite(value), name).toBe(true);
+      expect(def.textRect.right, name).toBeGreaterThanOrEqual(def.textRect.left);
+      expect(def.textRect.bottom, name).toBeGreaterThanOrEqual(def.textRect.top);
+    }
+  });
+
+  it("constructs preset geometry directly and exports prstGeom while path stays custGeom", async () => {
+    const raw = SDK.presetShape({ name: "hexagon", box: [20, 20, 200, 120] });
+    expect(raw.geometry).toEqual({ kind: "preset", name: "hexagon" });
+    expect(SDK.presetShape({ name: "hexagon" }).box).toEqual([0, 0, 80, 80]);
+
+    const result = await compileOk(theme, [
+      SDK.presetShape({
+        id: "callout", name: "wedgeRectCallout", box: [20, 20, 280, 150], inset: 16,
+        text: "Callout", textAlign: "center", verticalAlign: "middle",
+      }),
+      SDK.presetShape({
+        id: "hexagon", name: "hexagon", box: [320, 20, 220, 150], inset: 16,
+        text: "Hexagon", textAlign: "center", verticalAlign: "middle",
+      }),
+      SDK.presetShape({
+        id: "star", name: "star4", box: [580, 20, 200, 200], inset: 0,
+        text: "S", textStyle: { size: 18 }, textAlign: "center", verticalAlign: "middle",
+      }),
+      SDK.presetShape({
+        id: "decision", name: "flowChartDecision", box: [820, 20, 220, 180], inset: 18,
+        text: "Decision", textAlign: "center", verticalAlign: "middle",
+      }),
+      SDK.path({
+        id: "custom", box: [20, 240, 240, 140], viewBox: { width: 100, height: 100 },
+        commands: [{ type: "M", x: 10, y: 10 }, { type: "L", x: 90, y: 10 }, { type: "L", x: 50, y: 90 }, { type: "Z" }],
+        fill: theme.colors.primary,
+      }),
+    ], { fonts });
+
+    const nodes = result.scene.pages[0]!.nodes as any[];
+    for (const id of ["callout", "hexagon", "star", "decision"]) {
+      expect(nodes.find((node) => node.id === id).geometry.kind).toBe("preset");
+    }
+    expect(nodes.find((node) => node.id === "custom").geometry.kind).toBe("path");
+
+    const bytes = await writePptx(result.scene, { fonts, images: new Map() }, { deterministic: true });
+    const xml = strFromU8(unzipSync(bytes)["ppt/slides/slide1.xml"]!);
+    expect(xml).toContain('prst="wedgeRectCallout"');
+    expect(xml).toContain('prst="hexagon"');
+    expect(xml).toContain('prst="star4"');
+    expect(xml).toContain('prst="flowChartDecision"');
+    expect(xml.match(/<a:custGeom>/g)).toHaveLength(1);
+  });
+
+  it("exports every built-in preset as a native prstGeom", async () => {
+    const children = PRESET_SHAPE_NAMES.map((name, index) => SDK.presetShape({
+      name,
+      box: [16 + (index % 13) * 96, 16 + Math.floor(index / 13) * 48, 80, 36],
+      fill: theme.colors.primary,
+    }));
+    const result = await compileOk(theme, children, { fonts });
+    const bytes = await writePptx(result.scene, { fonts, images: new Map() }, { deterministic: true });
+    const xml = strFromU8(unzipSync(bytes)["ppt/slides/slide1.xml"]!);
+    const exported = new Set([...xml.matchAll(/<a:prstGeom prst="([^"]+)"/g)].map((match) => match[1]));
+    expect(exported).toEqual(new Set(PRESET_SHAPE_NAMES));
+    expect(xml).not.toContain("<a:custGeom>");
+  });
+
+  it("uses the native text rectangle for overflow diagnostics", async () => {
+    const ok = await compileOk(theme, [SDK.presetShape({
+      name: "star4", box: [100, 100, 200, 200], inset: 0,
+      text: "S", textStyle: { size: 24, lineHeight: 1.2 }, textAlign: "center", verticalAlign: "middle",
+    })], { fonts });
+    expect(ok.diagnostics).toEqual([]);
+
+    const overflow = await compileDeck(deckOf(theme, [SDK.presetShape({
+      name: "star4", box: [100, 100, 100, 100], inset: 0,
+      text: "S", textStyle: { size: 24, lineHeight: 1.2 }, textAlign: "center", verticalAlign: "middle",
+    })]), { fonts });
+    expect(overflow.diagnostics.map((item) => item.code)).toContain("LAYOUT_OVERFLOW");
+    expect(overflow.diagnostics.find((item) => item.code === "LAYOUT_OVERFLOW")?.message).toContain("available 17.7px");
+  });
+
+  it("rejects legacy aliases and connector presets", async () => {
+    expect(() => SDK.presetShape({ name: "flowDecision" as any })).toThrow(/Unknown preset shape/);
+    const result = await compileDeck(deckOf(theme, [SDK.shape({
+      geometry: { kind: "preset", name: "flowDecision" as any }, box: [20, 20, 200, 120],
+    })]), { fonts });
+    expect(result.diagnostics.map((item) => item.code)).toContain("DOC_INVALID");
+  });
+
+  it("supports typed adjustment names and exports explicit native guides", async () => {
+    const typecheck = () => {
+      SDK.presetShape({ name: "wedgeRectCallout", adjustments: { adj1: -20833, adj2: 62500 } });
+      // @ts-expect-error wedgeRectCallout has no adj3 adjustment.
+      SDK.presetShape({ name: "wedgeRectCallout", adjustments: { adj3: 1 } });
+    };
+    void typecheck;
+
+    const result = await compileOk(theme, [SDK.presetShape({
+      id: "adjusted",
+      name: "wedgeRectCallout",
+      box: [40, 40, 320, 180],
+      adjustments: { adj2: 50000 },
+      fill: theme.colors.primary,
+    })], { fonts });
+    const node = result.scene.pages[0]!.nodes[0] as any;
+    expect(node.geometry).toEqual({ kind: "preset", name: "wedgeRectCallout", adjustments: { adj2: 50000 } });
+
+    const bytes = await writePptx(result.scene, { fonts, images: new Map() }, { deterministic: true });
+    const xml = strFromU8(unzipSync(bytes)["ppt/slides/slide1.xml"]!);
+    expect(xml).toContain('<a:prstGeom prst="wedgeRectCallout"><a:avLst><a:gd name="adj2" fmla="val 50000"/></a:avLst></a:prstGeom>');
+    expect(xml).not.toContain('name="adj1"');
+  });
+
+  it("validates adjustment names and finite values", async () => {
+    for (const [adjustments, code] of [
+      [{ adj3: 1 }, "DOC_INVALID"],
+      [{ adj1: Number.NaN }, "VALUE_INVALID"],
+      [{ adj1: Number.POSITIVE_INFINITY }, "VALUE_INVALID"],
+    ] as const) {
+      const result = await compileDeck(deckOf(theme, [SDK.shape({
+        geometry: { kind: "preset", name: "wedgeRectCallout", adjustments },
+        box: [20, 20, 240, 140],
+      })]), { fonts });
+      expect(result.diagnostics.map((item) => item.code)).toContain(code);
+    }
+  });
+
+  it("recomputes the native text rectangle from effective adjustments", () => {
+    const base = resolvePresetTextRect("arc");
+    const adjusted = resolvePresetTextRect("arc", { adj1: 16210000 });
+    expect(adjusted).not.toEqual(base);
+    expect(adjusted.left).toBeGreaterThan(base.left);
+  });
+});

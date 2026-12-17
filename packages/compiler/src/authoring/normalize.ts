@@ -1,5 +1,7 @@
 import {
   diagnostic,
+  isPresetShapeName,
+  PRESET_SHAPES,
   type BackgroundDef,
   type ChartNodeDef,
   type ChartSpecDef,
@@ -402,6 +404,35 @@ function normalizeGeometry(ctx: AuthorThemeContext, input: unknown, where: strin
     if (input.radius === undefined) return { kind: "roundRect", radius: 12 };
     const radius = ctx.resolveNumber(input.radius, "radius", `${where}.geometry.radius`, "local", at);
     return radius === undefined ? undefined : { kind: "roundRect", radius };
+  }
+  if (input.kind === "preset") {
+    reportUnknown(ctx, input, ["kind", "name", "adjustments"], `${where}.geometry`, at);
+    if (typeof input.name !== "string" || !isPresetShapeName(input.name)) {
+      ctx.diag("DOC_INVALID", `${where}.geometry.name must be an official preset shape name.`, at);
+      return undefined;
+    }
+    const def = PRESET_SHAPES[input.name];
+    const adjustments: Record<string, number> = {};
+    if (input.adjustments !== undefined) {
+      if (!isRecord(input.adjustments)) {
+        ctx.diag("VALUE_INVALID", `${where}.geometry.adjustments must be an object.`, at);
+      } else {
+        for (const [key, value] of Object.entries(input.adjustments)) {
+          if (!def.adjustmentNames.includes(key)) {
+            ctx.diag("DOC_INVALID", `${where}.geometry.adjustments.${key} is not supported by ${input.name}.`, at);
+            continue;
+          }
+          if (!isFiniteNumber(value)) {
+            ctx.diag("VALUE_INVALID", `${where}.geometry.adjustments.${key} must be a finite number.`, at);
+            continue;
+          }
+          adjustments[key] = value;
+        }
+      }
+    }
+    const ordered: Record<string, number> = {};
+    for (const key of def.adjustmentNames) if (adjustments[key] !== undefined) ordered[key] = adjustments[key]!;
+    return { kind: "preset", name: input.name, ...(Object.keys(ordered).length ? { adjustments: ordered } : {}) };
   }
   if (input.kind === "line") {
     reportUnknown(ctx, input, ["kind", "flipH", "flipV"], `${where}.geometry`, at);

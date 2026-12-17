@@ -84,7 +84,7 @@ faslide shapes list
 
 - **Fonts:** library roles use a canonical family string printed by `faslide fonts list`. Project-local fonts use the single-field object `{ file: "assets/fonts/Name.ttf" }`; the family is read from the font bytes. In node properties and local text styles, use a theme handle such as `theme.fonts.body`. Once the font direction is agreed, run `faslide fonts fetch` for the exact selected library families that are not available yet. The command is idempotent. Report a failed fetch and choose an agreed alternative or ask the user; do not claim the family is ready. `build` is offline and never downloads fonts.
 - **Icons:** `faslide icons list` prints the outline names accepted by `libraryIcon`. They ship with the CLI and need no fetch. If a chosen icon is offered for explicit acquisition, use `faslide icons fetch <name...>` for the exact names.
-- **Shapes:** `faslide shapes list` prints the native preset names accepted by `presetShape`. They are bundled and ready to use directly.
+- **Shapes:** `faslide shapes list` prints the 177 official non-connector preset names accepted by `presetShape`. They ship with the CLI, need no fetch, and export directly as native `a:prstGeom`. Use `adjustments` with official keys such as `adj1`/`adj2` to control native adjustment handles; TypeScript suggests valid keys per shape. Connector presets are excluded; use `line()` for straight connectors.
 
 Read [references/api.md](references/api.md) for exact signatures and validation, [references/design.md](references/design.md) for visual judgment, and [references/components.md](references/components.md) for project-local function components.
 

@@ -154,7 +154,7 @@ The function returns a normal SDK node. Components can nest calls and return arr
 
 ## Native output
 
-- Editable text with structured paragraphs, spans, inline/display OMML formulas, native bullet/number lists, images, shapes, lines, preset silhouettes, and native groups.
+- Editable text with structured paragraphs, spans, inline/display OMML formulas, native bullet/number lists, images, shapes, lines, 177 official non-connector preset shapes exported as native `a:prstGeom` with typed adjustment handles, custom paths as `a:custGeom`, and native groups.
 - Compile-time `stack`, `row`, and `grid` layout; overflow and missing-frame diagnostics.
 - Native tables with merged cells, grouped styles, cell patches, row growth, borders, and formula-bearing cells.
 - Editable native data charts: classic ChartML for column, bar, line, area, pie, doughnut, scatter, bubble, radar, candlestick, waterfall (stacked-column approximation with derived signed labels), and combo; native ChartEx for treemap and sunburst on modern desktop PowerPoint.

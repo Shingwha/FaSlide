@@ -13,6 +13,7 @@ import {
 } from "@faslide/core";
 import { layoutTable } from "./table";
 import { layoutTextBody, type TextLayoutContext } from "./text";
+import { growShapeFrame, shapeTextFrame } from "./shape";
 
 export interface ComposeContext extends TextLayoutContext {
   assets: AssetTable;
@@ -32,7 +33,8 @@ function missingFrame(ctx: ComposeContext, message: string, nodeId?: string): vo
 
 function shapeRequiredHeight(node: ShapeNodeDef, width: number, ctx: ComposeContext): number | null {
   if (!node.text) return null;
-  const measured = layoutTextBody(node.text, { x: 0, y: 0, width, height: 0 }, ctx);
+  const frame = shapeTextFrame(node.geometry, { x: 0, y: 0, width, height: 0 });
+  const measured = layoutTextBody(node.text, frame, ctx);
   return measured.requiredHeight;
 }
 
@@ -87,8 +89,9 @@ function layoutVisualAt(node: Exclude<DocNode, LayoutNode>, frame: Rect, ctx: Co
   if (node.kind === "shape") {
     let finalFrame = { ...frame };
     if (node.text?.fit === "growShape") {
-      const measured = layoutTextBody(node.text, finalFrame, ctx);
-      if (measured.requiredHeight > finalFrame.height) finalFrame.height = measured.requiredHeight;
+      const textFrame = shapeTextFrame(node.geometry, finalFrame);
+      const measured = layoutTextBody(node.text, textFrame, ctx);
+      finalFrame = growShapeFrame(node.geometry, finalFrame, measured.requiredHeight);
     }
     return { ...node, frame: finalFrame };
   }

@@ -233,7 +233,7 @@ function rect(input?: ShapeProps): ShapeSpec;
 function roundRect(input?: ShapeProps & { radius?: RadiusInput }): ShapeSpec;
 function ellipse(input?: ShapeProps): ShapeSpec;
 function path(input: ShapeProps & { viewBox:{width:number;height:number}; commands:readonly PathCommand[] }): ShapeSpec;
-function presetShape(input: ShapeProps & { name: PresetShapeName }): ShapeSpec;
+function presetShape<N extends PresetShapeName>(input: ShapeProps & { name: N; adjustments?: Partial<Record<PresetAdjustmentName<N>, number>> }): ShapeSpec;
 ```
 
 ```ts
@@ -245,12 +245,14 @@ type PathCommand =
 type GeometryInput =
   | { kind: "rect" } | { kind: "ellipse" }
   | { kind: "roundRect"; radius?: RadiusInput }
+  | { kind: "preset"; name: PresetShapeName; adjustments?: Readonly<Record<string, number>> }
   | { kind: "path"; viewBox:{width:number;height:number}; commands:readonly PathCommand[] }
   | { kind: "line"; flipH?: boolean; flipV?: boolean };
 ```
 
 - **Surface cascade:** unpainted → `style` → explicit `fill`, `stroke`, `shadow`, `radius`. Each field overrides only itself; `null` clears paint/stroke/shadow. Style `radius` applies to rounded-rectangle geometry. `padding` supplies embedded text's default `inset`; explicit node `inset` wins.
-- `roundRect` radius defaults to 12 px. `path` uses non-zero winding; author holes with reverse-wound contours. `presetShape` accepts the generated `PresetShapeName` union from `faslide shapes list` (group IDs are exported as `PresetShapeGroupId`), throws `TypeError` for unknown names, uses a 100×100 viewBox, defaults `box` to `[0,0,80,80]`, and lets the compiler assign an ID when omitted.
+- `roundRect` radius defaults to 12 px. `path` uses non-zero winding; author holes with reverse-wound contours. `presetShape` accepts the 177 official non-connector `ST_ShapeType` names printed by `faslide shapes list`, throws `TypeError` for unknown names, defaults `box` to `[0,0,80,80]`, and lets the compiler assign an ID when omitted. Preset geometry is stored as `kind:"preset"` and exported directly as native `a:prstGeom`; it is not converted to a custom path. Embedded text uses the preset's official `textRect` for layout and overflow checks. Connector presets are intentionally excluded; use `line()` for straight connectors.
+- `presetShape.adjustments` accepts official adjustment names such as `adj`, `adj1`, `adj2`, `hf`, or `vf`. TypeScript suggests only the keys supported by the selected shape. Values are finite numbers in OOXML adjustment units; omitted keys retain official defaults. Explicit values export as native `<a:avLst><a:gd name="..." fmla="val ..."/></a:avLst>`, and the compiler recomputes `textRect` from the effective adjustments before measuring text.
 - **Embedded shape text** uses `text`, `textStyle`, `textColor`, `textAlign`, `verticalAlign`, `inset`, `fit`. Typography comes from a text-style handle or plain patch; shapes have no direct `font`/`size` props.
 
 ### 5.1 Lines and icons

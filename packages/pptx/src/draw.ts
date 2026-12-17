@@ -65,6 +65,17 @@ function roundRectGeometryXml(radius: number, frame: Rect): string {
   return `<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val ${adj}"/></a:avLst></a:prstGeom>`;
 }
 
+function presetGeometryXml(
+  name: Extract<GeometryDef, { kind: "preset" }>["name"],
+  adjustments?: Readonly<Record<string, number>>,
+): string {
+  const guides = Object.entries(adjustments ?? {})
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, value]) => `<a:gd name="${key}" fmla="val ${value}"/>`)
+    .join("");
+  return `<a:prstGeom prst="${name}"><a:avLst>${guides}</a:avLst></a:prstGeom>`;
+}
+
 export function geometryXml(geometry: GeometryDef, frame: Rect, filled: boolean, stroked: boolean): string {
   switch (geometry.kind) {
     case "rect":
@@ -74,6 +85,8 @@ export function geometryXml(geometry: GeometryDef, frame: Rect, filled: boolean,
     case "roundRect": {
       return roundRectGeometryXml(geometry.radius, frame);
     }
+    case "preset":
+      return presetGeometryXml(geometry.name, geometry.adjustments);
     case "path":
       return customGeometryXml(geometry, filled, stroked);
     case "line":

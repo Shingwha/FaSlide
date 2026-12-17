@@ -24,18 +24,20 @@ import type {
   Theme,
 } from "./theme";
 import {
-  presetPathCommands,
-  type PresetShapeGroupId as PresetGroup,
+  isPresetShapeName,
   type PresetShapeName as PresetName,
+  type PresetAdjustmentValues,
 } from "./presets";
 
 export type { ArrowType, ChartStyleLike, ChartStyleRef, ColorRef, ColorValue, FillValue, FontRef, Insets, RadiusRef, ShadowRef, ShadowValue, SpacingRef, StrokeValue, StrokeWidthRef, SurfaceStyleLike, SurfaceStyleRef, TableStyleLike, TableStyleRef, TextStyleInput, TextStyleLike, TextStyleRef } from "./theme";
+export type { PresetAdjustmentName, PresetAdjustmentValues } from "./presets";
 
 export type PathCommand = CorePathCommand;
 export type GeometryInput =
   | { kind: "rect" }
   | { kind: "roundRect"; radius?: number | RadiusRef }
   | { kind: "ellipse" }
+  | { kind: "preset"; name: PresetShapeName; adjustments?: Readonly<Record<string, number>> }
   | { kind: "path"; viewBox: { width: number; height: number }; commands: readonly PathCommand[] }
   | { kind: "line"; flipH?: boolean; flipV?: boolean };
 
@@ -372,7 +374,6 @@ export interface SlideSpec extends Omit<SlideInput, "children"> {
 /* -------------------------------------------------------------------------- */
 
 export type PresetShapeName = PresetName;
-export type PresetShapeGroupId = PresetGroup;
 
 function branded<T extends object>(value: T, kind: string): T {
   Object.defineProperty(value, AUTHOR_BRAND, { value: kind, enumerable: false, configurable: true });
@@ -412,15 +413,19 @@ export function path(input: ShapeProps & {
   const { viewBox, commands, ...rest } = input;
   return shape({ ...rest, geometry: { kind: "path", viewBox, commands } });
 }
-export function presetShape(input: ShapeProps & { name: PresetShapeName }): ShapeSpec {
-  const { name, ...rest } = input;
-  const commands = presetPathCommands(name);
-  if (!commands) throw new TypeError(`Unknown preset shape: ${String(name)}`);
-  return path({
+export function presetShape<N extends PresetShapeName>(input: ShapeProps & {
+  name: N;
+  adjustments?: PresetAdjustmentValues<N>;
+}): ShapeSpec {
+  const { name, adjustments, ...rest } = input;
+  if (!isPresetShapeName(name)) throw new TypeError(`Unknown preset shape: ${String(name)}`);
+  const normalizedAdjustments = adjustments
+    ? Object.fromEntries(Object.entries(adjustments).filter((entry): entry is [string, number] => entry[1] !== undefined))
+    : undefined;
+  return shape({
     ...rest,
     box: rest.box ?? [0, 0, 80, 80],
-    viewBox: { width: 100, height: 100 },
-    commands: commands.map((command) => ({ ...command })),
+    geometry: { kind: "preset", name, ...(normalizedAdjustments ? { adjustments: normalizedAdjustments } : {}) },
   });
 }
 export interface LineInput extends VisualProps {

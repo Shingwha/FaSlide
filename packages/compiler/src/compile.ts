@@ -51,6 +51,8 @@ import {
   layoutNodes,
   layoutTable,
   layoutTextBody,
+  growShapeFrame,
+  shapeTextFrame,
   type ComposeContext,
   type FramedVisualNode,
 } from "./layout/index";
@@ -345,17 +347,19 @@ function resolveShape(node: ShapeNodeDef & { frame: Rect }, ctx: ComposeContext,
   let frame = { ...node.frame };
   let text = undefined;
   if (node.text) {
-    let laid = layoutTextBody(node.text, frame, ctx);
-    if (node.text.fit === "growShape" && laid.requiredHeight > frame.height + 0.5) {
-      frame = { ...frame, height: laid.requiredHeight };
-      laid = layoutTextBody(node.text, frame, ctx);
+    let textFrame = shapeTextFrame(node.geometry, frame);
+    let laid = layoutTextBody(node.text, textFrame, ctx);
+    if (node.text.fit === "growShape" && laid.requiredHeight > textFrame.height + 0.5) {
+      frame = growShapeFrame(node.geometry, frame, laid.requiredHeight);
+      textFrame = shapeTextFrame(node.geometry, frame);
+      laid = layoutTextBody(node.text, textFrame, ctx);
     } else if (node.text.fit !== "growShape") {
-      if (laid.requiredHeight > frame.height + 0.5) {
+      if (laid.requiredHeight > textFrame.height + 0.5) {
         ctx.diagnostics.push(
           diagnostic(
             "error",
             "LAYOUT_OVERFLOW",
-            `Text overflows shape ${node.id ?? ""}: required height ${laid.requiredHeight.toFixed(1)}px, available ${frame.height}px.`,
+            `Text overflows shape ${node.id ?? ""}: required height ${laid.requiredHeight.toFixed(1)}px, available ${textFrame.height.toFixed(1)}px.`,
             { pageId: ctx.pageId, nodeId: node.id },
           ),
         );

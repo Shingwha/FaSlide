@@ -67,6 +67,7 @@ describe("CLI project pipeline", () => {
 
   it("lists only canonical resource names, one per line", async () => {
     const families = loadFontLibraryRegistry().fonts.map((entry) => entry.family);
+    expect(PRESET_SHAPE_NAMES).toHaveLength(177);
     expect(await runFontsCli(["list"])).toEqual({ exitCode: 0, stdout: families.join("\n") + "\n", stderr: "" });
     expect(await runIconsCli(["list"])).toEqual({ exitCode: 0, stdout: [...LIBRARY_ICON_NAMES].join("\n") + "\n", stderr: "" });
     expect(runShapesCli(["list"])).toEqual({ exitCode: 0, stdout: [...PRESET_SHAPE_NAMES].join("\n") + "\n", stderr: "" });
