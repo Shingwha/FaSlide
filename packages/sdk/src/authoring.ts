@@ -118,6 +118,7 @@ export type TextContent = string | Paragraph | readonly (string | Paragraph)[];
 export interface TextSpec extends TextStyleInput, Animated {
   box?: BoxInput;
   text: TextContent;
+  style?: TextStyleLike;
   align?: TextAlign;
   verticalAlign?: VerticalAlign;
   inset?: InsetsInput;
