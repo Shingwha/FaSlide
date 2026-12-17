@@ -47,7 +47,7 @@ cpSync(join(root, "skill", "faslide"), join(stage, "skill", "faslide"), { recurs
 mkdirSync(join(stage, "assets", "fonts"), { recursive: true });
 for (const file of ["registry.json", "LICENSES.md"]) copyFileSync(join(root, "assets", "fonts", file), join(stage, "assets", "fonts", file));
 for (const file of ["README.md", "THIRD_PARTY_NOTICES.md"]) copyFileSync(join(root, file), join(stage, file));
-for (const name of ["core", "sdk", "components"]) {
+for (const name of ["core", "sdk"]) {
   mkdirSync(join(stage, "packages", name), { recursive: true });
   cpSync(join(root, "packages", name, "src"), join(stage, "packages", name, "src"), { recursive: true });
   copyFileSync(join(root, "packages", name, "package.json"), join(stage, "packages", name, "package.json"));

@@ -40,7 +40,7 @@ export async function loadDeckEntry(entry: string): Promise<LoadedAuthorDeck> {
   const outfile = join(tempDir, "deck.mjs");
   // In a packaged CLI the SDK runtime is resolved by the registered Node hook beside this bundle.
   const bundleMode = typeof __FASLIDE_BUNDLE__ !== "undefined" && __FASLIDE_BUNDLE__;
-  const external = bundleMode ? ["@faslide/sdk", "@faslide/sdk/icons", "@faslide/core", "@faslide/core/zip", "@faslide/components"] : [];
+  const external = bundleMode ? ["@faslide/sdk", "@faslide/sdk/icons", "@faslide/core", "@faslide/core/zip"] : [];
   try {
     try {
       const result = await build({
