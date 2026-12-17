@@ -42,6 +42,7 @@ export interface PptxOptions {
 }
 
 export { PptxUnsupportedError } from "./errors";
+export { mathmlToOmml } from "./formula/index";
 
 const encoder = new TextEncoder();
 

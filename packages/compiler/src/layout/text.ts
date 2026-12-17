@@ -106,7 +106,8 @@ function resolveRoleStyle(
   ctx: TextLayoutContext,
   role: string,
   marks: string[] | undefined,
-  explicitColor?: string,
+  paragraphColor?: string,
+  runColor?: string,
 ): ResolvedStyle | null {
   const base = ctx.theme.type[role];
   if (!base) {
@@ -117,6 +118,7 @@ function resolveRoleStyle(
   let colorRole = base.color;
   let italic = base.italic ?? false;
   let underline = base.underline ?? false;
+  if (paragraphColor !== undefined) colorRole = paragraphColor;
   for (const mark of marks ?? []) {
     const markDef: MarkStyleDef | undefined = ctx.theme.marks[mark];
     if (!markDef) {
@@ -128,13 +130,13 @@ function resolveRoleStyle(
     if (markDef.italic !== undefined) italic = markDef.italic;
     if (markDef.underline !== undefined) underline = markDef.underline;
   }
-  if (explicitColor !== undefined) {
-    const override = getColorRole(ctx.theme, ctx.schemeName, explicitColor);
+  if (runColor !== undefined) {
+    const override = getColorRole(ctx.theme, ctx.schemeName, runColor);
     if (!override) {
-      failStyle(ctx, "THEME_UNKNOWN_ROLE", `颜色 ${JSON.stringify(explicitColor)} 不存在：请使用主题 token（如 "primary"、"text"）或 #RRGGBB`);
+      failStyle(ctx, "THEME_UNKNOWN_ROLE", `颜色 ${JSON.stringify(runColor)} 不存在：请使用主题 token（如 "primary"、"text"）或 #RRGGBB`);
       return null;
     }
-    colorRole = explicitColor;
+    colorRole = runColor;
   }
   const rawColor = getColorRole(ctx.theme, ctx.schemeName, colorRole);
   if (!rawColor) {
@@ -434,7 +436,7 @@ function splitIntoRawTokens(paragraph: ParagraphDef, bodyColor: string | undefin
   const paragraphColor = paragraph.color ?? bodyColor;
   for (const runItem of runs) {
     const runColor = runItem.kind === "formula" ? undefined : runItem.color;
-    const style = resolveRoleStyle(ctx, paragraph.role ?? baseRole, runItem.marks, runColor ?? paragraphColor);
+    const style = resolveRoleStyle(ctx, paragraph.role ?? baseRole, runItem.marks, paragraphColor, runColor);
     if (!style) continue;
     const stack = ctx.theme.fontStacks[style.fontStack]!;
     if (runItem.kind === "formula") {

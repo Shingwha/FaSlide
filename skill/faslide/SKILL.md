@@ -1,144 +1,141 @@
 ---
 name: faslide
-description: Author presentations as code with the FaSlide TypeScript SDK: write deck.ts, validate and export native editable PPTX with the faslide CLI, and preview and edit locally in Studio. Use for creating or revising slides, decks, charts, diagrams, and data-driven presentations.
+description: Author presentations as code with the FaSlide TypeScript SDK. Write deck.ts or a multi-file project, validate and export native editable PPTX with the faslide CLI, and preview read-only in Studio. Use for creating or revising slides, decks, charts, diagrams, data-driven presentations.
 ---
 
 # FaSlide Authoring Guide
 
-FaSlide compiles a `@faslide/sdk` deck into native editable `.pptx` via the `faslide` CLI: setup, workflow, CLI, boundaries, hard rules. [api.md](references/api.md): signatures, defaults, theme/font catalogs, charts, 81 preset shapes, 394 icons, diagnostics. [design.md](references/design.md): palette, typography, layout, data visualization, visual QA.
+FaSlide compiles TypeScript authoring declarations into one native editable `.pptx`. `deck.ts` (plus optional page modules) is the only source of truth; the browser preview and PPTX writer consume the same compiled Scene.
 
-## 1. Setup and installation check
+See [api.md](references/api.md) for exact public signatures and [design.md](references/design.md) for visual judgment.
 
-1. **Check first**: run `faslide --help`. If it prints usage, the CLI is already installed; skip installation.
-2. **Install the CLI only if the command is unavailable or not found**:
-   - Windows PowerShell:
-     ```powershell
-     irm https://raw.githubusercontent.com/Shingwha/FaSlide/main/install.ps1 | iex
-     ```
-   - Linux/macOS:
-     ```sh
-     curl -fsSL https://raw.githubusercontent.com/Shingwha/FaSlide/main/install.sh | sh
-     ```
-3. **Reload and verify**: open a new terminal (or reload `PATH` in the current one), then run `faslide --help` again and confirm it prints usage.
-4. **Install this skill if it is not yet installed (optional)**: run `faslide skill install`. It copies the skill bundled with the current CLI to `~/.agents/skills/faslide` by default; pass `--dir <skills-parent>` for another parent directory. Re-running upgrades that copy. The CLI installer installs only the CLI; it does not install the skill, fonts, or projects.
+## 1. Setup check
 
-## 2. Deliverables
+1. Run `faslide --help`. If usage prints, the CLI is installed; skip installation.
+2. Otherwise install the CLI:
+   - Windows: `irm https://raw.githubusercontent.com/Shingwha/FaSlide/main/install.ps1 | iex`
+   - Linux/macOS: `curl -fsSL https://raw.githubusercontent.com/Shingwha/FaSlide/main/install.sh | sh`
+3. Open a new terminal and verify `faslide --help`.
+4. Optional: install this bundled guide with `faslide skill install` (default `~/.agents/skills/faslide`; `--dir` names the parent skills directory). The CLI installer does not install skills or fonts.
 
-- Deliver **`deck.ts` + project-local `assets/` + generated `.pptx`**. Decks import `@faslide/sdk`, define `theme` via `defineTheme(...)` at the top of `deck.ts`, and pass it to `defineDeck({ title, theme }, [...])`.
-- Use only the bundled `faslide` CLI for production builds; `scene` is non-deliverable debug data.
-- Studio preview or autosave is not acceptance: open the actual `.pptx` in target PowerPoint to check layout, fonts, images, formulas, and motion; state what was verified.
+## 2. Deliverables and truth
+
+- Deliver code source: one `deck.ts`, or a main module plus pages/components/theme, project-local `assets/` (PNG/JPEG/GIF images, optional TTF/OTF fonts), and the generated `.pptx`. Preview is not the deliverable.
+- There is **no `deck.doc.json`**, no managed document, and no visual editing API. Studio is read-only.
+- Use `@faslide/sdk` for authoring. `@faslide/components` is an optional higher-level helper package; it never implicitly reads the deck theme.
+- Run `faslide build` for the final artifact. Then verify layout/fonts/formulas/motion in actual PowerPoint; state what was or was not verified.
 
 ## 3. Workflow
 
-1. **Audience and purpose**: who watches, for how long, what they should remember or decide.
-2. **Page map**: one line per page: assertion title, main evidence, source or measurement basis. Drop pages that do not serve the argument.
-3. **Theme from content**: choose palette and per-role fonts fitting the brief, audience, and brand; declare once at the top with `defineTheme({ colors, fonts })`. No built-in presets exist ([design.md](references/design.md)).
-4. **Write `deck.ts`**: `export default defineDeck({ title, theme }, [...])`; skeleton and unique ids first. Canvas: 1280x720 px.
-5. **Assets and fonts**: project-local PNG/JPEG/GIF images relative to the entry. Warm every selected font with `faslide fonts <name>` before offline builds (Section 6).
-6. **Build**: `faslide build deck.ts -o deck.pptx`; errors block writing, so fix and rerun (diagnostics: [api.md](references/api.md)).
-7. **Preview and accept**: `faslide studio <dir>` previews real fonts, layout, basic motion; visual editing is only for Studio-managed decks. Accept in target PowerPoint.
+1. Decide audience, purpose, and a one-line page map.
+2. Define a theme from the content: palette, fonts, typography/surface/chart styles. Use semantic design choices, not stock templates.
+3. Write one file or split naturally:
+   ```text
+   deck.ts        title, theme, imports pages, section order
+   theme.ts       optional shared theme
+   pages/*.ts     default export slide({...})
+   components/    reusable page fragments
+   assets/        project-root relative files
+   ```
+   Main files use ordinary TypeScript imports. Do not create a JSON manifest. All local asset/font paths are relative to the entry directory (project root), regardless of which page file uses them.
+4. Every constructor takes one options object. Import only the new SDK names (see [api.md](references/api.md)); legacy names are intentionally gone.
+5. Warm fonts online if needed: `faslide fonts <name...>`. Cold builds may fetch fonts; cached fonts work offline.
+6. Build: `faslide build deck.ts -o deck.pptx` (or `faslide build project-dir -o deck.pptx`). Errors block writing and preserve any existing output. Optional `scene`/`check` are internal Node APIs, not public CLI commands.
+7. Preview read-only: `faslide studio project-dir`; `--port`, `--no-open`. Code edits hot-recompile imported pages via SSE. Preview does not write source.
+8. Export from Studio is PPTX only (`out/`). In target PowerPoint inspect typography, images, tables, native charts, formulas and animation playback.
 
 ## 4. Minimal runnable example
-
-Save as `deck.ts` (e.g. `decks/kickoff/deck.ts`) and run `build`. An editorial kickoff palette: warm ground, deep harbor teal, rust accent; Source Han Serif CN headings over MiSans. Fonts cache on demand at first build.
 
 ```ts
 import { defineDeck, defineTheme, rect, section, slide, text } from "@faslide/sdk";
 
 const theme = defineTheme({
   colors: {
-    background: "#F4F0E7", surface: "#FFFCF5", text: "#17272B", muted: "#52656A",
-    primary: "#0D5C63", onPrimary: "#FFFFFF", accent: "#B54A2A", onAccent: "#FFFFFF",
-    border: "#D5CDBD", positive: "#1F6B4F", warning: "#8A5A00", danger: "#A33228", info: "#1C5A8A",
-    chart: ["#0D5C63", "#B54A2A", "#5B6D9E", "#5B7F3B", "#8A5D8C", "#3F7E8C"],
+    background: "#F7F3EA", surface: "#FFFFFF", text: "#1B2726", muted: "#5C6A65",
+    primary: "#1D5C63", onPrimary: "#FFFFFF", accent: "#B4532A", onAccent: "#FFFFFF",
+    border: "#D9D3C5", positive: "#176149", warning: "#8A5A00", danger: "#A12832",
+    info: "#1D587A",
   },
-  fonts: { heading: "Source Han Serif CN", body: "MiSans", emphasis: "MiSans", mono: "MiSans" },
+  fonts: { heading: "Source Han Serif CN", body: "MiSans", emphasis: "Source Han Serif CN", mono: "MiSans" },
+  textStyles: {
+    title: { font: "heading", size: 64, lineHeight: 1.12, color: "text" },
+    lead: { font: "body", size: 24, lineHeight: 1.5, color: "muted" },
+  },
+  surfaceStyles: { rule: { fill: "accent", radius: "sm" } },
 });
 
-export default defineDeck(
-  { title: "2026 Kickoff", theme, language: "en-US" },
-  [section("opening", {}, [slide({ id: "cover" }, [
-    text("KICKOFF / 2026", { id: "cover-eyebrow", box: [88, 112, 720, 32], role: "eyebrow", color: "accent" }),
-    text("Make the complex\nfeel clear.", { id: "cover-title", box: [88, 176, 900, 200], role: "display" }),
-    text("One judgment per page. Evidence serves the judgment.", { id: "cover-lead", box: [88, 408, 900, 56], role: "lead" }),
-    rect({ id: "cover-rule", box: [88, 520, 120, 6], fill: "#B54A2A" }),
-  ])])],
-);
+export default defineDeck({
+  title: "Launch Review",
+  theme,
+  sections: [section({
+    id: "opening",
+    slides: [slide({
+      id: "cover",
+      children: [
+        text({ id: "title", box: [88, 176, 900, 180], text: "Launch Review", style: theme.textStyles.title }),
+        text({ id: "lead", box: [88, 360, 900, 80], text: "What we learned, and what comes next.", style: theme.textStyles.lead }),
+        rect({ id: "rule", box: [88, 470, 120, 12], appearance: theme.surfaceStyles.rule }),
+      ],
+    })],
+  })],
+});
 ```
-
-`color: "accent"` is a token; the one-off rule uses direct `#RRGGBB`. Tokens for repeated colors, hex only for exceptions.
 
 ## 5. Capability map
 
-| Area | Entry points and key limits |
+| Area | API and facts |
 |---|---|
-| Theme | `defineTheme({ name?, colors, fonts? })`: strict `#RRGGBB` colors. Required `background, surface, text, muted, primary, onPrimary, border`; optional `accent` (default `primary`), `onAccent` (derived), `positive, warning, danger, info, chart`. Fonts `heading, body, emphasis, mono` default to MiSans. |
-| Document | `defineDeck`, `section`, `slide`/`defineSlide`; `title` and `theme` required; default 1280x720 (`"4:3"` or custom); unique ids. |
-| Text | `text`, `p`, `textBody`, `run`, `strong`/`em`/`accent`/`muted`/`code`, `formulaRun`; optional `color` token/hex on text, paragraphs, runs. `LAYOUT_OVERFLOW` on fixed overflow; `fit:"growShape"` grows height only. |
-| Shapes | `rect`, `roundRect`, `ellipse`, `shape`, `path`, `line`, `connector`: native geometry, straight lines only. `presetShape`, `PRESET_SHAPE_NAMES`, `PRESET_SHAPE_GROUPS`: 81 paths, six groups. |
-| Icons | `libraryIcon`, `LIBRARY_ICON_NAMES` (root or `@faslide/sdk/icons`): 394 Lucide stroke icons; token/hex; same-name repeats on a page need unique ids. |
-| Layout | `stack`/`row`/`grid`: transparent containers expanded to independent objects. `group(id, box, children)`: native group, local coordinates, freely positioned visual children only. |
-| Images, tables | `image`, `background`, `gradient`: project-local PNG/JPEG/GIF; `fit` defaults `cover`; add `alt`. `table`, `cell`, `tableBorder`: native editable grids; tokens/hex for fills, borders, text; `rowHeights` minimum. |
-| Formulas | `formula(latex, opts)`; inline `formulaRun`/`inlineFormula`/`\(latex\)`; native OMML; token/hex color; invalid input reports `FORMULA_INVALID`. |
-| Charts | `chart(spec, opts)`: 16 types: 11 native incl. `combo` (editable data); `waterfall` approximation; 4 schematic (`heatmap`, `treemap`, `sunburst`, `sankey`) native-shape diagrams, not data charts. Series/flow colors: token, hex, or theme `chart` palette. |
-| Motion | `motion(target, effect, opts?)`/`animate`; slide `animations`/`transition`; 14 effects, 6 transitions. |
-| Helpers | `metricCard`, `footer` (returns node array), `tone` (readable token aliases for public tokens), `pt()`, `createStarterDeck(title?)` neutral starter. |
+| Theme | `defineTheme({ colors, fonts?, spacing?, radii?, strokeWidths?, shadows?, chartPalettes?, textStyles?, surfaceStyles?, tableStyles?, chartStyles? })`. Required core colors: `background, surface, text, muted, primary, onPrimary, border`; optional semantic colors and custom color names are allowed as strict `#RRGGBB`. Theme returns reference handles: `theme.colors.primary`, `theme.fonts.heading`, `theme.textStyles.title`, `theme.surfaceStyles.card`, `theme.spacing.md`, `theme.radii.card`, `theme.shadows.soft`, `theme.chartStyles.editorial`. |
+| Explicit theming | **Defining a theme value does not apply it.** Pass a handle where needed. No generic `role`/`marks` strings. `tone`, theme presets and multi-scheme catalogs do not exist. Unstyled text/tables/charts use a neutral baseline, not the author theme. |
+| Fonts | 27 registered on-demand fonts may be referenced by family/key/file/alias. Theme `fonts` names are arbitrary; values may be registered references or project-local `{ file: "assets/fonts/X.ttf" }` (TTF/OTF). No font binaries ship. Defaults: `heading/body/emphasis/mono` → MiSans. |
+| Local styles | `defineTextStyle`, `defineSurfaceStyle`, `defineTableStyle`, `defineChartStyle` create reusable local values usable directly or inside theme definitions. Direct `#RRGGBB`, numbers and `null` are explicit local exceptions. |
+| Text | `text({ text, box, style?, ...overrides })`; content can be string, `paragraph({ parts: [...], style?, color?, align?, list?, spaceBefore?, spaceAfter? })`, or arrays. Inline parts: string, `span(text,{font?,color?,italic?,underline?})`, `inlineMath(latex)`. Structured formulas only; no `\(...\)`/`$...$` parsing in strings. |
+| Shapes & icons | `shape`, `rect`, `roundRect`, `ellipse`, `path`, `presetShape({name,...})`, `line({from,to,...})`. Shared `fill/stroke/shadow/opacity/appearance/text`. `appearance` accepts a surface style. Use `roundRect` for radius. Icons: `import { libraryIcon, LIBRARY_ICON_NAMES } from "@faslide/sdk/icons"`; call `libraryIcon({ name, color?, box?, strokeWidth? })`. |
+| Media/table | `image({src, box,...})`; `table({columns, rows, style?, ...})`, `cell({text,...})`. Only PNG/JPEG/GIF images relative to project root. Tables are native; cells support paragraphs and `inlineMath`. |
+| Formulas | Block `formula({latex, box, color?, fontSize?, align?})`; inline `inlineMath(latex)`. Invalid LaTeX is a content error and blocks export. |
+| Data charts | `chart({type, categories, series, box, ...})`: `column, bar, line, area, pie, doughnut, scatter, bubble, radar, candlestick, waterfall, combo`. Native ChartML + embedded workbook. `waterfall` is a stacked-bar lowering, not a full native waterfall. `combo` supports column/line/area marks; secondary-axis request currently falls back to primary axis. |
+| Diagrams | `diagram({type,...})`: `heatmap, treemap, sunburst, sankey` compile to native editable shapes, not data charts (no ChartML/workbook). Accept only fields appropriate to each diagram. |
+| Layout/groups | `stack/row/grid({box, gap?, padding?, children, ...})` layout at compile time and flatten from Scene. `group({children, box?, opacity?, motion?})`: native editable group; children use canvas coordinates; nested layouts are allowed; bounds derive automatically when `box` omitted. |
+| Motion | Inline on nodes: `motion: { effect, start?, duration?, delay?, ...effectFields }` or array. 14 effects: `appear, fadeIn, flyIn, wipe, zoom, pulse, grow, spin, fadeOut, disappear, flyOut, wipeOut, zoomOut, motionPath`. Slide transition accepts `fade/push/wipe/cover/dissolve/zoom`. Playback order follows node traversal. No target ids or `slide.animations` argument. |
+| Optional components | From `@faslide/components`: `metricCard({label, value, detail?, appearance?, labelStyle?, valueStyle?, detailStyle?, fill?, ...})` and `footer({text,page?,total?,style?,color?,ruleColor?,box?})` (returns node array). They use neutral baseline unless styles/handles are passed explicitly. |
 
 ## 6. CLI
 
 ```text
-faslide --help                               show the command summary
-faslide build <deck.ts> [-o <out.pptx>]      validate and generate a PPTX (defaults to the entry directory)
-faslide studio [dir] [--port <n>] [--no-open] local preview and editing studio
-faslide fonts [name...]                      inspect font cache status, or prewarm fonts by key / family / file
-faslide skill install [--dir <skills-dir>]   install the bundled SKILL into an agent directory (default ~/.agents/skills)
+faslide --help
+faslide build <entry-or-dir> [-o <out.pptx>]
+faslide studio [dir] [--port n] [--no-open]
+faslide fonts [name...]
+faslide skill install [--dir <skills-parent>]
 ```
 
-- **`build`**: production. Entry resolves relative to cwd and must default-export `defineDeck(...)`. `-o/--output/--output=` set output; omitted writes sibling `.pptx` (`deck.ts` -> `deck.pptx`); parents are created. Validation first: errors block writing; failure writes nothing and keeps old output. Success is atomic, exits `0`, prints e.g. `✓ Generated /path/to/deck.pptx · 2 pages · 48.2 KB`. Failure exits `1` with diagnostics (code, severity, message, page/node id) or a readable error. Fix all problems and rerun; do not ignore warnings.
-- **`studio`**: `127.0.0.1` only. No args: managed/blank workspace; `studio <dir>`: read-only code preview. `--port <0-65535>` (`0` = OS choice), `--no-open`. Runs until `Ctrl+C`; startup failure exits `1`.
-- **`fonts`**: no names only lists only cache state: 27 on-demand (`cached`/`downloadable`/`missing`) plus 12 non-embedded system references. With names (key, family, or file) it caches them in `$FASLIDE_HOME/assets/fonts` (default `~/.faslide/assets/fonts`). Unknown, system-only, or failed downloads exit `1`. Warm all theme fonts online, then reuse `FASLIDE_HOME` offline:
-  ```sh
-  faslide fonts "Source Han Serif CN" MiSans   # or SourceHanSerifCN.ttf MiSans-Regular.ttf
-  ```
-  Hits stay offline; missing fonts or failed downloads block the build.
-- **`skill install`**: one-time setup. `--dir`/`--dir=<path>` is the skills parent; installs to `<dir>/faslide`. Copies the bundled, version-matched skill offline; replaces atomically, restores the prior copy on failure; exits `0` printing the path; bad arguments or missing files exit `1`.
+- `build` accepts a code entry or directory containing `deck.ts`; JSON entries and old `deck.doc.json` are rejected. Output defaults to `deck.pptx` in the entry directory. Diagnostics are English; errors block atomic writes.
+- `studio` is read-only. Without a directory it opens cwd if it contains a code entry, otherwise an empty project list. It never creates/saves a managed document. CLI output and errors are English.
+- `fonts` with no names is read-only cache status; with names it prewarms the local cache (`$FASLIDE_HOME/assets/fonts`, default `~/.faslide/assets/fonts`). Unknown/system-only/missing download names exit 1.
 
-## 7. Project, assets, fonts, and managed documents
+## 7. Hard rules and common mistakes
 
-- **Entry**: `deck.ts` default-exports `defineDeck(...)` and imports `@faslide/sdk`. Resolve images relative to the entry directory, not cwd; keep them beside `assets/` and move both together.
-- **Images**: only PNG, JPEG, GIF by bytes and dimensions, not extension; SVG, WebP, EMF, and others are rejected (draw vectors with native `path`, presets, or icons). Assets must stay inside the project (no `../`, outside absolute paths, or escaping symlinks); missing/unsupported report `ASSET_MISSING`/`ASSET_UNSUPPORTED`. GIFs are static.
-- **Fonts**: not distributed in packages. The 27 registered library fonts are selectable by key, family, file name or path, registered alias, or explicit `builtin:<file>` reference; system references are rejected and not embedded. Omitted roles default to MiSans, yet set each deliberately. Alimama ShuHeiTi is optional display/emphasis only when explicitly named; `strong()` uses `emphasis` (MiSans unless changed). Cache: `$FASLIDE_HOME/assets/fonts` (non-empty wins) or `~/.faslide/assets/fonts`. Cold cache downloads on demand at compile or Studio font selection; hits stay offline. Export embeds subsets, but PowerPoint may not adopt them: leave 10-15% width slack; missing fonts or failed downloads block the build.
-- **Managed documents**: `projects/<name>/deck.doc.json` belongs to Studio's New Deck action (`schema=1`, materialized theme). Never hand-write it; it neither replaces nor syncs with `deck.ts`. Keep fonts, caches, `projects/` out of delivered projects.
+- **Theme is opt-in:** passing `theme` to `defineDeck` makes its handles resolvable but does not automatically restyle unstyled nodes. Reference `theme.textStyles.x`, `appearance: theme.surfaceStyles.x`, `style: theme.chartStyles.x`, `radius: theme.radii.x`, etc. Do not pass a bare `"primary"` string where a color is expected; use `theme.colors.primary` or a strict six-digit `#RRGGBB`.
+- **One precedence chain:** inline span > paragraph explicit > node/component explicit > referenced style > neutral baseline. `undefined` inherits; `null` clears paint/stroke/shadow where allowed. Do not rely on background color to invert text; set light text explicitly on dark panels.
+- **Text fit:** dimensions are px (default canvas 1280×720). Fixed text height reports `LAYOUT_OVERFLOW`; shorten copy, enlarge/reflow box, or local style/paragraph sizing. Floating layout containers can overflow with diagnostics. Keep readable type; do not shrink below practical projection sizes.
+- **Group/layout:** groups resolve with canvas coordinates and auto bounds; layout containers produce visual children in the same page. No manual local-coordinate offsets are required. Ordinary group motion animates the whole group.
+- **Content errors vs ignored modifiers:** missing/unsupported assets, malformed colors/numbers/refs, invalid LaTeX, malformed chart data, bad merges, missing frames and overflow are errors. Optional refinements that cannot be represented natively are ignored silently before Scene: native chart/table whole opacity, group opacity containing native table/chart/formula, motion targeting formulas or inner group children, path `evenodd`, span size/tracking, combo secondary axis. Never expect these to render faithfully or fail the build.
+- **Charts:** choose native data chart when quantitative data matters. Do not fake charts with shapes/screenshots, invent data or sources, or use schematic diagrams as if they were editable data charts. `waterfall` output approximates connectors/totals. Read actual values/units/labels from the user; mark estimates/forecasts as such.
+- **Design:** use tokens/theme for repeated semantics and local exceptions intentionally. One judgment per page; evidence carries it. Avoid decorative gradients, glow, wall-to-wall cards, icon noise, tiny footnotes or gratuitous animation. Preserve real contrast and readability.
+- **Verification honesty:** fonts embedded in PPTX may be ignored by PowerPoint; complex formulas, charts and animations require target-machine verification. Do not claim desktop PowerPoint verification unless performed.
 
-## 8. Studio boundaries
+## 8. Troubleshooting
 
-- **Code projects are read-only**: `faslide studio <dir>` previews and recompiles live; failure keeps the last good frame and shows diagnostics. Studio never writes source or assets; edit `deck.ts`. `READ_ONLY_PROJECT` HTTP responses are intentional.
-- **Managed documents are editable**: Home > New Deck creates `deck.doc.json`. Its design panel shows the deck-owned palette and per-typography font controls under the label "Deck theme". Saves validate first and write atomically; conflicts keep the local draft and undo history. Chart dialogs edit 10 native types only (`column, bar, line, area, pie, doughnut, scatter, bubble, radar, candlestick`); other charts come from SDK source or the managed `spec`. Complex formulas and animations stay in code; no timeline editor.
-- **Local tool**: `127.0.0.1` only, no authentication; never expose publicly. Export writes PPTX only into the project's `out/`; no PNG, ZIP, PDF, HTML, or full-slide image export. Studio export blocks errors only; `faslide build` is the stricter final gate. Uploads are managed-only, max 10 MB.
+- `DOC_INVALID` / `DOC_DUPLICATE_ID`: malformed declaration, missing title, duplicate explicit section/slide or per-page node id.
+- `DOC_MISSING_FRAME` / `LAYOUT_OVERFLOW`: missing/invalid box or content exceeding a fixed container/text box. Add explicit boxes and room; `fit:"growShape"` grows the shape height but does not reflow siblings.
+- `THEME_UNKNOWN_ROLE` / `THEME_REFERENCE_FOREIGN` / `THEME_INVALID_COLOR` / `THEME_UNKNOWN_FONT` / `THEME_UNKNOWN_SHADOW`: wrong token/style/font handle, foreign theme, malformed color or missing font.
+- `ASSET_MISSING` / `ASSET_UNSUPPORTED`: missing/invalid project-local image or font; paths must stay inside project root and formats restricted to PNG/JPEG/GIF (images) or TTF/OTF (fonts).
+- `TABLE_INVALID_STRUCTURE`: empty rows/columns, merge bounds overlap, or auto width too small. Only merged-origin cells count.
+- `FORMULA_INVALID`: empty/invalid/unsupported LaTeX or failed conversion; fix content.
+- `CHART_INVALID_DATA` / `CHART_UNSUPPORTED_TYPE`: wrong data shape/length/values for chosen chart type; use a supported type or valid data.
+- `MOTION_*` (when content invalid): invalid effect parameters; unsupported targets are ignored rather than reported. Check playback in PowerPoint.
 
-## 9. Hard rules and common mistakes
+## 9. Reference map
 
-- **Theme**: one `defineTheme({ name?, colors, fonts? })` at module top, passed as `theme` to `defineDeck`. No built-in presets or section/slide theme switching. Theme colors are strict `#RRGGBB`. Nodes, props, and chart specs accept theme tokens (`background, surface, text, muted, primary, onPrimary, accent, onAccent, border, positive, warning, danger, info`) or direct `#RRGGBB`: tokens for repeated use, hex for one-off exceptions. `fill`, `solid`, gradient stops, `stroke`, `shadow`, `background`, table/cell paints, chart series/flows, formula colors, text `color`, icons accept both. `defineTheme` throws with a field path on bad/missing colors or unknown fonts; unknown tokens report `THEME_UNKNOWN_ROLE`.
-- **Fonts**: set `heading`, `body`, `emphasis`, `mono` from the 27 registered fonts; omitted roles default to MiSans. `heading`: display/h1/h2/h3; `body`: lead/body/small/caption/tableBody; `emphasis`: eyebrow/metric/tableHeader and `strong()`; `mono`: `code()`. Alimama ShuHeiTi is explicit display/emphasis only ([api.md](references/api.md)).
-- **Text color**: `color` on text options, `p(...,{color})`, `run(text, marks?, color?)`, or run definitions takes token/hex; precedence run > paragraph > body > role/mark. Otherwise role/marks decide. Changing only `background`/`fill` never inverts text: set light `color` on dark surfaces. No `title` role; use `h1`/`display`/`metric`.
-- **`null`**: `null` removes paint explicitly; `presetShape` defaults apply only when omitted. `metricCard` with `fill:null` is transparent, omitted uses `surface`; no text-color option, so compose `roundRect` for custom colors.
-- **Groups**: `stack`/`row`/`grid` inside a group -> `GROUP_UNSUPPORTED_CHILD`. A group with `opacity < 1` holding a native table, chart, or formula is rejected at PPTX write (CLI error; Studio `ERR_EXPORT_UNSUPPORTED`): keep them and ancestors at opacity 1. Native charts/tables allow only 1; schematics, shapes, images, ordinary groups may be transparent.
-- **Animation**: target must be a non-empty `id` of a visual node on the same slide; layout containers are not targets, their expanded children with ids are. Groups animate only as a whole. Formula restriction: any `formula` node, Shape with inline formulas, Table with a formula cell, or group containing one fails compile with `MOTION_TARGET_UNSUPPORTED`; animate an ordinary object. Static formulas are unaffected.
-- **Charts**: native charts for quantitative data; never fake charts with shapes or screenshots. Native charts and `combo` write ChartML plus an editable workbook. `waterfall` approximates signed deltas from zero as a single stacked bar (no `total`). `heatmap`, `treemap`, `sunburst`, `sankey` are native-shape schematics, not data charts: no data sheet, legend, color bar, or exact value labels. `combo` supports only the primary axis; unsupported types report `CHART_UNSUPPORTED_TYPE`; colors default to the theme `chart` palette.
-- **Fidelity**: embedded fonts may not be adopted by PowerPoint; without real PowerPoint report only CLI/Studio results. No PNG/PDF/HTML/ZIP or full-slide image export: screenshots cannot replace native objects, and `scene.json` or `deck.doc.json` is not a `.pptx`.
-- **Truthful, restrained design**: never invent data, sources, cases, testimonials, logos, or ratings; mark missing material TBD and label forecasts/estimates. Let palette and type serve the content, not a stock look; avoid decoration walls, rainbow gradients, glow orbs, emoji, and animation on everything ([design.md](references/design.md)).
-
-## 10. Pre-delivery checklist
-
-- [ ] `faslide build deck.ts -o deck.pptx` exits `0`, prints output path, page count, size; no errors.
-- [ ] One judgment per page; no overflow, overlap, truncation; numbers carry units, period, source; forecasts/estimates labeled.
-- [ ] `defineTheme({ colors, fonts })` at top, passed to `defineDeck`; palette and per-role fonts fit content; contrast checked on real pages.
-- [ ] Images project-local and valid; informative images have `alt`; selected fonts cached; fallback risk known.
-- [ ] Native objects, not screenshots; charts fit data; colors from theme tokens/palette or deliberate overrides; schematics never pose as data charts; formulas verified in PowerPoint or marked unverified.
-- [ ] Motion verified in target slideshow; no formula targets; no `MOTION_*` diagnostics.
-- [ ] Managed edits reproduce without conflicts; `deck.ts` is single source of truth; no drafts; delivery states what was and was not verified.
-
-## 11. Reference map
-
-- [api.md](references/api.md): SDK signatures, defaults, limits, `defineTheme` and the 27-font catalog, colors and hex overrides, text, 81 preset shapes, 394 icons, images, tables, layout, groups, formulas, 16 chart types, motion, helpers, diagnostics, fixes.
-- [design.md](references/design.md): choosing palette and type pairing, color and typography principles, layout, page archetypes, data visualization, restraint with media and motion, visual QA.
+- [api.md](references/api.md): exact public signatures, option fields and semantics.
+- [design.md](references/design.md): visual design principles for FaSlide decks.

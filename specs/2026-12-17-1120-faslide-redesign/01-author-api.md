@@ -74,7 +74,7 @@ const theme = defineTheme({
 - `colors.chart` 不再是机制性特例；数据色板由 `chartPalettes` 提供，缺省由核心色推导。
 - `theme` 是带类型的逻辑主题，返回 `colors/fonts/spacing/radii/strokeWidths/shadows/chartPalettes` 的 token 句柄及各类样式句柄。主题对象含唯一身份；引用带主题身份，编译器拒绝跨主题引用。
 - `defineTheme` 不抛语义错误、不物化字体/色阶。它在返回对象上保留作者配置（原始定义）供 compiler 物化；`ResolvedTheme` 只在 compiler 内部。
-- 颜色核心 token 仍要求七个基础键；`accent` 等有默认派生。自定义颜色键加入类型联合，允许在节点里用 `theme.colors.<key>`。
+- 颜色核心 token 仍要求七个基础键；`accent` 等有默认派生。自定义颜色键在 `theme.colors` 上返回带主题身份的 `ColorRef`；当前类型以字符串键签名暴露句柄，未知动态引用由 compiler 校验并诊断。
 - 字体角色名任意；默认主题提供 `heading/body/emphasis/mono`，都指向已注册 MiSans。字体值可为注册字体引用（family/key/file/alias）或项目内 `.ttf/.otf` 文件对象。自定义字体继续走现有加载/子集/嵌入管线。
 - 基础 token 可为空/缺省使用文档化默认；一旦主题定义覆盖，引用处处解析。未引用主题值不改变输出。
 
@@ -104,7 +104,7 @@ inlineMath(latex: string): InlineMath
 ```
 
 - `text()` 返回一个带 `geometry:{kind:"rect"}` 与 `text` 的 Shape 作者节点；不暴露内部 kind。
-- `paragraph` 中字符串即普通文本；行内样式通过 `span()`，行的样式由 `style` 或段落/文本体显式属性决定。无任意字符串 `marks`。
+- `paragraph` 中字符串即普通文本；行内样式通过 `span()`（支持 font/color/italic/underline；size/tracking 不在公开 span 类型中），段落与文本体的 style/尺寸/间距由显式属性决定。无任意字符串 `marks`。
 - 行内公式为结构化 `inlineMath(latex)`，块公式为 `formula({ latex, ... })`。不解析正文中的 `\(...\)`/`$...$`。
 - 删除 `TextBodyDef/ParagraphDef/RunDef` 等编译器结构作为公开类型；公开的是 `TextInput`/`Paragraph`/`Inline*`。
 
@@ -165,7 +165,7 @@ diagram({ type: "heatmap" | "treemap" | "sunburst" | "sankey", categories, serie
 
 - `chart` 是 `ChartSpec` 判别联合，各 type 只包含适用字段和 series 变体：
   - 基础系列：`{ name, values, color? }`。
-  - scatter/bubble 强类型 X/Y/size；candlestick OHLC/HLC；combo series 的 `type: "column"|"line"|"area"` 与 `axis?: "primary"|"secondary"`（次坐标轴本次补齐）；pie/doughnut 约束单系列；waterfall 单系列。
+  - scatter/bubble 强类型 X/Y/size；candlestick OHLC/HLC；combo series 的 `type: "column"|"line"|"area"` 与 `axis?: "primary"|"secondary"`（次坐标轴本次作为被忽略的可选修饰，使用主轴绘制，不报错）；pie/doughnut 约束单系列；waterfall 单系列。
   - 无 `chartType` 别名；无 `spec`/`options` 两处合并；无 `yAxis` 于饼图等无意义字段。
 - `diagram` 只接受适合该图的字段：heatmap/treemap/sunburst 使用 categories/series/values；sankey 使用 categories、flows（可用 `series: []`/省略）。图例/轴等字段不存在。颜色/标题/样式按 diagram 自身真实支持项。
 - `waterfall` 仍是 `chart` 且语义明确为原生堆叠柱降级；示意图仍生成为原生可编辑形状，不写 ChartML/xlsx。
@@ -201,4 +201,4 @@ image({ src, box?, fit?, crop?, alt?, radius?, shape?, mask?, border?, shadow?, 
 
 - `DeckSpec`、`SlideSpec`、`TextSpec`、`ShapeSpec`、`TableSpec`、`ChartSpec`、`DiagramSpec`、`FormulaSpec`、`ImageSpec`、`GroupSpec`、各 Style/Token 句柄类型从根入口导出。
 - 公共类型不能互相默认泄露内部 normalized/Scene 字段。SDK 允许依赖 core 中纯值/单位工具，但不再从 core 重导出 compiler 类型。
-- 使用主题泛型保留自定义颜色/字体/样式键的联合，确保 `theme.colors.typo` 等在 TS 中报错；局部样式引用也保留键类型。运行时 compiler 仍校验动态传入的未知引用。
+- 主题句柄以类型化运行对象提供（`ColorRef/FontRef/TextStyleRef/...`），本地样式与节点参数只接受这些句柄或字面值；编译器校验动态传入的未知/跨主题引用。自定义颜色/字体/样式键当前通过字符串索引的类型化记录暴露，不声称对任意拼错键提供字面量补全。

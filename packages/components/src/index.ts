@@ -74,7 +74,7 @@ export function footer(props: FooterProps): AuthorNode[] {
     text({
       id: "footer-text",
       text: props.text,
-      box: [frame.x, frame.y + 12, frame.width - 100, 24],
+      box: [frame.x, frame.y + 10, frame.width - 100, 30],
       ...(props.style ? { style: props.style } : {}),
       color,
       verticalAlign: "middle",
@@ -85,7 +85,7 @@ export function footer(props: FooterProps): AuthorNode[] {
     nodes.push(text({
       id: "footer-page",
       text: label,
-      box: [frame.x + frame.width - 120, frame.y + 12, 120, 24],
+      box: [frame.x + frame.width - 120, frame.y + 10, 120, 30],
       ...(props.style ? { style: props.style } : {}),
       color,
       align: "end",

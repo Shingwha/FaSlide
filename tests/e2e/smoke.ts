@@ -23,7 +23,7 @@ async function main(): Promise<void> {
   // Must stay inside the repo so the fixture deck resolves @faslide/sdk from workspace node_modules.
   const fixtureRoot = join(repoRoot, "tmp", "e2e-project");
   rmSync(fixtureRoot, { recursive: true, force: true });
-  cpSync(join(repoRoot, "tests", "fixtures", "projects", "review"), fixtureRoot, { recursive: true });
+  cpSync(join(repoRoot, "tests", "fixtures", "projects", "redesign-multifile"), fixtureRoot, { recursive: true });
   const chrome = spawn(chromePath, [
     "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
     "--window-size=1440,900", `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profile}`, "about:blank",
@@ -54,25 +54,25 @@ async function main(): Promise<void> {
       text: document.body.innerText,
     })`);
     assert.equal(home.titles.length, 1);
-    assert.ok(home.titles[0]!.includes("远川科技"));
+    assert.ok(home.titles[0]!.includes("2026 Kickoff"));
     assert.ok(!home.text.includes("新建演示") && !home.text.includes("托管"));
     log("Home：仅展示显式打开的只读代码项目，无新建托管入口");
 
     /* 2. Read-only custom-theme project preview: native table/chart DOM + 6 pages. */
     await go("/project?id=current&page=0");
-    await waitFor("只读项目预览", () => cdp!.evaluate<number>("document.querySelectorAll('.story-item').length"), (n) => n === 6);
+    await waitFor("只读项目预览", () => cdp!.evaluate<number>("document.querySelectorAll('.story-item').length"), (n) => n === 2);
     const preview = await cdp.evaluate<{ text: boolean; table: boolean; chart: boolean; readOnly: boolean; noEditor: boolean }>(`(() => {
       const stage = document.querySelector('.stage-viewport');
       return {
-        text: !!stage?.querySelector('.sf-node[data-node-id="cover-title"] .sf-text'),
-        table: !!document.querySelector('.story-thumb .sf-node[data-node-id="mix-table"] .sf-table-cell'),
-        chart: !!document.querySelector('.story-thumb .sf-node[data-node-id="mix-pie"] svg'),
+        text: !!stage?.querySelector('.sf-node[data-node-id="title"] .sf-text'),
+        table: !!document.querySelector('.story-thumb .sf-node[data-node-id="figures"] .sf-table-cell'),
+        chart: !!document.querySelector('.story-thumb .sf-node[data-node-id="revenue-chart"] svg'),
         readOnly: document.body.innerText.includes('CODE · 只读') && !document.body.innerText.includes('STUDIO · 可编辑') && !document.body.innerText.includes('托管'),
         noEditor: !document.querySelector('.save-pill, .editor-overlay, .editor-tools, .design-panel, .new-dialog'),
       };
     })()`);
     assert.deepEqual(preview, { text: true, table: true, chart: true, readOnly: true, noEditor: true });
-    log("只读预览：6 页缩略图、文字/原生表格/原生 SVG 图表均来自 Scene；无编辑/保存 UI");
+    log("只读预览：2 页缩略图、文字/原生表格/原生 SVG 图表均来自 Scene；无编辑/保存 UI");
 
     /* 3. Read-only font inventory is still available for prewarming. */
     await cdp.evaluate(`Array.from(document.querySelectorAll('.inspector-tabs button[role="tab"]')).find((el) => el.textContent?.includes('字体库'))?.click(); true`);
@@ -87,12 +87,12 @@ async function main(): Promise<void> {
     log("放映：只读 Scene 可全屏演示，Esc 返回预览");
 
     /* 5. Editing a source file hot-recompiles over SSE without any save API. */
-    const entry = join(fixtureRoot, "deck.ts");
+    const entry = join(fixtureRoot, "pages", "cover.ts");
     const original = readFileSync(entry, "utf8");
-    const updated = original.replaceAll("远川科技 · 2025 年度经营复盘", "远川科技 · 热更新验证");
+    const updated = original.replace("Make the complex", "Make it hot-reloaded");
     assert.notEqual(updated, original, "fixture 标题需存在以验证热更新");
     writeFileSync(entry, updated, "utf8");
-    await waitFor("源码热重编译并更新页面标题", () => cdp!.evaluate<boolean>("document.body.innerText.includes('热更新验证')"), Boolean, 20000);
+    await waitFor("源码热重编译并更新页面标题", () => cdp!.evaluate<boolean>("document.body.innerText.includes('Make it hot-reloaded')"), Boolean, 20000);
     log("热更新：只读代码项目保存源码后重新编译并经 SSE 更新 Scene");
 
     /* 6. PPTX-only export is the sole write-like action; removed endpoints stay absent. */
@@ -106,10 +106,10 @@ async function main(): Promise<void> {
     assert.equal(existsSync(output), true, "导出写盘 out/current.pptx");
     const zip = unzipSync(new Uint8Array(readFileSync(output)));
     const slides = Object.keys(zip).filter((name) => /^ppt\/slides\/slide\d+\.xml$/.test(name));
-    assert.equal(slides.length, 6);
+    assert.equal(slides.length, 2);
     assert.ok(strFromU8(zip["ppt/presentation.xml"]!).includes("<p:sldIdLst>"));
     assert.equal(existsSync(join(fixtureRoot, "out", "png")), false);
-    log("导出：写出 6 页原生 PPTX；托管/上传及 PNG/ZIP/PDF/HTML 路由不存在");
+    log("导出：写出 2 页原生 PPTX；托管/上传及 PNG/ZIP/PDF/HTML 路由不存在");
 
     assert.deepEqual(cdp.exceptions, [], "真实浏览器交互全程无未捕获 JS 异常");
     log("FaSlide zero-dependency CDP browser smoke PASS");

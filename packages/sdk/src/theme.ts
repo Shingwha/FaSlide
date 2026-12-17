@@ -95,10 +95,10 @@ export interface TextStyleInput {
   underline?: boolean;
 }
 export interface SurfaceStyleInput {
-  fill?: PaintValue;
-  stroke?: StrokeValue | null;
-  shadow?: ShadowValue;
-  radius?: number | NumberRef<"radius">;
+  fill?: PaintValue | string | { color?: string | ColorValue; opacity?: number };
+  stroke?: StrokeValue | string | null | { color?: string | ColorValue; width?: number | NumberRef<"strokeWidth">; dash?: "solid" | "dash" | "dot" };
+  shadow?: ShadowValue | string;
+  radius?: number | string | NumberRef<"radius">;
   padding?: number | InsetsValue;
 }
 export interface Insets {
@@ -155,10 +155,10 @@ export interface TableStyle {
 }
 
 export interface ChartStyleInput {
-  palette?: string | "categorical" | ColorRef[];
-  categorical?: ColorRef[];
-  sequential?: ColorRef[];
-  diverging?: ColorRef[];
+  palette?: Array<string | HexColor | ColorRef>;
+  categorical?: Array<string | ColorRef>;
+  sequential?: Array<string | ColorRef>;
+  diverging?: Array<string | ColorRef>;
   font?: string | FontRef;
   title?: string | TextStyleRef;
   label?: string | TextStyleRef;
@@ -232,21 +232,6 @@ export const THEME_DEFINITION = Symbol.for("@faslide.theme.definition");
 export const THEME_DEFAULTS = Symbol.for("@faslide.theme.defaults");
 export const COLOR_REF_HEX = Symbol.for("@faslide.colorRef.hex");
 
-type KeyOf<Input, Field extends string> = Input extends Record<Field, infer Values>
-  ? Extract<keyof Values, string>
-  : never;
-
-type TextStyleKeys<Input> = KeyOf<Input, "textStyles"> | DefaultTextStyleName;
-type SurfaceStyleKeys<Input> = KeyOf<Input, "surfaceStyles"> | DefaultSurfaceStyleName;
-type TableStyleKeys<Input> = KeyOf<Input, "tableStyles"> | "default";
-type ChartStyleKeys<Input> = KeyOf<Input, "chartStyles"> | "default";
-type FontKeys<Input> = KeyOf<Input, "fonts"> | DefaultFontName;
-type SpacingKeys<Input> = KeyOf<Input, "spacing"> | DefaultSpacingName;
-type RadiusKeys<Input> = KeyOf<Input, "radii"> | DefaultRadiusName;
-type StrokeWidthKeys<Input> = KeyOf<Input, "strokeWidths"> | DefaultStrokeWidthName;
-type ShadowKeys<Input> = KeyOf<Input, "shadows"> | DefaultShadowName;
-type ColorKeys<Input> = KeyOf<Input, "colors"> | DefaultColorName;
-
 export type DefaultColorName =
   | "background" | "surface" | "text" | "muted" | "primary" | "onPrimary"
   | "accent" | "onAccent" | "border" | "positive" | "warning" | "danger" | "info";
@@ -260,23 +245,19 @@ export type DefaultRadiusName = "none" | "sm" | "md" | "lg" | "xl" | "pill";
 export type DefaultStrokeWidthName = "hairline" | "regular" | "strong";
 export type DefaultShadowName = "soft" | "lifted";
 
-export interface Theme<Input extends ThemeInput = ThemeInput> {
+export interface Theme {
   readonly name: string;
-  readonly colors: { readonly [K in ColorKeys<Input>]: ColorRef<K> };
-  readonly fonts: { readonly [K in FontKeys<Input>]: FontRef<K> };
-  readonly spacing: { readonly [K in SpacingKeys<Input>]: NumberRef<"spacing", K> };
-  readonly radii: { readonly [K in RadiusKeys<Input>]: NumberRef<"radius", K> };
-  readonly strokeWidths: { readonly [K in StrokeWidthKeys<Input>]: NumberRef<"strokeWidth", K> };
-  readonly shadows: { readonly [K in ShadowKeys<Input>]: ShadowRef<K> };
-  readonly chartPalettes: {
-    readonly categorical: ColorRef[];
-    readonly sequential: ColorRef[];
-    readonly diverging: ColorRef[];
-  };
-  readonly textStyles: { readonly [K in TextStyleKeys<Input>]: TextStyleRef<K> };
-  readonly surfaceStyles: { readonly [K in SurfaceStyleKeys<Input>]: SurfaceStyleRef<K> };
-  readonly tableStyles: { readonly [K in TableStyleKeys<Input>]: TableStyleRef<K> };
-  readonly chartStyles: { readonly [K in ChartStyleKeys<Input>]: ChartStyleRef<K> };
+  readonly colors: Record<string, ColorRef> & Record<DefaultColorName, ColorRef>;
+  readonly fonts: Record<string, FontRef>;
+  readonly spacing: Record<string, NumberRef<"spacing">>;
+  readonly radii: Record<string, NumberRef<"radius">>;
+  readonly strokeWidths: Record<string, NumberRef<"strokeWidth">>;
+  readonly shadows: Record<string, ShadowRef>;
+  readonly chartPalettes: { readonly categorical: ColorRef[]; readonly sequential: ColorRef[]; readonly diverging: ColorRef[] };
+  readonly textStyles: Record<string, TextStyleRef>;
+  readonly surfaceStyles: Record<string, SurfaceStyleRef>;
+  readonly tableStyles: Record<string, TableStyleRef>;
+  readonly chartStyles: Record<string, ChartStyleRef>;
   readonly [THEME_DEFINITION]: ThemeInput;
 }
 
@@ -337,7 +318,7 @@ function ref<K extends string, T extends { kind: string; theme: Theme; name: K }
 }
 
 /** Pure construction: semantic validation lives in the compiler. */
-export function defineTheme<const Input extends ThemeInput>(input: Input): Theme<Input> {
+export function defineTheme(input: ThemeInput): Theme {
   const config = input as ThemeInput;
   const theme = { name: config.name?.trim() || "Deck theme" } as any;
   Object.defineProperty(theme, "kind", { value: "theme", enumerable: false });

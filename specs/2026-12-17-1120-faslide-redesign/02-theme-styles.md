@@ -61,7 +61,7 @@ interface TableStyleInput { ... } // header/body/stripe surface, textStyle, bord
 interface ChartStyleInput { ... } // palette/categorical/sequential/diverging refs or literals, title/label/axis/legend text styles and colors, grid, background
 ```
 
-- 在 `defineTheme` 入参内部，样式定义里的 `font/color/...` 可以用同主题的键名字符串（例如 `{font:"heading", color:"text"}`）；编译器将其绑定到返回主题的对应 token 引用。自定义 key 仍受泛型检查。
+- 在 `defineTheme` 入参内部，样式定义里的 `font/color/...` 可以用同主题的键名字符串（例如 `{font:"heading", color:"text"}`）；编译器将其解析到当前主题的 token/定义值并校验未知引用。
 - 在主题外，`defineTextStyle({ font: theme.fonts.heading, size: 28, color: theme.colors.text })` 等返回局部 `TextStyle` 值，可重复传；不要求注册进主题。局部样式必须只含标签/值，不含函数/主题隐式查找。
 - 主题的 `textStyles` 与局部 `defineTextStyle` 使用同一语义/解析规则。缺省主题提供 `display,h1,h2,h3,eyebrow,lead,body,small,caption,metric,tableHeader,tableBody`（默认数值/字号沿用旧核心主题）；这些默认样式只有显式引用才生效。
 - `surfaceStyles/chartStyles/tableStyles` 同理：主题可定义命名样式，也可以局部定义；没有自动默认到组件。可增加额外命名的样式键。

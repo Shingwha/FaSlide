@@ -2,6 +2,8 @@
 
 Describe presentations in TypeScript and generate native, editable PowerPoint slides.
 
+`deck.ts` is the only source of truth. One file or a project of page modules produce one resolved Scene and one `.pptx`; the browser preview and PPTX writer consume the same result.
+
 ## Install CLI
 
 Requires Node.js 22 or newer. The installer only sets up the `faslide` CLI runtime; no npm install is needed.
@@ -18,29 +20,26 @@ Linux / macOS:
 curl -fsSL https://raw.githubusercontent.com/Shingwha/FaSlide/main/install.sh | sh
 ```
 
-## Install the SKILL
-
-Install or update the bundled authoring guide for coding agents:
+## Install the authoring skill
 
 ```powershell
 faslide skill install                          # ~/.agents/skills/faslide
 faslide skill install --dir ~/.claude/skills    # ~/.claude/skills/faslide
 ```
 
-The default target is `~/.agents/skills/faslide`. `--dir` names the parent skills directory.
-
 ## Usage
 
 ```powershell
-faslide build deck.ts -o deck.pptx     # validate and write a native PPTX
-faslide studio .                       # preview and edit locally
-faslide fonts                          # show cached and available fonts
+faslide build deck.ts -o deck.pptx     # validate and write one native PPTX
+faslide build project-dir -o deck.pptx # directory resolves deck.ts
+faslide studio project-dir             # read-only code preview + export
+faslide fonts                          # show cached and downloadable fonts
 faslide fonts "Source Han Serif CN"    # preload a font into the local cache
 ```
 
-`build` blocks only on errors and writes the PPTX atomically after validation. Without `-o`, the output is `deck.pptx` next to the entry file. CLI output is English.
+`build` uses the directory named by the entry (or directory argument). Without `-o`, output is `deck.pptx` beside the entry. Errors block writing and leave any previous output untouched.
 
-A minimal `deck.ts`:
+### Minimal single-file deck
 
 ```ts
 import { defineDeck, defineTheme, rect, section, slide, text } from "@faslide/sdk";
@@ -50,49 +49,81 @@ const theme = defineTheme({
     background: "#F7F3EA", surface: "#FFFFFF", text: "#1B2726", muted: "#5C6A65",
     primary: "#1D5C63", onPrimary: "#FFFFFF", accent: "#B4532A", onAccent: "#FFFFFF",
     border: "#D9D3C5", positive: "#176149", warning: "#8A5A00", danger: "#A12832",
-    info: "#1D587A", chart: "#2B6B78",
+    info: "#1D587A",
   },
   fonts: { heading: "Source Han Serif CN", body: "MiSans", emphasis: "Source Han Serif CN", mono: "MiSans" },
+  textStyles: {
+    title: { font: "heading", size: 64, lineHeight: 1.12, color: "text" },
+    lead: { font: "body", size: 24, lineHeight: 1.5, color: "muted" },
+  },
+  surfaceStyles: {
+    rule: { fill: "accent", radius: "sm" },
+  },
 });
 
-export default defineDeck({ title: "Launch Review", theme, language: "en-US" }, [
-  section("opening", {}, [
-    slide({ id: "cover" }, [
-      text("Launch Review", { id: "title", box: [88, 180, 900, 120], role: "display" }),
-      text("What we learned, and what comes next.", { id: "lead", box: [88, 320, 900, 56], role: "lead", color: "#4F5F5B" }),
-      rect({ id: "rule", box: [88, 420, 120, 6], fill: "accent" }),
-    ]),
-  ]),
-]);
+export default defineDeck({
+  title: "Launch Review",
+  theme,
+  sections: [section({
+    id: "opening",
+    slides: [slide({
+      id: "cover",
+      children: [
+        text({ id: "title", box: [88, 176, 900, 180], text: "Launch Review", style: theme.textStyles.title }),
+        text({ id: "lead", box: [88, 360, 900, 80], text: "What we learned, and what comes next.", style: theme.textStyles.lead }),
+        rect({ id: "rule", box: [88, 470, 120, 12], appearance: theme.surfaceStyles.rule }),
+      ],
+    })],
+  })],
+});
 ```
 
-## Source Development
+Colors, fonts and styles are explicit values. `theme.colors.primary` / `theme.textStyles.title` are typed references; an untinted `#RRGGBB` is a deliberate local exception. Defining a theme value does not apply it to anything until referenced.
 
-```powershell
-npm install
-npm run build:cli        # bundle the CLI
-npm run build:studio     # build the Studio frontend
-npm run package:runtime  # build a self-contained runtime archive for this platform
-npm run check            # typecheck, build, and test
-npm run test:e2e         # real-Chrome smoke test
+### Multi-file project
+
+```text
+project/
+  deck.ts             # imports pages and defines deck metadata + section order
+  theme.ts            # optional shared theme
+  pages/
+    cover.ts          # default export slide({...})
+    findings.ts
+  components/         # optional shared page fragments
+  assets/             # images / custom fonts, paths relative to project root
 ```
+
+Main files compose pages with normal TypeScript imports. There is no page manifest or managed JSON document. Page modules and components are re-evaluated on each compile, including Studio hot reload.
+
+### Optional components
+
+```ts
+import { footer, metricCard } from "@faslide/components";
+import theme from "./theme";
+
+const card = metricCard({
+  box: [80, 180, 320, 150], label: "Gross margin", value: "42.6%",
+  appearance: theme.surfaceStyles.card,
+  labelStyle: theme.textStyles.caption,
+  valueStyle: theme.textStyles.metric,
+});
+```
+
+Components never read the deck theme implicitly. Pass token handles/styles explicitly or use their neutral baseline.
 
 ## Features
 
-- Native text, preset shapes, lines and arrows, groups, and Stack/Row/Grid layout.
-- Lucide outline icons drawn as native shapes.
-- Native tables with merges, borders, padding, striping, and cell formulas.
-- Images with cropping, fit modes, shape masks, borders, shadows, and transparency.
-- Block and inline formulas as native OMML.
-- Native column, bar, line, area, pie, doughnut, scatter, bubble, radar, candlestick, and combo charts; waterfall via stacked bars; heatmap, treemap, sunburst, and sankey as editable schematic shapes.
-- Slide transitions and object animations as native PowerPoint effects.
-- Custom deck themes through `defineTheme`: a semantic color palette for theme tokens or direct `#RRGGBB` color overrides on nodes.
-- Fonts default to MiSans, with per-role choices from the registered fonts; Alimama faces are opt-in display choices, and fonts download on demand into a local cache.
-- Studio: local preview, live reload for code projects, visual editing for managed decks with a neutral default theme, local palette and font controls, and PPTX export.
+- Native text with structured paragraphs/spans, inline math, shapes, lines, preset shapes, groups and Stack/Row/Grid layout.
+- Editable images, tables with merges/formulas, block and inline OMML formulas.
+- Native editable data charts: column, bar, line, area, pie, doughnut, scatter, bubble, radar, candlestick and combo; waterfall via a documented stacked-bar lowering.
+- Heatmap, treemap, sunburst and sankey diagrams output as native editable shapes.
+- Native slide transitions and object animations. Unsupported optional refinements are ignored before Scene; content errors still fail.
+- Themes support palette/custom colors, registered or project-local fonts, text styles, surface styles, table/chart styles, spacing, radii, stroke widths, shadows and chart palettes.
+- Studio is a local read-only code-project previewer with fonts and PPTX export. It does not edit source or keep a document database.
 
 ## Documentation
 
-- [FaSlide SKILL](skill/faslide/SKILL.md)
-- [SDK API reference](skill/faslide/references/api.md) / [Design guide](skill/faslide/references/design.md)
-- [Architecture](docs/ARCHITECTURE.md) / [Development](docs/DEVELOPMENT.md) / [Verification](docs/VERIFICATION.md)
+- [Authoring skill](skill/faslide/SKILL.md) · [API reference](skill/faslide/references/api.md) · [Design guidance](skill/faslide/references/design.md)
+- [Architecture](docs/ARCHITECTURE.md) · [Development](docs/DEVELOPMENT.md) · [Verification](docs/VERIFICATION.md)
+- [Refactor specifications](specs/2026-12-17-1120-faslide-redesign/00-overview.md)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)

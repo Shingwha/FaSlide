@@ -77,8 +77,11 @@ export interface TextOverrides {
   underline?: boolean;
 }
 
-export interface SpanProps extends TextOverrides {
+export interface SpanProps {
+  font?: FontRef;
   color?: ColorValue;
+  italic?: boolean;
+  underline?: boolean;
 }
 
 export interface InlineSpan extends SpanProps {
@@ -396,10 +399,11 @@ export function table(input: Omit<TableSpec, "__author">): TableSpec {
 export function formula(input: Omit<FormulaSpec, "__author">): FormulaSpec {
   return { ...input, __author: "formula" };
 }
-export function chart(input: Omit<ChartSpec, "__author">): ChartSpec {
+type WithoutAuthor<T> = T extends unknown ? Omit<T, "__author"> : never;
+export function chart(input: WithoutAuthor<ChartSpec>): ChartSpec {
   return { ...input, __author: "chart" } as ChartSpec;
 }
-export function diagram(input: Omit<DiagramSpec, "__author">): DiagramSpec {
+export function diagram(input: WithoutAuthor<DiagramSpec>): DiagramSpec {
   return { ...input, __author: "diagram" } as DiagramSpec;
 }
 export function stack(input: Omit<StackSpec, "__author">): StackSpec {

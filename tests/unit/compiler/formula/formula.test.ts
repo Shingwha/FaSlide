@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { compileInlineFormula, latexToMathml, mathmlToOmml, measureMathml } from "../../../../packages/compiler/src/formula/index";
+import { compileInlineFormula, latexToMathml, measureMathml } from "../../../../packages/compiler/src/formula/index";
+import { mathmlToOmml } from "@faslide/pptx";
 
 describe("formula conversion", () => {
   it("renders LaTeX to MathML and converts to OMML (fraction, superscript, Greek)", () => {

@@ -50,7 +50,7 @@ project/
 ### B. Layout / Shape / Charts
 - 沿用现有编译器排版、字体 shaping、公式 measure、表布局、图表解析、示意图生成、分组/布局算法；改为输入规范化模型。
 - 组合组：先让子项（包括嵌套 stack/row/grid）以画布坐标布局，再算 group 实际 bounds，转局部坐标/子 frame；原生 group 对象仍是 Scene group。排版溢出/组结构等诊断保持。
-- 完成 `combo` 的 `axis:"secondary"`：解析、Scene 数据、ChartML、嵌入工作簿、scene-web 预览一致；系列默认/坐标轴 id/数字格式/图例保持现有能力不退化。若实现受 ChartML 限制，必须通过跨端测试后才算补齐。
+- `combo` 的 `axis:"secondary"` 作为无法稳定补齐的可选修饰：接受声明、不报错，统一在 Scene 前按主轴绘制；预览与 PPTX 一致，不提供双轴。后续若补齐双轴需同时更新 Scene/ChartML/预览与契约。
 - Waterfall 仍降成现有 stacked bar native approximate；diagram 仍生成原生 shape group / schematic resolved chart，逐项保留旧能力。
 
 ### C. 能力收敛 Capability pass（Scene 冻结前）
@@ -59,12 +59,13 @@ project/
 - 具体版本优先补齐：
   - 组合内布局与自动坐标（A/B 已结构性解决）。
   - 主题自定义值/样式/字体、图表/表格样式。
-  - combo 次坐标轴。
-  - 若 OOXML 验证通过，则支持组/表/图表的整体透明度 alpha 下放；任何需要栅格化/拆散原生对象的方案不算支持。
+  - 组/表/图表的整体透明度需栅格化或拆散原生对象，故不纳入无损补齐，按下一节忽略。
 - 默认忽略（至少）：
   - 公式节点、包含公式的 shape/table/group 上的运动动画；保留静态外观。
   - 原生 group 内部子对象单独运动动画（整组可动画）；布局展开后仍可对最终可视子对象自身声明 motion。
-  - 上面透明度/路径 evenodd 验证不通过的部分，整项忽略属性，不半应用。
+  - 原生图表与表格的整对象透明度；含原生 table/chart/formula 的组合透明度；路径 `fillRule:"evenodd"`（仅按非零环绕规则绘制，属性移除）；
+  - inline span 的 `size/tracking`（公开类型不暴露；动态强传也忽略）；
+  - combo 的次坐标轴请求（按主轴绘制）。
 - 忽略只在最终 Scene 产生前进行；正常运行不输出 warning/error。compiler 选项可请求 `ignoredCapabilities` 报告用于调试/测试，不改变成功结果。
 - 内容错误仍产生诊断并阻止写文件；不能把无效数据当“忽略”。
 

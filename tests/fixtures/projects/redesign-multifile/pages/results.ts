@@ -12,7 +12,7 @@ export default slide({
       text({ id: "results-title", box: [0, 0, 900, 90], text: "Results", style: theme.textStyles.cover }),
       row({
         box: [0, 100, 1100, 160],
-        gap: "lg",
+        gap: theme.spacing.lg,
         children: [
           themedCard({ id: "margin", box: [0, 0, 320, 150], label: "Gross margin", value: "42.6%", labelStyle: theme.textStyles.note }),
           themedCard({ id: "growth", box: [0, 0, 320, 150], label: "Growth", value: "+18%" }),
