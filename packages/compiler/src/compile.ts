@@ -107,6 +107,13 @@ function resolveChartNode(
     effective.legendSize = override.roles.legend.size;
     effective.legendColor = override.legendColor;
     effective.gridColor = override.gridColor;
+    effective.roleDecorations = Object.fromEntries(
+      (["title", "label", "axis", "legend"] as const).map((role) => [role, {
+        italic: override.roles[role].italic,
+        underline: override.roles[role].underline,
+        tracking: override.roles[role].tracking,
+      }]),
+    );
     const scheme = ctx.theme.colors[ctx.schemeName] as any;
     const data = {
       ...scheme.data,

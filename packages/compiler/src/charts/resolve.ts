@@ -542,13 +542,28 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     return typeof candidateFace?.family === "string" && candidateFace.family.length > 0 ? candidateFace.family : undefined;
   };
 
+  const roleFamily = {
+    title: registeredFamily(chartTheme.titleFontStack) ?? fontFamily,
+    label: registeredFamily(chartTheme.labelFontStack) ?? fontFamily,
+    axis: registeredFamily(chartTheme.axisFontStack) ?? fontFamily,
+    legend: registeredFamily(chartTheme.legendFontStack) ?? fontFamily,
+  };
+  const roleDecoration = chartTheme.roleDecorations;
+  const roleStyle = (role: keyof typeof roleFamily, size: number, color: string) => ({
+    fontFamily: roleFamily[role],
+    size,
+    color,
+    italic: roleDecoration?.[role]?.italic ?? false,
+    underline: roleDecoration?.[role]?.underline ?? false,
+    tracking: roleDecoration?.[role]?.tracking ?? 0,
+  });
   const style: ResolvedChartStyle = {
     fontStack: fontStackId,
     fontFamily,
-    titleFontFamily: registeredFamily(chartTheme.titleFontStack) ?? fontFamily,
-    labelFontFamily: registeredFamily(chartTheme.labelFontStack) ?? fontFamily,
-    axisFontFamily: registeredFamily(chartTheme.axisFontStack) ?? fontFamily,
-    legendFontFamily: registeredFamily(chartTheme.legendFontStack) ?? fontFamily,
+    titleFontFamily: roleFamily.title,
+    labelFontFamily: roleFamily.label,
+    axisFontFamily: roleFamily.axis,
+    legendFontFamily: roleFamily.legend,
     titleSize: chartTheme.titleSize,
     labelSize: chartTheme.labelSize,
     axisSize: chartTheme.axisSize,
@@ -558,6 +573,12 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     axisColor: resolvedColors.axisColor!,
     legendColor: resolvedColors.legendColor!,
     gridColor: resolvedColors.gridColor!,
+    roles: {
+      title: roleStyle("title", chartTheme.titleSize, resolvedColors.titleColor!),
+      label: roleStyle("label", chartTheme.labelSize, resolvedColors.labelColor!),
+      axis: roleStyle("axis", chartTheme.axisSize, resolvedColors.axisColor!),
+      legend: roleStyle("legend", chartTheme.legendSize, resolvedColors.legendColor!),
+    },
   };
 
   let waterfall: ResolvedChartSpec["waterfall"];

@@ -147,6 +147,12 @@ export interface MarkStyleDef {
   underline?: boolean;
 }
 
+export interface ChartRoleDecoration {
+  italic?: boolean;
+  underline?: boolean;
+  tracking?: number;
+}
+
 export interface ChartThemeDef {
   fontStack: string;
   titleFontStack?: string;
@@ -162,6 +168,7 @@ export interface ChartThemeDef {
   axisColor: ColorRole;
   legendColor: ColorRole;
   gridColor: ColorRole;
+  roleDecorations?: Partial<Record<"title" | "label" | "axis" | "legend", ChartRoleDecoration>>;
 }
 
 export interface TableThemeDef {
@@ -793,6 +800,17 @@ export interface ResolvedWaterfallStep {
   color: HexColor;
 }
 
+export type ResolvedChartRole = "title" | "label" | "axis" | "legend";
+
+export interface ResolvedChartRoleStyle {
+  fontFamily: string;
+  size: number;
+  color: HexColor;
+  italic: boolean;
+  underline: boolean;
+  tracking: number;
+}
+
 export interface ResolvedChartStyle {
   fontStack: string;
   /** Concrete registered font family for native chart text (from Theme.fontFaces). */
@@ -810,6 +828,7 @@ export interface ResolvedChartStyle {
   axisColor: HexColor;
   legendColor: HexColor;
   gridColor: HexColor;
+  roles: Record<ResolvedChartRole, ResolvedChartRoleStyle>;
 }
 
 export interface ResolvedChartSpec {

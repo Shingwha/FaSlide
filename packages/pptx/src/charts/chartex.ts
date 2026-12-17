@@ -1,4 +1,4 @@
-import type { ResolvedChartExSpec, ResolvedChartStyle, SceneChartExNode } from "@faslide/core";
+import type { ResolvedChartExSpec, ResolvedChartRoleStyle, ResolvedChartStyle, SceneChartExNode } from "@faslide/core";
 import { contrastRatio, emuFromPx } from "@faslide/core";
 import { buildWorkbookBytes, type WorkbookColumn } from "./workbook";
 import { buildChartExColorStyleXml, buildChartExStyleXml } from "./chartex-style";
@@ -55,11 +55,16 @@ function charStyleXml(style: ResolvedChartStyle, color: string, fontFamily = sty
   return `<a:solidFill><a:srgbClr val="${hexValue(color)}"/></a:solidFill><a:latin typeface="${family}"/><a:ea typeface="${family}"/><a:cs typeface="${family}"/>`;
 }
 
-function richXml(text: string, style: ResolvedChartStyle, size: number, color: string, lang: string, fontFamily = style.titleFontFamily): string {
+function decorationAttributes(role: ResolvedChartRoleStyle | undefined): string {
+  if (!role) return "";
+  return `${role.italic ? ' i="1"' : ' i="0"'} u="${role.underline ? "sng" : "none"}"${role.tracking !== 0 ? ` spc="${Math.round(role.tracking * 75)}"` : ""}`;
+}
+
+function richXml(text: string, style: ResolvedChartStyle, size: number, color: string, lang: string, fontFamily = style.titleFontFamily, role = style.roles.title): string {
   const sz = cpFromPx(size);
   return (
-    `<cx:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${sz}" b="0" i="0" u="none" strike="noStrike">${charStyleXml(style, color, fontFamily)}</a:defRPr></a:pPr>` +
-    `<a:r><a:rPr lang="${escAttr(lang)}" sz="${sz}">${charStyleXml(style, color, fontFamily)}</a:rPr><a:t>${esc(text)}</a:t></a:r>` +
+    `<cx:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${sz}" b="0"${decorationAttributes(role)} strike="noStrike">${charStyleXml(style, color, fontFamily)}</a:defRPr></a:pPr>` +
+    `<a:r><a:rPr lang="${escAttr(lang)}" sz="${sz}"${decorationAttributes(role)}>${charStyleXml(style, color, fontFamily)}</a:rPr><a:t>${esc(text)}</a:t></a:r>` +
     `<a:endParaRPr lang="${escAttr(lang)}"/></a:p></cx:rich>`
   );
 }
@@ -114,7 +119,7 @@ function buildChartExXml(chart: ResolvedChartExSpec, chartId: number, lang: stri
     ? `<cx:title pos="t" align="ctr" overlay="0"><cx:tx>${richXml(chart.title, style, style.titleSize, style.titleColor, lang)}</cx:tx></cx:title>`
     : "";
   const legend = chart.showLegend
-    ? `<cx:legend pos="${legendPositionXml(chart.legendPosition)}" align="ctr" overlay="0"><cx:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${cpFromPx(style.legendSize)}" b="0" i="0" u="none" strike="noStrike">${charStyleXml(style, style.legendColor, style.legendFontFamily)}</a:defRPr></a:pPr><a:endParaRPr lang="${escAttr(lang)}"/></a:p></cx:txPr></cx:legend>`
+    ? `<cx:legend pos="${legendPositionXml(chart.legendPosition)}" align="ctr" overlay="0"><cx:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${cpFromPx(style.legendSize)}" b="0"${decorationAttributes(style.roles.legend)} strike="noStrike">${charStyleXml(style, style.legendColor, style.legendFontFamily)}</a:defRPr></a:pPr><a:endParaRPr lang="${escAttr(lang)}"/></a:p></cx:txPr></cx:legend>`
     : "";
   return (
     XML_DECL +

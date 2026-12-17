@@ -190,13 +190,28 @@ export function resolveChartExSpec(spec: ChartExSpecDef, theme: Theme, schemeNam
     const candidateFace = candidate?.latin !== undefined ? theme.fontFaces?.[candidate.latin] : undefined;
     return typeof candidateFace?.family === "string" && candidateFace.family.length > 0 ? candidateFace.family : undefined;
   };
+  const roleFamily = {
+    title: registeredFamily(chartTheme.titleFontStack) ?? fontFamily,
+    label: registeredFamily(chartTheme.labelFontStack) ?? fontFamily,
+    axis: registeredFamily(chartTheme.axisFontStack) ?? fontFamily,
+    legend: registeredFamily(chartTheme.legendFontStack) ?? fontFamily,
+  };
+  const roleDecoration = chartTheme.roleDecorations;
+  const roleStyle = (role: keyof typeof roleFamily, size: number, color: string) => ({
+    fontFamily: roleFamily[role],
+    size,
+    color,
+    italic: roleDecoration?.[role]?.italic ?? false,
+    underline: roleDecoration?.[role]?.underline ?? false,
+    tracking: roleDecoration?.[role]?.tracking ?? 0,
+  });
   const style: ResolvedChartStyle = {
     fontStack: chartTheme.fontStack,
     fontFamily,
-    titleFontFamily: registeredFamily(chartTheme.titleFontStack) ?? fontFamily,
-    labelFontFamily: registeredFamily(chartTheme.labelFontStack) ?? fontFamily,
-    axisFontFamily: registeredFamily(chartTheme.axisFontStack) ?? fontFamily,
-    legendFontFamily: registeredFamily(chartTheme.legendFontStack) ?? fontFamily,
+    titleFontFamily: roleFamily.title,
+    labelFontFamily: roleFamily.label,
+    axisFontFamily: roleFamily.axis,
+    legendFontFamily: roleFamily.legend,
     titleSize: chartTheme.titleSize,
     labelSize: chartTheme.labelSize,
     axisSize: chartTheme.axisSize,
@@ -206,6 +221,12 @@ export function resolveChartExSpec(spec: ChartExSpecDef, theme: Theme, schemeNam
     axisColor: colors.axisColor!,
     legendColor: colors.legendColor!,
     gridColor: colors.gridColor!,
+    roles: {
+      title: roleStyle("title", chartTheme.titleSize, colors.titleColor!),
+      label: roleStyle("label", chartTheme.labelSize, colors.labelColor!),
+      axis: roleStyle("axis", chartTheme.axisSize, colors.axisColor!),
+      legend: roleStyle("legend", chartTheme.legendSize, colors.legendColor!),
+    },
   };
 
   /* ------------------------- truncate + resolve tree ------------------------ */

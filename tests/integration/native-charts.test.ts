@@ -78,14 +78,14 @@ describe("native chart authoring and export", () => {
           title: { size: 28, color: "accent" },
           titleSize: 30,
           titleColor: "#123456",
-          label: { size: 15, color: "text" },
+          label: { size: 15, color: "text", italic: true, underline: true, tracking: 1.5 },
           legendColor: "primary",
         },
       },
     });
     const local: S.ChartStyleInput = {
       font: styleTheme.fonts.heading,
-      title: { size: 27, color: styleTheme.colors.accent },
+      title: { size: 27, color: styleTheme.colors.accent, italic: true },
       label: { size: 14 },
     };
     const chart = (id: string, style?: S.ChartStyleLike) => S.chart({
@@ -126,11 +126,17 @@ describe("native chart authoring and export", () => {
       legendColor: "#17272b",
       gridColor: "#d5cdbd",
     });
+    expect(byId.get("brand").chart.style.roles.label).toMatchObject({ fontFamily: "Tiny Sans", size: 15, italic: true, underline: true, tracking: 1.5, color: "#223344" });
+    expect(byId.get("local").chart.style.roles.title).toMatchObject({ fontFamily: "Tiny Display", size: 27, italic: true, underline: false, tracking: 0, color: "#aa2200" });
+    expect(byId.get("local").chart.style.roles.label).toMatchObject({ italic: false, underline: false, tracking: 0 });
+    expect(byId.get("neutral").chart.style.roles.title).toMatchObject({ italic: false, underline: false, tracking: 0 });
     const brandXml = chartXml(zip, 1);
     expect(brandXml).toContain("Tiny Display");
     expect(brandXml).toContain('<a:srgbClr val="123456"/>');
     expect(brandXml).toContain('<a:srgbClr val="223344"/>');
     expect(brandXml).toContain('<a:srgbClr val="1F3A93"/>');
+    expect(brandXml).toContain('i="1" u="sng" spc="113"');
+    expect(chartXml(zip, 2)).toContain('i="1" u="none">');
   });
 
   it("writes percentage labels for circular charts and formatted custom waterfall labels", async () => {
