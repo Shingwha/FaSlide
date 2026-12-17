@@ -5,8 +5,10 @@
  * head/hhea/maxp/hmtx/cmap/name/OS/2/post/glyf/loca、GSUB liga（f+f→f_f）与
  * GPOS kern（A+V 前进宽度 -100），足以让 fontkit、HarfBuzz、子集器与 EOT 嵌入测试
  * 覆盖真实字形轮廓、排序/整形、连字闭包、命名改写与 fsType 限制，而不依赖真实大字体。
+ * 其余可打印 ASCII 字符复用现有字形，让使用测试字体的编译器用例有完整英文排版输入；
+ * 未映射的码点（如 emoji、符号）仍用于验证 .notdef 行为。
  */
-import { assembleSfnt, dataView } from "../../../packages/fonts/src/sfnt";
+import { assembleSfnt, dataView } from "../../packages/fonts/src/sfnt";
 
 export const TINY_UNITS_PER_EM = 1000;
 export const TINY_ASCENT = 800;
@@ -94,17 +96,17 @@ const GLYPHS: TinyGlyph[] = [
   },
 ];
 
-/** Unicode 码点 → 字形 id：ASCII 子集，另把两个 CJK 码点映射到已有字形以覆盖中英混排整形。 */
-const CMAP: [number, number][] = [
-  [0x0020, TINY_GLYPHS.space],
-  [0x0041, TINY_GLYPHS.A],
-  [0x0056, TINY_GLYPHS.V],
-  [0x0066, TINY_GLYPHS.f],
-  [0x0069, TINY_GLYPHS.i],
-  [0x006f, TINY_GLYPHS.o],
-  [0x4f60, TINY_GLYPHS.A], // 你：测试中英混排时复用 A 轮廓
-  [0x597d, TINY_GLYPHS.o], // 好：复用 o 轮廓
-];
+/** Unicode 码点 → 字形 id。只有 A/V/f/i/o 参与 GPOS/GSUB，其余字符仅作为可排版别名。 */
+const ALIASES = new Map<number, number>([[0x0020, TINY_GLYPHS.space]]);
+for (let cp = 0x0021; cp <= 0x007e; cp++) ALIASES.set(cp, TINY_GLYPHS.o);
+ALIASES.set(0x0041, TINY_GLYPHS.A);
+ALIASES.set(0x0056, TINY_GLYPHS.V);
+ALIASES.set(0x0066, TINY_GLYPHS.f);
+ALIASES.set(0x0069, TINY_GLYPHS.i);
+ALIASES.set(0x006f, TINY_GLYPHS.o);
+ALIASES.set(0x4f60, TINY_GLYPHS.A); // 你：测试中英混排时复用 A 轮廓
+ALIASES.set(0x597d, TINY_GLYPHS.o); // 好：复用 o 轮廓
+const CMAP: [number, number][] = [...ALIASES.entries()].sort(([a], [b]) => a - b);
 
 export interface TinyFontOptions {
   /** 规范注册族名（name ID16，并由 loadFontRegistry 记录为 familyName）。 */

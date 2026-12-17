@@ -12,7 +12,7 @@ npm run typecheck       # strict TS across packages/apps/tests
 npm run build:cli       # esbuild -> dist/cli/faslide.mjs
 npm run build:studio    # Studio frontend -> apps/studio/dist
 npm test                # build Studio + CLI, then Vitest (unit + integration)
-npm run check           # typecheck + build CLI + test
+npm run check           # typecheck + full test gate (builds Studio and CLI)
 npm run test:e2e        # build Studio + real-Chrome CDP smoke
 npm run package:runtime # runtime archive for current OS/arch
 npm run package:release # source + prebuilt artifacts archive
@@ -49,26 +49,26 @@ Local design notes can be kept under the ignored `specs/` directory while develo
 
 ## 4. Tests
 
-Vitest runs `tests/unit/**/*.test.ts` and `tests/integration/**/*.test.ts`. Keep tests contract-focused and concise: extend existing scenario suites instead of adding repeated micro-tests for equivalent branches.
+`npm test` is the normal entry: it rebuilds Studio and CLI, then runs Vitest over `tests/unit/**/*.test.ts` and `tests/integration/**/*.test.ts`. `npm run check` adds strict typechecking. Use `npm run test:e2e` separately for the optional real-Chrome smoke. Direct `vitest` runs are for iteration after `npm run build:cli`, because the packaged-CLI test uses the built artifact.
 
-Current suites:
+Tests describe product contracts, not implementation snapshots. Prefer behavioral assertions and stable diagnostic codes over exact export lists, registry counts, localized messages, byte-size thresholds or line-by-line XML templates. One scenario should cover one meaningful flow; do not add a micro-test for every equivalent branch. Choose the lowest layer that can verify the behavior:
 
-- `tests/integration/authoring-contract.test.ts` — public SDK surface, explicit theme/style resolution, precedence, components, capability handling, content diagnostics, all classic + ChartEx charts, formulas/tables/rich text/group layouts, multi-file freshness.
-- `tests/integration/feedback-regressions.test.ts` — circular palette/percent labels, waterfall custom-label formatting, native ChartEx parts/workbooks/determinism, hierarchy validation, deck-level fontEmbedding (default subset, explicit none/subset/full), themed/local table styles and surface descriptors.
-- `tests/integration/cli.test.ts` — project directory/entry check/build/scene determinism, diagnostics/no-write, fonts list, packaged CLI.
-- `tests/unit/studio-server/server.test.ts` — code-project payload, SSE events, failed recompile retains last Scene, native export ZIP structure.
-- `tests/unit/fonts/*` — font engine fixtures (no bundled binaries).
-- `tests/unit/compiler/formula/formula.test.ts` — KaTeX → MathML → OMML conversion (OMML owned by pptx).
-- `tests/unit/compiler/project/assets.test.ts` — image format/project boundary helpers.
-- `tests/e2e/smoke.ts` — real Chrome via built-in CDP.
-- `tests/fixtures/projects/multifile-deck` — shared multi-file fixture: cover + results pages, local PNG, theme styles and optional component usage.
-- `tests/fixtures/projects/overflow-deck` — expected content-diagnostic fixture.
+- `tests/unit` is fast and in-memory. It covers LaTeX→MathML→OMML lowering and inline metrics, project asset path confinement, and the font engine: real HarfBuzz shaping and SVG outlines, TrueType subset/MTX embedding and fsType policy, legacy full OTF embedding, plus font registry loading and cache/download resolution with injected temp homes and fake fetch.
+- `tests/integration` exercises compilation, native export, files, HTTP and the built CLI:
+  - `authoring-contract.test.ts` — theme/style resolution, text precedence, explicit component props, optional-modifier elision, diagnostics, classic chart families, formulas/tables/groups, table styles and fresh project module evaluation.
+  - `native-charts.test.ts` — palette projection, circular and waterfall labels, native ChartEx parts and hierarchy workbooks, rollup and malformed hierarchy diagnostics, deterministic export.
+  - `font-embedding.test.ts` — deck-level `fontEmbedding` policy, used-face filtering and native font parts.
+  - `cli.test.ts` — project check, directory/entry deterministic builds, invalid-content no-write behavior and the packaged CLI.
+  - `studio-server.test.ts` — read-only project payload, failed-recompile recovery, native export download and SSE snapshots.
+- `tests/support` holds shared in-memory font generators, the documented miniature OTF fixture, compiler deck helpers and the isolated font-cache helper. Integration tests inject tiny fonts or seed a temporary `FASLIDE_HOME`; they do not depend on the developer's real font cache or network.
+- `tests/fixtures/projects` contains the user-facing multi-file and intentional-overflow projects used by the real CLI, Studio and browser smoke.
+- `tests/e2e/smoke.ts` drives installed Chrome over built-in CDP for project listing/preview, source hot reload and native export. Temporary projects stay under ignored `tmp/` so workspace imports resolve; the script cleans up Chrome and fixtures on exit.
 
-E2E temporary code projects stay under repo-local ignored `tmp/` so imports resolve from workspace dependencies; clean them up on exit. Real PowerPoint checks remain manual target-machine acceptance.
+Font-inventory and playback details are covered at their own layers rather than duplicated in the browser smoke. Real desktop PowerPoint appearance (glyph adoption, wrapping, animation playback) remains manual target-machine acceptance documented in [VERIFICATION.md](VERIFICATION.md).
 
 ## 5. Fonts
 
-- `assets/fonts/registry.json` lists 27 on-demand registered fonts plus 12 OS-only references; no font binaries are shipped.
+- `assets/fonts/registry.json` is the source of truth for on-demand registered fonts and OS-only references; no font binaries are shipped.
 - Cache: `$FASLIDE_HOME/assets/fonts` or `~/.faslide/assets/fonts`. `faslide fonts` is read-only; `faslide fonts <name...>` warms the cache. Cold-cache builds may fetch fonts, so preload before offline work.
 - Theme font values accept registered names/keys/files or project-local `{file}` TTF/OTF relative to project root. Custom files follow project boundary rules and embed through the same subset/EOT/OTF pipeline.
 - Embedding policy lives in `deck.ts`: `defineDeck({ fontEmbedding: "none" | "subset" | "full" })`, default `"subset"`. Compiler carries it in Scene; CLI and Studio exports follow that declaration with no override flags. Default `"subset"` embeds used-glyph subsets of only the faces actually used by Scene text/charts; `"none"` must be explicit to disable embedding, and `"full"` embeds complete used faces.

@@ -2,90 +2,75 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import { describe, expect, it } from "vitest";
-import { buildDeck, checkDeck, runFontsCli, sceneDeck } from "../../packages/studio-server/src/cli";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildDeck, checkDeck, sceneDeck } from "../../packages/studio-server/src/cli";
+import { BROKEN_FIXTURE, FIXTURE } from "../support/compiler";
+import { useTinyFontCache } from "../support/font-cache";
 
-const MULTI = resolve("tests/fixtures/projects/multifile-deck");
-const BROKEN = resolve("tests/fixtures/projects/overflow-deck");
+let restoreFontCache: () => void;
+beforeAll(() => {
+  restoreFontCache = useTinyFontCache();
+});
+afterAll(() => {
+  restoreFontCache();
+});
 
-describe("CLI code-project pipeline", () => {
-  it("checks a multi-file project and reports pages", async () => {
-    const out = await checkDeck(MULTI, { json: true });
-    expect(out.exitCode).toBe(0);
+describe("CLI project pipeline", () => {
+  it("checks a multi-file project and reports its pages", async () => {
+    const out = await checkDeck(FIXTURE, { json: true });
+    expect(out.exitCode, out.stderr).toBe(0);
     const data = JSON.parse(out.stdout);
     expect(data).toMatchObject({ ok: true, pages: 2, errors: [] });
     expect(Object.keys(data.pageHashes)).toEqual(["cover", "results"]);
   });
 
-  it("builds deterministic PPTX and scene from both directory and entry paths", async () => {
+  it("builds deterministic PPTX and Scene from both a directory and an entry file", async () => {
     const dir = mkdtempSync(join(tmpdir(), "faslide-cli-"));
     try {
-      const a = join(dir, "a.pptx");
-      const b = join(dir, "b.pptx");
-      const outA = await buildDeck(MULTI, { json: true, output: a });
-      const outB = await buildDeck(join(MULTI, "deck.ts"), { json: true, output: b });
-      expect(outA.exitCode, outA.stderr).toBe(0);
-      expect(outB.exitCode, outB.stderr).toBe(0);
-      const data = JSON.parse(outA.stdout);
-      expect(data.ok).toBe(true);
-      expect(readFileSync(a).subarray(0, 2).toString("latin1")).toBe("PK");
-      expect(readFileSync(a).equals(readFileSync(b))).toBe(true);
+      const fromDir = join(dir, "from-dir.pptx");
+      const fromEntry = join(dir, "from-entry.pptx");
+      const first = await buildDeck(FIXTURE, { json: true, output: fromDir });
+      const second = await buildDeck(join(FIXTURE, "deck.ts"), { json: true, output: fromEntry });
+      expect(first.exitCode, first.stderr).toBe(0);
+      expect(second.exitCode, second.stderr).toBe(0);
+      expect(JSON.parse(first.stdout)).toMatchObject({ ok: true });
+      expect(readFileSync(fromDir).subarray(0, 2).toString("latin1")).toBe("PK");
+      expect(readFileSync(fromDir).equals(readFileSync(fromEntry))).toBe(true);
 
       const scenePath = join(dir, "scene.json");
-      const sceneOut = await sceneDeck(MULTI, { json: true, output: scenePath });
+      const sceneOut = await sceneDeck(FIXTURE, { json: true, output: scenePath });
       expect(sceneOut.exitCode, sceneOut.stderr).toBe(0);
       const scene = JSON.parse(readFileSync(scenePath, "utf8"));
       expect(scene.pages).toHaveLength(2);
-      expect(scene.pages[0].nodes.some((n: any) => n.kind === "shape" && n.text)).toBe(true);
+      expect(JSON.stringify(scene)).toContain("Make the complex");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it("reports English diagnostics and writes no output when content is invalid", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "faslide-cli-broken-"));
+  it("reports diagnostics and writes no output for invalid content", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "faslide-cli-invalid-"));
     try {
-      const outPath = join(dir, "must-not-exist.pptx");
-      const res = await buildDeck(BROKEN, { output: outPath });
-      expect(res.exitCode).toBe(1);
-      expect(res.stdout).toBe("");
-      expect(res.stderr).toContain("build failed");
-      expect(res.stderr).toContain("LAYOUT_OVERFLOW");
-      expect(existsSync(outPath)).toBe(false);
+      const output = join(dir, "must-not-exist.pptx");
+      const result = await buildDeck(BROKEN_FIXTURE, { output });
+      expect(result.exitCode).toBe(1);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toContain("LAYOUT_OVERFLOW");
+      expect(existsSync(output)).toBe(false);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it("lists the 27 on-demand library fonts and rejects unknown ensure operations", async () => {
-    const listed = await runFontsCli(["list", "--json"]);
-    expect(listed.exitCode).toBe(0);
-    const data = JSON.parse(listed.stdout);
-    expect(data.ok).toBe(true);
-    expect(data.fonts).toHaveLength(27);
-    expect(data.systemFonts).toHaveLength(12);
-    const bad = await runFontsCli(["ensure", "definitely-not-a-font", "--json"]);
-    expect(bad.exitCode).toBe(1);
-    expect(JSON.parse(bad.stdout).ok).toBe(false);
-  });
-
-  it("packaged CLI exposes only code-project commands", () => {
+  it("runs the packaged CLI against a code project", () => {
     const cli = resolve("dist/cli/faslide.mjs");
     expect(existsSync(cli), "npm test builds the packaged CLI first").toBe(true);
-    const dir = mkdtempSync(join(tmpdir(), "faslide-packaged-"));
+    const dir = mkdtempSync(join(tmpdir(), "faslide-cli-packaged-"));
     try {
-      const help = spawnSync(process.execPath, [cli, "--help"], { encoding: "utf8" });
-      expect(help.status, help.stderr).toBe(0);
-      expect(help.stdout).toContain("FaSlide 0.1");
-      expect(help.stdout).toContain("Preview a code project locally");
-      expect(help.stdout).not.toMatch(/[\u3400-\u9fff]/);
-
       const output = join(dir, "packaged.pptx");
-      const built = spawnSync(process.execPath, [cli, "build", MULTI, "-o", output], { encoding: "utf8" });
-      expect(built.status, built.stderr).toBe(0);
-      expect(built.stdout).toMatch(/Generated .* · 2 pages/);
+      const result = spawnSync(process.execPath, [cli, "build", FIXTURE, "-o", output], { encoding: "utf8" });
+      expect(result.status, result.stderr).toBe(0);
       expect(readFileSync(output).subarray(0, 2).toString("latin1")).toBe("PK");
-
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -4,11 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { FontFaceDef } from "@faslide/core";
 import { buildTinyTtf } from "./tiny-font";
 
-export const PACKAGE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "../../../packages/fonts");
-export const REPO_ROOT = resolve(PACKAGE_DIR, "../..");
-/** 仅含注册表元数据与许可说明的仓库目录；不应再出现任何字体二进制。 */
-export const FONT_ASSETS_DIR = resolve(REPO_ROOT, "assets/fonts");
-export const FONT_TEST_FIXTURES_DIR = resolve(REPO_ROOT, "tests/unit/fonts/fixtures");
+export const FONT_TEST_FIXTURES_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "fixtures");
 
 /** 测试用内存生成的微型 TTF（默认族 Tiny Sans、Regular、fsType=0）。 */
 export const TINY_TTF = buildTinyTtf();
@@ -55,19 +51,8 @@ export interface EotHeader {
   fontDataSize: number;
   version: number;
   flags: number;
-  panose: Uint8Array;
-  charset: number;
-  italic: number;
   weight: number;
-  fsType: number;
-  magic: number;
-  unicodeRanges: number[];
-  codePageRanges: number[];
-  checkSumAdjustment: number;
   family: string;
-  style: string;
-  versionName: string;
-  fullName: string;
   dataOffset: number;
 }
 
@@ -92,9 +77,9 @@ export function parseEotHeader(eot: Uint8Array): EotHeader {
     return s;
   };
   const family = readName();
-  const style = readName();
-  const versionName = readName();
-  const fullName = readName();
+  readName();
+  readName();
+  readName();
   const rootStringSize = u16(p);
   p += 2 + rootStringSize;
   const rootChecksum = u32(p);
@@ -114,43 +99,8 @@ export function parseEotHeader(eot: Uint8Array): EotHeader {
     fontDataSize: u32(4),
     version: u32(8),
     flags: u32(12),
-    panose: eot.slice(16, 26),
-    charset: eot[26]!,
-    italic: eot[27]!,
     weight: u32(28),
-    fsType: u16(32),
-    magic: u16(34),
-    unicodeRanges: [u32(36), u32(40), u32(44), u32(48)],
-    codePageRanges: [u32(52), u32(56)],
-    checkSumAdjustment: u32(60),
     family,
-    style,
-    versionName,
-    fullName,
     dataOffset: p,
   };
-}
-
-/** Parse SVG path data produced by glyphSvgPath; throws on malformed tokens. */
-export function parseSvgPath(d: string): { cmd: string; values: number[] }[] {
-  if (d === "") return [];
-  const tokens = d.split(" ");
-  const out: { cmd: string; values: number[] }[] = [];
-  let i = 0;
-  while (i < tokens.length) {
-    const cmd = tokens[i++]!;
-    if (!/^[MLQCZ]$/.test(cmd) || cmd.length !== 1) throw new Error(`非法 SVG 命令 "${cmd}"`);
-    const arity = cmd === "Z" ? 0 : cmd === "M" || cmd === "L" ? 2 : cmd === "Q" ? 4 : 6;
-    const values: number[] = [];
-    for (let k = 0; k < arity; k++) {
-      const raw = tokens[i++];
-      if (raw === undefined) throw new Error(`SVG 命令 ${cmd} 参数不足`);
-      if (!/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(raw)) throw new Error(`非法 SVG 数字 token "${raw}"`);
-      const n = Number(raw);
-      if (!Number.isFinite(n)) throw new Error(`非有限 SVG 坐标 "${raw}"`);
-      values.push(n);
-    }
-    out.push({ cmd, values });
-  }
-  return out;
 }

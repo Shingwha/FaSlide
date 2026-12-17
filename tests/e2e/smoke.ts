@@ -1,14 +1,14 @@
 /**
- * Zero-third-party real-Chrome smoke: launches local Chrome, drives it over the built-in
- * WebSocket/CDP APIs and verifies read-only code project Home preview, native Scene rendering,
- * source hot reload, font inventory and native PPTX export.
+ * Real-Chrome smoke (installed Chrome over built-in CDP): project listing and read-only Scene
+ * preview, source hot reload, and native PPTX export. Font inventory and embedding bytes are
+ * covered by deterministic Vitest suites; presentation keyboard behavior stays manual.
  */
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { unzipSync, strFromU8 } from "@faslide/core/zip";
+import { unzipSync } from "@faslide/core/zip";
 import { startStudioServer, type StudioServer } from "@faslide/studio-server";
 import { Cdp, pickPort, waitFor } from "./cdp";
 
@@ -17,13 +17,13 @@ const chromePath = process.env.CHROME_PATH ?? "C:/Program Files/Google/Chrome/Ap
 const log = (message: string) => process.stdout.write(`  ✓ ${message}\n`);
 
 async function main(): Promise<void> {
-  if (!existsSync(chromePath)) throw new Error(`未找到 Chrome：${chromePath}（可用 CHROME_PATH 指定）`);
+  if (!existsSync(chromePath)) throw new Error(`Chrome not found: ${chromePath} (set CHROME_PATH)`);
   const debugPort = await pickPort();
   const profile = mkdtempSync(join(tmpdir(), "faslide-cdp-"));
-  // Must stay inside the repo so the fixture deck resolves @faslide/sdk from workspace node_modules.
-  const fixtureRoot = join(repoRoot, "tmp", "e2e-project");
-  rmSync(fixtureRoot, { recursive: true, force: true });
-  cpSync(join(repoRoot, "tests", "fixtures", "projects", "multifile-deck"), fixtureRoot, { recursive: true });
+  // Keep the project inside the repo so its @faslide/sdk imports resolve from workspace node_modules.
+  const projectDir = join(repoRoot, "tmp", "e2e-project");
+  rmSync(projectDir, { recursive: true, force: true });
+  cpSync(join(repoRoot, "tests", "fixtures", "projects", "multifile-deck"), projectDir, { recursive: true });
   const chrome = spawn(chromePath, [
     "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
     "--window-size=1440,900", `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profile}`, "about:blank",
@@ -31,11 +31,11 @@ async function main(): Promise<void> {
   let studio: StudioServer | undefined;
   let cdp: Cdp | undefined;
   try {
-    studio = await startStudioServer({ port: 0, projectDir: fixtureRoot });
+    studio = await startStudioServer({ port: 0, projectDir });
     const base = studio.url.replace(/\/$/, "");
-    const pageTarget = await waitFor("Chrome DevTools 端点", async () => {
+    const pageTarget = await waitFor("Chrome DevTools endpoint", async () => {
       const targets = await (await fetch(`http://127.0.0.1:${debugPort}/json`)).json() as Array<{ type: string; url: string; webSocketDebuggerUrl?: string }>;
-      return targets.find((t) => t.type === "page" && typeof t.webSocketDebuggerUrl === "string");
+      return targets.find((target) => target.type === "page" && typeof target.webSocketDebuggerUrl === "string");
     }, Boolean);
     cdp = new Cdp(pageTarget!.webSocketDebuggerUrl!);
     await cdp.open();
@@ -43,75 +43,64 @@ async function main(): Promise<void> {
     await cdp.send("Runtime.enable");
     const go = async (path: string) => {
       await cdp!.send("Page.navigate", { url: `${base}${path}` });
-      await waitFor(`导航 ${path}`, () => cdp!.evaluate<boolean>("document.readyState === 'complete'"), Boolean);
+      await waitFor(`navigation to ${path}`, () => cdp!.evaluate<boolean>("document.readyState === 'complete'"), Boolean);
     };
 
-    /* 1. Home lists the opened code project. */
+    /* 1. Home lists the opened project; its read-only preview renders Scene text, table and SVG chart. */
     await go("/");
-    await waitFor("Home 项目卡片与原生封面", () => cdp!.evaluate<number>("document.querySelectorAll('.project-card .sf-page').length"), (n) => n >= 1);
+    await waitFor("Home project card and cover", () => cdp!.evaluate<number>("document.querySelectorAll('.project-card .sf-page').length"), (count) => count >= 1);
     const home = await cdp.evaluate<{ titles: string[] }>(`({
       titles: Array.from(document.querySelectorAll('.project-card-info h3')).map((el) => el.textContent ?? ''),
     })`);
     assert.equal(home.titles.length, 1);
     assert.ok(home.titles[0]!.includes("2026 Kickoff"));
-    log("Home：展示当前打开的代码项目");
-
-    /* 2. Read-only custom-theme project preview: native table/chart DOM + 6 pages. */
     await go("/project?id=current&page=0");
-    await waitFor("只读项目预览", () => cdp!.evaluate<number>("document.querySelectorAll('.story-item').length"), (n) => n === 2);
-    const preview = await cdp.evaluate<{ text: boolean; table: boolean; chart: boolean; mode: boolean }>(`(() => {
+    await waitFor("two-page read-only project preview", () => cdp!.evaluate<number>("document.querySelectorAll('.story-item').length"), (count) => count === 2);
+    const preview = await cdp.evaluate<{ text: boolean; table: boolean; chart: boolean }>(`(() => {
       const stage = document.querySelector('.stage-viewport');
       return {
         text: !!stage?.querySelector('.sf-node[data-node-id="title"] .sf-text'),
         table: !!document.querySelector('.story-thumb .sf-node[data-node-id="figures"] .sf-table-cell'),
         chart: !!document.querySelector('.story-thumb .sf-node[data-node-id="revenue-chart"] svg'),
-        mode: document.body.innerText.includes('CODE · 只读'),
       };
     })()`);
-    assert.deepEqual(preview, { text: true, table: true, chart: true, mode: true });
-    log("只读预览：2 页缩略图、文字/原生表格/原生 SVG 图表均来自 Scene");
+    assert.deepEqual(preview, { text: true, table: true, chart: true });
+    log("Home and preview: project cover plus Scene text, table and SVG chart in a 2-page storyboard");
 
-    /* 3. Read-only font inventory is still available for prewarming. */
-    await cdp.evaluate(`Array.from(document.querySelectorAll('.inspector-tabs button[role="tab"]')).find((el) => el.textContent?.includes('字体库'))?.click(); true`);
-    await waitFor("字体库列表", () => cdp!.evaluate<number>("document.querySelectorAll('.font-library-row').length"), (n) => n === 27);
-    log("字体库：检查面板列出 27 款按需字体，预热只写本地缓存");
-
-    /* 4. Native present overlay and keyboard exit still work. */
-    await cdp.evaluate("document.querySelector('.present-btn')?.click(); true");
-    await waitFor("放映模式", () => cdp!.evaluate<boolean>("!!document.querySelector('.present-root .sf-page')"), Boolean);
-    await cdp.evaluate("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true");
-    await waitFor("退出放映", () => cdp!.evaluate<boolean>("!document.querySelector('.present-root')"), Boolean);
-    log("放映：只读 Scene 可全屏演示，Esc 返回预览");
-
-    /* 5. Editing a source file hot-recompiles over SSE without any save API. */
-    const entry = join(fixtureRoot, "pages", "cover.ts");
+    /* 2. Editing an imported page module hot-recompiles the displayed Scene over SSE. */
+    const entry = join(projectDir, "pages", "cover.ts");
     const original = readFileSync(entry, "utf8");
     const updated = original.replace("Make the complex", "Make it hot-reloaded");
-    assert.notEqual(updated, original, "fixture 标题需存在以验证热更新");
+    assert.notEqual(updated, original, "fixture title must exist for the hot-reload check");
     writeFileSync(entry, updated, "utf8");
-    await waitFor("源码热重编译并更新页面标题", () => cdp!.evaluate<boolean>("document.body.innerText.includes('Make it hot-reloaded')"), Boolean, 20000);
-    log("热更新：只读代码项目保存源码后重新编译并经 SSE 更新 Scene");
+    const titleUpdated = `Array.from(document.querySelectorAll('.sf-node[data-node-id="title"]')).some((el) => el.textContent?.includes('Make it hot-reloaded'))`;
+    await waitFor("hot-recompiled title in the browser", () => cdp!.evaluate<boolean>(titleUpdated), Boolean, 20000);
+    log("Hot reload: saving source updates the rendered title through SSE");
 
-    /* 6. Native PPTX export from the compiled Scene. */
+    /* 3. Export writes a native two-slide PPTX to the project output directory. */
     await cdp.evaluate("document.querySelector('.export-btn')?.click(); true");
-    await waitFor("PPTX 导出成功提示", () => cdp!.evaluate<boolean>("Array.from(document.querySelectorAll('.toast-success')).some((el) => el.textContent?.includes('已导出原生 PPTX'))"), Boolean, 30000);
-    const output = join(fixtureRoot, "out", "current.pptx");
-    assert.equal(existsSync(output), true, "导出写盘 out/current.pptx");
-    const zip = unzipSync(new Uint8Array(readFileSync(output)));
+    const output = join(projectDir, "out", "current.pptx");
+    const zip = await waitFor("complete exported PPTX", async () => {
+      try {
+        return unzipSync(new Uint8Array(readFileSync(output)));
+      } catch {
+        return undefined;
+      }
+    }, (value) => value !== undefined, 30000);
+    assert.ok(zip);
     const slides = Object.keys(zip).filter((name) => /^ppt\/slides\/slide\d+\.xml$/.test(name));
     assert.equal(slides.length, 2);
-    assert.ok(strFromU8(zip["ppt/presentation.xml"]!).includes("<p:sldIdLst>"));
-    assert.equal(existsSync(join(fixtureRoot, "out", "png")), false);
-    log("导出：写出 2 页原生 PPTX 到项目输出目录");
+    assert.ok(zip["ppt/presentation.xml"] instanceof Uint8Array);
+    log("Export: writes a readable 2-slide native PPTX to the project output directory");
 
-    assert.deepEqual(cdp.exceptions, [], "真实浏览器交互全程无未捕获 JS 异常");
-    log("FaSlide zero-dependency CDP browser smoke PASS");
+    assert.deepEqual(cdp.exceptions, [], "browser interaction produced no uncaught JS exceptions");
+    log("FaSlide real-Chrome smoke PASS");
   } finally {
     cdp?.close();
     if (studio) await studio.close().catch(() => undefined);
     if (chrome.pid) spawnSync("taskkill", ["/PID", String(chrome.pid), "/T", "/F"], { stdio: "ignore" });
-    try { rmSync(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 }); } catch { /* Windows may release the browser profile shortly after taskkill */ }
-    try { rmSync(fixtureRoot, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 }); } catch { /* best-effort fixture cleanup */ }
+    try { rmSync(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 }); } catch { /* Windows may release the profile shortly after taskkill */ }
+    try { rmSync(projectDir, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 }); } catch { /* best-effort cleanup */ }
   }
 }
 
