@@ -108,7 +108,7 @@ function mimeToExt(mime: string | undefined, bytes: Uint8Array): string {
   if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "png";
   if (bytes[0] === 0xff && bytes[1] === 0xd8) return "jpg";
   if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) return "gif";
-  throw new PptxUnsupportedError(`不支持的图片格式（mime=${mime ?? "未提供"}）；Phase 1 仅支持 PNG/JPEG/GIF`);
+  throw new PptxUnsupportedError(`不支持的图片格式（mime=${mime ?? "未提供"}）；仅支持 PNG/JPEG/GIF`);
 }
 
 function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {

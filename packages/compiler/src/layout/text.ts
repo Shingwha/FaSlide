@@ -406,27 +406,6 @@ function lineFromTokens(tokens: Token[], lineWidth: number): { spans: ResolvedTe
   return { spans };
 }
 
-/** 旧版 PPTD 行内公式语法：正文中的 `\(...\)` 会被拆成行内公式 run（只继承角色/标记解析出的颜色与字号）。 */
-const INLINE_FORMULA_RE = /\\\(([\s\S]*?)\\\)/g;
-
-function pushTextWithInlineFormulas(out: RawToken[], text: string, style: ResolvedStyle, stack: FontStackDef, ctx: TextLayoutContext): void {
-  let last = 0;
-  let found = false;
-  INLINE_FORMULA_RE.lastIndex = 0;
-  let match: RegExpExecArray | null;
-  while ((match = INLINE_FORMULA_RE.exec(text)) !== null) {
-    found = true;
-    if (match.index > last) pushTokens(out, text.slice(last, match.index), style, stack, ctx);
-    out.push({ kind: "formula", latex: match[1] ?? "", style });
-    last = match.index + match[0].length;
-  }
-  if (!found) {
-    if (text) pushTokens(out, text, style, stack, ctx);
-    return;
-  }
-  if (last < text.length) pushTokens(out, text.slice(last), style, stack, ctx);
-}
-
 function splitIntoRawTokens(paragraph: ParagraphDef, bodyColor: string | undefined, baseRole: string, ctx: TextLayoutContext): RawToken[] {
   const out: RawToken[] = [];
   const runs: RunDef[] = paragraph.runs.length ? paragraph.runs : [{ text: "" }];
@@ -451,7 +430,7 @@ function splitIntoRawTokens(paragraph: ParagraphDef, bodyColor: string | undefin
         text = marker + text;
         marker = "";
       }
-      pushTextWithInlineFormulas(out, text, style, stack, ctx);
+      if (text) pushTokens(out, text, style, stack, ctx);
     }
   }
   if (marker) {

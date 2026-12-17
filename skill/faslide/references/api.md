@@ -5,7 +5,7 @@ Author-facing API of `@faslide/sdk`; author values are normalized and validated 
 ## 1. Entry points & units
 
 - Import public authoring API from `@faslide/sdk`. Separate icon entry: `@faslide/sdk/icons` exports `libraryIcon`, `LIBRARY_ICON_NAMES`, `LibraryIconName` and does not load the root SDK.
-- `@faslide/core` and Scene/DeckDoc/normalized types are internal, not author API. No legacy aliases (`defineSlide`, `tone`, `p`, `connector`, `motion`, `normalizeNodes`, `createStarterDeck`, root `metricCard/footer`) exist.
+- Authoring imports come from `@faslide/sdk`. Scene and normalized data types in `@faslide/core` belong to internal packages.
 - Optional helpers `metricCard` and `footer` come from `@faslide/components` and only accept explicit props/styles.
 - Units: logical px at 96 DPI; animation ms; degrees. Default canvas 1280×720. `size` accepts `"16:9"`, `"4:3"` or `{width,height}`.
 - `BoxInput = [x,y,width,height] | {x,y,width,height}`. Origin top-left; x right, y down. Geometry frames must have positive width/height. No rotation/transform/zIndex.
@@ -113,7 +113,7 @@ line({ from, to, stroke?, startArrow?, endArrow?, shadow?, id?, opacity?, motion
 - Paint `fill`: `ColorValue | solid(color,opacity?) | linearGradient(angle, stops[{position,color,opacity?}]) | null | undefined`. `mixColors` not an API. `stroke(color,width=1,{dash?,opacity?,startArrow?,endArrow?})` returns StrokeValue; pass `stroke(...)` or `null`. `width` can be px or `theme.strokeWidths.<name>`. Arrow types `none/triangle/stealth/diamond/oval`, only effective on line geometry. `shadow(color,{blur,offsetX?,offsetY?,opacity?})`; shadow tokens from `theme.shadows`; `null` clears.
 - Gradients need ≥2 stops with positions in [0,1]. Direct color handles are strict `#RRGGBB` or typed refs. Unknown/foreign refs diagnostics.
 - `presetShape` accepts the typed `PresetShapeName` set (81 native custom-geometry vector presets generated from the existing preset catalog). No adjustment/rotation options; text inside follows rectangular bounds. Unknown names throw at construction or fail validation. `line` is straight only (no polyline/elbow/curve binding). `from/to` accept `[x,y]` or `{x,y}`; frame is derived with min 1px. Default stroke is neutral 1px; explicit `stroke`/arrows override.
-- `path.fillRule` is accepted for compatibility of intent but only non-zero winding is portable; `evenodd` is ignored before Scene (use reverse-wound holes to author holes).
+- `path.fillRule` is accepted as input; rendering uses non-zero winding, so an `evenodd` request is ignored before Scene (use reverse-wound contours to author holes).
 - Shape `text` content behaves like text body; use `textStyle/textColor/textAlign/verticalAlign/inset/fit`. For richer paragraphs use `text` paragraphs / `paragraph`/`span`.
 
 ## 7. Images, tables, formulas
@@ -138,7 +138,7 @@ formula({ latex, box?, fontSize?, color?, align?, opacity?, id?, motion? }): For
 ```
 
 - Block formula native OMML via KaTeX→MathML→compiler layout→pptx OMML. Default fontSize 32px clamped 8–200 by resolver; non-finite/invalid content should be corrected. Fixed formula font. Empty/invalid/unsupported LaTeX → `FORMULA_INVALID` and blocks export. Always give adequate box at top level/layout. No formula numbering/display environments beyond supported LaTeX.
-- Inline math: `inlineMath(latex)` inside paragraph parts using enclosing paragraph/text style size; no independent wrap control. Formula nodes/objects containing formula spans are native OMML wrapped with compatibility fallback; motion targeting these is ignored.
+- Inline math: `inlineMath(latex)` inside paragraph parts using enclosing paragraph/text style size; no independent wrap control. Formula nodes/objects containing formula spans are native OMML with an Office fallback branch; motion targeting these is ignored.
 
 ## 8. Charts and diagrams
 
@@ -199,12 +199,12 @@ libraryIcon({ name: "lightbulb", box?: BoxInput, color?: ColorValue, strokeWidth
 
 - `metricCard({ id?, box?, label, value, detail?, appearance?, fill?, radius?, labelStyle?, valueStyle?, detailStyle?, labelColor?, valueColor?, detailColor? })`: returns a native `roundRect` Shape with paragraphs. When no appearance passed, uses a component-owned neutral white surface/border baseline, not the deck theme; explicit `appearance` uses that style. label/value/detail inherit neutral baseline unless styles/colors passed. Text fits given box; component doesn't auto-grow beyond normal shape behavior.
 - `footer({ box?, text, page?, total?, style?, color?, ruleColor? })`: returns an array; spread into slide children. Default frame x72 y648 w1136 h32 on 1280×720; native 1px rule + text + optional right-aligned formatted `07 / 12` text. Neutral colors unless explicit style/color passed. All ids are local default `footer-rule/footer-text/footer-page`; callback props allow multiple footers only if IDs stay unique (use custom composition if needed).
-- Neither helper imports theme/owner deck. Theme handles or styles must be passed explicitly. Product starter deck is removed; use README/example projects.
+- Neither helper imports theme/owner deck. Theme handles or styles are passed explicitly. See README/examples for sample projects.
 
 ## 13. Errors, ignored capabilities, diagnostics
 
 - Common diagnostic codes: `DOC_INVALID`, `DOC_DUPLICATE_ID`, `DOC_MISSING_FRAME`, `LAYOUT_OVERFLOW`, `TABLE_INVALID_STRUCTURE`, `THEME_INVALID`, `THEME_INVALID_COLOR`, `THEME_UNKNOWN_ROLE`, `THEME_REFERENCE_FOREIGN`, `THEME_UNKNOWN_FONT`, `THEME_UNKNOWN_SHADOW`, `THEME_INVALID_COLOR`, `ASSET_MISSING`, `ASSET_UNSUPPORTED`, `FORMULA_INVALID`, `CHART_INVALID_DATA`, `CHART_UNSUPPORTED_TYPE`, `TRANSITION_UNSUPPORTED`, `MOTION_*`.
 - Errors block `faslide build`/Studio export and leave existing outputs untouched. Diagnostics include `code`, `severity:"error"`, `message`, optional `pageId`/`nodeId`.
 - Ignored optional modifiers (default, no blocking warning) before Scene: native chart/table whole opacity; group opacity containing native table/chart/formula; formula/inner-group/layout motion targets; combo secondary axis (primary used); path evenodd fill rule; span size/tracking not in type. These are intentionally dropped consistently for preview and PPTX; do not rely on them.
-- `solid/linearGradient/stroke/shadow` are pure constructors; invalid runtime values are diagnosed by compiler. `libraryIcon` is the exception that throws immediately on unknown catalog name. No other legacy constructor exceptions are API contract.
+- `solid/linearGradient/stroke/shadow` are pure constructors; invalid runtime values are diagnosed by compiler. `libraryIcon` throws immediately on an unknown catalog name.
 - `@faslide/core` structural Theme/Scene exports are internal. Do not document or promise them as authoring API.

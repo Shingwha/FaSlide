@@ -13,7 +13,7 @@ export interface ChartFrameOptions {
  * - 位置/尺寸：node.frame 逻辑 px × 9525 EMU（a:off/a:ext 直接位于 p:xfrm，不能再包 a:xfrm）。
  * - 名称：node.name ?? node.id；命名空间 p/a 声明在根，c/r 按宿主 writer 惯例声明在 c:chart 上，
  *   因此片段既可独立解析，也可直接嵌入已声明 p/a 的 slide XML。
- * - 透明度：Phase 1 不支持图表级 opacity，node.opacity !== 1 时抛错，绝不静默丢弃。
+ * - 透明度：Scene 定稿前已完成能力收敛；native chart 节点在 Scene 中 opacity 固定为 1。
  */
 export function chartFrameXml(node: SceneChartNode, opts: ChartFrameOptions): string {
   if (!node || typeof node !== "object") throw new Error("[charts] chartFrameXml 需要 SceneChartNode");

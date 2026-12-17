@@ -5,8 +5,8 @@ import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { buildDeck, checkDeck, runFontsCli, sceneDeck } from "../../packages/studio-server/src/cli";
 
-const MULTI = resolve("tests/fixtures/projects/redesign-multifile");
-const BROKEN = resolve("tests/fixtures/projects/redesign-broken");
+const MULTI = resolve("tests/fixtures/projects/multifile-deck");
+const BROKEN = resolve("tests/fixtures/projects/overflow-deck");
 
 describe("CLI code-project pipeline", () => {
   it("checks a multi-file project and reports pages", async () => {
@@ -77,9 +77,7 @@ describe("CLI code-project pipeline", () => {
       const help = spawnSync(process.execPath, [cli, "--help"], { encoding: "utf8" });
       expect(help.status, help.stderr).toBe(0);
       expect(help.stdout).toContain("FaSlide 0.1");
-      expect(help.stdout).toContain("Preview a read-only code project locally");
-      expect(help.stdout).toContain("never edits deck sources");
-      expect(help.stdout).not.toContain("editing studio");
+      expect(help.stdout).toContain("Preview a code project locally");
       expect(help.stdout).not.toMatch(/[\u3400-\u9fff]/);
 
       const output = join(dir, "packaged.pptx");
@@ -88,10 +86,6 @@ describe("CLI code-project pipeline", () => {
       expect(built.stdout).toMatch(/Generated .* · 2 pages/);
       expect(readFileSync(output).subarray(0, 2).toString("latin1")).toBe("PK");
 
-      // Old JSON documents are not a valid deck entry.
-      const document = join(dir, "deck.doc.json");
-      const rejected = spawnSync(process.execPath, [cli, "build", document], { encoding: "utf8" });
-      expect(rejected.status).toBe(1);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

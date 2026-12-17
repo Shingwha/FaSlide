@@ -4,7 +4,7 @@ import { XML_DECL, colLetter, escAttr, escText } from "./xml";
 /**
  * 内嵌图表工作簿（最小但完整可读的 .xlsx，内置 ZIP + zlib）。
  * 布局：Sheet1 第 1 行 A1="Category"（表头占位），B1.. = 系列名；第 2 行起 A 列 = 分类，B.. = 各系列有限数值。
- * 部件集合沿用旧 writer 经 PowerPoint 实测的完整清单（含 sharedStrings/styles/theme/docProps），
+ * 部件集合采用经 PowerPoint 实测的完整清单（含 sharedStrings/styles/theme/docProps），
  * 避免 PowerPoint 报 “embedded workbook is corrupt”。
  */
 
@@ -19,7 +19,7 @@ export interface WorkbookColumn {
   values: ReadonlyArray<string | number>;
 }
 
-/** 扩展图表（散点/气泡/股价/瀑布/组合）使用任意列布局；旧四类继续走 categories/series 约定。 */
+/** 扩展图表（散点/气泡/股价/瀑布/组合）使用任意列布局；标准四类使用 categories/series 约定。 */
 export interface WorkbookTableSource {
   columns: readonly WorkbookColumn[];
 }
@@ -124,7 +124,7 @@ export function workbookXmlParts(source: WorkbookDataSource | WorkbookTableSourc
 
   const columns = workbookColumns(source);
   const rows: string[] = [];
-  // 第 1 行：各列表头（旧布局 A1="Category"、B1..=系列名）。
+  // 第 1 行：各列表头（标准布局 A1="Category"、B1..=系列名）。
   const headerCells: string[] = columns.map((column, columnIndex) => {
     const ref = `${colLetter(columnIndex)}1`;
     return `<c r="${ref}" t="s"><v>${intern(column.header)}</v></c>`;

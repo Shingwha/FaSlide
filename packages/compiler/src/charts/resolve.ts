@@ -42,7 +42,7 @@ const isXYType = (type: ResolvedChartType): boolean => type === "scatter" || typ
 const isSchematicType = (type: ResolvedChartType): boolean =>
   type === "heatmap" || type === "treemap" || type === "sunburst" || type === "sankey";
 const isAxislessType = (type: ResolvedChartType): boolean => isCircularType(type) || isSchematicType(type);
-/** 旧版存在但本轮仍未交付、需要明确拒绝的类型（绝不静默近似）。 */
+/** 明确拒绝的未支持类型，不做静默近似。 */
 const KNOWN_UNSUPPORTED_TYPES: ReadonlySet<string> = new Set(["line3D", "funnel", "map", "stock3D"]);
 const RADAR_STYLES: ReadonlySet<string> = new Set(["standard", "marker", "filled"]);
 const COMBO_MARKS: ReadonlySet<string> = new Set(["column", "line", "area"]);
@@ -85,7 +85,7 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     return fail(
       error(
         "CHART_UNSUPPORTED_TYPE",
-        `不支持的图表类型：${String(rawType)}（${known ? "尚未实现，未纳入本轮验证支持范围" : "收到未知类型"}）`,
+        `不支持的图表类型：${String(rawType)}（${known ? "当前版本不提供" : "收到未知类型"}）`,
         { type: rawType },
       ),
     );
@@ -445,7 +445,7 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
         );
         return { chart: null, diagnostics };
       }
-      // 每个扇区在解析期就绑定到具体的主题分类色，写层不再需要访问 Theme。
+      // 每个扇区在解析期就绑定到具体的主题分类色，写入阶段无需访问 Theme。
       const pointColors: Array<string | null> = [];
       const missing: number[] = [];
       for (let r = 0; r < categories.length; r++) {

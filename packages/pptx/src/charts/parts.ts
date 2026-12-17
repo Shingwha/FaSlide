@@ -24,7 +24,7 @@ export interface ChartParts {
   contentType: "application/vnd.openxmlformats-officedocument.drawingml.chart+xml";
 }
 
-/** 扩展经典图表的工作簿列布局；旧四类返回 undefined 以沿用 categories + series 默认布局。 */
+/** 扩展图表的工作簿列布局；标准四类返回 undefined，使用 categories + series 默认布局。 */
 function extendedWorkbookColumns(chart: ResolvedChartSpec): WorkbookColumn[] | undefined {
   if (chart.type === "waterfall") {
     const steps = chart.waterfall ?? [];

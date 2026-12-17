@@ -216,7 +216,7 @@ function fingerprintDir(root: string): string {
 /**
  * FaSlide Studio local server: compiles an explicitly opened code project with the same kernel as
  * the CLI, pushes typed Scene updates over SSE, serves compiled assets/fonts, and exports native
- * PPTX. Source projects are read-only; there is no managed document storage or editing API.
+ * PPTX. Source projects are read-only preview inputs.
  */
 export async function startStudioServer(options: StudioServerOptions = {}): Promise<StudioServer> {
   const serverFile = realpathSync(fileURLToPath(import.meta.url));

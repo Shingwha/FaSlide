@@ -18,13 +18,13 @@ function lnXml(side: "L" | "R" | "T" | "B", border: ResolvedTableCellBorder | nu
   return `<a:ln${side} w="${w}" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="${border.color.replace(/^#/, "").toUpperCase()}"/></a:solidFill><a:prstDash val="${dash}"/><a:round/></a:ln${side}>`;
 }
 
-function tcPrXml(legacy: { borderColor: string; borderWidth: number }, cell: SceneTableNode["cells"][number]): string {
+function tcPrXml(defaults: { borderColor: string; borderWidth: number }, cell: SceneTableNode["cells"][number]): string {
   const inset = cell.padding ?? cell.text?.inset ?? { top: 0, right: 0, bottom: 0, left: 0 };
   const anchor = cell.text ? cellAnchor(cell.text) : "t";
   const margins = `marL="${emuFromPx(inset.left)}" marR="${emuFromPx(inset.right)}" marT="${emuFromPx(inset.top)}" marB="${emuFromPx(inset.bottom)}" anchor="${anchor}"`;
-  const legacyBorder: ResolvedTableCellBorder | null =
-    legacy.borderWidth > 0 ? { color: legacy.borderColor, width: legacy.borderWidth, dash: "solid" } : null;
-  const sides = cell.borders ?? { top: legacyBorder, right: legacyBorder, bottom: legacyBorder, left: legacyBorder };
+  const defaultBorder: ResolvedTableCellBorder | null =
+    defaults.borderWidth > 0 ? { color: defaults.borderColor, width: defaults.borderWidth, dash: "solid" } : null;
+  const sides = cell.borders ?? { top: defaultBorder, right: defaultBorder, bottom: defaultBorder, left: defaultBorder };
   const borders = lnXml("L", sides.left) + lnXml("R", sides.right) + lnXml("T", sides.top) + lnXml("B", sides.bottom);
   const fill = cell.fill ? fillXml(cell.fill, 1) : "<a:noFill/>";
   return `<a:tcPr ${margins}>${borders}${fill}</a:tcPr>`;

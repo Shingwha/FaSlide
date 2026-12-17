@@ -1,6 +1,6 @@
 # FaSlide Architecture
 
-> Current architecture after the 2026-12 authoring/API redesign. Authoring contract: [SKILL.md](../skill/faslide/SKILL.md) and the specs under [specs/2026-12-17-1120-faslide-redesign](../specs/2026-12-17-1120-faslide-redesign/00-overview.md).
+> Authoring contract: [SKILL.md](../skill/faslide/SKILL.md) and the specifications under [specs/](../specs/00-overview.md).
 
 ## 1. Pipeline
 
@@ -17,7 +17,7 @@ project/deck.ts (+ pages/*.ts, theme.ts, components/*.ts) + project-root assets
 - Layout is computed once at compile time; the browser never reflows and the PPTX writer consumes only Scene.
 - `Source` -> Scene is deterministic for identical input/assets/fonts. Diagnostics are errors; unsupported optional refinements are ignored before Scene, never at export time.
 - Scene-web and pptx receive the same normalized result, so unsupported refinements cannot apply in just one backend.
-- `deck.ts` / page modules are the only persisted authoring source. There is no editable/JSON Deck document.
+- `deck.ts` and its imported page modules are the authoring source.
 
 ## 2. Packages
 
@@ -31,7 +31,7 @@ project/deck.ts (+ pages/*.ts, theme.ts, components/*.ts) + project-root assets
 | `@faslide/components` | Optional higher-level helpers (`metricCard`, `footer`) built only on public SDK. No implicit deck theme reads. |
 | `@faslide/studio-server` | CLI + localhost HTTP/SSE; code-project discovery/loading, font library, PPTX export. Read-only with respect to authoring sources. |
 | `@faslide/core` | Internal shared units/diagnostics/Scene/internal-theme contracts. Not a public authoring API. |
-| `@faslide/studio` (app) | React read-only preview/storyboards/present/fonts/export. No visual document editor. |
+| `@faslide/studio` (app) | React preview: storyboards, presentation mode, animation playback, font tools and export. |
 
 ## 3. Authoring model
 
@@ -58,10 +58,10 @@ project/deck.ts (+ pages/*.ts, theme.ts, components/*.ts) + project-root assets
 
 ## 4. Multi-file projects & loading
 
-- Directory entry resolves `deck.ts`; a file entry must be TS/JS/MJS. Old `deck.doc.json`/JSON entries are rejected.
-- Page modules are normal imports; no automatic filesystem scanning. Root is the entry directory; images/fonts paths are root-relative and confined to project root.
+- Directory entry resolves `deck.ts`; file entries are TypeScript or JavaScript modules.
+- Page modules are normal imports composed explicitly by the main file. Root is the entry directory; images/fonts paths are root-relative and confined to project root.
 - Each compile bundles the entry module graph with esbuild into a fresh temporary ESM file and imports it, so edits to imported pages/components are visible on the next compile (Studio SSE hot reload). In packaged CLI builds SDK/components imports remain external and are resolved to runtime packages by Node register hooks.
-- No document creation/save/conflict APIs exist. Studio only watches/compiles/exports code projects.
+- Studio watches and compiles code projects, serves previews and exports PPTX files.
 
 ## 5. Tooling and assets
 

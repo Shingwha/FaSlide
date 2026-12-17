@@ -16,7 +16,7 @@ export interface LoadedAuthorDeck {
 
 function resolveCodeEntry(entry: string): string {
   const absolute = resolve(entry);
-  if (!existsSync(absolute)) throw new Error(`Deck entry does not exist: ${absolute}`);
+  if (!existsSync(absolute)) throw new Error(`Deck entry not found: ${absolute}`);
   const stat = statSync(absolute);
   if (stat.isDirectory()) {
     const candidate = join(absolute, "deck.ts");

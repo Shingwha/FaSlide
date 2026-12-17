@@ -5,7 +5,7 @@ import { colLetter, escAttr, escText, parseHexColor, solidFillXml, XML_DECL, A_N
 
 /**
  * DrawingML Chart 2006（c: / a: / r:）经典图表写出。
- * 元素顺序逐项对照 ECMA-376 dml-chart.xsd，并与旧项目经 PowerPoint 实测的 writer/chart 经典结构保持一致。
+ * 元素顺序逐项对照 ECMA-376 dml-chart.xsd，并沿用经 PowerPoint 实测的 writer/chart 经典结构。
  */
 
 const CAT_AXIS_ID = 1;

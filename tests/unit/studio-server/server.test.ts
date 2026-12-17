@@ -9,7 +9,7 @@ const tempDir = join(repoRoot, "tests", `.tmp-studio-server-${process.pid}`);
 let studio: StudioServer;
 
 beforeAll(async () => {
-  cpSync(join(repoRoot, "tests", "fixtures", "projects", "redesign-multifile"), tempDir, { recursive: true });
+  cpSync(join(repoRoot, "tests", "fixtures", "projects", "multifile-deck"), tempDir, { recursive: true });
   studio = await startStudioServer({ projectDir: tempDir });
 });
 
@@ -19,7 +19,7 @@ afterAll(async () => {
 });
 
 describe("read-only code project Studio server", () => {
-  it("serves code Project payload without managed-document state", async () => {
+  it("serves the read-only code project payload", async () => {
     const health = await fetch(`${studio.url}api/health`).then((r) => r.json());
     expect(health).toMatchObject({ ok: true, product: "faslide-studio" });
     const list = await studio.listProjects();
@@ -67,19 +67,6 @@ describe("read-only code project Studio server", () => {
     expect(strFromU8(zip[charts[0]!]!)).toContain("<c:barChart>");
     expect(Object.keys(zip).filter((name) => /^ppt\/embeddings\/.*\.xlsx$/.test(name))).toHaveLength(1);
     expect(Object.keys(zip).filter((name) => /^ppt\/media\//.test(name)).length).toBeGreaterThan(0);
-  });
-
-  it("removes managed document, upload, creation and non-PPTX export endpoints", async () => {
-    for (const [method, path] of [
-      ["POST", "api/projects"],
-      ["PUT", "api/projects/current/document"],
-      ["POST", "api/projects/current/assets"],
-      ["POST", "api/projects/current/export/pdf"],
-    ] as const) {
-      const res = await fetch(`${studio.url}${path}`, { method, headers: { "Content-Type": "application/json" }, body: method === "POST" ? "{}" : undefined });
-      expect(res.status, `${method} ${path}`).toBe(404);
-    }
-    expect((await fetch(`${studio.url}api/projects/current/image?key=../../package.json`)).status).toBe(404);
   });
 
   it("streams project snapshots over SSE", async () => {

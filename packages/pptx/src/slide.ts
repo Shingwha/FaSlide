@@ -121,7 +121,7 @@ function pictureXml(
 const MC_NS = "http://schemas.openxmlformats.org/markup-compatibility/2006";
 const A14_NS = "http://schemas.microsoft.com/office/drawing/2010/main";
 
-/** 含行内公式的 Shape/表格：现代 Office 走 a14 原生 OMML，旧版 Office 降级为 LaTeX 源码文字。 */
+/** 含行内公式的 Shape/表格：支持 a14 的 Office 使用原生 OMML，Fallback 分支使用 LaTeX 文字。 */
 function alternateContentXml(choice: string, fallback: string): string {
   return (
     `<mc:AlternateContent xmlns:mc="${MC_NS}">` +

@@ -93,7 +93,7 @@ project/
   assets/             # images / custom fonts, paths relative to project root
 ```
 
-Main files compose pages with normal TypeScript imports. There is no page manifest or managed JSON document. Page modules and components are re-evaluated on each compile, including Studio hot reload.
+Main files compose pages with normal TypeScript imports. Page modules and components are re-evaluated on each compile, including Studio hot reload.
 
 ### Optional components
 
@@ -119,11 +119,11 @@ Components never read the deck theme implicitly. Pass token handles/styles expli
 - Heatmap, treemap, sunburst and sankey diagrams output as native editable shapes.
 - Native slide transitions and object animations. Unsupported optional refinements are ignored before Scene; content errors still fail.
 - Themes support palette/custom colors, registered or project-local fonts, text styles, surface styles, table/chart styles, spacing, radii, stroke widths, shadows and chart palettes.
-- Studio is a local read-only code-project previewer with fonts and PPTX export. It does not edit source or keep a document database.
+- Studio is a local preview and export workbench for code projects, with font tools and native PPTX export.
 
 ## Documentation
 
 - [Authoring skill](skill/faslide/SKILL.md) · [API reference](skill/faslide/references/api.md) · [Design guidance](skill/faslide/references/design.md)
 - [Architecture](docs/ARCHITECTURE.md) · [Development](docs/DEVELOPMENT.md) · [Verification](docs/VERIFICATION.md)
-- [Refactor specifications](specs/2026-12-17-1120-faslide-redesign/00-overview.md)
+- [Architecture specifications](specs/00-overview.md)
 - [Third-party notices](THIRD_PARTY_NOTICES.md)

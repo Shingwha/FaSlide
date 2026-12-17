@@ -1,6 +1,6 @@
 # FaSlide Visual Design Guide
 
-This is design judgment, not a preset catalog. Technical behavior lives in [api.md](api.md). FaSlide ships no theme presets, starter themes, or mandatory component visual library.
+This is design judgment, not a preset catalog. Technical behavior lives in [api.md](api.md). The SDK provides neutral defaults and a theme authored from your brief.
 
 ## 1. Design the theme for this material
 
@@ -30,7 +30,7 @@ This is design judgment, not a preset catalog. Technical behavior lives in [api.
 - Use named text styles for hierarchy and reuse: cover assertion/display, page assertion/h1, section headings, lead, body, small support, captions/sources, metrics, table header/body. Add custom styles when the content has a recurring need (e.g. pull quote, callout, code snippet).
 - Inline emphasis is semantic and typed: `span(text, { font?, color?, italic?, underline? })`. Choose colors/styles deliberately; do not apply emphasis to whole paragraphs. For paragraph-level lead-in styles or spacing, configure `paragraph`.
 - Body copy must remain comfortably readable. Captions can be smaller but should still be legible on the target display; never hide material limitations or units in tiny/low-contrast text.
-- Text boxes measure with real fonts. When content does not fit, shorten or restructure, enlarge the box or use layout with room. Do not rely on auto-shrink (does not exist). `fit:"growShape"` only grows height and does not move neighbors.
+- Text boxes measure with real fonts. When content does not fit, shorten or restructure, enlarge the box or use layout with room. FaSlide does not auto-shrink text. `fit:"growShape"` only grows height and does not move neighbors.
 - Wrapping can differ in PowerPoint even with embedded fonts; allow horizontal slack and inspect target machine.
 
 ## 4. Layout, whitespace, groups

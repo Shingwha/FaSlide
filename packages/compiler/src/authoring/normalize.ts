@@ -150,7 +150,7 @@ function normalizeParagraph(ctx: AuthorThemeContext, input: Paragraph, where: st
       for (const key of ["font", "size", "lineHeight", "tracking", "italic", "underline"]) {
         if ((part as any)[key] !== undefined) override[key] = (part as any)[key];
       }
-      // Span size/tracking are not representable as marks in the legacy Scene text span model yet.
+      // Inline spans support font/color/italic/underline through the run-mark model.
       if (part.color !== undefined) override.color = part.color;
       const mark = registerMark(ctx, override, `${where}.span`, at);
       runs.push({ text: part.text, ...(mark ? { marks: [mark] } : {}) });

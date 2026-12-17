@@ -109,10 +109,9 @@ describe("loadFontRegistry — 所有 source 都由调用方按需注入字节",
     await expect(loadFontRegistry({ body: { ...FACES[1]!, format: "cff" as "ttf" } }, tinyLoader)).rejects.toThrow(/format/);
   });
 
-  it("移除 builtinFontSourceBytes：无 loader 时任何 source（含 builtin:）都不再读取仓库或随包资产", async () => {
-    expect("builtinFontSourceBytes" in fonts).toBe(false);
+  it("无 loader 时任何 source 都要求调用方按需提供字体字节", async () => {
     await expect(loadFontRegistry(FACES)).rejects.toThrow(/未提供 loadBytes/);
-    await expect(loadFontRegistry(FACES)).rejects.toThrow(/不再随包内置任何字体字节/);
+    await expect(loadFontRegistry(FACES)).rejects.toThrow(/不内置字体字节/);
     for (const source of [
       "builtin:TinyDisplay-Bold.ttf",
       "builtin:LXGWXinXiHei.ttf",

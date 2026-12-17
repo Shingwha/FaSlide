@@ -551,7 +551,7 @@ function registerTextStyleInternal(ctx: AuthorThemeContext, value: any, override
   const tracking = typeof merged.tracking === "number" && Number.isFinite(merged.tracking) ? merged.tracking : undefined;
   const newName = `__ts_${ctx.theme.type && Object.keys(ctx.theme.type).length}_${Math.random().toString(36).slice(2, 7)}`;
   const def: TypeStyleDef = { font, size, color: resolvedColor, lineHeight, ...(tracking !== undefined ? { tracking } : {}), ...(merged.italic === true ? { italic: true } : {}), ...(merged.underline === true ? { underline: true } : {}) };
-  // Stable deterministic names: derive from content instead of random.
+  // Derive stable deterministic names from the resolved definition content.
   const stable = `__style_${hashString(JSON.stringify(def))}`;
   (ctx.theme.type as any)[stable] = def;
   return stable;

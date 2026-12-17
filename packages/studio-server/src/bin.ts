@@ -46,7 +46,7 @@ const HELP = `FaSlide 0.1 · Code-driven native editable PPTX
 
 Usage:
   faslide build <deck.ts> [-o <out.pptx>]        Validate and generate a PPTX (defaults to the entry directory)
-  faslide studio [dir] [--port <n>] [--no-open]  Preview a read-only code project locally
+  faslide studio [dir] [--port <n>] [--no-open]  Preview a code project locally (read-only)
   faslide fonts [name...]                        Inspect font cache status, or prewarm fonts by key / family / file
   faslide skill install [--dir <skills-dir>]     Install the bundled SKILL into an agent directory (default ~/.agents/skills)
   faslide --help                                 Show this help
@@ -54,7 +54,7 @@ Usage:
 Notes:
   - The entry deck.ts default-exports defineDeck(...) from the FaSlide SDK.
   - build validates first; on errors it writes no file, and on success it writes atomically.
-  - studio listens only on 127.0.0.1 and previews code projects read-only; it never edits deck sources.
+  - studio listens only on 127.0.0.1 and previews code projects read-only.
   - Without [dir], studio opens the current directory when it contains a code entry, otherwise it shows an empty home.
   - studio opens the browser by default and stops on Ctrl+C.
   - fonts with no names only reads status; with names it downloads on demand into the user font cache.

@@ -2,9 +2,8 @@
  * Node 侧字体库：读取随包 `assets/fonts/registry.json`（仅元数据与下载源，不含字体字节），
  * 提供查找、可用性探测以及 “`<home>/assets/fonts` 缓存 → url/mirrors 顺序下载并原子落盘”的字节解析。
  *
- * 本包不再随包分发或读取任何字体文件：27 款字体一律按需命中本机缓存或经 URL 下载，
- * 不存在 bundled 特例。参考旧项目 `open-pptd` 的下载语义（注册表结构、镜像回退、原子写入、
- * sfnt 校验），但默认 home 为 `$FASLIDE_HOME` 或 `~/.faslide`，不依赖旧 `~/.open-pptd` 目录。
+ * 字体字节按需获取：27 款字体命中本机缓存或经注册表 URL/镜像下载并原子写入。
+ * 默认 home 为 `$FASLIDE_HOME` 或 `~/.faslide`，通过 sfnt 校验与镜像回退保证完整性。
  */
 import { randomBytes } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -24,7 +23,7 @@ import type {
   SystemFontEntry,
 } from "./types";
 
-/** 单个下载响应的默认大小上限（64 MiB，与旧字体库单文件上限一致）。 */
+/** 单个下载响应的默认大小上限（64 MiB）。 */
 export const MAX_FONT_DOWNLOAD_BYTES = 64 * 1024 * 1024;
 /** 单个下载源的默认总超时（含响应头与响应体）。 */
 export const DEFAULT_FONT_DOWNLOAD_TIMEOUT_MS = 120_000;
@@ -364,7 +363,7 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** 在目标同目录写临时 `.part` 后 rename，读者只会看到完整旧文件或完整新文件。 */
+/** 在目标同目录写临时 `.part` 后 rename，读者只会看到完整现有文件或完整新文件。 */
 function writeAtomically(destination: string, bytes: Uint8Array): void {
   const dir = dirname(destination);
   mkdirSync(dir, { recursive: true });
@@ -494,7 +493,7 @@ async function downloadFromSource(source: string, fetchImpl: typeof fetch, limit
  * - 否则注册表有下载源 → `downloadable`（27 款冷缓存初始均为此状态，需经 URL 下载）；
  * - 系统参考字体、未知引用或无下载源 → `missing`。
  *
- * 不再检查仓库或发布包内的 `assets/fonts/<file>`：本包不随附任何字体字节。
+ * 仅探测缓存与注册表来源；字体字节由缓存或按需下载提供。
  */
 export function libraryFontAvailability(
   ref: FontLibraryRef,

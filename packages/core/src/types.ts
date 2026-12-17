@@ -117,7 +117,7 @@ export interface FontFaceDef {
   format: "ttf" | "otf";
   /** Built-in asset reference ("builtin:File.ttf") or a project-relative path. */
   source: string;
-  /** Whether the Phase 1 exporter must subset-embed this face. */
+  /** Whether the PPTX exporter must subset-embed this face. */
   embed: boolean;
 }
 
@@ -243,13 +243,12 @@ export interface TextRunDef {
 
 /**
  * 行内公式 run：LaTeX 源码与正文混排，由 compiler/layout 编译为 MathML 尺寸并随段落换行。
- * 旧版 rich-text 的 `\(...\)` 文本写法仍由布局层识别并转成同样的 ResolvedInlineFormula。
  */
 export interface FormulaRunDef {
   kind: "formula";
   /** 纯 LaTeX 源码（不含 `\(` `\)` 定界符）。 */
   latex: string;
-  /** 固定为空字符串：让按 run.text 拼接的旧读者天然跳过公式，不破坏正文。 */
+  /** 空文本占位；公式内容保存在 latex。 */
   text: "";
   marks?: string[];
 }

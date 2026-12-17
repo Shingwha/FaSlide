@@ -21,7 +21,7 @@ See [api.md](references/api.md) for exact public signatures and [design.md](refe
 ## 2. Deliverables and truth
 
 - Deliver code source: one `deck.ts`, or a main module plus pages/components/theme, project-local `assets/` (PNG/JPEG/GIF images, optional TTF/OTF fonts), and the generated `.pptx`. Preview is not the deliverable.
-- There is **no `deck.doc.json`**, no managed document, and no visual editing API. Studio is read-only.
+- Authoring lives in TypeScript modules. Studio previews and exports code projects read-only.
 - Use `@faslide/sdk` for authoring. `@faslide/components` is an optional higher-level helper package; it never implicitly reads the deck theme.
 - Run `faslide build` for the final artifact. Then verify layout/fonts/formulas/motion in actual PowerPoint; state what was or was not verified.
 
@@ -38,7 +38,7 @@ See [api.md](references/api.md) for exact public signatures and [design.md](refe
    assets/        project-root relative files
    ```
    Main files use ordinary TypeScript imports. Do not create a JSON manifest. All local asset/font paths are relative to the entry directory (project root), regardless of which page file uses them.
-4. Every constructor takes one options object. Import only the new SDK names (see [api.md](references/api.md)); legacy names are intentionally gone.
+4. Every constructor takes one options object. Import the authoring API from `@faslide/sdk` (see [api.md](references/api.md)).
 5. Warm fonts online if needed: `faslide fonts <name...>`. Cold builds may fetch fonts; cached fonts work offline.
 6. Build: `faslide build deck.ts -o deck.pptx` (or `faslide build project-dir -o deck.pptx`). Errors block writing and preserve any existing output. Optional `scene`/`check` are internal Node APIs, not public CLI commands.
 7. Preview read-only: `faslide studio project-dir`; `--port`, `--no-open`. Code edits hot-recompile imported pages via SSE. Preview does not write source.
@@ -86,7 +86,7 @@ export default defineDeck({
 | Area | API and facts |
 |---|---|
 | Theme | `defineTheme({ colors, fonts?, spacing?, radii?, strokeWidths?, shadows?, chartPalettes?, textStyles?, surfaceStyles?, tableStyles?, chartStyles? })`. Required core colors: `background, surface, text, muted, primary, onPrimary, border`; optional semantic colors and custom color names are allowed as strict `#RRGGBB`. Theme returns reference handles: `theme.colors.primary`, `theme.fonts.heading`, `theme.textStyles.title`, `theme.surfaceStyles.card`, `theme.spacing.md`, `theme.radii.card`, `theme.shadows.soft`, `theme.chartStyles.editorial`. |
-| Explicit theming | **Defining a theme value does not apply it.** Pass a handle where needed. No generic `role`/`marks` strings. `tone`, theme presets and multi-scheme catalogs do not exist. Unstyled text/tables/charts use a neutral baseline, not the author theme. |
+| Explicit theming | **Defining a theme value does not apply it.** Pass a handle where needed. Unstyled text/tables/charts use a neutral baseline, not the author theme. |
 | Fonts | 27 registered on-demand fonts may be referenced by family/key/file/alias. Theme `fonts` names are arbitrary; values may be registered references or project-local `{ file: "assets/fonts/X.ttf" }` (TTF/OTF). No font binaries ship. Defaults: `heading/body/emphasis/mono` → MiSans. |
 | Local styles | `defineTextStyle`, `defineSurfaceStyle`, `defineTableStyle`, `defineChartStyle` create reusable local values usable directly or inside theme definitions. Direct `#RRGGBB`, numbers and `null` are explicit local exceptions. |
 | Text | `text({ text, box, style?, ...overrides })`; content can be string, `paragraph({ parts: [...], style?, color?, align?, list?, spaceBefore?, spaceAfter? })`, or arrays. Inline parts: string, `span(text,{font?,color?,italic?,underline?})`, `inlineMath(latex)`. Structured formulas only; no `\(...\)`/`$...$` parsing in strings. |
@@ -109,8 +109,8 @@ faslide fonts [name...]
 faslide skill install [--dir <skills-parent>]
 ```
 
-- `build` accepts a code entry or directory containing `deck.ts`; JSON entries and old `deck.doc.json` are rejected. Output defaults to `deck.pptx` in the entry directory. Diagnostics are English; errors block atomic writes.
-- `studio` is read-only. Without a directory it opens cwd if it contains a code entry, otherwise an empty project list. It never creates/saves a managed document. CLI output and errors are English.
+- `build` accepts a code entry or directory containing `deck.ts`. Output defaults to `deck.pptx` in the entry directory. Diagnostics are English; errors block atomic writes.
+- `studio` provides read-only preview: it watches and recompiles imported page modules over SSE and exports PPTX into `out/`. Without a directory it opens cwd if it contains a code entry, otherwise an empty project list. CLI output and errors are English.
 - `fonts` with no names is read-only cache status; with names it prewarms the local cache (`$FASLIDE_HOME/assets/fonts`, default `~/.faslide/assets/fonts`). Unknown/system-only/missing download names exit 1.
 
 ## 7. Hard rules and common mistakes

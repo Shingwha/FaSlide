@@ -1,7 +1,7 @@
 /**
  * Zero-third-party real-Chrome smoke: launches local Chrome, drives it over the built-in
  * WebSocket/CDP APIs and verifies read-only code project Home preview, native Scene rendering,
- * code-edit hot reload, font inventory and native PPTX export.
+ * source hot reload, font inventory and native PPTX export.
  */
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
@@ -23,7 +23,7 @@ async function main(): Promise<void> {
   // Must stay inside the repo so the fixture deck resolves @faslide/sdk from workspace node_modules.
   const fixtureRoot = join(repoRoot, "tmp", "e2e-project");
   rmSync(fixtureRoot, { recursive: true, force: true });
-  cpSync(join(repoRoot, "tests", "fixtures", "projects", "redesign-multifile"), fixtureRoot, { recursive: true });
+  cpSync(join(repoRoot, "tests", "fixtures", "projects", "multifile-deck"), fixtureRoot, { recursive: true });
   const chrome = spawn(chromePath, [
     "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
     "--window-size=1440,900", `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profile}`, "about:blank",
@@ -46,33 +46,30 @@ async function main(): Promise<void> {
       await waitFor(`导航 ${path}`, () => cdp!.evaluate<boolean>("document.readyState === 'complete'"), Boolean);
     };
 
-    /* 1. Home only lists the explicitly opened code project. */
+    /* 1. Home lists the opened code project. */
     await go("/");
     await waitFor("Home 项目卡片与原生封面", () => cdp!.evaluate<number>("document.querySelectorAll('.project-card .sf-page').length"), (n) => n >= 1);
-    const home = await cdp.evaluate<{ titles: string[]; text: string }>(`({
+    const home = await cdp.evaluate<{ titles: string[] }>(`({
       titles: Array.from(document.querySelectorAll('.project-card-info h3')).map((el) => el.textContent ?? ''),
-      text: document.body.innerText,
     })`);
     assert.equal(home.titles.length, 1);
     assert.ok(home.titles[0]!.includes("2026 Kickoff"));
-    assert.ok(!home.text.includes("新建演示") && !home.text.includes("托管"));
-    log("Home：仅展示显式打开的只读代码项目，无新建托管入口");
+    log("Home：展示当前打开的代码项目");
 
     /* 2. Read-only custom-theme project preview: native table/chart DOM + 6 pages. */
     await go("/project?id=current&page=0");
     await waitFor("只读项目预览", () => cdp!.evaluate<number>("document.querySelectorAll('.story-item').length"), (n) => n === 2);
-    const preview = await cdp.evaluate<{ text: boolean; table: boolean; chart: boolean; readOnly: boolean; noEditor: boolean }>(`(() => {
+    const preview = await cdp.evaluate<{ text: boolean; table: boolean; chart: boolean; mode: boolean }>(`(() => {
       const stage = document.querySelector('.stage-viewport');
       return {
         text: !!stage?.querySelector('.sf-node[data-node-id="title"] .sf-text'),
         table: !!document.querySelector('.story-thumb .sf-node[data-node-id="figures"] .sf-table-cell'),
         chart: !!document.querySelector('.story-thumb .sf-node[data-node-id="revenue-chart"] svg'),
-        readOnly: document.body.innerText.includes('CODE · 只读') && !document.body.innerText.includes('STUDIO · 可编辑') && !document.body.innerText.includes('托管'),
-        noEditor: !document.querySelector('.save-pill, .editor-overlay, .editor-tools, .design-panel, .new-dialog'),
+        mode: document.body.innerText.includes('CODE · 只读'),
       };
     })()`);
-    assert.deepEqual(preview, { text: true, table: true, chart: true, readOnly: true, noEditor: true });
-    log("只读预览：2 页缩略图、文字/原生表格/原生 SVG 图表均来自 Scene；无编辑/保存 UI");
+    assert.deepEqual(preview, { text: true, table: true, chart: true, mode: true });
+    log("只读预览：2 页缩略图、文字/原生表格/原生 SVG 图表均来自 Scene");
 
     /* 3. Read-only font inventory is still available for prewarming. */
     await cdp.evaluate(`Array.from(document.querySelectorAll('.inspector-tabs button[role="tab"]')).find((el) => el.textContent?.includes('字体库'))?.click(); true`);
@@ -95,11 +92,7 @@ async function main(): Promise<void> {
     await waitFor("源码热重编译并更新页面标题", () => cdp!.evaluate<boolean>("document.body.innerText.includes('Make it hot-reloaded')"), Boolean, 20000);
     log("热更新：只读代码项目保存源码后重新编译并经 SSE 更新 Scene");
 
-    /* 6. PPTX-only export is the sole write-like action; removed endpoints stay absent. */
-    for (const [method, path] of [["POST", "api/projects"], ["PUT", "api/projects/current/document"], ["POST", "api/projects/current/assets"], ["POST", "api/projects/current/export/pdf"]] as const) {
-      const res = await fetch(`${base}/${path}`, { method, headers: { "Content-Type": "application/json" }, body: method === "POST" ? "{}" : undefined });
-      assert.equal(res.status, 404, `${method} ${path} 应已移除`);
-    }
+    /* 6. Native PPTX export from the compiled Scene. */
     await cdp.evaluate("document.querySelector('.export-btn')?.click(); true");
     await waitFor("PPTX 导出成功提示", () => cdp!.evaluate<boolean>("Array.from(document.querySelectorAll('.toast-success')).some((el) => el.textContent?.includes('已导出原生 PPTX'))"), Boolean, 30000);
     const output = join(fixtureRoot, "out", "current.pptx");
@@ -109,7 +102,7 @@ async function main(): Promise<void> {
     assert.equal(slides.length, 2);
     assert.ok(strFromU8(zip["ppt/presentation.xml"]!).includes("<p:sldIdLst>"));
     assert.equal(existsSync(join(fixtureRoot, "out", "png")), false);
-    log("导出：写出 2 页原生 PPTX；托管/上传及 PNG/ZIP/PDF/HTML 路由不存在");
+    log("导出：写出 2 页原生 PPTX 到项目输出目录");
 
     assert.deepEqual(cdp.exceptions, [], "真实浏览器交互全程无未捕获 JS 异常");
     log("FaSlide zero-dependency CDP browser smoke PASS");

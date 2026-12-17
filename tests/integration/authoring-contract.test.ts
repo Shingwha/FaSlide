@@ -8,7 +8,7 @@ import type { FontRegistry } from "@faslide/fonts";
 import type { AssetTable } from "@faslide/core";
 
 const repoRoot = resolve(".");
-const FIXTURE = join(repoRoot, "tests", "fixtures", "projects", "redesign-multifile");
+const FIXTURE = join(repoRoot, "tests", "fixtures", "projects", "multifile-deck");
 let fonts: FontRegistry;
 let assets: AssetTable;
 
@@ -45,13 +45,13 @@ function deckOf(theme: SDK.Theme, children: SDK.AuthorNode[], title = "Contract"
 }
 
 describe("public authoring contract", () => {
-  it("exposes the new SDK surface without legacy aliases or compiler internals", async () => {
-    for (const name of ["defineTheme", "defineDeck", "section", "slide", "text", "paragraph", "span", "inlineMath", "shape", "roundRect", "chart", "diagram", "group", "formula", "table", "stack", "row", "grid", "defineTextStyle", "defineSurfaceStyle", "defineChartStyle"]) {
-      expect(SDK, `missing ${name}`).toHaveProperty(name);
-    }
-    for (const old of ["defineSlide", "tone", "normalizeNodes", "createStarterDeck", "metricCard", "footer", "artifact", "tone", "p", "connector", "motion", "animate", "formulaRun", "inlineFormula"]) {
-      expect(SDK, `unexpected legacy export ${old}`).not.toHaveProperty(old);
-    }
+  it("exposes the complete public SDK surface", async () => {
+    expect(Object.keys(SDK).sort()).toEqual([
+      "cell", "chart", "defineChartStyle", "defineDeck", "defineSurfaceStyle", "defineTableStyle",
+      "defineTextStyle", "defineTheme", "diagram", "ellipse", "formula", "grid", "group", "image",
+      "inlineMath", "line", "linearGradient", "paragraph", "path", "presetShape", "rect", "roundRect",
+      "row", "section", "shadow", "shape", "slide", "solid", "span", "stack", "stroke", "table", "text",
+    ].sort());
     const icons = await import("@faslide/sdk/icons");
     expect(Object.keys(icons).sort()).toEqual(["LIBRARY_ICON_NAMES", "libraryIcon"]);
     const shape = icons.libraryIcon({ name: "lightbulb", color: "#AA3300" });
@@ -197,7 +197,7 @@ describe("public authoring contract", () => {
 
 describe("multi-file projects", () => {
   it("re-evaluates imported page modules on every compile", async () => {
-    const dir = join(repoRoot, "tests", `.tmp-redesign-hot-${process.pid}`);
+    const dir = join(repoRoot, "tests", `.tmp-multifile-hot-${process.pid}`);
     try {
       cpSync(FIXTURE, dir, { recursive: true });
       const first = await compileProject(dir);

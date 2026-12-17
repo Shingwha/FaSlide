@@ -69,7 +69,7 @@ async function readFaceBytes(
 ): Promise<Uint8Array> {
   if (!loadBytes) {
     throw new Error(
-      `@faslide/fonts: face "${key}" 的 source "${def.source}" 未提供 loadBytes；本包不再随包内置任何字体字节，请由调用方注入按需加载器`,
+      `@faslide/fonts: face "${key}" 的 source "${def.source}" 未提供 loadBytes；本包不内置字体字节，请由调用方注入按需加载器`,
     );
   }
   let loaded: Uint8Array | null | undefined;
@@ -148,7 +148,7 @@ async function loadOne(
 /**
  * 加载 `faces` 中的每个 face（以 face id 为键的记录，或使用 `def.id` 的数组）。
  * 所有 source（包括 `builtin:<file>` 约定引用）都必须由 `loadBytes` 按需返回字节；
- * 未提供 loader 或 loader 返回空值都明确失败，不再读取仓库/随包资产，也没有任何 bundled 特殊分支。
+ * 未提供 loader 或 loader 返回空值都明确失败；所有字体字节均由调用方按需提供。
  * 任一缺失、格式错误或不支持的 face 都会拒绝整个调用。合法但不可嵌入的字体仍可加载并记录
  * `embeddable: false` 与原始 `fsType`，由 `buildFntdata` 拒绝嵌入。
  */

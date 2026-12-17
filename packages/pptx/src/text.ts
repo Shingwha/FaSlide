@@ -34,7 +34,7 @@ export interface OmmlStyleOptions {
  */
 export function styleOmml(omml: string, options: OmmlStyleOptions): string {
   // fontSize 是 Scene 的逻辑像素；DrawingML 的 sz 以 1/100 磅存储，必须 px→磅换算（*75）。
-  // 旧实现直接 *100 会把 24px 公式写成 24pt（32px），PowerPoint 中整体偏大 4/3。
+  // 使用 centipointsFromPx 完成 px → 1/100 磅的换算，保持 Scene 字号准确。
   const size = centipointsFromPx(options.fontSize);
   const fillXml = solidFill(options.color, options.opacityMultiplier ?? 1);
   let styled = omml.replace(/<m:r>((?:<m:rPr>[\s\S]*?<\/m:rPr>)?)(?=<m:t(?:\s[^>]*)?>([^<]*)<\/m:t>)/g, (_match, rpr: string | undefined, text: string | undefined) => {
@@ -98,14 +98,14 @@ function runXml(span: ResolvedTextSpan, lang: string, opacityMultiplier: number)
   return `<a:r>${rPr}<a:t>${esc(span.text)}</a:t></a:r>`;
 }
 
-/** 兼容旧版 Office 的 Fallback 分支：公式降级为 LaTeX 源码普通文字 run（不破坏段落里的其他正文）。 */
+/** Fallback 分支：公式使用 LaTeX 源码普通文字 run，保留段落中的其他正文。 */
 function fallbackFormulaRunXml(span: ResolvedTextSpan, lang: string, opacityMultiplier: number): string {
   const latex = span.formula?.latex ?? "";
   return runXml({ ...span, text: latex, formula: undefined }, lang, opacityMultiplier);
 }
 
 /** 混排段落里的行内公式：a14:m > m:oMath（与相邻 a:r 同一 a:p）。 */
-function inlineFormulaXml(span: ResolvedTextSpan, opacityMultiplier: number): string {
+function inlineMathXml(span: ResolvedTextSpan, opacityMultiplier: number): string {
   const formula = span.formula!;
   let omml: string;
   try {
@@ -146,7 +146,7 @@ function lineParagraphXml(line: ResolvedLine, paragraph: ResolvedParagraph, lang
     if (span.formula) {
       if (formulaFallback) runs += fallbackFormulaRunXml(span, lang, opacityMultiplier);
       else if (onlyFormula) runs += displayFormulaXml(span, paragraph, opacityMultiplier);
-      else runs += inlineFormulaXml(span, opacityMultiplier);
+      else runs += inlineMathXml(span, opacityMultiplier);
       continue;
     }
     if (!span.text) continue;
@@ -173,7 +173,7 @@ function lineParagraphXml(line: ResolvedLine, paragraph: ResolvedParagraph, lang
 export interface TextXmlOptions {
   lang?: string;
   opacityMultiplier?: number;
-  /** 旧版 Office Fallback 分支：把行内公式降级为 LaTeX 文字（不用于 Choice 分支）。 */
+  /** Fallback 分支：把行内公式写为 LaTeX 文字（不用于 Choice 分支）。 */
   formulaFallback?: boolean;
 }
 

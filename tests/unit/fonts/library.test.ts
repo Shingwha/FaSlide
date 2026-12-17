@@ -70,7 +70,7 @@ afterEach(() => {
 });
 
 describe("字体库注册表 loadFontLibraryRegistry / findFontLibraryEntry", () => {
-  it("读取随包元数据注册表的 27 款字体与 12 款系统参考，仓库不再随附任何字体二进制", () => {
+  it("读取随包元数据注册表的 27 款字体与 12 款系统参考，仓库仅含元数据与许可", () => {
     const registry = loadFontLibraryRegistry();
     expect(registry.version).toBe(2);
     expect(registry.fonts).toHaveLength(27);
@@ -106,7 +106,7 @@ describe("字体库注册表 loadFontLibraryRegistry / findFontLibraryEntry", ()
     expect(registry.fonts.find((f) => f.file === "zcoolqingkehuangyou.ttf")?.aliases).toEqual(["zcoolqingkehuangyouti"]);
     expect(registry.fonts.filter((f) => f.file.toLowerCase().endsWith(".otf"))).toHaveLength(1);
 
-    // 仓库 assets/fonts 只保留 registry.json 与许可说明；此前随包的三个 TTF 均不再存在。
+    // 仓库 assets/fonts 只保留 registry.json 与许可说明。
     expect(readdirSync(FONT_ASSETS_DIR).sort()).toEqual(["LICENSES.md", "registry.json"]);
     for (const [file, family] of [
       ["AlimamaShuHeiTi-Bold.ttf", "Alimama ShuHeiTi"],

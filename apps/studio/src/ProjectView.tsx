@@ -49,10 +49,10 @@ function IssueList({ payload, onFocus }: { payload: StudioPayload; onFocus: (dia
       </div>
     );
   }
-  const renderGroup = (label: string, items: Diagnostic[], tone: string) => {
+  const renderGroup = (label: string, items: Diagnostic[], severityClass: string) => {
     if (!items.length) return null;
     return (
-      <div className={`issue-group ${tone}`}>
+      <div className={`issue-group ${severityClass}`}>
         <div className="issue-group-head"><span className="issue-group-dot" /><span>{label}</span><span className="issue-group-count">{items.length}</span></div>
         {items.map((item, i) => (
           <button type="button" className="issue-item" key={`${item.code}-${i}`} onClick={() => onFocus(item)} title="点击定位到对应页面">
