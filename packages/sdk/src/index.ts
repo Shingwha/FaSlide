@@ -45,6 +45,8 @@ export type {
   ChartStyle,
   ChartStyleRef,
   ChartStyleInput,
+  ThemeChartStyleInput,
+  ThemeTextStyleInput,
   FontDefinitionInput,
   ShadowTokenInput,
   ChartPalettesInput,

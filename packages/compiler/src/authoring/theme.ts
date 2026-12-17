@@ -84,6 +84,7 @@ export interface AuthorThemeContext {
   diag(code: string, message: string, where?: StyleLocation & { details?: Record<string, unknown> }): void;
   resolveColor(value: unknown, where: string, at?: StyleLocation): string | undefined;
   resolveFontName(value: unknown, where: string, at?: StyleLocation): string | undefined;
+  resolveThemeFontName(value: unknown, where: string, at?: StyleLocation): string | undefined;
   resolveNumber(value: unknown, bucket: "spacing" | "radius" | "strokeWidth", where: string, at?: StyleLocation): number | undefined;
   resolveInsets(value: unknown, where: string, at?: StyleLocation): Insets | undefined;
   resolveShadow(value: unknown, where: string, at?: StyleLocation): ShadowTokenDef | null | undefined;
@@ -101,6 +102,12 @@ function isRecord(value: unknown): value is Record<string, any> {
 
 function fontFaceId(prefix: string, raw: string): string {
   return `${prefix}.${raw.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9_-]/g, "-")}`;
+}
+
+function themeRoleName(fontStacks: Theme["fontStacks"], fontFaces: Record<string, FontFaceDef>, value: unknown): string | undefined {
+  if (typeof value !== "string" || !Object.prototype.hasOwnProperty.call(fontStacks, value)) return undefined;
+  const stack = fontStacks[value];
+  return stack && fontFaces[stack.latin] ? value : undefined;
 }
 
 export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): AuthorThemeContext {
@@ -188,37 +195,43 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
   const fontEntries = Object.entries(fontConfig);
   for (const [name, value] of fontEntries) {
     if (!COLOR_NAME_RE.test(name)) {
-      diag("THEME_UNKNOWN_FONT", `fonts.${name} 不是合法字体 token 名称`);
+      diag("THEME_UNKNOWN_FONT", `Font role "${name}" is not a valid token name. Use ASCII letters, digits, "_" or "-", starting with a letter.`);
       continue;
     }
     if (typeof value === "string") {
       const meta = findBuiltinFontMeta(value);
       if (!meta) {
-        diag("THEME_UNKNOWN_FONT", `fonts.${name} 引用未知注册字体 ${JSON.stringify(value)}`);
+        diag(
+          "THEME_UNKNOWN_FONT",
+          `fonts.${name} references unknown library font ${JSON.stringify(value)}. Use an exact family name from "faslide fonts list", or provide { file: "assets/fonts/name.ttf" } for a project-local font.`,
+        );
         continue;
       }
       const id = fontFaceId("lib", meta.file);
       fontFaces[id] ??= { id, family: meta.family, weight: meta.weight, style: meta.italic ? "italic" : "normal", format: builtinFontFormat(meta), source: `builtin:${meta.file}`, embed: true };
       fontStacks[name] = { latin: id, cjk: id };
-    } else if (isRecord(value) && typeof value.file === "string" && value.file.trim()) {
+    } else if (isRecord(value) && typeof value.file === "string" && value.file.trim() && Object.keys(value).every((key) => key === "file")) {
       const file = value.file.trim();
       const lower = file.toLowerCase();
       if (!lower.endsWith(".ttf") && !lower.endsWith(".otf")) {
-        diag("THEME_UNKNOWN_FONT", `fonts.${name}.file 仅支持 TTF/OTF 字体`);
+        diag("THEME_UNKNOWN_FONT", `fonts.${name}.file must be a .ttf or .otf font file.`);
         continue;
       }
       if (file.startsWith("/") || /^[A-Za-z]:[\\/]/.test(file) || file.split(/[\\/]/).includes("..")) {
-        diag("ASSET_UNSUPPORTED", `fonts.${name}.file 必须是项目内相对路径`);
+        diag("ASSET_UNSUPPORTED", `fonts.${name}.file must be a relative path inside the project.`);
         continue;
       }
       const id = fontFaceId(`custom.${name}`, file);
       fontFaces[id] ??= {
-        id, family: typeof value.family === "string" && value.family.trim() ? value.family.trim() : file.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, ""),
+        id, family: file.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, ""),
         weight: 400, style: "normal", format: lower.endsWith(".otf") ? "otf" : "ttf", source: file, embed: true,
       };
       fontStacks[name] = { latin: id, cjk: id };
     } else {
-      diag("THEME_UNKNOWN_FONT", `fonts.${name} 必须是注册字体引用、项目内字体文件或合法字体定义`);
+      diag(
+        "THEME_UNKNOWN_FONT",
+        `fonts.${name} must be an exact library family name from "faslide fonts list" or { file: "assets/fonts/name.ttf" } for a project-local font.`,
+      );
     }
   }
   if (Object.keys(fontStacks).length === 0) {
@@ -301,9 +314,17 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
         if (value.theme !== publicTheme) { diag("THEME_REFERENCE_FOREIGN", `${where} 引用了其他主题的字体`, at); return undefined; }
         if (Object.prototype.hasOwnProperty.call(fontStacks, value.name) && fontFaces[fontStacks[value.name]!.latin]) return value.name;
       }
-      if (typeof value === "string" && Object.prototype.hasOwnProperty.call(fontStacks, value)) return value;
-      diag("THEME_UNKNOWN_FONT", `${where} 引用了未知字体 ${JSON.stringify((value as any)?.name ?? value)}`, at);
+      diag(
+        "THEME_UNKNOWN_FONT",
+        `${where} must reference a font role returned by the same theme, such as theme.fonts.body. Font names written as raw strings are not accepted outside defineTheme.`,
+        at,
+      );
       return undefined;
+    },
+    resolveThemeFontName(value, where, at = {}) {
+      const role = themeRoleName(fontStacks, fontFaces, value);
+      if (role) return role;
+      return ctx.resolveFontName(value, where, at);
     },
     resolveNumber(value, bucket, where, at = {}) {
       if (typeof value === "number") {
@@ -538,7 +559,7 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
 }
 
 function normalizeTypeStyle(ctx: AuthorThemeContext, input: Record<string, any>, where: string): TypeStyleDef | undefined {
-  const fontName = ctx.resolveFontName(input.font ?? "body", `${where}.font`);
+  const fontName = ctx.resolveThemeFontName(input.font ?? "body", `${where}.font`);
   if (!fontName) return undefined;
   const size = typeof input.size === "number" && Number.isFinite(input.size) && input.size > 0 ? input.size : 18;
   const lineHeight = typeof input.lineHeight === "number" && Number.isFinite(input.lineHeight) && input.lineHeight > 0 ? input.lineHeight : 1.4;
@@ -650,7 +671,7 @@ function normalizeChartStyle(ctx: AuthorThemeContext, input: Record<string, any>
   if (input.sequential !== undefined) { const a = resolveArr(input.sequential, "sequential"); if (a) out.sequential = a; }
   if (input.diverging !== undefined) { const a = resolveArr(input.diverging, "diverging"); if (a) out.diverging = a; }
   if (input.palette !== undefined && input.categorical === undefined && typeof input.palette === "object") { const a = resolveArr(input.palette, "palette"); if (a) out.categorical = a; }
-  if (input.font !== undefined) { const f = ctx.resolveFontName(input.font, `${where}.font`); if (f) out.font = f; }
+  if (input.font !== undefined) { const f = ctx.resolveThemeFontName(input.font, `${where}.font`); if (f) out.font = f; }
   for (const part of ["title", "label", "axis", "legend"] as const) {
     const raw = input[part] ?? (part === "legend" ? input.label : undefined);
     if (raw !== undefined) {

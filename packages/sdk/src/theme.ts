@@ -101,7 +101,7 @@ export interface ShadowSpec {
 }
 
 export interface TextStyleInput {
-  font?: string | FontRef;
+  font?: FontRef;
   size?: number;
   color?: string | ColorValue;
   lineHeight?: number;
@@ -174,7 +174,7 @@ export interface ChartStyleInput {
   categorical?: Array<string | ColorRef>;
   sequential?: Array<string | ColorRef>;
   diverging?: Array<string | ColorRef>;
-  font?: string | FontRef;
+  font?: FontRef;
   title?: string | TextStyleRef;
   label?: string | TextStyleRef;
   axis?: string | TextStyleRef;
@@ -210,7 +210,17 @@ export interface ChartStyle {
   gridColor?: ColorValue;
 }
 
-export type FontDefinitionInput = string | { file: string; family?: string };
+/** Inside defineTheme, text styles may refer to a font role by its token name. */
+export type ThemeTextStyleInput = Omit<TextStyleInput, "font"> & { font?: string | FontRef };
+
+/** Inside defineTheme, chart styles may refer to a font role by its token name. */
+export type ThemeChartStyleInput = Omit<ChartStyleInput, "font"> & { font?: string | FontRef };
+
+/**
+ * A theme font is either an exact built-in family name from `faslide fonts list`
+ * or a project-local TTF/OTF file. Local family metadata is read from the file.
+ */
+export type FontDefinitionInput = string | { file: string };
 export interface ShadowTokenInput {
   color: string | HexColor;
   blur: number;
@@ -233,10 +243,10 @@ export interface ThemeInput {
   strokeWidths?: Record<string, number>;
   shadows?: Record<string, ShadowTokenInput>;
   chartPalettes?: ChartPalettesInput;
-  textStyles?: Record<string, TextStyleInput>;
+  textStyles?: Record<string, ThemeTextStyleInput>;
   surfaceStyles?: Record<string, SurfaceStyleInput>;
   tableStyles?: Record<string, TableStyleInput>;
-  chartStyles?: Record<string, ChartStyleInput>;
+  chartStyles?: Record<string, ThemeChartStyleInput>;
 }
 
 /** Public aliases for the authoring theme input. */

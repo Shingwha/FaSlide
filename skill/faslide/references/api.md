@@ -4,7 +4,8 @@ Author-facing API of `@faslide/sdk`; author values are normalized and validated 
 
 ## 1. Entry points & units
 
-- Import public authoring API from `@faslide/sdk`. Separate icon entry: `@faslide/sdk/icons` exports `libraryIcon`, `LIBRARY_ICON_NAMES`, `LibraryIconName` and does not load the root SDK.
+- Import public authoring API from `@faslide/sdk`. Separate icon entry: `@faslide/sdk/icons` exports `libraryIcon` and the `LibraryIconName` type, and does not load the root SDK.
+- Discover resources with the CLI: `faslide fonts list`, `faslide icons list`, and `faslide shapes list`. Do not inspect package source files or internal catalogs to find names.
 - Authoring imports come from `@faslide/sdk`. Scene and normalized data types in `@faslide/core` belong to internal packages.
 - Optional helpers `metricCard` and `footer` come from `@faslide/components` and only accept explicit props/styles.
 - Units: logical px at 96 DPI; animation ms; degrees. Default canvas 1280×720. `size` accepts `"16:9"`, `"4:3"` or `{width,height}`.
@@ -14,7 +15,7 @@ Author-facing API of `@faslide/sdk`; author values are normalized and validated 
 ## 2. Public runtime exports
 
 `defineTheme`, `defineTextStyle`, `defineSurfaceStyle`, `defineTableStyle`, `defineChartStyle`, `solid`, `linearGradient`, `stroke`, `shadow`,
-`defineDeck`, `section`, `slide`, `paragraph`, `span`, `inlineMath`, `text`, `shape`, `rect`, `roundRect`, `ellipse`, `path`, `presetShape`, `line`, `image`, `cell`, `table`, `formula`, `chart`, `diagram`, `stack`, `row`, `grid`, `group`.
+`defineDeck`, `section`, `slide`, `paragraph`, `span`, `inlineMath`, `text`, `shape`, `rect`, `roundRect`, `ellipse`, `path`, `presetShape`, `line`, `image`, `cell`, `table`, `formula`, `chart`, `stack`, `row`, `grid`, `group`.
 
 All constructors take one options object. No mutating/immediate compiler API is required by authors; `faslide build` is the production gate.
 
@@ -24,7 +25,7 @@ All constructors take one options object. No mutating/immediate compiler API is 
 const theme = defineTheme({
   name?: string,
   colors: Record<string, string>, // strict #RRGGBB values
-  fonts?: Record<string, string | { file: string; family?: string }>,
+  fonts?: Record<string, string | { file: string }>,
   spacing?: Record<string, number>,
   radii?: Record<string, number>,
   strokeWidths?: Record<string, number>,
@@ -41,9 +42,35 @@ const theme = defineTheme({
 - Returned `theme` has handles: `colors.<name>`, `fonts.<name>`, `spacing.<name>`, `radii.<name>`, `strokeWidths.<name>`, `shadows.<name>`, `chartPalettes.categorical/sequential/diverging`, `textStyles.<name>`, `surfaceStyles.<name>`, `tableStyles.<name>`, `chartStyles.<name>`. Use these handles as values; do not pass bare `"primary"` outside theme definitions. Foreign-theme references are rejected.
 - Theme is logical author config; ResolvedTheme/font instances/derived charts are compiler internals. Defining values does not apply them to any node/component.
 - Defaults: fonts `heading/body/emphasis/mono → MiSans`; spacing `xs4 sm8 md16 lg24 xl32 xxl48 huge64`; radii `none0 sm4 md12 lg20 xl28 pill9999`; strokeWidths `hairline1 regular1.5 strong2`; shadows `soft/lifted`; built-in text style names `display,h1,h2,h3,eyebrow,lead,body,small,caption,metric,tableHeader,tableBody`. Defaults are neutral design values; only explicitly referenced styles apply.
-- `fonts` values: registered library family/key/file/alias string or project-local `{file, family?}` TTF/OTF relative project root. Names are arbitrary map keys. Font binaries live in the local cache or download on demand; missing files/glyphs/faces report `THEME_UNKNOWN_FONT`/`FONT_MISSING`. Embedding is controlled by `defineDeck({ fontEmbedding: "none" | "subset" | "full" })` (default `"subset"`): only fonts actually used by the compiled Scene are embedded; the default subset mode embeds used glyphs as MTX-compressed EOT for TTF faces (`Flags=0x5`), explicit `"none"` disables embedding, and `"full"` embeds complete used faces. Embedding policy comes from the deck declaration; validate rendering on the target PowerPoint.
+- `fonts` maps theme role names to one of exactly two value forms. A string is an exact registered family name printed by `faslide fonts list`, for example `"Source Han Serif CN"` or `"Smiley Sans"`. An object is a project-local static TTF/OTF relative to the deck folder and has exactly one field: `{ file: "assets/fonts/Name.ttf" }`. The compiler reads family metadata from the font file itself. Font binaries for library names must already be in the local cache; run `faslide fonts fetch <family...>` before building. Missing files, glyphs, or faces report `THEME_UNKNOWN_FONT` or `FONT_MISSING`. Embedding is controlled by `defineDeck({ fontEmbedding: "none" | "subset" | "full" })` (default `"subset"`): only fonts actually used by the compiled Scene are embedded; the default subset mode embeds used glyphs as MTX-compressed EOT for TTF faces (`Flags=0x5`), explicit `"none"` disables embedding, and `"full"` embeds complete used faces. Validate rendering on the target PowerPoint when inspection is needed.
 - `chartPalettes` produce typed color handles. To use a palette define an explicit chart style, e.g. `defineChartStyle({ palette: theme.chartPalettes.categorical })` or set it in `theme.chartStyles`, then pass `style`.
 - Arrays/strict values for `chartPalettes` are validated by compiler. Theme-defined values do not enter Scene unless referenced.
+
+### Font names and usage
+
+Assign plain font values to theme roles inside `defineTheme`:
+
+```ts
+const theme = defineTheme({
+  colors,
+  fonts: {
+    heading: "Source Han Serif CN",                    // exact library family name
+    body: "MiSans",
+    brand: { file: "assets/fonts/Brand-Regular.ttf" }, // project-local file only
+  },
+  textStyles: {
+    title: { font: "heading", size: 48, lineHeight: 1.2, color: "text" },
+  },
+});
+
+text({ id: "title", box: [80, 80, 900, 100], text: "Title", style: theme.textStyles.title });
+text({ id: "brand", box: [80, 200, 900, 70], text: "Brand text", font: theme.fonts.brand, size: 28 });
+```
+
+- Theme role keys are semantic names such as `heading`, `body`, or `brand`. They are not physical font names. Custom role names must match `^[A-Za-z][A-Za-z0-9_-]*$`.
+- A library font string is exactly the `family` value printed by `faslide fonts list`; the match is exact and case-sensitive.
+- Inside `defineTheme`, a text or chart style may refer to a font role by its unqualified role key such as `"heading"`. Outside `defineTheme`, pass a theme-bound handle such as `theme.fonts.heading` (or a style handle such as `theme.textStyles.title`). The public authoring types enforce this boundary, and invalid raw strings report `THEME_UNKNOWN_FONT`.
+- Supported font sources are bundled library families and project-local TTF/OTF files. System font names from the registry are reference metadata only; select a bundled library family or provide a project-local font file.
 
 ### Style inputs & local style helpers
 
@@ -191,11 +218,11 @@ type MotionSpec = { effect, start?:"onClick"|"withPrevious"|"afterPrevious", dur
 ## 11. Icons
 
 ```ts
-import { libraryIcon, LIBRARY_ICON_NAMES } from "@faslide/sdk/icons";
+import { libraryIcon } from "@faslide/sdk/icons";
 libraryIcon({ name: "lightbulb", box?: BoxInput, color?: ColorValue, strokeWidth?: number, opacity?, id?, motion? })
 ```
 
-- 394 Lucide outline icons generated as native editable paths, 24×24 viewBox default box 28×28, default neutral stroke `#111827` width2, fill null. `color` accepts handle/hex. Unknown name throws `TypeError` immediately. No SVG/image/icon font; only `@faslide/sdk/icons` works for icons and no root re-export. `LIBRARY_ICON_NAMES` runtime list is authoritative; no hand-maintained list in docs.
+- The library contains Lucide outline icons generated as native editable paths, 24×24 viewBox default box 28×28, default neutral stroke `#111827` width2, fill null. `color` accepts handle/hex. Run `faslide icons list` to discover the exact accepted names. Unknown names throw `TypeError` immediately. Library icons are created by `libraryIcon` from `@faslide/sdk/icons` and are native editable vector shapes.
 
 ## 12. Optional components (`@faslide/components`)
 
@@ -207,6 +234,7 @@ libraryIcon({ name: "lightbulb", box?: BoxInput, color?: ColorValue, strokeWidth
 
 - Common diagnostic codes: `DOC_INVALID`, `DOC_DUPLICATE_ID`, `DOC_MISSING_FRAME`, `LAYOUT_OVERFLOW`, `TABLE_INVALID_STRUCTURE`, `THEME_INVALID`, `THEME_INVALID_COLOR`, `THEME_UNKNOWN_ROLE`, `THEME_REFERENCE_FOREIGN`, `THEME_UNKNOWN_FONT`, `THEME_UNKNOWN_SHADOW`, `THEME_INVALID_COLOR`, `ASSET_MISSING`, `ASSET_UNSUPPORTED`, `FORMULA_INVALID`, `CHART_INVALID_DATA`, `CHART_UNSUPPORTED_TYPE`, `TRANSITION_UNSUPPORTED`, `MOTION_*`.
 - Errors block `faslide build` and leave existing outputs untouched. Diagnostics include `code`, `severity:"error"`, `message`, optional `pageId`/`nodeId`.
+- `THEME_UNKNOWN_FONT` enforces canonical family strings, the single-field `{ file }` local font form, and theme role handles outside `defineTheme`. `FONT_MISSING` reports a font that could not be loaded; library fonts must be fetched explicitly before an offline build.
 - Ignored optional modifiers (default, no blocking warning) before Scene: native chart/table whole opacity; group opacity containing native table/chart/formula; formula/inner-group/layout motion targets; combo secondary axis (primary used); path evenodd fill rule; span size/tracking not in type. These requests are omitted from Scene, so the exported PPTX follows the resolved result; do not rely on them.
 - `solid/linearGradient/stroke/shadow` are pure constructors; invalid runtime values are diagnosed by compiler. `libraryIcon` throws immediately on an unknown catalog name.
 - `@faslide/core` structural Theme/Scene exports are internal. Do not document or promise them as authoring API.

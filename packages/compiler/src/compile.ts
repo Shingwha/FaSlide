@@ -59,6 +59,8 @@ import { collectDocumentImageRefs, isLayoutKind, walkDocNodes } from "./walk";
 export interface CompileOptions {
   assets?: AssetTable;
   fonts?: FontRegistry;
+  /** Explicit opt-in for network downloads during compilation. The default is offline. */
+  allowFontDownload?: boolean;
 }
 
 /** Native full-page transitions accepted by SlideDoc.transition and written as p:transition. */
@@ -70,11 +72,15 @@ const SLIDE_TRANSITION_SET = new Set<string>(SLIDE_TRANSITIONS);
  * `builtin:<file>` resolves through the font library (cache → download);
  * project-relative custom sources come from the supplied asset table.
  */
-async function loadThemeFonts(theme: Theme, assets: AssetTable = new Map()): Promise<FontRegistry> {
+async function loadThemeFonts(theme: Theme, assets: AssetTable = new Map(), allowDownload = false): Promise<FontRegistry> {
   return loadFontRegistry(theme.fontFaces, async (source) => {
     const supplied = assets.get(source);
     if (supplied) return supplied.bytes;
-    if (source.startsWith("builtin:")) return resolveLibraryFontBytes(source.slice("builtin:".length));
+    if (source.startsWith("builtin:")) {
+      const face = Object.values(theme.fontFaces).find((candidate) => candidate.source === source);
+      if (!face) throw new Error(`Built-in font source has no registered family: ${source}`);
+      return resolveLibraryFontBytes(face.family, { allowDownload });
+    }
     return null;
   });
 }
@@ -595,12 +601,17 @@ export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOption
     fonts = options.fonts;
   } else {
     try {
-      fonts = await loadThemeFonts(doc.theme, assets);
+      fonts = await loadThemeFonts(doc.theme, assets, options.allowFontDownload === true);
     } catch (error) {
-      bag.error("FONT_MISSING", `加载主题字体失败：${(error as Error).message}`);
+      bag.error("FONT_MISSING", `Failed to load a theme font: ${(error as Error).message}`);
       const scene = buildEmptyScene(doc);
       return { result: { scene, diagnostics: bag.uniqueSorted(), pageHashes: {} } };
     }
+  }
+  // A local font's family name comes from its own bytes, never from the filename or caller.
+  for (const [faceId, def] of Object.entries(doc.theme.fontFaces)) {
+    if (!fonts.has(faceId)) continue;
+    def.family = fonts.get(faceId).familyName;
   }
 
   // Collect referenced images and validate them up front.

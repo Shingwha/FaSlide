@@ -22,12 +22,12 @@ export interface CompiledProject extends CompiledDocument {
  * Single project pipeline: load code module graph, normalize author
  * values, load project-root assets/fonts, compile one final Scene. No persistence or UI concerns.
  */
-export async function compileProject(entry: string, options: { assets?: Map<string, LoadedAsset>; entryPath?: string } = {}): Promise<CompiledProject> {
+export async function compileProject(entry: string, options: { assets?: Map<string, LoadedAsset>; entryPath?: string; allowFontDownload?: boolean } = {}): Promise<CompiledProject> {
   const loaded = await loadDeckEntry(options.entryPath ?? entry);
   const normalized = normalizeAuthorDeck(loaded.source);
   const doc = normalized.doc;
   const assets = options.assets ?? loadAssets(doc, loaded.rootDir);
-  const compiled = await compileNormalizedDeck(doc, { assets });
+  const compiled = await compileNormalizedDeck(doc, { assets, allowFontDownload: options.allowFontDownload });
   const merged: CompileResult = {
     ...compiled.result,
     diagnostics: sortDiagnostics([...normalized.diagnostics, ...compiled.result.diagnostics]),

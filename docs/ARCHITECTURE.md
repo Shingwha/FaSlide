@@ -28,13 +28,13 @@ project/deck.ts (+ pages/*.ts, theme.ts, components/*.ts) + project-root assets
 | `@faslide/fonts` | Font parsing/shaping, registry/cache/download, TrueType subsetting, EOT/OTF embedding. |
 | `@faslide/components` | Optional higher-level helpers (`metricCard`, `footer`) built only on public SDK. No implicit deck theme reads. |
 | `@faslide/core` | Internal shared contracts: units, diagnostics, resolved Theme/Scene types, color and chart helpers, and the shared MathML XML utility subpath. Not a public authoring API. |
-| `@faslide/cli` | `faslide` executable: project build, font cache prewarming and authoring-skill installation. |
+| `@faslide/cli` | `faslide` executable: project build, read-only resource lists, explicit resource fetch, and authoring-skill installation. Resource names come from the same SDK definitions used by authors. |
 
 ## 3. Authoring model
 
 - All builders take one options object and return tagged author values. Builders do not normalize or perform semantic validation. `defineDeck` returns the `DeckSpec` consumed by compiler.
 - Theme references (`theme.colors.primary`, `theme.fonts.heading`, `theme.textStyles.display`, `theme.surfaceStyles.card`, `theme.spacing.md`, `theme.radii.card`, `theme.shadows.soft`, `theme.chartStyles.editorial`) are typed objects carrying theme identity. Direct `#RRGGBB` colors and numeric values are local exceptions. Compiler rejects foreign/invalid references.
-- Theme inputs are merged with documented neutral defaults at materialization. `colors` requires the existing semantic keys and accepts custom names; `chartPalettes` is separate from colors. `fonts` accepts registered font references or project-local `{file}` TTF/OTF descriptors. Text/surface/table/chart styles may be named in the theme or locally defined with `defineTextStyle` etc.
+- Theme inputs are merged with documented neutral defaults at materialization. `colors` requires the existing semantic keys and accepts custom names; `chartPalettes` is separate from colors. `fonts` accepts exact canonical library family strings or project-local `{file}` TTF/OTF descriptors only. Text/surface/table/chart styles may be named in the theme or locally defined with `defineTextStyle` etc. Node font properties accept only theme-bound handles.
 - SDK construction is pure handle creation. The compiler owns the only theme materializer and reads the shared default definitions from the SDK's internal defaults module. `@faslide/core` holds only resolved theme contracts and shared color resolution.
 - Text/style resolution: inline span/paragraph overrides → node explicit props → explicitly referenced style recipe → neutral baseline. `undefined` inherits; `null` clears paint/stroke/shadow where allowed. Unstyled text uses an internal neutral baseline, not the deck theme. Unstyled tables/charts use neutral baseline palettes/fonts, not author theme defaults.
 - Theme handles are not automatically applied. Components accept explicit styles/values and use their own neutral baseline when omitted.
@@ -59,10 +59,10 @@ project/deck.ts (+ pages/*.ts, theme.ts, components/*.ts) + project-root assets
 - Directory entry resolves `deck.ts`; file entries are TypeScript or JavaScript modules.
 - Page modules are normal imports composed explicitly by the main file. Root is the entry directory; images/fonts paths are root-relative and confined to project root.
 - Each compile bundles the entry module graph with esbuild into a fresh temporary ESM file and imports it, so edits to imported pages/components are evaluated on the next build. In packaged CLI builds SDK/components imports remain external and are resolved to runtime packages by Node register hooks.
-- `compileProject(entry)` is the single project pipeline: load code graph, normalize/materialize, load root assets, load fonts and compile Scene.
+- `compileProject(entry)` is the single project pipeline: load code graph, normalize/materialize, load root assets, load fonts and compile Scene. Compilation is offline by default; library font downloads require an explicit opt-in and the CLI never enables it during `build`.
 
 ## 5. Tooling and assets
 
 - `scripts/build-cli.mjs` bundles the CLI from `packages/cli/src/bin.ts`; `scripts/package-runtime.ts` packages the CLI, fonts registry, Skill and `packages/{core,sdk,components}` for the installed runtime.
-- Fonts are registry-defined metadata plus on-demand cache/download; no font binaries ship. Custom project fonts flow into the same EOT pipeline. Decks choose `fontEmbedding: "none" | "subset" | "full"` in `defineDeck`; it defaults to `"subset"` (a used-glyph MTX subset of the faces actually used by Scene), `"none"` is explicit, and `"full"` embeds complete used faces.
+- Fonts are registry-defined metadata plus local cache and explicit `faslide fonts fetch`; no font binaries ship. Library font strings match the canonical registered `family` exactly. Custom project fonts use `{ file }`, gain their family metadata from the font bytes, and flow into the same EOT pipeline. Decks choose `fontEmbedding: "none" | "subset" | "full"` in `defineDeck`; it defaults to `"subset"` (a used-glyph MTX subset of the faces actually used by Scene), `"none"` is explicit, and `"full"` embeds complete used faces.
 - Third-party runtime code is limited to fontkit/HarfBuzz, tsx/esbuild tooling, vendored KaTeX/OMML converter; see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).

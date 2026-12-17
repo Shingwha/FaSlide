@@ -50,7 +50,7 @@ const fontBytesBody = () => TINY_TTF.slice().buffer as ArrayBuffer;
 const valid = (headers?: Record<string, string>) => new Response(fontBytesBody(), { status: 200, headers });
 
 describe("font library", () => {
-  it("loads built-in metadata and finds entries by key, family, file, alias and system name", () => {
+  it("loads built-in metadata and matches only exact registered family names", () => {
     const registry = loadFontLibraryRegistry();
     expect(registry.fonts.length).toBeGreaterThan(0);
     expect(registry.systemFonts.length).toBeGreaterThan(0);
@@ -59,17 +59,21 @@ describe("font library", () => {
 
     const entry = registry.fonts[0]!;
     expect(isBuiltinFontEntry(entry)).toBe(true);
-    expect(findFontLibraryEntry(entry.key)).toMatchObject({ key: entry.key, file: entry.file });
-    expect(findFontLibraryEntry(entry.family.toUpperCase())?.key).toBe(entry.key);
-    expect(findFontLibraryEntry({ file: `fonts/${entry.file}` })?.key).toBe(entry.key);
+    expect(findFontLibraryEntry(entry.family)).toMatchObject({ family: entry.family, file: entry.file });
+    expect(findFontLibraryEntry(entry.key)).toBeUndefined();
+    expect(findFontLibraryEntry(entry.family.toUpperCase())).toBeUndefined();
+    expect(findFontLibraryEntry(entry.file)).toBeUndefined();
+    expect(findFontLibraryEntry(`fonts/${entry.file}`)).toBeUndefined();
     const aliased = registry.fonts.find((item) => item.aliases?.length);
     expect(aliased).toBeDefined();
-    expect(findFontLibraryEntry(aliased!.aliases![0]!)?.key).toBe(aliased!.key);
+    expect(findFontLibraryEntry(aliased!.aliases![0]!)).toBeUndefined();
+    expect(findFontLibraryEntry(aliased!.family)).toMatchObject({ family: aliased!.family });
 
     const system = registry.systemFonts[0]!;
-    const systemHit = findFontLibraryEntry(system.family.toUpperCase());
-    expect(systemHit).toMatchObject({ key: system.key, family: system.family });
+    const systemHit = findFontLibraryEntry(system.family);
+    expect(systemHit).toMatchObject({ family: system.family });
     expect(isBuiltinFontEntry(systemHit)).toBe(false);
+    expect(findFontLibraryEntry(system.key)).toBeUndefined();
     expect(findFontLibraryEntry("definitely-not-a-font")).toBeUndefined();
     expect(findFontLibraryEntry("")).toBeUndefined();
   });
@@ -80,7 +84,7 @@ describe("font library", () => {
     vi.stubEnv("FASLIDE_HOME", home);
     expect(defaultFontLibraryHome()).toBe(resolve(home));
     expect(fontLibraryCacheDir()).toBe(join(resolve(home), "assets", "fonts"));
-    expect(libraryFontAvailability(entry.key)).toMatchObject({
+    expect(libraryFontAvailability(entry.family)).toMatchObject({
       status: "downloadable",
       cachePath: cachePath(resolve(home), entry.file),
     });
@@ -105,31 +109,31 @@ describe("font library", () => {
       if (url === mirror) return valid();
       throw new Error(`unexpected source ${url}`);
     });
-    expect(libraryFontAvailability(entry.key, { home })).toMatchObject({ status: "downloadable", downloadable: true });
+    expect(libraryFontAvailability(entry.family, { home })).toMatchObject({ status: "downloadable", downloadable: true });
 
-    const downloaded = await resolveLibraryFontBytes(entry.key, { home, fetch });
+    const downloaded = await resolveLibraryFontBytes(entry.family, { home, fetch });
     expect(sha256Hex(downloaded)).toBe(sha256Hex(TINY_TTF));
     expect(calls).toEqual([primary, mirror]);
     expect(readdirSync(join(home, "assets", "fonts"))).toEqual([entry.file]);
     expect(sha256Hex(new Uint8Array(readFileSync(cachePath(home, entry.file))))).toBe(sha256Hex(TINY_TTF));
-    expect(libraryFontAvailability(entry.key, { home })).toMatchObject({ status: "cached", path: cachePath(home, entry.file) });
+    expect(libraryFontAvailability(entry.family, { home })).toMatchObject({ status: "cached", path: cachePath(home, entry.file) });
 
-    const cached = await resolveLibraryFontBytes(entry.key, { home, fetch });
+    const cached = await resolveLibraryFontBytes(entry.family, { home, fetch });
     expect(sha256Hex(cached)).toBe(sha256Hex(TINY_TTF));
     expect(calls).toHaveLength(2);
 
     putCache(home, entry.file, "not a font");
-    expect(libraryFontAvailability(entry.key, { home }).status).toBe("downloadable");
-    await expect(resolveLibraryFontBytes(entry.key, { home, fetch, allowDownload: false })).rejects.toMatchObject({
+    expect(libraryFontAvailability(entry.family, { home }).status).toBe("downloadable");
+    await expect(resolveLibraryFontBytes(entry.family, { home, fetch, allowDownload: false })).rejects.toMatchObject({
       name: "FontLibraryError",
       code: "ERR_FONT_CACHE_INVALID",
     });
     primaryHealthy = true;
     calls.length = 0;
-    const repaired = await resolveLibraryFontBytes(entry.key, { home, fetch });
+    const repaired = await resolveLibraryFontBytes(entry.family, { home, fetch });
     expect(sha256Hex(repaired)).toBe(sha256Hex(TINY_TTF));
     expect(calls).toEqual([primary]);
-    expect(libraryFontAvailability(entry.key, { home }).status).toBe("cached");
+    expect(libraryFontAvailability(entry.family, { home }).status).toBe("cached");
   });
 
   it("classifies unresolved fonts and rejects failed or oversized downloads without caching", async () => {
@@ -143,11 +147,11 @@ describe("font library", () => {
     await expect(resolveLibraryFontBytes("definitely-not-a-font", { home, fetch: never.fetch })).rejects.toMatchObject({
       code: "ERR_FONT_NOT_FOUND",
     });
-    await expect(resolveLibraryFontBytes(system.key, { home, fetch: never.fetch })).rejects.toMatchObject({
+    await expect(resolveLibraryFontBytes(system.family, { home, fetch: never.fetch })).rejects.toMatchObject({
       code: "ERR_FONT_SYSTEM_ONLY",
     });
     await expect(
-      resolveLibraryFontBytes(entry.key, { home, fetch: never.fetch, allowDownload: false }),
+      resolveLibraryFontBytes(entry.family, { home, fetch: never.fetch, allowDownload: false }),
     ).rejects.toMatchObject({ code: "ERR_FONT_DOWNLOAD_DISABLED" });
     expect(never.calls).toEqual([]);
 
@@ -157,14 +161,14 @@ describe("font library", () => {
     });
     let caught: unknown;
     try {
-      await resolveLibraryFontBytes(entry.key, { home, fetch: failing.fetch });
+      await resolveLibraryFontBytes(entry.family, { home, fetch: failing.fetch });
     } catch (error) {
       caught = error;
     }
     expect(caught).toBeInstanceOf(FontLibraryError);
     const failure = caught as FontLibraryError;
     expect(failure.code).toBe("ERR_FONT_DOWNLOAD_FAILED");
-    expect(failure.entry).toMatchObject({ key: entry.key });
+    expect(failure.entry).toMatchObject({ family: entry.family });
     expect(failure.attempts).toHaveLength(failing.calls.length);
     expect(failure.attempts.every((attempt) => !attempt.ok && typeof attempt.error === "string")).toBe(true);
     expect(existsSync(join(home, "assets"))).toBe(false);
@@ -172,7 +176,7 @@ describe("font library", () => {
     for (const respond of [() => valid({ "content-length": String(TINY_TTF.length) }), () => valid()]) {
       const oversized = fakeFetch(() => respond());
       await expect(
-        resolveLibraryFontBytes(entry.key, { home, fetch: oversized.fetch, maxDownloadBytes: 128 }),
+        resolveLibraryFontBytes(entry.family, { home, fetch: oversized.fetch, maxDownloadBytes: 128 }),
       ).rejects.toMatchObject({ code: "ERR_FONT_DOWNLOAD_FAILED" });
       expect(oversized.calls.length).toBeGreaterThanOrEqual(2);
       expect(existsSync(join(home, "assets"))).toBe(false);

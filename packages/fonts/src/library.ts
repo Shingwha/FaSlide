@@ -210,60 +210,18 @@ export function isBuiltinFontEntry(entry: FontLibraryEntry | null | undefined): 
   return !!entry && typeof (entry as BuiltinFontEntry).file === "string";
 }
 
-function basenameOf(file: string): string {
-  return file.replace(/\\/g, "/").split("/").pop() ?? "";
-}
-
-function refCandidates(ref: FontLibraryRef | null | undefined): string[] {
-  if (typeof ref === "string") {
-    const trimmed = ref.trim();
-    return trimmed ? [trimmed] : [];
-  }
-  if (!isRecord(ref)) return [];
-  const out: string[] = [];
-  for (const field of ["family", "key", "file", "alias"] as const) {
-    const value = ref[field];
-    if (typeof value === "string" && value.trim().length > 0) out.push(value.trim());
-  }
-  return out;
-}
-
-function builtinMatches(entry: BuiltinFontEntry, candidate: string, fold: boolean): boolean {
-  const family = fold ? entry.family.toLowerCase() : entry.family;
-  const key = fold ? entry.key.toLowerCase() : entry.key;
-  const file = fold ? basenameOf(entry.file).toLowerCase() : basenameOf(entry.file);
-  const aliases = fold ? (entry.aliases ?? []).map((alias) => alias.toLowerCase()) : (entry.aliases ?? []);
-  const value = fold ? candidate.toLowerCase() : candidate;
-  const candidateFile = fold ? basenameOf(candidate).toLowerCase() : basenameOf(candidate);
-  return family === value || key === value || file === candidateFile || aliases.includes(value);
-}
-
-function systemMatches(entry: SystemFontEntry, candidate: string, fold: boolean): boolean {
-  const family = fold ? entry.family.toLowerCase() : entry.family;
-  const key = fold ? entry.key.toLowerCase() : entry.key;
-  const value = fold ? candidate.toLowerCase() : candidate;
-  return family === value || key === value;
-}
-
 /**
- * 按 family / key / file（取 basename，允许路径前缀）/ alias 查找注册项；先查内置字体库，再查系统参考。
- * 优先精确匹配，未命中时再做大小写不敏感匹配；未知引用返回 undefined。
+ * Find a registered entry by its exact family name. Library entries take
+ * precedence over system references; aliases, filenames and other spellings
+ * are never matched.
  */
 export function findFontLibraryEntry(
   ref: FontLibraryRef,
   registry: FontLibraryRegistry = loadFontLibraryRegistry(),
 ): FontLibraryEntry | undefined {
-  const candidates = refCandidates(ref);
-  if (candidates.length === 0) return undefined;
-  for (const fold of [false, true]) {
-    for (const candidate of candidates) {
-      const hit = registry.fonts.find((entry) => builtinMatches(entry, candidate, fold));
-      if (hit) return hit;
-      const systemHit = registry.systemFonts.find((entry) => systemMatches(entry, candidate, fold));
-      if (systemHit) return systemHit;
-    }
-  }
-  return undefined;
+  if (typeof ref !== "string" || ref.length === 0) return undefined;
+  return registry.fonts.find((entry) => entry.family === ref)
+    ?? registry.systemFonts.find((entry) => entry.family === ref);
 }
 
 /** 默认 FaSlide home：非空 `FASLIDE_HOME` 优先，否则 `~/.faslide`（每次调用时读取环境变量）。 */
@@ -345,25 +303,15 @@ function cacheFileHasStaticMagic(path: string): boolean {
   }
 }
 
-function describeRef(ref: FontLibraryRef): string {
-  if (typeof ref === "string") return ref;
-  if (isRecord(ref)) {
-    const values = [ref.family, ref.key, ref.file, ref.alias].filter((v): v is string => typeof v === "string" && v.trim() !== "");
-    if (values.length > 0) return values.join(" / ");
-  }
-  return String(ref);
-}
-
 function describeEntry(entry: BuiltinFontEntry | SystemFontEntry): string {
-  if (isBuiltinFontEntry(entry)) return `${entry.key}（${entry.family}，${entry.file}）`;
-  return `${entry.key}（${entry.family}）`;
+  return entry.family;
 }
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** 在目标同目录写临时 `.part` 后 rename，读者只会看到完整现有文件或完整新文件。 */
+/** Write a temporary sibling file and rename it so readers only observe complete files. */
 function writeAtomically(destination: string, bytes: Uint8Array): void {
   const dir = dirname(destination);
   mkdirSync(dir, { recursive: true });
@@ -375,7 +323,7 @@ function writeAtomically(destination: string, bytes: Uint8Array): void {
     try {
       rmSync(temp, { force: true });
     } catch {
-      /* 清理失败不覆盖原始错误 */
+        /* Cleanup failure must not hide the original error. */
     }
     throw error;
   }
@@ -389,11 +337,11 @@ interface DownloadLimits {
 function resolveLimits(options: FontLibraryOptions): DownloadLimits {
   const maxBytes = options.maxDownloadBytes ?? MAX_FONT_DOWNLOAD_BYTES;
   if (typeof maxBytes !== "number" || !Number.isSafeInteger(maxBytes) || maxBytes <= 0) {
-    throw new RangeError("@faslide/fonts: maxDownloadBytes 必须是正整数");
+    throw new RangeError("@faslide/fonts: maxDownloadBytes must be a positive integer");
   }
   const timeoutMs = options.downloadTimeoutMs ?? DEFAULT_FONT_DOWNLOAD_TIMEOUT_MS;
   if (typeof timeoutMs !== "number" || !Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-    throw new RangeError("@faslide/fonts: downloadTimeoutMs 必须是有限正数");
+    throw new RangeError("@faslide/fonts: downloadTimeoutMs must be a positive finite number");
   }
   return { maxBytes, timeoutMs };
 }
@@ -416,7 +364,7 @@ async function readResponseBytes(response: Response, maxBytes: number, controlle
         } catch {
           /* 已中止的流取消失败可忽略 */
         }
-        throw new Error(`响应超过大小上限（${maxBytes} 字节）`);
+      throw new Error(`Response exceeds the ${maxBytes}-byte limit`);
       }
       chunks.push(value);
     }
@@ -424,7 +372,7 @@ async function readResponseBytes(response: Response, maxBytes: number, controlle
   }
   const buffer = await response.arrayBuffer();
   const bytes = new Uint8Array(buffer);
-  if (bytes.length > maxBytes) throw new Error(`响应超过大小上限（${maxBytes} 字节）`);
+  if (bytes.length > maxBytes) throw new Error(`Response exceeds the ${maxBytes}-byte limit`);
   return bytes;
 }
 
@@ -433,10 +381,10 @@ async function downloadFromSource(source: string, fetchImpl: typeof fetch, limit
   try {
     url = new URL(source);
   } catch {
-    throw new Error(`下载源 URL 不合法：${source}`);
+    throw new Error(`Invalid download source URL: ${source}`);
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new Error(`下载源只支持 http/https：${source}`);
+    throw new Error(`Download source must use http or https: ${source}`);
   }
   const controller = new AbortController();
   let timedOut: Error | null = null;
@@ -446,7 +394,7 @@ async function downloadFromSource(source: string, fetchImpl: typeof fetch, limit
     rejectOnTimeout = reject;
   });
   timer = setTimeout(() => {
-    timedOut = new Error(`下载超时（超过 ${limits.timeoutMs}ms）`);
+    timedOut = new Error(`Download timed out after ${limits.timeoutMs}ms`);
     controller.abort(timedOut);
     rejectOnTimeout?.(timedOut);
   }, limits.timeoutMs);
@@ -455,7 +403,7 @@ async function downloadFromSource(source: string, fetchImpl: typeof fetch, limit
       Promise.resolve().then(() => fetchImpl(url.href, { signal: controller.signal, redirect: "follow" })),
       timeout,
     ]);
-    if (!response || typeof response !== "object") throw new Error("fetch 返回值不是 Response");
+    if (!response || typeof response !== "object") throw new Error("Fetch implementation did not return a Response");
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}${response.statusText ? ` ${response.statusText}` : ""}`);
     }
@@ -469,14 +417,14 @@ async function downloadFromSource(source: string, fetchImpl: typeof fetch, limit
     }
     if (declared !== null && declared > limits.maxBytes) {
       controller.abort();
-      throw new Error(`Content-Length ${declared} 字节超过大小上限 ${limits.maxBytes} 字节`);
+      throw new Error(`Content-Length ${declared} exceeds the ${limits.maxBytes}-byte limit`);
     }
     const bytes = await Promise.race([readResponseBytes(response, limits.maxBytes, controller), timeout]);
     if (declared !== null && bytes.length !== declared) {
-      throw new Error(`传输不完整（收到 ${bytes.length}/${declared} 字节）`);
+      throw new Error(`Incomplete download: received ${bytes.length} of ${declared} bytes`);
     }
     if (!isValidStaticSfnt(bytes)) {
-      throw new Error("响应不是受支持的静态 TTF/OTF 字体");
+      throw new Error("Response is not a supported static TTF/OTF font");
     }
     return bytes;
   } catch (error) {
@@ -538,12 +486,12 @@ export async function resolveLibraryFontBytes(
 ): Promise<Uint8Array> {
   const entry = findFontLibraryEntry(ref);
   if (!entry) {
-    throw new FontLibraryError("ERR_FONT_NOT_FOUND", `@faslide/fonts: 字体库未找到字体「${describeRef(ref)}」`);
+      throw new FontLibraryError("ERR_FONT_NOT_FOUND", `@faslide/fonts: Unknown library font "${ref}". Run "faslide fonts list" to see available family names.`);
   }
   if (!isBuiltinFontEntry(entry)) {
     throw new FontLibraryError(
       "ERR_FONT_SYSTEM_ONLY",
-      `@faslide/fonts: 系统字体「${describeEntry(entry)}」仅声明不嵌入，没有可读取的字体字节`,
+      `@faslide/fonts: "${describeEntry(entry)}" is a system reference only and has no font bytes available for library use`,
       { entry },
     );
   }
@@ -555,12 +503,12 @@ export async function resolveLibraryFontBytes(
   try {
     const cached = new Uint8Array(readFileSync(cachePath));
     if (isValidStaticSfnt(cached)) return cached;
-    cacheProblem = `缓存文件损坏（${cachePath}）`;
+    cacheProblem = `corrupt cache file (${cachePath})`;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
       throw new FontLibraryError(
         "ERR_FONT_CACHE_INVALID",
-        `@faslide/fonts: 读取字体「${label}」缓存失败（${cachePath}）：${errorMessage(error)}`,
+        `@faslide/fonts: Could not read cached font "${label}" (${cachePath}): ${errorMessage(error)}`,
         { cause: error, entry },
       );
     }
@@ -569,17 +517,17 @@ export async function resolveLibraryFontBytes(
   // 2. 缺失或需修复时允许网络则顺序尝试 url → mirrors。
   const sources = downloadSources(entry);
   if (options.allowDownload === false) {
-    const extra = cacheProblem ? `；${cacheProblem}且已禁用下载` : "；当前未缓存，且已禁用下载";
+    const extra = cacheProblem ? `; ${cacheProblem} and downloads are disabled` : "; the font is not cached and downloads are disabled";
     throw new FontLibraryError(
       cacheProblem ? "ERR_FONT_CACHE_INVALID" : "ERR_FONT_DOWNLOAD_DISABLED",
-      `@faslide/fonts: 字体「${label}」无法解析${extra}`,
+      `@faslide/fonts: Could not resolve font "${label}"${extra}. Run "faslide fonts fetch \\"${label}\\"" to make it available.`,
       { entry },
     );
   }
   if (sources.length === 0) {
     throw new FontLibraryError(
       "ERR_FONT_NO_SOURCE",
-      `@faslide/fonts: 字体「${label}」未缓存，且注册表没有下载源`,
+      `@faslide/fonts: Font "${label}" is not cached and the registry provides no download source`,
       { entry },
     );
   }
@@ -588,7 +536,7 @@ export async function resolveLibraryFontBytes(
   if (typeof fetchImpl !== "function") {
     throw new FontLibraryError(
       "ERR_FONT_DOWNLOAD_FAILED",
-      `@faslide/fonts: 字体「${label}」下载失败：当前环境没有可用的 fetch`,
+      `@faslide/fonts: Could not download font "${label}": no fetch implementation is available`,
       { entry },
     );
   }
@@ -606,16 +554,16 @@ export async function resolveLibraryFontBytes(
     } catch (error) {
       throw new FontLibraryError(
         "ERR_FONT_CACHE_WRITE",
-        `@faslide/fonts: 字体「${label}」已从 ${source} 下载，但写入缓存失败（${cachePath}）：${errorMessage(error)}`,
+        `@faslide/fonts: Downloaded font "${label}" from ${source}, but could not write the cache (${cachePath}): ${errorMessage(error)}`,
         { cause: error, entry, attempts: [...attempts, { url: source, ok: true }] },
       );
     }
     return bytes;
   }
-  const details = attempts.map((attempt, index) => `源${index + 1} ${attempt.url}：${attempt.error ?? "失败"}`).join("；");
+  const details = attempts.map((attempt, index) => `source ${index + 1} ${attempt.url}: ${attempt.error ?? "failed"}`).join("; ");
   throw new FontLibraryError(
     "ERR_FONT_DOWNLOAD_FAILED",
-    `@faslide/fonts: 字体「${label}」下载失败${cacheProblem ? `（${cacheProblem}）` : ""}：${details}`,
+    `@faslide/fonts: Could not download font "${label}"${cacheProblem ? ` (${cacheProblem})` : ""}: ${details}`,
     { entry, attempts },
   );
 }

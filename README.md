@@ -30,13 +30,39 @@ faslide skill install --dir ~/.claude/skills    # ~/.claude/skills/faslide
 ## Usage
 
 ```powershell
-faslide build deck.ts -o deck.pptx     # validate and write one native PPTX
-faslide build project-dir -o deck.pptx # directory resolves deck.ts
-faslide fonts                          # show cached and downloadable fonts
-faslide fonts "Source Han Serif CN"    # preload a font into the local cache
+faslide build deck.ts -o deck.pptx                 # validate and write one native PPTX
+faslide build project-dir -o deck.pptx             # directory resolves deck.ts
+faslide fonts list                                 # one canonical family name per line
+faslide fonts fetch "Source Han Serif CN" MiSans   # explicitly populate the local cache
+faslide icons list                                 # one canonical icon name per line
+faslide icons fetch lightbulb                      # current icons are bundled; future resources use this form
+faslide shapes list                                # native preset shape names; no fetch needed
 ```
 
-`build` uses the directory named by the entry (or directory argument). Without `-o`, output is `deck.pptx` beside the entry. Errors block writing and leave any previous output untouched.
+`build` uses the directory named by the entry (or directory argument). Without `-o`, output is `deck.pptx` beside the entry. Errors block writing and leave any previous output untouched. Builds never download fonts: fetch the chosen library families explicitly first.
+
+### Fonts in authored decks
+
+Assign each theme role a plain value: an exact registered family name from `faslide fonts list`, or `{ file: "assets/fonts/Name.ttf" }` for a project-local font.
+
+```ts
+const theme = defineTheme({
+  colors,
+  fonts: {
+    heading: "Source Han Serif CN",                     // canonical library family string
+    body: "MiSans",
+    brand: { file: "assets/fonts/Brand-Regular.ttf" }, // local file; metadata is read from the font
+  },
+  textStyles: {
+    title: { font: "heading", size: 48, lineHeight: 1.2, color: "text" },
+  },
+});
+
+text({ id: "title", box: [80, 80, 900, 100], text: "Title", style: theme.textStyles.title });
+text({ id: "brand", box: [80, 200, 900, 70], text: "Brand", font: theme.fonts.brand, size: 28 });
+```
+
+Theme role keys are semantic names. Node and local-style `font` properties take theme handles such as `theme.fonts.body`. Library family strings are matched exactly.
 
 ### Minimal single-file deck
 
@@ -115,6 +141,7 @@ Components never read the deck theme implicitly. Pass token handles/styles expli
 - Native text with structured paragraphs/spans, inline math, shapes, lines, preset shapes, groups and Stack/Row/Grid layout.
 - Editable images, tables with merges/formulas, block and inline OMML formulas.
 - Native editable data charts: classic ChartML for column, bar, line, area, pie, doughnut, scatter, bubble, radar, candlestick, waterfall (stacked-bar approximation) and combo; native ChartEx for treemap and sunburst (hierarchy nodes, Office 2016+ PowerPoint).
+- Theme `fonts` values are plain exact family strings from `faslide fonts list` or plain `{ file }` local font descriptors.
 - Font embedding is authored per deck with `fontEmbedding: "none" | "subset" | "full"`. It defaults to `"subset"`, which embeds a glyph subset (MTX-compressed EOT for TTF) of only the faces actually used by the compiled Scene. Set `"none"` explicitly to disable embedding, or `"full"` to embed complete used faces.
 - Native slide transitions and object animations. Unsupported optional refinements are ignored before Scene; content errors still fail.
 - Themes support palette/custom colors, registered or project-local fonts, text styles, surface styles, table/chart styles, spacing, radii, stroke widths, shadows and chart palettes.

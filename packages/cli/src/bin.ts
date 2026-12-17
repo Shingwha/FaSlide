@@ -2,7 +2,7 @@ import { cpSync, existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { buildDeck, runFontsCli, type RunOutcome } from "./cli";
+import { buildDeck, runFontsCli, runIconsCli, runShapesCli, type RunOutcome } from "./cli";
 
 /** Locate the repository/runtime root containing a known relative marker file. */
 function findInstallRoot(marker: string): string | undefined {
@@ -45,14 +45,20 @@ const HELP = `FaSlide 0.1 · Code-driven native editable PPTX
 
 Usage:
   faslide build <deck.ts> [-o <out.pptx>]        Validate and generate a PPTX (defaults to the entry directory)
-  faslide fonts [name...]                        Inspect font cache status, or prewarm fonts by key / family / file
+  faslide fonts list                             List built-in font family names
+  faslide fonts fetch <family...>                Fetch named fonts into the local cache
+  faslide icons list                             List built-in icon names
+  faslide icons fetch <name...>                  Make named icon resources available locally
+  faslide shapes list                            List built-in preset shape names
   faslide skill install [--dir <skills-dir>]     Install the bundled SKILL into an agent directory (default ~/.agents/skills)
   faslide --help                                 Show this help
 
 Notes:
   - The entry deck.ts default-exports defineDeck(...) from the FaSlide SDK.
   - build validates first; on errors it writes no file, and on success it writes atomically.
-  - fonts with no names only reads status; with names it downloads on demand into the user font cache.
+  - build never downloads fonts. Use "faslide fonts fetch <family...>" with exact names from "faslide fonts list".
+  - Resource lists print one canonical name per line. Use those names directly in the SDK.
+  - Shapes are native built-in definitions and require no fetch.
 `;
 
 function parseBuildArgs(args: string[]): { entry?: string; output?: string } {
@@ -72,11 +78,6 @@ function parseBuildArgs(args: string[]): { entry?: string; output?: string } {
     else throw new Error(`Unexpected argument: ${arg}`);
   }
   return { entry, output };
-}
-
-function parseFontsArgs(args: string[]): string[] {
-  for (const arg of args) if (arg.startsWith("-")) throw new Error(`Unknown option: ${arg}`);
-  return args;
 }
 
 function parseSkillArgs(args: string[]): { dir: string } {
@@ -141,10 +142,9 @@ async function run(): Promise<RunOutcome> {
       if (!parsed.entry) return { exitCode: 1, stdout: "", stderr: `Missing entry file <deck.ts>\n\n${HELP}` };
       return buildDeck(parsed.entry, { output: parsed.output });
     }
-    if (command === "fonts") {
-      const names = parseFontsArgs(argv);
-      return runFontsCli(names.length ? ["ensure", ...names] : ["list"]);
-    }
+    if (command === "fonts") return await runFontsCli(argv);
+    if (command === "icons") return await runIconsCli(argv);
+    if (command === "shapes") return runShapesCli(argv);
     if (command === "skill") return runSkillInstall(parseSkillArgs(argv));
   } catch (error) {
     return { exitCode: 1, stdout: "", stderr: `Argument error: ${error instanceof Error ? error.message : String(error)}\n\n${HELP}` };

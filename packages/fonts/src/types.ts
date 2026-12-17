@@ -93,18 +93,8 @@ export interface FontLibraryRegistry {
 
 export type FontLibraryEntry = BuiltinFontEntry | SystemFontEntry;
 
-/**
- * 字体引用：字符串按 family / key / file（允许带目录，只取文件名）/ alias 查找；
- * 对象字段按 family → key → file → alias 的顺序尝试。
- */
-export type FontLibraryRef =
-  | string
-  | {
-      key?: string;
-      family?: string;
-      file?: string;
-      alias?: string;
-    };
+/** A library font reference is its exact registered family name. */
+export type FontLibraryRef = string;
 
 /** 只涉及本机目录的字体库选项。 */
 export interface FontLibraryLocationOptions {

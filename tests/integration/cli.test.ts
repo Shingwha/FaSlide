@@ -2,10 +2,14 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { buildDeck } from "../../packages/cli/src/cli";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { loadFontLibraryRegistry } from "@faslide/fonts";
+import { LIBRARY_ICON_NAMES } from "../../packages/sdk/src/icon-library";
+import { PRESET_SHAPE_NAMES } from "../../packages/sdk/src/presets";
+import { buildDeck, runFontsCli, runIconsCli, runShapesCli } from "../../packages/cli/src/cli";
 import { BROKEN_FIXTURE, FIXTURE } from "../support/compiler";
 import { useTinyFontCache } from "../support/font-cache";
+import { TINY_TTF } from "../support/fonts";
 
 let restoreFontCache: () => void;
 beforeAll(() => {
@@ -58,6 +62,78 @@ describe("CLI project pipeline", () => {
       expect(readFileSync(output).subarray(0, 2).toString("latin1")).toBe("PK");
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("lists only canonical resource names, one per line", async () => {
+    const families = loadFontLibraryRegistry().fonts.map((entry) => entry.family);
+    expect(await runFontsCli(["list"])).toEqual({ exitCode: 0, stdout: families.join("\n") + "\n", stderr: "" });
+    expect(await runIconsCli(["list"])).toEqual({ exitCode: 0, stdout: [...LIBRARY_ICON_NAMES].join("\n") + "\n", stderr: "" });
+    expect(runShapesCli(["list"])).toEqual({ exitCode: 0, stdout: [...PRESET_SHAPE_NAMES].join("\n") + "\n", stderr: "" });
+  });
+
+  it("keeps fetch explicit and rejects non-canonical or unknown names", async () => {
+    expect(await runFontsCli(["fetch", "MiSans"])).toEqual({ exitCode: 0, stdout: "✓ MiSans: already available\n", stderr: "" });
+    expect(await runIconsCli(["fetch", "lightbulb"])).toEqual({ exitCode: 0, stdout: "✓ lightbulb: already available\n", stderr: "" });
+
+    const unknownFont = await runFontsCli(["fetch", "MiSans "]);
+    expect(unknownFont.exitCode).toBe(1);
+    expect(unknownFont.stderr).toContain('Did you mean "MiSans"?');
+    expect(unknownFont.stderr).toContain("faslide fonts list");
+    const positional = await runFontsCli(["MiSans"]);
+    expect(positional.exitCode).toBe(1);
+    expect(positional.stderr).toContain("Unknown fonts operation");
+    const unknownIcon = await runIconsCli(["fetch", "lightbulbb"]);
+    expect(unknownIcon.exitCode).toBe(1);
+    expect(unknownIcon.stderr).toContain('Did you mean "lightbulb"?');
+    const shapesFetch = runShapesCli(["fetch", "triangle"]);
+    expect(shapesFetch.exitCode).toBe(1);
+    expect(shapesFetch.stderr).toContain("require no fetch");
+  });
+
+  it("downloads a named font only through fonts fetch", async () => {
+    const home = mkdtempSync(join(tmpdir(), "faslide-cli-download-"));
+    const previousHome = process.env.FASLIDE_HOME;
+    process.env.FASLIDE_HOME = home;
+    try {
+      const entry = loadFontLibraryRegistry().fonts.find((item) => item.file.endsWith(".ttf"))!;
+      let calls = 0;
+      const fetch: typeof globalThis.fetch = async () => {
+        calls++;
+        return new Response(TINY_TTF.slice().buffer as ArrayBuffer, { status: 200 });
+      };
+      const first = await runFontsCli(["fetch", entry.family], { fetch });
+      expect(first).toEqual({ exitCode: 0, stdout: `✓ ${entry.family}: downloaded\n`, stderr: "" });
+      expect(calls).toBe(1);
+      const second = await runFontsCli(["fetch", entry.family], { fetch });
+      expect(second).toEqual({ exitCode: 0, stdout: `✓ ${entry.family}: already available\n`, stderr: "" });
+      expect(calls).toBe(1);
+    } finally {
+      if (previousHome === undefined) delete process.env.FASLIDE_HOME;
+      else process.env.FASLIDE_HOME = previousHome;
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it("fails a cold build without implicitly downloading fonts", async () => {
+    const home = mkdtempSync(join(tmpdir(), "faslide-cli-empty-"));
+    const previousHome = process.env.FASLIDE_HOME;
+    process.env.FASLIDE_HOME = home;
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("unexpected network call"));
+    try {
+      const output = join(home, "must-not-build.pptx");
+      const result = await buildDeck(FIXTURE, { output });
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain("FONT_MISSING");
+      expect(result.stderr).toContain("faslide fonts fetch");
+      expect(result.stderr).not.toMatch(/[\u4e00-\u9fff]/);
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(existsSync(output)).toBe(false);
+    } finally {
+      fetchSpy.mockRestore();
+      if (previousHome === undefined) delete process.env.FASLIDE_HOME;
+      else process.env.FASLIDE_HOME = previousHome;
+      rmSync(home, { recursive: true, force: true });
     }
   });
 });

@@ -1,138 +1,123 @@
 ---
 name: faslide
-description: Author presentations as code with the FaSlide TypeScript SDK. Write deck.ts or a multi-file project and build native editable PPTX with the faslide CLI. Use for creating or revising slides, decks, charts, diagrams and data-driven presentations.
+description: Create, revise, and export native editable PowerPoint presentations with the FaSlide TypeScript SDK and CLI. Use for slides, decks, charts, diagrams, tables, formulas, or data-driven presentations.
 ---
 
-# FaSlide Authoring Guide
+# FaSlide
 
-FaSlide compiles TypeScript authoring declarations into one native editable `.pptx`. `deck.ts` (plus optional page modules) is the only source of truth; the compiler produces one Scene that the PPTX writer consumes.
+FaSlide turns a TypeScript project into a native editable `.pptx`. This file is the operating procedure. Read the format, API, and design references only when the current step needs them.
 
-See [api.md](references/api.md) for exact public signatures and [design.md](references/design.md) for visual judgment.
+## Step 1 — Check the CLI
 
-## 1. Setup check
+Run `faslide --help`. If usage prints, the CLI is available. Otherwise tell the user that installation downloads a script and writes the FaSlide runtime, then use the official installer for the platform.
 
-1. Run `faslide --help`. If usage prints, the CLI is installed; skip installation.
-2. Otherwise install the CLI:
-   - Windows: `irm https://raw.githubusercontent.com/Shingwha/FaSlide/main/install.ps1 | iex`
-   - Linux/macOS: `curl -fsSL https://raw.githubusercontent.com/Shingwha/FaSlide/main/install.sh | sh`
-3. Open a new terminal and verify `faslide --help`.
-4. Optional: install this bundled guide with `faslide skill install` (default `~/.agents/skills/faslide`; `--dir` names the parent skills directory). The CLI installer does not install skills or fonts.
+- Windows: `irm https://raw.githubusercontent.com/Shingwha/FaSlide/main/install.ps1 | iex`
+- Linux or macOS: `curl -fsSL https://raw.githubusercontent.com/Shingwha/FaSlide/main/install.sh | sh`
 
-## 2. Deliverables and truth
+After installation, run `faslide --help` again. The optional `faslide skill install` command installs this guide into the agent's skills directory. Use the command names shown by the current `--help` output.
 
-- Deliver code source: one `deck.ts`, or a main module plus pages/components/theme, project-local `assets/` (PNG/JPEG/GIF images, optional TTF/OTF fonts), and the generated `.pptx`.
-- Authoring lives in TypeScript modules; `faslide build` is the public CLI command for validation and export.
-- Use `@faslide/sdk` for authoring. `@faslide/components` is an optional higher-level helper package; it never implicitly reads the deck theme.
-- Run `faslide build` for the final artifact. Then verify layout/fonts/formulas/motion in actual PowerPoint; state what was or was not verified.
+## Step 2 — One round of consultation
 
-## 3. Workflow
+For a new deck or a substantial redesign, ask one round of questions. Give every topic a concrete default or recommended choice, and tell the user that unanswered topics will follow those defaults. Use plain language, not SDK terminology.
 
-1. Decide audience, purpose, and a one-line page map.
-2. Define a theme from the content: palette, fonts, typography/surface/chart styles. Use semantic design choices, not stock templates.
-3. Write one file or split naturally:
-   ```text
-   deck.ts        title, theme, imports pages, section order
-   theme.ts       optional shared theme
-   pages/*.ts     default export slide({...})
-   components/    reusable page fragments
-   assets/        project-root relative files
-   ```
-   Main files use ordinary TypeScript imports. Do not create a JSON manifest. All local asset/font paths are relative to the entry directory (project root), regardless of which page file uses them.
-4. Every constructor takes one options object. Import the authoring API from `@faslide/sdk` (see [api.md](references/api.md)).
-5. Warm fonts online if needed: `faslide fonts <name...>`. Cold builds may fetch fonts; cached fonts work offline.
-6. Build: `faslide build deck.ts -o deck.pptx` (or `faslide build project-dir -o deck.pptx`). Errors block writing and preserve any existing output.
-7. Inspect the generated PPTX in target PowerPoint: typography, images, tables, native charts, formulas and animation playback.
+Cover what matters for this job:
 
-## 4. Minimal runnable example
+1. **Audience and outcome.** Who will view the deck, in what setting, and what should they understand or decide afterward?
+2. **Visual direction.** Offer two or three concrete combinations of style, light or dark tone, palette direction, density, and font pairing. Recommend one. Query the CLI first so every proposed font pairing uses real names. Usually select at most two font families.
+3. **Scope and page count.** A user-specified count wins. An existing outline matches itself. Otherwise propose a count and say whether missing material should be expanded, left as a placeholder, or requested from the user.
+4. **Evidence and sources.** Ask whether external facts need source lines and whether a references page is required. Never treat real numbers, units, dates, citations, or claimed results as style defaults.
+5. **Brand and supplied material.** Ask for mandatory logo, colors, fonts, images, templates, or source documents when relevant. FaSlide has no stock image library. Request missing evidence or approved material instead of inventing it.
+6. **Optional content.** Ask whether speaker notes are wanted; default to none. Ask about motion, formulas, or other only-when-relevant features only if the topic might use them, and state the default.
 
-```ts
-import { defineDeck, defineTheme, rect, section, slide, text } from "@faslide/sdk";
+For a small revision, ask only about choices the revision actually changes. If nothing material is missing, state the intended change and defaults instead of inventing questions. Never ask the user which TypeScript constructor, layout primitive, or internal token to use.
 
-const theme = defineTheme({
-  colors: {
-    background: "#F7F3EA", surface: "#FFFFFF", text: "#1B2726", muted: "#5C6A65",
-    primary: "#1D5C63", onPrimary: "#FFFFFF", accent: "#B4532A", onAccent: "#FFFFFF",
-    border: "#D9D3C5", positive: "#176149", warning: "#8A5A00", danger: "#A12832",
-    info: "#1D587A",
-  },
-  fonts: { heading: "Source Han Serif CN", body: "MiSans", emphasis: "Source Han Serif CN", mono: "MiSans" },
-  textStyles: {
-    title: { font: "heading", size: 64, lineHeight: 1.12, color: "text" },
-    lead: { font: "body", size: 24, lineHeight: 1.5, color: "muted" },
-  },
-  surfaceStyles: { rule: { fill: "accent", radius: "sm" } },
-});
+## Step 3 — State the design contract
 
-export default defineDeck({
-  title: "Launch Review",
-  theme,
-  sections: [section({
-    id: "opening",
-    slides: [slide({
-      id: "cover",
-      children: [
-        text({ id: "title", box: [88, 176, 900, 180], text: "Launch Review", style: theme.textStyles.title }),
-        text({ id: "lead", box: [88, 360, 900, 80], text: "What we learned, and what comes next.", style: theme.textStyles.lead }),
-        rect({ id: "rule", box: [88, 470, 120, 12], appearance: theme.surfaceStyles.rule }),
-      ],
-    })],
-  })],
-});
-```
+After the user replies, restate a short design contract before writing code:
 
-## 5. Capability map
+- audience, purpose, page count, and content coverage;
+- visual direction, palette direction, density, and font pairing by role;
+- how missing material, assumptions, and citations will be handled;
+- whether notes, images, charts, formulas, or motion are in scope;
+- which deck will be created or changed and its exact location;
+- defaults applied to any topics the user left open.
 
-| Area | API and facts |
-|---|---|
-| Theme | `defineTheme({ colors, fonts?, spacing?, radii?, strokeWidths?, shadows?, chartPalettes?, textStyles?, surfaceStyles?, tableStyles?, chartStyles? })`. Required core colors: `background, surface, text, muted, primary, onPrimary, border`; optional semantic colors and custom color names are allowed as strict `#RRGGBB`. Theme returns reference handles: `theme.colors.primary`, `theme.fonts.heading`, `theme.textStyles.title`, `theme.surfaceStyles.card`, `theme.spacing.md`, `theme.radii.card`, `theme.shadows.soft`, `theme.chartStyles.editorial`. |
-| Explicit theming | **Defining a theme value does not apply it.** Pass a handle where needed. Unstyled text/tables/charts use a neutral baseline, not the author theme. |
-| Fonts | Registered on-demand fonts may be referenced by family/key/file/alias. Theme `fonts` names are arbitrary; values may be registered references or project-local `{ file: "assets/fonts/X.ttf" }` (TTF/OTF). Font binaries load from the local cache or registry download sources. Defaults: `heading/body/emphasis/mono` → MiSans. `defineDeck({ fontEmbedding: "none" | "subset" | "full" })` controls PPTX font payloads: default `"subset"` embeds MTX-compressed used-glyph subsets (TTF `Flags=0x5`) of only the faces actually used by the Scene; `"none"` is explicit to disable embedding, and `"full"` embeds complete used faces. Controlled from deck.ts rather than CLI flags. |
-| Local styles | `defineTextStyle`, `defineSurfaceStyle`, `defineTableStyle`, `defineChartStyle` create reusable local values usable directly or inside theme definitions. Direct `#RRGGBB`, numbers and `null` are explicit local exceptions. |
-| Text | `text({ text, box, style?, ...overrides })`; content can be string, `paragraph({ parts: [...], style?, color?, align?, list?, spaceBefore?, spaceAfter? })`, or arrays. Inline parts: string, `span(text,{font?,color?,italic?,underline?})`, `inlineMath(latex)`. Structured formulas only; no `\(...\)`/`$...$` parsing in strings. |
-| Shapes & icons | `shape`, `rect`, `roundRect`, `ellipse`, `path`, `presetShape({name,...})`, `line({from,to,...})`. Shared `fill/stroke/shadow/opacity/appearance/text`. `appearance` accepts a surface style. Use `roundRect` for radius. Icons: `import { libraryIcon, LIBRARY_ICON_NAMES } from "@faslide/sdk/icons"`; call `libraryIcon({ name, color?, box?, strokeWidth? })`. |
-| Media/table | `image({src, box,...})`; `table({columns, rows, style?, ...})`, `cell({text,...})`. Only PNG/JPEG/GIF images relative to project root. Tables are native; cells support paragraphs and `inlineMath`. Table styles (theme or local) apply fills, borders, padding, stripes and header/body text roles; cell overrides win. Unstyled headers use light neutral text. Surface style `stroke:{color,width,dash}` and `fill:{color,opacity}` descriptors are accepted. |
-| Formulas | Block `formula({latex, box, color?, fontSize?, align?})`; inline `inlineMath(latex)`. Invalid LaTeX is a content error and blocks export. |
-| Data charts | `chart()` builds every data chart. Classic ChartML + workbook: `column, bar, line, area, pie, doughnut, scatter, bubble, radar, candlestick, waterfall, combo` (waterfall renders as a stacked-bar approximation). Native Microsoft ChartEx (Office 2016+ PowerPoint, editable data, `chartExN.xml` + style/colors + workbook): `treemap, sunburst` with hierarchical `nodes`, optional `levels`, `name`, `labelContent: "category"|"value"`, title/legend/labels/style. Uncolored pie/doughnut slices cycle the style palette; explicit `series[0].color` makes them monochrome. `yAxis.numberFormat` formats decimal values (0.38 with `percent` → 38%); on pie/doughnut it controls data labels. `combo` secondary-axis requests render on the primary axis. Heatmap and sankey are outside the supported chart types; compose those views with tables or shapes. |
-| Layout/groups | `stack/row/grid({box, gap?, padding?, children, ...})` layout at compile time and flatten from Scene. `group({children, box?, opacity?, motion?})`: native editable group; children use canvas coordinates; nested layouts are allowed; bounds derive automatically when `box` omitted. |
-| Motion | Inline on nodes: `motion: { effect, start?, duration?, delay?, ...effectFields }` or array. 14 effects: `appear, fadeIn, flyIn, wipe, zoom, pulse, grow, spin, fadeOut, disappear, flyOut, wipeOut, zoomOut, motionPath`. Slide transition accepts `fade/push/wipe/cover/dissolve/zoom`. Playback order follows node traversal. No target ids or `slide.animations` argument. |
-| Optional components | From `@faslide/components`: `metricCard({label, value, detail?, appearance?, labelStyle?, valueStyle?, detailStyle?, fill?, ...})` and `footer({text,page?,total?,style?,color?,ruleColor?,box?})` (returns node array). They use neutral baseline unless styles/handles are passed explicitly. |
+The user's reply to the interview authorizes work under that contract. Do not demand a second mechanical confirmation. Pause again only for a material new choice, missing information that cannot be replaced by a placeholder, or extra cost such as a network fetch the user has not approved.
 
-## 6. CLI
+## Step 4 — Choose the deck folder
+
+`.faslide` is a workspace that can hold several independent FaSlide decks. It is not the root of a single deck.
+
+By default create:
 
 ```text
-faslide --help
-faslide build <entry-or-dir> [-o <out.pptx>]
-faslide fonts [name...]
-faslide skill install [--dir <skills-parent>]
+<project-directory>/.faslide/
+  <deck-name>/
+    deck.ts
+    theme.ts              optional
+    pages/                optional
+    components/           optional
+    assets/               optional: local images and fonts for this deck only
+    <deck-name>.pptx      generated deliverable
 ```
 
-- `build` accepts a code entry or directory containing `deck.ts`. Output defaults to `deck.pptx` in the entry directory. Diagnostics are English; errors block atomic writes.
-- `fonts` with no names is read-only cache status; with names it prewarms the local cache (`$FASLIDE_HOME/assets/fonts`, default `~/.faslide/assets/fonts`). Unknown/system-only/missing download names exit 1.
-- `skill install` copies the bundled authoring guide into an agent skills directory.
+- If the current project directory is the parent, use `<project-directory>/.faslide`.
+- If the user specifies an output directory, treat that directory as the parent and create `.faslide/<deck-name>` beneath it.
+- If the user explicitly designates an existing directory as the FaSlide project directory itself, use it directly without adding another `.faslide` layer.
+- If already inside an existing FaSlide project directory, continue there instead of nesting `.faslide/.faslide`.
+- Create a named folder even for one deck. This avoids moving the first deck when a second is added.
+- Derive the deck name from its purpose or title and confirm it in the design contract. Do not silently overwrite an existing name. Do not rename an existing deck without being asked.
+- A deck folder is self-contained. Paths such as `assets/fonts/Brand.ttf` are relative to that deck's entry directory. Do not reference another deck's folder, and do not create a shared assets layer.
 
-## 7. Hard rules and common mistakes
+When a workspace contains several decks, act only on the named one. If the user's request does not identify which deck to edit, resolve it from clear conversation context or ask; never default to the newest or first folder. Two separately delivered versions, such as an executive short deck and a detailed engineering deck, are separate deck folders. Chapters of one presentation stay in one deck.
 
-- **Theme is opt-in:** passing `theme` to `defineDeck` makes its handles resolvable but does not automatically restyle unstyled nodes. Reference `theme.textStyles.x`, `appearance: theme.surfaceStyles.x`, `style: theme.chartStyles.x`, `radius: theme.radii.x`, etc. Do not pass a bare `"primary"` string where a color is expected; use `theme.colors.primary` or a strict six-digit `#RRGGBB`.
-- **One precedence chain:** inline span > paragraph explicit > node/component explicit > referenced style > neutral baseline. `undefined` inherits; `null` clears paint/stroke/shadow where allowed. Do not rely on background color to invert text; set light text explicitly on dark panels.
-- **Text fit:** dimensions are px (default canvas 1280×720). Fixed text height reports `LAYOUT_OVERFLOW`; shorten copy, enlarge/reflow box, or local style/paragraph sizing. Floating layout containers can overflow with diagnostics. Keep readable type; do not shrink below practical projection sizes.
-- **Group/layout:** groups resolve with canvas coordinates and auto bounds; layout containers produce visual children in the same page. No manual local-coordinate offsets are required. Ordinary group motion animates the whole group.
-- **Content errors vs ignored modifiers:** missing/unsupported assets, malformed colors/numbers/refs, invalid LaTeX, malformed chart data, bad merges, missing frames and overflow are errors. Optional refinements that cannot be represented natively are ignored silently before Scene: native chart/table whole opacity, group opacity containing native table/chart/formula, motion targeting formulas or inner group children, path `evenodd`, span size/tracking, combo secondary axis. Never expect these to render faithfully or fail the build.
-- **Charts:** use `chart()` for every data chart. Classic types export classic ChartML + workbook; treemap/sunburst export native ChartEx (`cx:` namespace, Office 2016+ PowerPoint) with a hierarchy model and editable workbook. Do not fake charts with screenshots or invent data/sources. `waterfall` exports as a stacked-bar approximation with no connectors or true total/subtotal semantics; signed values are deltas from zero. Read actual values/units/labels from the user; mark estimates/forecasts as such.
-- **Design:** use tokens/theme for repeated semantics and local exceptions intentionally. One judgment per page; evidence carries it. Avoid decorative gradients, glow, wall-to-wall cards, icon noise, tiny footnotes or gratuitous animation. Preserve real contrast and readability.
-- **Verification honesty:** PowerPoint rendering, embedded-font adoption, native ChartEx layout/data-sheet editing, formulas and animation playback should be verified on the target desktop PowerPoint. Prefer real glyph shapes/visual inspection over ZIP presence, `Font.Embedded`, or PNG hashes alone. Do not claim desktop PowerPoint verification unless performed.
+## Step 5 — Discover resources through the CLI, then author
 
-## 8. Troubleshooting
+Use only these resource commands:
 
-- `DOC_INVALID` / `DOC_DUPLICATE_ID`: malformed declaration, missing title, duplicate explicit section/slide or per-page node id.
-- `DOC_MISSING_FRAME` / `LAYOUT_OVERFLOW`: missing/invalid box or content exceeding a fixed container/text box. Add explicit boxes and room; `fit:"growShape"` grows the shape height but does not reflow siblings.
-- `THEME_UNKNOWN_ROLE` / `THEME_REFERENCE_FOREIGN` / `THEME_INVALID_COLOR` / `THEME_UNKNOWN_FONT` / `THEME_UNKNOWN_SHADOW`: wrong token/style/font handle, foreign theme, malformed color or missing font.
-- `ASSET_MISSING` / `ASSET_UNSUPPORTED`: missing/invalid project-local image or font; paths must stay inside project root and formats restricted to PNG/JPEG/GIF (images) or TTF/OTF (fonts).
-- `TABLE_INVALID_STRUCTURE`: empty rows/columns, merge bounds overlap, or auto width too small. Only merged-origin cells count.
-- `FORMULA_INVALID`: empty/invalid/unsupported LaTeX or failed conversion; fix content.
-- `CHART_INVALID_DATA` / `CHART_UNSUPPORTED_TYPE`: wrong data shape/length/values for chosen chart type; use a supported type or valid data.
-- `MOTION_*` (when content invalid): invalid effect parameters; unsupported targets are ignored rather than reported. Check playback in PowerPoint.
+```text
+faslide fonts list
+faslide fonts fetch <family...>
 
-## 9. Reference map
+faslide icons list
+faslide icons fetch <name...>
 
-- [api.md](references/api.md): exact public signatures, option fields and semantics.
-- [design.md](references/design.md): visual design principles for FaSlide decks.
+faslide shapes list
+```
+
+`list` is read-only and prints one canonical resource name per line. Those names are exactly what the SDK accepts. Discovery uses the CLI and the public guidance in these references. If the CLI does not answer something, report the gap rather than searching implementation files.
+
+- **Fonts:** ask and discuss by human-friendly name or style, but write the canonical family name printed by `fonts list`. Assign a library font as that plain string, or a project-local TTF/OTF as the single-field object `{ file: "assets/fonts/Name.ttf" }`. In node properties and local style helpers, pass the theme role handle such as `theme.fonts.body`. See the API reference for the complete form.
+- **Font downloads:** `build` never downloads fonts. Once the font direction is agreed, run `faslide fonts fetch` for the exact missing families. The command is idempotent for fonts already cached. Report failure and choose an alternative or ask the user; do not claim the font is ready.
+- **Icons:** current icons are bundled and require no fetch. When optional icon resources are added later, request the chosen names with `faslide icons fetch <name...>`; keep using the same `libraryIcon({ name })` API. Only use names returned by the list.
+- **Shapes:** all listed native preset shapes ship with the SDK and are ready to use directly.
+
+Read [references/api.md](references/api.md) for exact public signatures and validation rules, and [references/design.md](references/design.md) for visual and interaction judgment. Keep one source of truth: the TypeScript modules and project-local assets in the chosen deck folder.
+
+## Step 6 — Build and deliver
+
+Run `faslide build <deck-folder>/deck.ts -o <deck-folder>/<deck-name>.pptx`. Errors block writing and leave any existing output untouched. Fix errors and rebuild. Warnings are signals; resolve the real ones or report the remaining limitation.
+
+FaSlide exports directly with `faslide build`. A successful export can be delivered immediately; the workflow goes from the agreed design contract to the verified build output.
+
+Open the exported PPTX in local PowerPoint software only when needed, for example when the user asks for actual rendered inspection or when a concrete risk makes the build result alone insufficient to judge wrapping, embedded fonts, formulas, native charts, or motion. If inspecting, check the affected pages or effects in the real exported file, fix defects, rebuild, and report what software and what effects were actually observed. If inspection is unnecessary or unavailable, finish after the build and say it was not visually inspected in PowerPoint. Never claim playback or rendering verification that did not happen.
+
+Deliver absolute paths to the deck folder and generated PPTX. Summarize the agreed direction, chosen fonts, material limitations, and whether actual PowerPoint inspection occurred. Revise the same deck folder when the user requests changes.
+
+## Hard rules
+
+- **No invented facts or material.** Never fabricate data, citations, results, brands, logos, or sources. Keep missing evidence explicit as a placeholder or ask for it.
+- **No presentation-template dump.** Follow the agreed design direction with the SDK's explicit semantic theme values. Do not silently import a stock deck or unrelated template.
+- **CLI is the resource contract.** Resource names come from `list`; fonts are obtained only through explicit `fetch`. Never read implementation source to work around missing information.
+- **Canonical names only.** Assign built-in fonts as exact family-name strings, local fonts as `{ file: "assets/fonts/Name.ttf" }`, and node fonts as theme role handles such as `theme.fonts.body`. The public types and compiler accept exactly these forms.
+- **One build unit, one PPTX.** Each `<deck-name>/deck.ts` builds its own `<deck-name>.pptx`. Keep decks independent and never edit another deck as a side effect.
+- **Verification honesty.** Report only the checks actually performed. Automated build success does not prove how a particular desktop PowerPoint renders or plays the file.
+
+## Reference map
+
+| File | Read when |
+|---|---|
+| [references/api.md](references/api.md) | Writing or revising SDK authoring code, theme values, fonts, charts, tables, formulas, motion, or diagnostics |
+| [references/design.md](references/design.md) | Choosing visual direction, proposing font pairings, planning layouts, or deciding what to inspect after export |
+
+CLI summary: `faslide build`, `faslide fonts list|fetch`, `faslide icons list|fetch`, `faslide shapes list`, `faslide skill install`, and `faslide --help`. Run `faslide --help` for the current command reference.

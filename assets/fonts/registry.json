@@ -1,6 +1,6 @@
 {
  "version": 2,
- "note": "open-pptd 内置字体库(全部免费商用、全部支持子集化嵌入)。family 为嵌入注册名(ID16 优先/ID1 回退);页面 fontFamily 必须与 family 完全一致。deck.fonts 资源项写 {family: <注册名>} 即可,导出自动从库中取字嵌入;未命中注册表的 family 仅声明不嵌入。systemFonts 为系统字体参考清单(无字节、仅声明不嵌入,依赖打开方系统已装)。",
+ "note": "FaSlide built-in font library. All library fonts are free for commercial use and support subset embedding. family is the canonical registered family name (name ID 16 preferred, ID 1 fallback) and is the only accepted string value for a theme font. Assign it to a role in defineTheme, for example fonts: { heading: \"Source Han Serif CN\" }; faslide fonts list prints the accepted names. For a project-local font, assign { file: \"assets/fonts/Name.ttf\" }; its family metadata is read from the font file. systemFonts are reference metadata only: they have no downloadable bytes and cannot be selected as FaSlide theme fonts.",
  "fonts": [
   {
    "key": "得意黑",

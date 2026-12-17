@@ -22,43 +22,43 @@ import type { FontFaceRuntime, FontRegistry } from "./types";
  * TTC collections, WOFF/WOFF2 wrappers and variable fonts (fvar) are rejected.
  */
 function assertStaticSfnt(bytes: Uint8Array, format: FontFaceDef["format"]): "truetype" | "cff" {
-  if (!(bytes instanceof Uint8Array)) throw new TypeError("字体数据必须是 Uint8Array");
-  if (bytes.length < 12) throw new Error("字体数据过短，不是有效的 TTF/OTF");
+  if (!(bytes instanceof Uint8Array)) throw new TypeError("Font data must be a Uint8Array");
+  if (bytes.length < 12) throw new Error("Font data is too short to be a valid TTF/OTF");
   const tag = dataView(bytes).getUint32(0, false);
   if (tag === 0x4f54544f) {
-    if (format !== "otf") throw new Error('字体为 OTF/CFF 轮廓（OTTO），FontFaceDef.format 必须为 "otf"');
+    if (format !== "otf") throw new Error('Font uses OTF/CFF outlines (OTTO); FontFaceDef.format must be "otf"');
     const tables = readSfntTables(bytes);
-    if (tables.fvar) throw new Error("不支持可变字体（fvar），只承诺静态 TTF/OTF");
-    if (!tables["CFF "] && !tables.CFF2) throw new Error("OTF 缺少 CFF / CFF2 轮廓表");
+    if (tables.fvar) throw new Error("Variable fonts (fvar) are not supported; use a static TTF/OTF");
+    if (!tables["CFF "] && !tables.CFF2) throw new Error("OTF font is missing a CFF or CFF2 outline table");
     const required = ["head", "hhea", "maxp", "hmtx", "cmap", "name", "OS/2"];
     const missing = required.filter((t) => !tables[t]);
-    if (missing.length > 0) throw new Error(`OTF 缺少必需表：${missing.join(", ")}`);
+    if (missing.length > 0) throw new Error(`OTF font is missing required tables: ${missing.join(", ")}`);
     return "cff";
   }
-  if (tag === 0x74746366) throw new Error("不支持 TTC 字体集合，请提供单个静态 TTF/OTF");
-  if (tag === 0x774f4646 || tag === 0x774f4632) throw new Error("不支持 WOFF/WOFF2 包装，请提供未压缩的 TTF/OTF");
+  if (tag === 0x74746366) throw new Error("TTC collections are not supported; provide a single static TTF/OTF");
+  if (tag === 0x774f4646 || tag === 0x774f4632) throw new Error("WOFF/WOFF2 containers are not supported; provide an uncompressed TTF/OTF");
   if (tag !== 0x00010000 && tag !== 0x74727565) {
-    throw new Error(`不是 TrueType/OpenType 字体（sfnt 标签 0x${tag.toString(16).padStart(8, "0")}）`);
+    throw new Error(`Not a TrueType/OpenType font (sfnt tag 0x${tag.toString(16).padStart(8, "0")})`);
   }
   const tables = readSfntTables(bytes);
-  if (tables.fvar) throw new Error("不支持可变字体（fvar），只承诺静态 TTF/OTF");
+  if (tables.fvar) throw new Error("Variable fonts (fvar) are not supported; use a static TTF/OTF");
   const required = ["head", "hhea", "maxp", "hmtx", "loca", "glyf", "cmap", "name", "OS/2"];
   const missing = required.filter((t) => !tables[t]);
-  if (missing.length > 0) throw new Error(`TrueType 字体缺少必需表：${missing.join(", ")}`);
+  if (missing.length > 0) throw new Error(`TrueType font is missing required tables: ${missing.join(", ")}`);
   return "truetype";
 }
 
 function validateDef(def: FontFaceDef, expectedId?: string): void {
-  if (!def || typeof def !== "object") throw new TypeError("@faslide/fonts: FontFaceDef 必须是对象");
-  if (typeof def.id !== "string" || def.id.length === 0) throw new Error("@faslide/fonts: FontFaceDef.id 必须是非空字符串");
+  if (!def || typeof def !== "object") throw new TypeError("@faslide/fonts: FontFaceDef must be an object");
+  if (typeof def.id !== "string" || def.id.length === 0) throw new Error("@faslide/fonts: FontFaceDef.id must be a non-empty string");
   if (expectedId !== undefined && def.id !== expectedId) {
-    throw new Error(`@faslide/fonts: faces 的键 "${expectedId}" 与 FontFaceDef.id "${def.id}" 不一致`);
+    throw new Error(`@faslide/fonts: faces key "${expectedId}" does not match FontFaceDef.id "${def.id}"`);
   }
   if (typeof def.source !== "string" || def.source.length === 0) {
-    throw new Error(`@faslide/fonts: face "${def.id}" 缺少 source`);
+    throw new Error(`@faslide/fonts: face "${def.id}" is missing source`);
   }
   if (def.format !== "ttf" && def.format !== "otf") {
-    throw new Error(`@faslide/fonts: face "${def.id}" 的 format=${String(def.format)} 不支持（只支持 "ttf" 或 "otf"）`);
+    throw new Error(`@faslide/fonts: face "${def.id}" has unsupported format=${String(def.format)} (expected "ttf" or "otf")`);
   }
 }
 
@@ -69,7 +69,7 @@ async function readFaceBytes(
 ): Promise<Uint8Array> {
   if (!loadBytes) {
     throw new Error(
-      `@faslide/fonts: face "${key}" 的 source "${def.source}" 未提供 loadBytes；本包不内置字体字节，请由调用方注入按需加载器`,
+      `@faslide/fonts: face "${key}" source "${def.source}" has no loadBytes provider; inject an on-demand byte loader`,
     );
   }
   let loaded: Uint8Array | null | undefined;
@@ -77,16 +77,16 @@ async function readFaceBytes(
     loaded = await loadBytes(def.source);
   } catch (error) {
     throw new Error(
-      `@faslide/fonts: face "${key}" 加载失败（${def.source}）：${error instanceof Error ? error.message : String(error)}`,
+      `@faslide/fonts: face "${key}" failed to load (${def.source}): ${error instanceof Error ? error.message : String(error)}`,
       { cause: error },
     );
   }
   if (loaded == null) {
     throw new Error(
-      `@faslide/fonts: face "${key}" 加载失败：loader 对 "${def.source}" 返回空值（本包不提供随包字体兜底，所有 source 都必须由 loadBytes 返回字节）`,
+      `@faslide/fonts: face "${key}" failed to load: loader returned nothing for "${def.source}"`,
     );
   }
-  if (!(loaded instanceof Uint8Array)) throw new TypeError(`@faslide/fonts: face "${key}" 的 loader 必须返回 Uint8Array`);
+  if (!(loaded instanceof Uint8Array)) throw new TypeError(`@faslide/fonts: loader for face "${key}" must return Uint8Array`);
   return new Uint8Array(loaded); // defensive copy
 }
 
@@ -100,7 +100,7 @@ async function loadOne(
     assertStaticSfnt(bytes, def.format);
   } catch (error) {
     throw new Error(
-      `@faslide/fonts: face "${key}"（${def.source}）不是受支持的静态 TTF/OTF：${error instanceof Error ? error.message : String(error)}`,
+      `@faslide/fonts: face "${key}" (${def.source}) is not a supported static TTF/OTF: ${error instanceof Error ? error.message : String(error)}`,
       { cause: error },
     );
   }
@@ -111,13 +111,13 @@ async function loadOne(
     info = parseFontInfo(bytes);
   } catch (error) {
     throw new Error(
-      `@faslide/fonts: face "${key}"（${def.source}）解析失败：${error instanceof Error ? error.message : String(error)}`,
+      `@faslide/fonts: face "${key}" (${def.source}) failed to parse: ${error instanceof Error ? error.message : String(error)}`,
       { cause: error },
     );
   }
   const { unitsPerEm, ascent, descent, lineGap } = font;
   if (!Number.isInteger(unitsPerEm) || unitsPerEm <= 0) {
-    throw new Error(`@faslide/fonts: face "${key}" unitsPerEm 非法（${String(unitsPerEm)}）`);
+    throw new Error(`@faslide/fonts: face "${key}" has invalid unitsPerEm (${String(unitsPerEm)})`);
   }
   for (const [name, value] of [
     ["ascent", ascent],
@@ -125,7 +125,7 @@ async function loadOne(
     ["lineGap", lineGap],
   ] as const) {
     if (typeof value !== "number" || !Number.isFinite(value)) {
-      throw new Error(`@faslide/fonts: face "${key}" ${name} 非法（${String(value)}）`);
+    throw new Error(`@faslide/fonts: face "${key}" has invalid ${name} (${String(value)})`);
     }
   }
   const permission = checkEmbeddable(info.fsType);
@@ -159,18 +159,18 @@ export async function loadFontRegistry(
   const entries: { key: string; def: FontFaceDef }[] = [];
   if (Array.isArray(faces)) {
     for (const def of faces) {
-      if (!def || typeof def !== "object") throw new TypeError("@faslide/fonts: faces 数组元素必须是 FontFaceDef");
+      if (!def || typeof def !== "object") throw new TypeError("@faslide/fonts: faces array items must be FontFaceDef objects");
       entries.push({ key: def.id, def });
     }
   } else if (faces && typeof faces === "object") {
     for (const [key, def] of Object.entries(faces)) entries.push({ key, def });
   } else {
-    throw new TypeError("@faslide/fonts: faces 必须是 Record<string, FontFaceDef> 或 FontFaceDef[]");
+    throw new TypeError("@faslide/fonts: faces must be Record<string, FontFaceDef> or FontFaceDef[]");
   }
   const seen = new Set<string>();
   for (const { key, def } of entries) {
     validateDef(def, Array.isArray(faces) ? undefined : key);
-    if (seen.has(key)) throw new Error(`@faslide/fonts: 重复的 face id "${key}"`);
+    if (seen.has(key)) throw new Error(`@faslide/fonts: duplicate face id "${key}"`);
     seen.add(key);
   }
   const loaded = new Map<string, FontFaceRuntime>();
@@ -180,7 +180,7 @@ export async function loadFontRegistry(
   return {
     get(faceId: string): FontFaceRuntime {
       const runtime = loaded.get(faceId);
-      if (!runtime) throw new Error(`@faslide/fonts: 未找到字体 face "${faceId}"`);
+      if (!runtime) throw new Error(`@faslide/fonts: font face "${faceId}" was not found`);
       return runtime;
     },
     has(faceId: string): boolean {
