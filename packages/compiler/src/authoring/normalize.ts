@@ -26,7 +26,7 @@ import {
   type SlideTransitionType,
 } from "@faslide/core";
 import type { DeckSpec } from "@faslide/sdk";
-import { AUTHOR_BRAND, LINE_ARROWS } from "@faslide/sdk/theme-defaults";
+import { AUTHOR_BRAND, ICON_MARK, LINE_ARROWS } from "@faslide/sdk/theme-defaults";
 import { shortHash } from "../hash";
 import {
   applyRolePatch,
@@ -499,6 +499,9 @@ function normalizeShapeNode(ctx: AuthorThemeContext, input: Record<string, any>,
   applyNodeIdsAndCommon(ctx, input, out, where, at);
   const { out: paint, style } = normalizeSurfaceAndExplicit(ctx, input, where, at, geometry.kind === "roundRect");
   for (const key of ["fill", "stroke", "shadow"]) if (paint[key] !== undefined) out[key] = paint[key];
+  if ((input as Record<PropertyKey, unknown>)[ICON_MARK] === true && out.stroke === null) {
+    ctx.diag("VALUE_INVALID", `${where}.stroke cannot be null for libraryIcon(...); omit stroke to use the neutral default.`, at);
+  }
   if (geometry.kind === "roundRect") {
     let radius = geometry.radius;
     if (paint.__styleRadius !== undefined) radius = paint.__styleRadius;

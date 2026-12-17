@@ -1,5 +1,6 @@
 import { path, type Animated, type BoxInput, type ColorValue, type PathCommand, type ShapeSpec } from "./authoring";
 import { tupleCommands, type LibraryIconName } from "./icon-library";
+import { ICON_MARK } from "./theme-defaults";
 
 export type { LibraryIconName };
 
@@ -34,7 +35,7 @@ export function libraryIcon(options: IconOptions): ShapeSpec {
   } else {
     stroke = strokeInput;
   }
-  return path({
+  const result = path({
     ...rest,
     ...(id !== undefined ? { id } : {}),
     ...(motion !== undefined ? { motion } : {}),
@@ -45,4 +46,6 @@ export function libraryIcon(options: IconOptions): ShapeSpec {
     fill: null,
     stroke: stroke as IconStroke,
   });
+  Object.defineProperty(result, ICON_MARK, { value: true, enumerable: false });
+  return result;
 }

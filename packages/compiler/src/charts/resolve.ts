@@ -62,13 +62,13 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
 
   if (!theme || typeof theme !== "object" || !theme.colors || !Object.prototype.hasOwnProperty.call(theme.colors, schemeName)) {
     return fail(
-      error("THEME_UNKNOWN_SCHEME", `配色方案不存在：${String(schemeName)}`, { scheme: schemeName, theme: theme?.name }),
+      error("THEME_UNKNOWN_SCHEME", `Color scheme does not exist: ${String(schemeName)}.`, { scheme: schemeName, theme: theme?.name }),
     );
   }
   const scheme = theme.colors[schemeName]!;
 
   if (!spec || typeof spec !== "object") {
-    return fail(error("CHART_INVALID_DATA", "图表 spec 必须是对象", { field: "spec" }));
+    return fail(error("CHART_INVALID_DATA", "Chart spec must be an object.", { field: "spec" }));
   }
 
   const rawType = (spec as { type?: unknown }).type;
@@ -77,7 +77,7 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     return fail(
       error(
         "CHART_UNSUPPORTED_TYPE",
-        `不支持的图表类型：${String(rawType)}（${known ? "当前版本不提供" : "收到未知类型"}）`,
+        `Unsupported chart type: ${String(rawType)} (${known ? "not provided by this version" : "unknown type"}).`,
         { type: rawType },
       ),
     );
@@ -94,13 +94,13 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
   let categoriesValid = true;
   if (!Array.isArray(rawCategories) || rawCategories.length === 0) {
     categoriesValid = false;
-    invalid("图表 categories 必须是非空字符串数组", { field: "categories" });
+    invalid("Chart categories must be a non-empty array of strings.", { field: "categories" });
   } else {
     for (let i = 0; i < rawCategories.length; i++) {
       const value: unknown = rawCategories[i];
       if (typeof value !== "string" || value.trim().length === 0) {
         categoriesValid = false;
-        invalid(`categories[${i}] 必须是非空字符串`, { field: "categories", index: i });
+        invalid(`categories[${i}] must be a non-empty string.`, { field: "categories", index: i });
       } else {
         categories.push(value);
       }
@@ -119,17 +119,17 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
   ): number[] | null => {
     if (raw === undefined || raw === null) {
       if (required) {
-        invalid(`series[${seriesIndex}] 缺少必填字段 ${property}`, { field: "series", index: seriesIndex, property });
+        invalid(`series[${seriesIndex}] is missing required field ${property}.`, { field: "series", index: seriesIndex, property });
       }
       return null;
     }
     if (!Array.isArray(raw)) {
-      invalid(`series[${seriesIndex}].${property} 必须是数字数组`, { field: "series", index: seriesIndex, property });
+      invalid(`series[${seriesIndex}].${property} must be an array of numbers.`, { field: "series", index: seriesIndex, property });
       return null;
     }
     let channelValid = true;
     if (raw.length !== categoryCount) {
-      invalid(`series[${seriesIndex}].${property} 长度 ${raw.length} 与 categories 长度 ${categoryCount} 不一致`, {
+      invalid(`series[${seriesIndex}].${property} length ${raw.length} does not match the ${categoryCount} categories.`, {
         field: "series",
         index: seriesIndex,
         property,
@@ -141,7 +141,7 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     for (let j = 0; j < raw.length; j++) {
       const value: unknown = raw[j];
       if (typeof value !== "number" || !Number.isFinite(value)) {
-        invalid(`series[${seriesIndex}].${property}[${j}] 必须是有限数值（收到 ${String(value)}）`, {
+        invalid(`series[${seriesIndex}].${property}[${j}] must be a finite number (received ${String(value)}).`, {
           field: "series",
           index: seriesIndex,
           property,
@@ -149,7 +149,7 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
         });
         channelValid = false;
       } else if (nonNegative && value < 0) {
-        invalid(`series[${seriesIndex}].${property}[${j}] 必须是非负数（收到 ${String(value)}）`, {
+        invalid(`series[${seriesIndex}].${property}[${j}] must be non-negative (received ${String(value)}).`, {
           field: "series",
           index: seriesIndex,
           property,
@@ -161,22 +161,22 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     return channelValid ? (raw as number[]) : null;
   };
   if (!Array.isArray(rawSeries)) {
-    invalid("图表 series 必须是系列数组", { field: "series" });
+    invalid("Chart series must be an array of series objects.", { field: "series" });
   } else if (rawSeries.length === 0) {
-    invalid("图表 series 至少需要 1 个系列", { field: "series" });
+    invalid("Chart requires at least one data series.", { field: "series" });
   } else {
     const seriesList = Array.isArray(rawSeries) ? rawSeries : [];
     if (isCircularType(type) && seriesList.length !== 1) {
-      invalid(`饼图仅允许单系列，收到 ${seriesList.length} 个系列`, { field: "series", type });
+      invalid(`Pie charts allow exactly one series; received ${seriesList.length}.`, { field: "series", type });
     }
     if (type === "waterfall" && seriesList.length !== 1) {
-      invalid(`waterfall 仅允许单系列（分类即瀑布步骤），收到 ${seriesList.length} 个系列`, { field: "series", type });
+      invalid(`Waterfall charts allow exactly one series (categories are the steps); received ${seriesList.length}.`, { field: "series", type });
     }
     const comboMarks: string[] = [];
     for (let i = 0; i < seriesList.length; i++) {
       const item: unknown = seriesList[i];
       if (!item || typeof item !== "object" || Array.isArray(item)) {
-        invalid(`series[${i}] 必须是对象`, { field: "series", index: i });
+        invalid(`series[${i}] must be an object.`, { field: "series", index: i });
         continue;
       }
       const series = item as {
@@ -191,15 +191,15 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
         type?: unknown;
       };
       if (typeof series.name !== "string") {
-        invalid(`series[${i}].name 必须是字符串`, { field: "series", index: i, property: "name" });
+        invalid(`series[${i}].name must be a string.`, { field: "series", index: i, property: "name" });
       }
       if (series.color !== undefined && series.color !== null && typeof series.color !== "string") {
-        invalid(`series[${i}].color 必须是颜色角色字符串`, { field: "series", index: i, property: "color" });
+        invalid(`series[${i}].color must be a hex color string.`, { field: "series", index: i, property: "color" });
       }
       if (type === "combo") {
         const rawMark = series.type;
         if (rawMark !== undefined && (typeof rawMark !== "string" || !COMBO_MARKS.has(rawMark))) {
-          invalid(`combo series[${i}].type 仅支持 column/line/area（收到 ${String(rawMark)}）`, {
+          invalid(`combo series[${i}].type supports only column, line, or area (received ${String(rawMark)}).`, {
             field: "series",
             index: i,
             property: "type",
@@ -211,11 +211,11 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
       const values: unknown = series.values;
       let valuesValid = false;
       if (!Array.isArray(values)) {
-        invalid(`series[${i}].values 必须是数字数组`, { field: "series", index: i, property: "values" });
+        invalid(`series[${i}].values must be an array of numbers.`, { field: "series", index: i, property: "values" });
       } else {
         valuesValid = values.length === categoryCount;
         if (values.length !== categoryCount) {
-          invalid(`series[${i}].values 长度 ${values.length} 与 categories 长度 ${categoryCount} 不一致`, {
+          invalid(`series[${i}].values length ${values.length} does not match the ${categoryCount} categories.`, {
             field: "series",
             index: i,
             property: "values",
@@ -227,7 +227,7 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
           const value: unknown = values[j];
           if (typeof value !== "number" || !Number.isFinite(value)) {
             valuesValid = false;
-            invalid(`series[${i}].values[${j}] 必须是有限数值（收到 ${String(value)}）`, {
+            invalid(`series[${i}].values[${j}] must be a finite number (received ${String(value)}).`, {
               field: "series",
               index: i,
               property: "values",
@@ -256,7 +256,7 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
             const c = close[j]!;
             const o = hasOpen ? open![j]! : undefined;
             if (h < l) {
-              invalid(`series[${i}] 第 ${j} 个股价数据 high(${h}) 不能小于 low(${l})`, {
+              invalid(`series[${i}] point ${j}: candlestick high (${h}) cannot be less than low (${l}).`, {
                 field: "series",
                 index: i,
                 valueIndex: j,
@@ -266,7 +266,7 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
             const top = Math.max(c, o ?? c);
             const bottom = Math.min(c, o ?? c);
             if (h < top || l > bottom) {
-              invalid(`series[${i}] 第 ${j} 个股价数据必须满足 high ≥ max(open, close) 且 low ≤ min(open, close)`, {
+              invalid(`series[${i}] point ${j} must satisfy high >= max(open, close) and low <= min(open, close).`, {
                 field: "series",
                 index: i,
                 valueIndex: j,
@@ -277,36 +277,36 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
       }
     }
     if (type === "candlestick" && candlestickOpenModes.size > 1) {
-      invalid("candlestick 所有系列必须同时提供 openValues（OHLC）或同时省略（HLC）", { field: "series", property: "openValues" });
+      invalid("All candlestick series must provide openValues (OHLC) or omit them (HLC).", { field: "series", property: "openValues" });
     }
     if (type === "combo") {
       for (let i = 0; i < comboMarks.length; i++) {
         const mark = comboMarks[i]!;
         if (mark !== "column" && mark !== "line" && mark !== "area") {
-          invalid(`combo series[${i}] 的 mark 无法识别：${mark}`, { field: "series", index: i, property: "type" });
+          invalid(`Unrecognized mark in combo series[${i}]: ${mark}.`, { field: "series", index: i, property: "type" });
         }
       }
     }
   }
   const rawLegendPosition: unknown = (spec as { legendPosition?: unknown }).legendPosition;
   if (rawLegendPosition !== undefined && (typeof rawLegendPosition !== "string" || !LEGEND_POSITIONS.has(rawLegendPosition))) {
-    invalid(`legendPosition 仅支持 top/bottom/right（收到 ${String(rawLegendPosition)}）`, {
+    invalid(`legendPosition supports only top, bottom, or right (received ${String(rawLegendPosition)}).`, {
       field: "legendPosition",
     });
   }
   if (spec.showLegend !== undefined && typeof spec.showLegend !== "boolean") {
-    invalid("showLegend 必须是布尔值", { field: "showLegend" });
+    invalid("showLegend must be a boolean.", { field: "showLegend" });
   }
   if (spec.showDataLabels !== undefined && typeof spec.showDataLabels !== "boolean") {
-    invalid("showDataLabels 必须是布尔值", { field: "showDataLabels" });
+    invalid("showDataLabels must be a boolean.", { field: "showDataLabels" });
   }
   if (spec.title !== undefined && typeof spec.title !== "string") {
-    invalid("title 必须是字符串", { field: "title" });
+    invalid("title must be a string.", { field: "title" });
   }
   const rawRadarStyle: unknown = (spec as { radarStyle?: unknown }).radarStyle;
   if (type === "radar" && rawRadarStyle !== undefined) {
     if (typeof rawRadarStyle !== "string" || !RADAR_STYLES.has(rawRadarStyle)) {
-      invalid(`radarStyle 仅支持 standard/marker/filled（收到 ${String(rawRadarStyle)}）`, { field: "radarStyle" });
+      invalid(`radarStyle supports only standard, marker, or filled (received ${String(rawRadarStyle)}).`, { field: "radarStyle" });
     }
   }
   const rawYAxis: unknown = (spec as { yAxis?: unknown }).yAxis;
@@ -315,27 +315,27 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     // Other value-axis fields remain permissively ignored for compatibility.
     const format = (rawYAxis as { numberFormat?: unknown }).numberFormat;
     if (format !== undefined && (typeof format !== "string" || !NUMBER_FORMATS.has(format))) {
-      invalid(`yAxis.numberFormat 仅支持 number/percent/integer（收到 ${String(format)}）`, {
+      invalid(`yAxis.numberFormat supports only number, percent, or integer (received ${String(format)}).`, {
         field: "yAxis",
         property: "numberFormat",
       });
     }
   } else if (!isCircularType(type) && rawYAxis !== undefined && rawYAxis !== null) {
     if (typeof rawYAxis !== "object" || Array.isArray(rawYAxis)) {
-      invalid("yAxis 必须是对象", { field: "yAxis" });
+      invalid("yAxis must be an object.", { field: "yAxis" });
     } else {
       const axis = rawYAxis as { title?: unknown; min?: unknown; max?: unknown; numberFormat?: unknown };
       if (axis.title !== undefined && typeof axis.title !== "string") {
-        invalid("yAxis.title 必须是字符串", { field: "yAxis", property: "title" });
+        invalid("yAxis.title must be a string.", { field: "yAxis", property: "title" });
       }
       if (axis.min !== undefined && (typeof axis.min !== "number" || !Number.isFinite(axis.min))) {
-        invalid("yAxis.min 必须是有限数值", { field: "yAxis", property: "min" });
+        invalid("yAxis.min must be a finite number.", { field: "yAxis", property: "min" });
       }
       if (axis.max !== undefined && (typeof axis.max !== "number" || !Number.isFinite(axis.max))) {
-        invalid("yAxis.max 必须是有限数值", { field: "yAxis", property: "max" });
+        invalid("yAxis.max must be a finite number.", { field: "yAxis", property: "max" });
       }
       if (axis.numberFormat !== undefined && (typeof axis.numberFormat !== "string" || !NUMBER_FORMATS.has(axis.numberFormat))) {
-        invalid(`yAxis.numberFormat 仅支持 number/percent/integer（收到 ${String(axis.numberFormat)}）`, {
+        invalid(`yAxis.numberFormat supports only number, percent, or integer (received ${String(axis.numberFormat)}).`, {
           field: "yAxis",
           property: "numberFormat",
         });
@@ -370,7 +370,7 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
       const color = resolveRole(source.color);
       if (!color) {
         diagnostics.push(
-          error("THEME_UNKNOWN_ROLE", `系列 ${source.name} 的颜色角色不存在：${String(source.color)}`, {
+          error("THEME_UNKNOWN_ROLE", `Series ${source.name} references an unknown color: ${String(source.color)}.`, {
             scheme: schemeName,
             role: source.color,
             seriesIndex: 0,
@@ -384,7 +384,7 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     } else {
       if (categorical.length === 0) {
         diagnostics.push(
-          error("THEME_UNKNOWN_ROLE", `当前配色方案 ${schemeName} 缺少可用的图表分类色 colors.chart`, {
+          error("THEME_UNKNOWN_ROLE", `Color scheme ${schemeName} has no usable categorical chart colors.`, {
             scheme: schemeName,
             role: "data.categorical",
             source: "data.categorical",
@@ -406,7 +406,7 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
           diagnostics.push(
             error(
               "THEME_UNKNOWN_ROLE",
-              `当前配色方案 ${schemeName} 缺少可用的图表分类色 data.categorical.${paletteIndex}`,
+              `Color scheme ${schemeName} is missing categorical chart color index ${paletteIndex}.`,
               { scheme: schemeName, role: `data.categorical.${paletteIndex}`, source: "data.categorical" },
             ),
           );
@@ -426,7 +426,7 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
         color = resolveRole(source.color);
         if (!color) {
           diagnostics.push(
-            error("THEME_UNKNOWN_ROLE", `系列 ${source.name} 的颜色角色不存在：${String(source.color)}`, {
+            error("THEME_UNKNOWN_ROLE", `Series ${source.name} references an unknown color: ${String(source.color)}.`, {
               scheme: schemeName,
               role: source.color,
               seriesIndex: i,
@@ -441,7 +441,7 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
           diagnostics.push(
             error(
               "THEME_UNKNOWN_ROLE",
-              `当前配色方案 ${schemeName} 缺少可用的图表分类色 data.categorical.${Number.isFinite(paletteIndex) ? paletteIndex : i}`,
+              `Color scheme ${schemeName} is missing categorical chart color index ${Number.isFinite(paletteIndex) ? paletteIndex : i}.`,
               {
                 scheme: schemeName,
                 role: `data.categorical.${i}`,
@@ -494,7 +494,7 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     if (!value) {
       styleColorFailed = true;
       diagnostics.push(
-        error("THEME_UNKNOWN_ROLE", `主题 ${theme.name}: ${source} 引用了不存在的颜色角色 ${String(role)}`, {
+        error("THEME_UNKNOWN_ROLE", `Theme ${theme.name}: ${source} references unknown color role ${String(role)}.`, {
           scheme: schemeName,
           role,
           source,
@@ -516,7 +516,7 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     diagnostics.push(
       error(
         "THEME_UNKNOWN_FONT",
-        `主题 ${theme.name}: 图表字体栈 ${String(fontStackId)} 未解析到已注册字体 face${faceId !== undefined ? `（${String(faceId)}）` : ""}，退回任一可用字体`,
+        `Theme ${theme.name}: chart font stack ${String(fontStackId)} did not resolve to a registered font face${faceId !== undefined ? ` (${String(faceId)})` : ""}; using an available fallback font.`,
         { theme: theme.name, fontStack: fontStackId, faceId: faceId ?? null },
       ),
     );
@@ -526,7 +526,7 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     fontFamily = face?.family;
     if (fontFamily === undefined) {
       diagnostics.push(
-        error("THEME_UNKNOWN_FONT", `主题 ${theme.name}: 没有任何已注册字体 face 可作为图表字体`, {
+        error("THEME_UNKNOWN_FONT", `Theme ${theme.name}: no registered font face is available for chart text.`, {
           theme: theme.name,
           fontStack: fontStackId,
         }),
@@ -565,7 +565,7 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     const negativeColor = resolveRole("danger");
     if (!negativeColor) {
       diagnostics.push(
-        error("THEME_UNKNOWN_ROLE", `瀑布图负值需要主题 danger 颜色（配色方案 ${schemeName} 缺失）`, {
+        error("THEME_UNKNOWN_ROLE", `Waterfall negative values require the theme danger color, which is missing from scheme ${schemeName}.`, {
           scheme: schemeName,
           role: "danger",
           source: "danger",

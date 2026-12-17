@@ -12,6 +12,8 @@ export const AUTHOR_BRAND = Symbol.for("@faslide.author.brand");
 export const THEME_BRAND = Symbol.for("@faslide.theme.brand");
 /** Non-enumerable arrow metadata carried only by the result of line(). */
 export const LINE_ARROWS = Symbol.for("@faslide.line.arrows");
+/** Non-enumerable marker on libraryIcon() results so the compiler can enforce icon-only stroke rules. */
+export const ICON_MARK = Symbol.for("@faslide.icon.mark");
 
 export const DEFAULT_COLORS = {
   background: "#ffffff",

@@ -38,7 +38,7 @@ function shapeRequiredHeight(node: ShapeNodeDef, width: number, ctx: ComposeCont
 
 export function intrinsicHeight(node: DocNode, width: number, ctx: ComposeContext): number {
   if (isContainer(node)) {
-    missingFrame(ctx, `布局容器 ${node.id ?? ""} 位于父容器内时必须显式给出宽高`, node.id);
+    missingFrame(ctx, `Layout container ${node.id ?? ""} needs explicit width and height inside a parent container.`, node.id);
     return 0;
   }
   switch (node.kind) {
@@ -51,14 +51,14 @@ export function intrinsicHeight(node: DocNode, width: number, ctx: ComposeContex
       }
       const required = shapeRequiredHeight(node, width, ctx);
       if (required != null) return required;
-      missingFrame(ctx, `Shape ${node.id ?? ""} 缺少高度且没有可自动测量的文字`, node.id);
+      missingFrame(ctx, `Shape ${node.id ?? ""} has no height and no measurable text to infer one.`, node.id);
       return 0;
     }
     case "image": {
       if (node.frame?.height != null) return node.frame.height;
       const asset = ctx.assets.get(node.asset);
       if (asset?.width && asset.height) return (width * asset.height) / asset.width;
-      missingFrame(ctx, `Image ${node.id ?? ""} 缺少高度且资源尺寸不可用`, node.id);
+      missingFrame(ctx, `Image ${node.id ?? ""} has no height and its asset dimensions are unavailable.`, node.id);
       return 0;
     }
     case "table": {
@@ -67,17 +67,17 @@ export function intrinsicHeight(node: DocNode, width: number, ctx: ComposeContex
     }
     case "chart": {
       if (node.frame?.height != null) return node.frame.height;
-      missingFrame(ctx, `Chart ${node.id ?? ""} 缺少高度`, node.id);
+      missingFrame(ctx, `Chart ${node.id ?? ""} needs an explicit height.`, node.id);
       return 0;
     }
     case "formula": {
       if (node.frame?.height != null) return node.frame.height;
-      missingFrame(ctx, `Formula ${node.id ?? ""} 缺少高度`, node.id);
+      missingFrame(ctx, `Formula ${node.id ?? ""} needs an explicit height.`, node.id);
       return 0;
     }
     case "group": {
       if (node.frame?.height != null) return node.frame.height;
-      missingFrame(ctx, `组合 ${node.id ?? ""} 缺少高度`, node.id);
+      missingFrame(ctx, `Group ${node.id ?? ""} needs an explicit or derivable height.`, node.id);
       return 0;
     }
   }
@@ -116,7 +116,7 @@ function layoutStack(node: StackNodeDef, frame: Rect, ctx: ComposeContext): Fram
     if (count > 0) cursor += gap;
     if (isContainer(child)) {
       if (!child.frame || !(child.frame.width > 0) || !(child.frame.height > 0)) {
-        missingFrame(ctx, `Stack ${node.id ?? ""} 的子容器 ${child.id ?? ""} 需要显式宽高`, child.id);
+        missingFrame(ctx, `Child container ${child.id ?? ""} of stack ${node.id ?? ""} needs explicit width and height.`, child.id);
         continue;
       }
       const w = child.frame.width ?? inner.width;
@@ -146,7 +146,7 @@ function layoutStack(node: StackNodeDef, frame: Rect, ctx: ComposeContext): Fram
   const needed = cursor - frame.y + pad.bottom;
   if (needed > frame.height + 0.5) {
     ctx.diagnostics.push(
-      diagnostic("error", "LAYOUT_OVERFLOW", `Stack ${node.id ?? ""} 内容高度 ${needed.toFixed(1)} 超出容器 ${frame.height}`, {
+      diagnostic("error", "LAYOUT_OVERFLOW", `Stack ${node.id ?? ""} content height ${needed.toFixed(1)}px exceeds its ${frame.height}px container.`, {
         pageId: ctx.pageId,
         nodeId: node.id,
       }),
@@ -173,7 +173,7 @@ function layoutRow(node: RowNodeDef, frame: Rect, ctx: ComposeContext): FramedVi
   let share = autoCount > 0 ? (inner.width - gaps - explicit) / autoCount : 0;
   if (autoCount > 0 && share < 1) {
     ctx.diagnostics.push(
-      diagnostic("error", "LAYOUT_OVERFLOW", `Row ${node.id ?? ""} 子项宽度超过容器宽度`, { pageId: ctx.pageId, nodeId: node.id }),
+      diagnostic("error", "LAYOUT_OVERFLOW", `Row ${node.id ?? ""} children exceed the available width.`, { pageId: ctx.pageId, nodeId: node.id }),
     );
     share = Math.max(1, share);
   }
@@ -185,7 +185,7 @@ function layoutRow(node: RowNodeDef, frame: Rect, ctx: ComposeContext): FramedVi
     const width = child.frame?.width ?? share;
     if (isContainer(child)) {
       if (!child.frame || !(child.frame.height > 0)) {
-        missingFrame(ctx, `Row ${node.id ?? ""} 的子容器 ${child.id ?? ""} 需要显式高度`, child.id);
+        missingFrame(ctx, `Child container ${child.id ?? ""} of row ${node.id ?? ""} needs an explicit height.`, child.id);
         cursor += width;
         continue;
       }
@@ -218,7 +218,7 @@ function layoutRow(node: RowNodeDef, frame: Rect, ctx: ComposeContext): FramedVi
   const needed = cursor - frame.x + pad.right;
   if (needed > frame.width + 0.5) {
     ctx.diagnostics.push(
-      diagnostic("error", "LAYOUT_OVERFLOW", `Row ${node.id ?? ""} 内容宽度 ${needed.toFixed(1)} 超出容器 ${frame.width}`, {
+      diagnostic("error", "LAYOUT_OVERFLOW", `Row ${node.id ?? ""} content width ${needed.toFixed(1)}px exceeds its ${frame.width}px container.`, {
         pageId: ctx.pageId,
         nodeId: node.id,
       }),
@@ -241,7 +241,7 @@ function layoutGrid(node: GridNodeDef, frame: Rect, ctx: ComposeContext): Framed
   const colW = (inner.width - colGap * (cols - 1)) / cols;
   if (colW <= 0) {
     ctx.diagnostics.push(
-      diagnostic("error", "LAYOUT_OVERFLOW", `Grid ${node.id ?? ""} 的列宽计算为 ${colW}`, { pageId: ctx.pageId, nodeId: node.id }),
+      diagnostic("error", "LAYOUT_OVERFLOW", `Grid ${node.id ?? ""} computed a non-positive column width (${colW}).`, { pageId: ctx.pageId, nodeId: node.id }),
     );
   }
   const out: FramedVisualNode[] = [];
@@ -252,7 +252,7 @@ function layoutGrid(node: GridNodeDef, frame: Rect, ctx: ComposeContext): Framed
     const heights = rowChildren.map((child) => {
       if (isContainer(child)) {
         if (!child.frame || !(child.frame.height > 0)) {
-          missingFrame(ctx, `Grid ${node.id ?? ""} 的子容器 ${child.id ?? ""} 需要显式高度`, child.id);
+          missingFrame(ctx, `Child container ${child.id ?? ""} of grid ${node.id ?? ""} needs an explicit height.`, child.id);
           return 0;
         }
         return child.frame.height;
@@ -266,14 +266,23 @@ function layoutGrid(node: GridNodeDef, frame: Rect, ctx: ComposeContext): Framed
       return intrinsicHeight(child, colW, ctx);
     });
     const rowH = Math.max(1, ...heights);
+    const align = node.align;
     for (let i = 0; i < rowChildren.length; i++) {
       const child = rowChildren[i]!;
       const x = inner.x + i * (colW + colGap);
+      const intrinsic = heights[i]!;
+      const height = align === "stretch" ? rowH : align === "center" || align === "end" || align === "start" ? intrinsic : isContainer(child) ? intrinsic : rowH;
+      const y =
+        align === "center"
+          ? rowTop + (rowH - height) / 2
+          : align === "end"
+            ? rowTop + rowH - height
+            : rowTop;
       if (isContainer(child)) {
-        out.push(...layoutContainer(child, { x, y: rowTop, width: colW, height: heights[i]! }, ctx));
+        out.push(...layoutContainer(child, { x, y, width: colW, height }, ctx));
       } else {
-        // Grid rows share one visual height; cards in the same row align top and bottom.
-        out.push(layoutVisualAt(child, { x, y: rowTop, width: colW, height: rowH }, ctx));
+        // Stretch is the default: cards share the tallest intrinsic height in the row.
+        out.push(layoutVisualAt(child, { x, y, width: colW, height }, ctx));
       }
     }
     rowTop += rowH;
@@ -281,7 +290,7 @@ function layoutGrid(node: GridNodeDef, frame: Rect, ctx: ComposeContext): Framed
   const needed = rowTop - frame.y + pad.bottom;
   if (needed > frame.height + 0.5) {
     ctx.diagnostics.push(
-      diagnostic("error", "LAYOUT_OVERFLOW", `Grid ${node.id ?? ""} 内容高度 ${needed.toFixed(1)} 超出容器 ${frame.height}`, {
+      diagnostic("error", "LAYOUT_OVERFLOW", `Grid ${node.id ?? ""} content height ${needed.toFixed(1)}px exceeds its ${frame.height}px container.`, {
         pageId: ctx.pageId,
         nodeId: node.id,
       }),
@@ -307,14 +316,14 @@ export function layoutNodes(nodes: DocNode[], ctx: ComposeContext): FramedVisual
   for (const node of nodes) {
     if (isContainer(node)) {
       if (!validRect(node.frame)) {
-        missingFrame(ctx, `布局容器 ${node.id ?? ""} 需要合法的 x/y/width/height`, node.id);
+        missingFrame(ctx, `Layout container ${node.id ?? ""} needs finite x, y, width, and height with positive dimensions.`, node.id);
         continue;
       }
       out.push(...layoutContainer(node, node.frame, ctx));
       continue;
     }
     if (!validRect(node.frame)) {
-      missingFrame(ctx, `顶层节点 ${node.id ?? ""} 需要合法的 frame`, node.id);
+      missingFrame(ctx, `Top-level node ${node.id ?? ""} needs a valid frame with finite x, y, width, and height.`, node.id);
       continue;
     }
     out.push(layoutVisualAt(node, node.frame, ctx));

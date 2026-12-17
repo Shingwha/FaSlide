@@ -530,6 +530,7 @@ export interface RowNodeDef extends LayoutBoxBase {
 export interface GridNodeDef extends LayoutBoxBase {
   kind: "grid";
   columns: number;
+  align?: "start" | "center" | "end" | "stretch";
   columnGap?: number;
   rowGap?: number;
   children: DocNode[];

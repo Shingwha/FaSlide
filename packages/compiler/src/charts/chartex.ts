@@ -43,23 +43,23 @@ export function resolveChartExSpec(spec: ChartExSpecDef, theme: Theme, schemeNam
   const diagnostics: Diagnostic[] = [];
   const fail = (item: Diagnostic): ChartExResolveResult => ({ chart: null, diagnostics: [...diagnostics, item] });
   if (!theme || !theme.colors || !Object.prototype.hasOwnProperty.call(theme.colors, schemeName)) {
-    return fail(error("THEME_UNKNOWN_SCHEME", `配色方案不存在：${String(schemeName)}`));
+    return fail(error("THEME_UNKNOWN_SCHEME", `Color scheme does not exist: ${String(schemeName)}.`));
   }
   const scheme = theme.colors[schemeName]!;
   if (!spec || (spec.type !== "treemap" && spec.type !== "sunburst")) {
-    return fail(error("CHART_UNSUPPORTED_TYPE", `不支持的 ChartEx 图表类型：${String((spec as any)?.type)}`));
+    return fail(error("CHART_UNSUPPORTED_TYPE", `Unsupported ChartEx chart type: ${String((spec as any)?.type)}.`));
   }
   const type = spec.type;
   const invalid = (message: string, details?: Record<string, unknown>) => diagnostics.push(error("CHART_INVALID_DATA", message, details));
-  if (spec.title !== undefined && typeof spec.title !== "string") invalid("title 必须是字符串", { field: "title" });
-  if (spec.name !== undefined && (typeof spec.name !== "string" || spec.name.trim().length === 0)) invalid("name 必须是非空字符串", { field: "name" });
-  if (spec.showLegend !== undefined && typeof spec.showLegend !== "boolean") invalid("showLegend 必须是布尔值", { field: "showLegend" });
-  if (spec.showDataLabels !== undefined && typeof spec.showDataLabels !== "boolean") invalid("showDataLabels 必须是布尔值", { field: "showDataLabels" });
-  if (spec.legendPosition !== undefined && !["top", "bottom", "right"].includes(spec.legendPosition)) invalid("legendPosition 仅支持 top/bottom/right", { field: "legendPosition" });
-  if (spec.labelContent !== undefined && spec.labelContent !== "category" && spec.labelContent !== "value") invalid("labelContent 仅支持 category/value", { field: "labelContent" });
+  if (spec.title !== undefined && typeof spec.title !== "string") invalid("title must be a string.", { field: "title" });
+  if (spec.name !== undefined && (typeof spec.name !== "string" || spec.name.trim().length === 0)) invalid("name must be a non-empty string.", { field: "name" });
+  if (spec.showLegend !== undefined && typeof spec.showLegend !== "boolean") invalid("showLegend must be a boolean.", { field: "showLegend" });
+  if (spec.showDataLabels !== undefined && typeof spec.showDataLabels !== "boolean") invalid("showDataLabels must be a boolean.", { field: "showDataLabels" });
+  if (spec.legendPosition !== undefined && !["top", "bottom", "right"].includes(spec.legendPosition)) invalid("legendPosition supports only top, bottom, or right.", { field: "legendPosition" });
+  if (spec.labelContent !== undefined && spec.labelContent !== "category" && spec.labelContent !== "value") invalid("labelContent supports only category or value.", { field: "labelContent" });
   let levels: number | undefined;
   if (spec.levels !== undefined) {
-    if (typeof spec.levels !== "number" || !Number.isInteger(spec.levels) || spec.levels < 1) invalid("levels 必须是正整数", { field: "levels" });
+    if (typeof spec.levels !== "number" || !Number.isInteger(spec.levels) || spec.levels < 1) invalid("levels must be a positive integer.", { field: "levels" });
     else levels = spec.levels;
   }
 
@@ -67,18 +67,18 @@ export function resolveChartExSpec(spec: ChartExSpecDef, theme: Theme, schemeNam
   const categorical: HexColor[] = Array.isArray(categoricalRaw)
     ? categoricalRaw.filter((value): value is string => typeof value === "string" && isHexColor(value)).map((value) => normalizeHex(value))
     : [];
-  if (categorical.length === 0) diagnostics.push(error("THEME_UNKNOWN_ROLE", `当前配色方案 ${schemeName} 缺少图表分类色 data.categorical`));
+  if (categorical.length === 0) diagnostics.push(error("THEME_UNKNOWN_ROLE", `Color scheme ${schemeName} is missing categorical chart colors.`));
 
   const ids = new Set<string>();
   const resolveNodeColor = (raw: unknown, where: string): HexColor | undefined => {
     if (raw === undefined || raw === null) return undefined;
     if (typeof raw !== "string") {
-      diagnostics.push(error("THEME_INVALID_COLOR", `${where} 必须是颜色角色或 #RRGGBB`));
+      diagnostics.push(error("THEME_INVALID_COLOR", `${where} must be a #RRGGBB color or a color handle.`));
       return undefined;
     }
     const value = getColorRole(theme, schemeName, raw);
     if (!value || !isHexColor(value)) {
-      diagnostics.push(error("THEME_UNKNOWN_ROLE", `${where} 引用了不存在的颜色 ${raw}`));
+      diagnostics.push(error("THEME_UNKNOWN_ROLE", `${where} references an unknown color: ${raw}.`));
       return undefined;
     }
     return normalizeHex(value);
@@ -86,37 +86,37 @@ export function resolveChartExSpec(spec: ChartExSpecDef, theme: Theme, schemeNam
 
   const walk = (raw: unknown, where: string): ValidatedNode | undefined => {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-      invalid(`${where} 必须是节点对象`, { field: "nodes" });
+      invalid(`${where} must be a node object.`, { field: "nodes" });
       return undefined;
     }
     const input = raw as Partial<HierarchyNodeDef>;
     let valid = true;
     if (typeof input.id !== "string" || input.id.trim().length === 0) {
-      invalid(`${where}.id 必须是非空字符串`, { field: "nodes" });
+      invalid(`${where}.id must be a non-empty string.`, { field: "nodes" });
       valid = false;
     } else if (ids.has(input.id)) {
-      invalid(`节点 id 重复：${input.id}`, { field: "nodes", id: input.id });
+      invalid(`Duplicate hierarchy node id: ${input.id}.`, { field: "nodes", id: input.id });
       valid = false;
     } else {
       ids.add(input.id);
     }
     if (typeof input.name !== "string" || input.name.trim().length === 0) {
-      invalid(`${where}.name 必须是非空字符串`, { field: "nodes" });
+      invalid(`${where}.name must be a non-empty string.`, { field: "nodes" });
       valid = false;
     }
     const explicitColor = resolveNodeColor(input.color, `${where}.color`);
     const childrenRaw = input.children;
     const hasChildren = Array.isArray(childrenRaw) && childrenRaw.length > 0;
     if (childrenRaw !== undefined && !Array.isArray(childrenRaw)) {
-      invalid(`${where}.children 必须是数组`, { field: "nodes" });
+      invalid(`${where}.children must be an array.`, { field: "nodes" });
       valid = false;
     } else if (Array.isArray(childrenRaw) && childrenRaw.length === 0) {
-      invalid(`${where}.children 不能为空数组；叶节点请直接填写 value`, { field: "nodes" });
+      invalid(`${where}.children cannot be empty; provide value for a leaf node.`, { field: "nodes" });
       valid = false;
     }
     if (hasChildren) {
       if (input.value !== undefined) {
-        invalid(`${where} 是非叶节点，不能同时填写 value；父值由子节点求和`, { field: "nodes" });
+        invalid(`${where} is a non-leaf node and cannot also specify value; its value is summed from children.`, { field: "nodes" });
         valid = false;
       }
       const children: ValidatedNode[] = [];
@@ -129,7 +129,7 @@ export function resolveChartExSpec(spec: ChartExSpecDef, theme: Theme, schemeNam
       return { id: input.id!, name: (input.name as string).trim(), value, explicitColor, children };
     }
     if (typeof input.value !== "number" || !Number.isFinite(input.value) || input.value < 0) {
-      invalid(`${where}.value 必须是非负有限数值`, { field: "nodes", id: input.id ?? null });
+      invalid(`${where}.value must be a non-negative finite number.`, { field: "nodes", id: input.id ?? null });
       valid = false;
     }
     if (!valid) return undefined;
@@ -139,7 +139,7 @@ export function resolveChartExSpec(spec: ChartExSpecDef, theme: Theme, schemeNam
   const rawNodes: unknown = (spec as { nodes?: unknown }).nodes;
   const rootsValid: ValidatedNode[] = [];
   if (!Array.isArray(rawNodes) || rawNodes.length === 0) {
-    invalid("treemap/sunburst 需要非空 nodes 根节点数组", { field: "nodes" });
+    invalid("treemap and sunburst require a non-empty nodes array.", { field: "nodes" });
   } else {
     for (let index = 0; index < rawNodes.length; index++) {
       const node = walk(rawNodes[index], `nodes[${index}]`);
@@ -147,7 +147,7 @@ export function resolveChartExSpec(spec: ChartExSpecDef, theme: Theme, schemeNam
     }
   }
   if (rootsValid.length > 0 && !rootsValid.some((root) => root.value > 0)) {
-    invalid(`${type} 至少需要一个正数叶值`, { field: "nodes" });
+    invalid(`${type} requires at least one positive leaf value.`, { field: "nodes" });
   }
 
   /* ------------------------------- style ------------------------------- */
@@ -163,7 +163,7 @@ export function resolveChartExSpec(spec: ChartExSpecDef, theme: Theme, schemeNam
   }) as Array<[keyof typeof colors, string]>) {
     const value = getColorRole(theme, schemeName, role);
     if (!value || !isHexColor(value)) {
-      diagnostics.push(error("THEME_UNKNOWN_ROLE", `主题 ${theme.name}: data.chart.${key} 引用了不存在的颜色角色 ${String(role)}`));
+      diagnostics.push(error("THEME_UNKNOWN_ROLE", `Theme ${theme.name}: data.chart.${key} references unknown color role ${String(role)}.`));
       styleFailed = true;
     } else colors[key] = normalizeHex(value);
   }
@@ -177,8 +177,8 @@ export function resolveChartExSpec(spec: ChartExSpecDef, theme: Theme, schemeNam
       error(
         "THEME_UNKNOWN_FONT",
         fontFamily
-          ? `主题 ${theme.name}: 图表字体栈 ${String(chartTheme.fontStack)} 未解析到字体 face，退回可用字体 ${fontFamily}`
-          : `主题 ${theme.name}: 没有任何已注册字体 face 可作为图表字体`,
+          ? `Theme ${theme.name}: chart font stack ${String(chartTheme.fontStack)} did not resolve to a registered font face; using fallback font ${fontFamily}.`
+          : `Theme ${theme.name}: no registered font face is available for chart text.`,
         { fontStack: chartTheme.fontStack },
       ),
     );
@@ -243,7 +243,7 @@ export function resolveChartExSpec(spec: ChartExSpecDef, theme: Theme, schemeNam
   }
   const resolved: ResolvedChartExSpec = {
     type,
-    name: typeof spec.name === "string" && spec.name.trim().length > 0 ? spec.name.trim() : (type === "treemap" ? "面积" : "层级"),
+    name: typeof spec.name === "string" && spec.name.trim().length > 0 ? spec.name.trim() : (type === "treemap" ? "Area" : "Hierarchy"),
     roots,
     rows: leafRows,
     depth,

@@ -137,33 +137,33 @@ function coordinate(value: unknown): value is number {
 
 function parsePoint(raw: unknown, label: string, bad: Bad): MotionPoint | null {
   if (!isPlainObject(raw)) {
-    bad("MOTION_PARAM_INVALID", `${label} 必须是 {x, y} 坐标对象`);
+    bad("MOTION_PARAM_INVALID", `${label} must be a coordinate object { x, y }.`);
     return null;
   }
   let ok = true;
   for (const key of Object.keys(raw)) {
     if (key !== "x" && key !== "y") {
       ok = false;
-      bad("MOTION_PARAM_INVALID", `${label} 含未知字段 ${key}`);
+      bad("MOTION_PARAM_INVALID", `${label} contains unknown field ${key}.`);
     }
   }
   if (!coordinate(raw.x) || !coordinate(raw.y)) {
     ok = false;
-    bad("MOTION_PARAM_INVALID", `${label}.x/y 必须是绝对值不超过 ${MOTION_PATH_LIMIT} 的有限数字（相对幻灯片宽高的比例）`);
+    bad("MOTION_PARAM_INVALID", `${label}.x and ${label}.y must be finite numbers with absolute value at most ${MOTION_PATH_LIMIT} (fractions of the slide width and height).`);
   }
   return ok ? { x: raw.x as number, y: raw.y as number } : null;
 }
 
 function parseMotionPath(raw: unknown, bad: Bad): { path: MotionPathDef; pathData: string } | null {
   if (!isPlainObject(raw)) {
-    bad("MOTION_PARAM_INVALID", "motionPath 需要 path: { origin?, segments: [...] }");
+    bad("MOTION_PARAM_INVALID", "motionPath requires path: { origin?, segments: [...] }.");
     return null;
   }
   let ok = true;
   for (const key of Object.keys(raw)) {
     if (key !== "origin" && key !== "segments") {
       ok = false;
-      bad("MOTION_PARAM_INVALID", `path 含未知字段 ${key}`);
+      bad("MOTION_PARAM_INVALID", `path contains unknown field ${key}.`);
     }
   }
   let origin: MotionPoint = { x: 0, y: 0 };
@@ -175,17 +175,17 @@ function parseMotionPath(raw: unknown, bad: Bad): { path: MotionPathDef; pathDat
   const segments: MotionPathSegment[] = [];
   if (!Array.isArray(raw.segments) || raw.segments.length === 0) {
     ok = false;
-    bad("MOTION_PARAM_INVALID", "path.segments 必须是非空数组（每段为直线 L 或三次贝塞尔 C）");
+    bad("MOTION_PARAM_INVALID", "path.segments must be a non-empty array of straight-line L or cubic Bezier C segments.");
   } else if (raw.segments.length > MOTION_MAX_PATH_SEGMENTS) {
     ok = false;
-    bad("MOTION_PARAM_INVALID", `path.segments 最多 ${MOTION_MAX_PATH_SEGMENTS} 段（当前 ${raw.segments.length} 段）`);
+    bad("MOTION_PARAM_INVALID", `path.segments allows at most ${MOTION_MAX_PATH_SEGMENTS} segments (received ${raw.segments.length}).`);
   } else {
     for (let i = 0; i < raw.segments.length; i++) {
       const seg: unknown = raw.segments[i];
       const label = `path.segments[${i}]`;
       if (!isPlainObject(seg)) {
         ok = false;
-        bad("MOTION_PARAM_INVALID", `${label} 必须是对象`);
+        bad("MOTION_PARAM_INVALID", `${label} must be an object.`);
         continue;
       }
       if (seg.type === "L") {
@@ -193,12 +193,12 @@ function parseMotionPath(raw: unknown, bad: Bad): { path: MotionPathDef; pathDat
         for (const key of Object.keys(seg)) {
           if (key !== "type" && key !== "x" && key !== "y") {
             segOk = false;
-            bad("MOTION_PARAM_INVALID", `${label}（L）含不适用字段 ${key}`);
+            bad("MOTION_PARAM_INVALID", `${label} (L) contains field ${key}, which does not apply to a line segment.`);
           }
         }
         if (!coordinate(seg.x) || !coordinate(seg.y)) {
           segOk = false;
-          bad("MOTION_PARAM_INVALID", `${label}.x/y 必须是绝对值不超过 ${MOTION_PATH_LIMIT} 的有限数字`);
+          bad("MOTION_PARAM_INVALID", `${label}.x and ${label}.y must be finite numbers with absolute value at most ${MOTION_PATH_LIMIT}.`);
         }
         if (segOk) segments.push({ type: "L", x: seg.x as number, y: seg.y as number });
         else ok = false;
@@ -208,13 +208,13 @@ function parseMotionPath(raw: unknown, bad: Bad): { path: MotionPathDef; pathDat
         for (const key of Object.keys(seg)) {
           if (!allowed.has(key)) {
             segOk = false;
-            bad("MOTION_PARAM_INVALID", `${label}（C）含不适用字段 ${key}`);
+            bad("MOTION_PARAM_INVALID", `${label} (C) contains field ${key}, which does not apply to a cubic Bezier segment.`);
           }
         }
         for (const key of ["c1x", "c1y", "c2x", "c2y", "x", "y"] as const) {
           if (!coordinate(seg[key])) {
             segOk = false;
-            bad("MOTION_PARAM_INVALID", `${label}.${key} 必须是绝对值不超过 ${MOTION_PATH_LIMIT} 的有限数字`);
+            bad("MOTION_PARAM_INVALID", `${label}.${key} must be a finite number with absolute value at most ${MOTION_PATH_LIMIT}.`);
           }
         }
         if (segOk) {
@@ -230,7 +230,7 @@ function parseMotionPath(raw: unknown, bad: Bad): { path: MotionPathDef; pathDat
         } else ok = false;
       } else {
         ok = false;
-        bad("MOTION_PARAM_INVALID", `${label}.type 只支持 "L"（直线）或 "C"（三次贝塞尔）`);
+        bad("MOTION_PARAM_INVALID", `${label}.type must be "L" (straight line) or "C" (cubic Bezier).`);
       }
     }
   }
@@ -253,15 +253,15 @@ export function resolveSlideMotion(input: unknown, ctx: MotionResolveContext): M
   };
   if (input === undefined) return { animations, diagnostics };
   if (!Array.isArray(input)) {
-    add("MOTION_INVALID", "slide.animations 必须是 MotionSpec 数组");
+    add("MOTION_INVALID", "Motion input must resolve to an array of MotionSpec objects.");
     return { animations, diagnostics };
   }
 
   for (let index = 0; index < input.length; index++) {
     const raw: unknown = input[index];
-    const where = `动画[${index}]`;
+    const where = `motion[${index}]`;
     if (!isPlainObject(raw)) {
-      add("MOTION_INVALID", `${where} 必须是 MotionSpec 对象`);
+      add("MOTION_INVALID", `${where} must be a MotionSpec object.`);
       continue;
     }
     const targetRaw = raw.target;
@@ -273,12 +273,12 @@ export function resolveSlideMotion(input: unknown, ctx: MotionResolveContext): M
     };
 
     if (!nodeId) {
-      bad("MOTION_INVALID", "target 必须是非空节点 id");
+      bad("MOTION_INVALID", "target must be a non-empty node id.");
     } else if (!ctx.nodeIds.has(nodeId)) {
       if (containers.has(nodeId)) {
-        bad("MOTION_TARGET_UNSUPPORTED", `目标 ${nodeId} 是布局容器，只能动画其展开后的可视节点`);
+        bad("MOTION_TARGET_UNSUPPORTED", `Target ${nodeId} is a layout container; animate its expanded visual nodes instead.`);
       } else {
-        bad("MOTION_TARGET_MISSING", `目标节点 ${nodeId} 不在本页`);
+        bad("MOTION_TARGET_MISSING", `Target node ${nodeId} is not present on this page.`);
       }
     } else if (ctx.unsupportedTargetReasons?.has(nodeId)) {
       bad("MOTION_TARGET_UNSUPPORTED", ctx.unsupportedTargetReasons.get(nodeId)!);
@@ -286,7 +286,7 @@ export function resolveSlideMotion(input: unknown, ctx: MotionResolveContext): M
 
     const effectRaw = raw.effect;
     if (!isOneOf(effectRaw, MOTION_EFFECTS)) {
-      bad("MOTION_EFFECT_UNSUPPORTED", `不支持的动画效果 ${JSON.stringify(effectRaw)}；支持：${MOTION_EFFECTS.join(", ")}`);
+      bad("MOTION_EFFECT_UNSUPPORTED", `Unsupported motion effect ${JSON.stringify(effectRaw)}; supported effects: ${MOTION_EFFECTS.join(", ")}.`);
       continue;
     }
     const effect = effectRaw;
@@ -295,21 +295,21 @@ export function resolveSlideMotion(input: unknown, ctx: MotionResolveContext): M
     // Unknown or irrelevant fields are rejected so typos never silently disable an option.
     const allowed = new Set<string>([...BASE_KEYS, ...EFFECT_PARAM_KEYS[effect]]);
     for (const key of Object.keys(raw)) {
-      if (!allowed.has(key)) bad("MOTION_PARAM_INVALID", `字段 ${key} 不适用于 ${effect}`);
+      if (!allowed.has(key)) bad("MOTION_PARAM_INVALID", `Field ${key} does not apply to ${effect}.`);
     }
 
     let start: MotionStart = "onClick";
     if (raw.start !== undefined) {
       if (isOneOf(raw.start, MOTION_STARTS)) start = raw.start;
-      else bad("MOTION_PARAM_INVALID", `start 必须是 ${MOTION_STARTS.join(" / ")} 之一`);
+      else bad("MOTION_PARAM_INVALID", `start must be one of ${MOTION_STARTS.join(" / ")}.`);
     }
 
     let duration = info.defaultDuration;
     if (raw.duration !== undefined) {
       if (info.instant) {
-        bad("MOTION_PARAM_INVALID", `${effect} 是瞬时效果，不接受 duration`);
+        bad("MOTION_PARAM_INVALID", `${effect} is instantaneous and does not accept duration.`);
       } else if (!isFiniteNumber(raw.duration) || raw.duration < 1 || raw.duration > MOTION_MAX_TIME_MS) {
-        bad("MOTION_PARAM_INVALID", `duration 必须是 1–${MOTION_MAX_TIME_MS} 毫秒之间的有限数字`);
+        bad("MOTION_PARAM_INVALID", `duration must be a finite number from 1 through ${MOTION_MAX_TIME_MS} milliseconds.`);
       } else {
         duration = Math.round(raw.duration);
       }
@@ -318,7 +318,7 @@ export function resolveSlideMotion(input: unknown, ctx: MotionResolveContext): M
     let delay = 0;
     if (raw.delay !== undefined) {
       if (!isFiniteNumber(raw.delay) || raw.delay < 0 || raw.delay > MOTION_MAX_TIME_MS) {
-        bad("MOTION_PARAM_INVALID", `delay 必须是 0–${MOTION_MAX_TIME_MS} 毫秒之间的有限数字`);
+        bad("MOTION_PARAM_INVALID", `delay must be a finite number from 0 through ${MOTION_MAX_TIME_MS} milliseconds.`);
       } else {
         delay = Math.round(raw.delay);
       }
@@ -330,7 +330,7 @@ export function resolveSlideMotion(input: unknown, ctx: MotionResolveContext): M
         let from: MotionEdge = "bottom";
         if (raw.from !== undefined) {
           if (isOneOf(raw.from, MOTION_EDGES)) from = raw.from;
-          else bad("MOTION_PARAM_INVALID", `flyIn.from 必须是 ${MOTION_EDGES.join(" / ")} 之一`);
+          else bad("MOTION_PARAM_INVALID", `flyIn.from must be one of ${MOTION_EDGES.join(" / ")}.`);
         }
         extra = { from };
         break;
@@ -339,7 +339,7 @@ export function resolveSlideMotion(input: unknown, ctx: MotionResolveContext): M
         let to: MotionEdge = "bottom";
         if (raw.to !== undefined) {
           if (isOneOf(raw.to, MOTION_EDGES)) to = raw.to;
-          else bad("MOTION_PARAM_INVALID", `flyOut.to 必须是 ${MOTION_EDGES.join(" / ")} 之一`);
+          else bad("MOTION_PARAM_INVALID", `flyOut.to must be one of ${MOTION_EDGES.join(" / ")}.`);
         }
         extra = { to };
         break;
@@ -349,7 +349,7 @@ export function resolveSlideMotion(input: unknown, ctx: MotionResolveContext): M
         let direction: MotionDirection = "down";
         if (raw.direction !== undefined) {
           if (isOneOf(raw.direction, MOTION_DIRECTIONS)) direction = raw.direction;
-          else bad("MOTION_PARAM_INVALID", `${effect}.direction 必须是 ${MOTION_DIRECTIONS.join(" / ")} 之一`);
+          else bad("MOTION_PARAM_INVALID", `${effect}.direction must be one of ${MOTION_DIRECTIONS.join(" / ")}.`);
         }
         extra = { direction };
         break;
@@ -358,7 +358,7 @@ export function resolveSlideMotion(input: unknown, ctx: MotionResolveContext): M
         let scale = 1.08;
         if (raw.scale !== undefined) {
           if (!isFiniteNumber(raw.scale) || raw.scale > 4 || Math.round(raw.scale * 100000) <= 100000) {
-            bad("MOTION_PARAM_INVALID", "pulse.scale 必须是大于 1 且不超过 4 的有限数字（峰值倍率，1.08 表示放大到 108% 后回落）");
+            bad("MOTION_PARAM_INVALID", "pulse.scale must be a finite number greater than 1 and at most 4 (a peak multiplier; 1.08 grows to 108% and returns).");
           } else {
             scale = raw.scale;
           }
@@ -371,7 +371,7 @@ export function resolveSlideMotion(input: unknown, ctx: MotionResolveContext): M
         if (raw.scale !== undefined) {
           const by = isFiniteNumber(raw.scale) ? Math.round(raw.scale * 100000) : NaN;
           if (!isFiniteNumber(raw.scale) || by < 1000 || by > 1000000 || by === 100000) {
-            bad("MOTION_PARAM_INVALID", "grow.scale 必须在 0.01–10 之间且不能为 1（目标倍率，0.5 为缩小到 50%，1.5 为放大到 150%）");
+            bad("MOTION_PARAM_INVALID", "grow.scale must be from 0.01 through 10 and must not equal 1 (target multiplier; 0.5 shrinks to 50%, 1.5 grows to 150%).");
           } else {
             scale = raw.scale;
           }
@@ -383,7 +383,7 @@ export function resolveSlideMotion(input: unknown, ctx: MotionResolveContext): M
         let degrees = 360;
         if (raw.degrees !== undefined) {
           if (!isFiniteNumber(raw.degrees) || raw.degrees === 0 || Math.abs(raw.degrees) > 3600 || Math.round(raw.degrees * 60000) === 0) {
-            bad("MOTION_PARAM_INVALID", "spin.degrees 必须是非零且绝对值不超过 3600 的有限数字（正数顺时针）");
+            bad("MOTION_PARAM_INVALID", "spin.degrees must be a non-zero finite number with absolute value at most 3600 (positive rotates clockwise).");
           } else {
             degrees = raw.degrees;
           }
@@ -393,7 +393,7 @@ export function resolveSlideMotion(input: unknown, ctx: MotionResolveContext): M
       }
       case "motionPath": {
         if (raw.path === undefined) {
-          bad("MOTION_PARAM_INVALID", "motionPath 缺少 path: { origin?, segments: [...] }");
+          bad("MOTION_PARAM_INVALID", "motionPath requires path: { origin?, segments: [...] }.");
         } else {
           const parsed = parseMotionPath(raw.path, bad);
           if (parsed) extra = { path: parsed.path, pathData: parsed.pathData };
