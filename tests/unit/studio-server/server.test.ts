@@ -37,7 +37,12 @@ describe("FaSlide Studio server", () => {
     const response = await fetch(`${studio.url}api/projects/current`);
     expect(response.status).toBe(200);
     const payload = await response.json();
-    expect(payload).toMatchObject({ type: "project", ok: true, project: { id: "current", readOnly: true, entry: "deck.ts" } });
+    expect(payload).toMatchObject({ type: "project", ok: true, project: { id: "current", entry: "deck.ts" } });
+    expect(payload).not.toHaveProperty("document");
+    expect(payload).not.toHaveProperty("documentHash");
+    expect(payload.project).not.toHaveProperty("mode");
+    expect(payload.project).not.toHaveProperty("kind");
+    expect(payload.project).not.toHaveProperty("readOnly");
     expect(payload.scene.pages).toHaveLength(6);
     expect(payload.diagnostics).toEqual([]);
     expect(payload.theme.name).toBe("Cool test deck");
@@ -179,6 +184,26 @@ describe("FaSlide Studio server", () => {
     }
     for (const path of ["sessions", "sessions/events"]) {
       expect((await fetch(`${studio.url}api/${path}`)).status).toBe(404);
+    }
+  });
+
+  it("has no managed document creation, save or upload API and lists no projects without an explicit code entry", async () => {
+    for (const [method, path, body] of [
+      ["POST", "api/projects", JSON.stringify({ title: "Should not be created" })],
+      ["PUT", "api/projects/current/document", JSON.stringify({ doc: { schema: 1 }, baseHash: "x" })],
+      ["POST", "api/projects/current/assets", JSON.stringify({})],
+    ] as const) {
+      const res = await fetch(`${studio.url}${path}`, { method, headers: { "Content-Type": "application/json" }, body });
+      expect(res.status, `${method} ${path}`).toBe(404);
+    }
+    const emptyStudio = await startStudioServer({ port: 0, repoRoot });
+    try {
+      expect(await emptyStudio.listProjects()).toEqual([]);
+      expect((await fetch(`${emptyStudio.url}api/projects`).then((r) => r.json())).projects).toEqual([]);
+      await expect(startStudioServer({ port: 0, projectDir: join(repoRoot, "package.json") })).rejects.toThrow(/代码文件/);
+      await expect(startStudioServer({ port: 0, projectDir: join(repoRoot, "missing-studio-project") })).rejects.toThrow(/不存在/);
+    } finally {
+      await emptyStudio.close();
     }
   });
 

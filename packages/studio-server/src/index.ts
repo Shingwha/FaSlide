@@ -1,19 +1,18 @@
 import http from "node:http";
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, watch as fsWatch, writeFileSync, type FSWatcher } from "node:fs";
-import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, watch as fsWatch, writeFileSync, type FSWatcher } from "node:fs";
+import { basename, dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { DeckDoc, Diagnostic, LoadedAsset, Scene } from "@faslide/core";
 import { FontLibraryError, isBuiltinFontEntry, libraryFontAvailability, loadFontLibraryRegistry, resolveLibraryFontBytes, type FontRegistry } from "@faslide/fonts";
-import { compileDocument, compileProject, createManagedDocument, imageSizeAndMime, normalizeDeckDocument, serializeDeckDocument, type CompiledDocument, type CompiledProject } from "@faslide/compiler";
+import { compileProject, imageSizeAndMime, type CompiledProject } from "@faslide/compiler";
 import { PptxUnsupportedError, writePptx } from "@faslide/pptx";
 
 export interface StudioServerOptions {
-  /** Project directory (or managed project under repo `projects/`) to open as the active project. */
+  /** Code project directory or entry file to open as the active read-only project. */
   projectDir?: string;
-  /** Optional explicit entry file; defaults to deck.ts/deck.js in projectDir. */
+  /** Optional explicit code entry file; defaults to deck.ts/deck.js/deck.mjs in projectDir. */
   entry?: string;
-  /** Repo root used to locate managed projects and serve the built frontend. */
+  /** Repo root used to serve the built frontend and bundled UI fonts. */
   repoRoot?: string;
   /** Built frontend directory; defaults to <repoRoot>/apps/studio/dist. */
   studioDist?: string;
@@ -25,7 +24,6 @@ export interface StudioProjectSummary {
   id: string;
   title: string;
   subtitle?: string;
-  kind: ProjectKind;
   ok: boolean;
   pages: number;
   diagnostics: number;
@@ -36,20 +34,14 @@ export interface StudioPayload {
   type: "project";
   ok: boolean;
   revision: number;
-  project: { id: string; title: string; kind: ProjectKind; mode: ProjectMode; entry: string; readOnly: boolean; dirName: string };
+  project: { id: string; title: string; entry: string; dirName: string };
   scene: Scene | null;
   diagnostics: Diagnostic[];
   pageHashes: Record<string, string>;
   resources: { fonts: Record<string, string>; images: Record<string, string> };
   theme: { name: string } | null;
-  /** Managed documents only: the editable DeckDoc backing the latest successful Scene. */
-  document?: DeckDoc;
-  documentHash?: string;
   exported: { name: string; bytes: number; pages: number; createdAt: string } | null;
 }
-
-export type ProjectKind = "managed" | "external";
-export type ProjectMode = "code" | "managed";
 
 export interface StudioServer {
   server: http.Server;
@@ -83,15 +75,12 @@ interface ProjectState {
   id: string;
   dir: string;
   entry: string;
-  kind: ProjectKind;
-  mode: ProjectMode;
   revision: number;
   ok: boolean;
   diagnostics: Diagnostic[];
   snapshot?: Snapshot;
   updatedAt?: string;
   exporting?: ExportRecord;
-  documentHash?: string;
   compileCounter: number;
   compiling: boolean;
   pending: boolean;
@@ -133,79 +122,6 @@ function sendBytes(res: http.ServerResponse, status: number, bytes: Uint8Array, 
   res.end(bytes);
 }
 
-async function readRawBody(req: http.IncomingMessage, maxBytes = 10 * 1024 * 1024): Promise<Uint8Array> {
-  return new Promise((resolveBody, rejectBody) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    req.on("data", (chunk: Buffer) => {
-      size += chunk.byteLength;
-      if (size > maxBytes) {
-        rejectBody(Object.assign(new Error("图片过大（上限 10MB）"), { code: "PAYLOAD_TOO_LARGE" }));
-        req.destroy();
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on("end", () => resolveBody(new Uint8Array(Buffer.concat(chunks))));
-    req.on("error", (error) => rejectBody(error));
-  });
-}
-
-function prettyName(id: string): string {
-  return basename(id).replace(/[-_]+/g, " ");
-}
-
-function diagnosticFromError(code: string, error: unknown): Diagnostic {
-  const message = error instanceof Error ? error.message : String(error);
-  return { code, severity: "error", message };
-}
-
-interface Candidate {
-  id: string;
-  dir: string;
-  entry: string;
-  mode: ProjectMode;
-}
-
-function discoverManagedProjects(repoRoot: string): Candidate[] {
-  const projectsDir = join(repoRoot, "projects");
-  if (!existsSync(projectsDir)) return [];
-  const out: Candidate[] = [];
-  for (const name of readdirSync(projectsDir).sort()) {
-    if (name.startsWith(".") || name === "assets" || name === "out") continue;
-    const dir = join(projectsDir, name);
-    const entry = join(dir, "deck.doc.json");
-    try {
-      if (!statSync(dir).isDirectory() || !existsSync(entry)) continue;
-    } catch {
-      continue;
-    }
-    out.push({ id: `projects/${name}`, dir, entry, mode: "managed" });
-  }
-  return out;
-}
-
-function resolveEntry(dirOrFile: string): { dir: string; entry: string; mode: ProjectMode } {
-  const absolute = resolve(dirOrFile);
-  if (!existsSync(absolute)) throw new Error(`项目路径不存在：${absolute}`);
-  const st = statSync(absolute);
-  if (st.isFile()) {
-    if (absolute.toLowerCase().endsWith(".json")) return { dir: dirname(absolute), entry: absolute, mode: "managed" };
-    return { dir: dirname(absolute), entry: absolute, mode: "code" };
-  }
-  const managed = join(absolute, "deck.doc.json");
-  if (existsSync(managed)) return { dir: absolute, entry: managed, mode: "managed" };
-  for (const name of ["deck.ts", "deck.js", "deck.mjs"]) {
-    const candidate = join(absolute, name);
-    if (existsSync(candidate)) return { dir: absolute, entry: candidate, mode: "code" };
-  }
-  throw new Error(`目录中找不到 deck.ts / deck.js / deck.doc.json：${absolute}`);
-}
-
-function hashText(text: string): string {
-  return createHash("sha256").update(text).digest("hex");
-}
-
 async function readJsonBody(req: http.IncomingMessage, maxBytes = 8 * 1024 * 1024): Promise<unknown> {
   return new Promise((resolveBody, rejectBody) => {
     const chunks: Buffer[] = [];
@@ -229,6 +145,39 @@ async function readJsonBody(req: http.IncomingMessage, maxBytes = 8 * 1024 * 102
     });
     req.on("error", (error) => rejectBody(error));
   });
+}
+
+function prettyName(id: string): string {
+  return basename(id).replace(/[-_]+/g, " ");
+}
+
+function diagnosticFromError(code: string, error: unknown): Diagnostic {
+  const message = error instanceof Error ? error.message : String(error);
+  return { code, severity: "error", message };
+}
+
+const CODE_ENTRIES = ["deck.ts", "deck.js", "deck.mjs"] as const;
+const CODE_ENTRY_PATTERN = /\.(?:ts|js|mjs)$/i;
+
+interface Candidate {
+  id: string;
+  dir: string;
+  entry: string;
+}
+
+function resolveEntry(dirOrFile: string): { dir: string; entry: string } {
+  const absolute = resolve(dirOrFile);
+  if (!existsSync(absolute)) throw new Error(`项目路径不存在：${absolute}`);
+  const st = statSync(absolute);
+  if (st.isFile()) {
+    if (!CODE_ENTRY_PATTERN.test(absolute)) throw new Error(`入口必须是 TypeScript/JavaScript 代码文件：${absolute}`);
+    return { dir: dirname(absolute), entry: absolute };
+  }
+  for (const name of CODE_ENTRIES) {
+    const candidate = join(absolute, name);
+    if (existsSync(candidate)) return { dir: absolute, entry: candidate };
+  }
+  throw new Error(`目录中找不到 ${CODE_ENTRIES.join(" / ")}：${absolute}`);
 }
 
 function ignoredWatchPath(relativePath: string): boolean {
@@ -265,9 +214,9 @@ function fingerprintDir(root: string): string {
 }
 
 /**
- * FaSlide Studio local server: discovers code projects, compiles them with the same kernel as
+ * FaSlide Studio local server: compiles an explicitly opened code project with the same kernel as
  * the CLI, pushes typed Scene updates over SSE, serves compiled assets/fonts, and exports native
- * PPTX. It never edits source projects and contains no layout/theme logic of its own.
+ * PPTX. Source projects are read-only; there is no managed document storage or editing API.
  */
 export async function startStudioServer(options: StudioServerOptions = {}): Promise<StudioServer> {
   const serverFile = realpathSync(fileURLToPath(import.meta.url));
@@ -279,9 +228,9 @@ export async function startStudioServer(options: StudioServerOptions = {}): Prom
   const studioDist = resolve(options.studioDist ?? join(repoRoot, "apps", "studio", "dist"));
   const host = options.host ?? "127.0.0.1";
   const projects = new Map<string, ProjectState>();
-  let assetUploadCounter = 0;
   const sseClients = new Map<string, Set<http.ServerResponse>>();
-  const register = (candidate: Candidate, kind: ProjectKind): ProjectState => {
+
+  const register = (candidate: Candidate): ProjectState => {
     const dir = resolve(candidate.dir);
     const entry = resolve(candidate.entry);
     let state = projects.get(candidate.id);
@@ -290,8 +239,6 @@ export async function startStudioServer(options: StudioServerOptions = {}): Prom
         id: candidate.id,
         dir,
         entry,
-        kind,
-        mode: candidate.mode,
         revision: 0,
         ok: false,
         diagnostics: [],
@@ -306,23 +253,12 @@ export async function startStudioServer(options: StudioServerOptions = {}): Prom
     return state;
   };
 
-  for (const candidate of discoverManagedProjects(repoRoot)) register(candidate, "managed");
-  if (options.projectDir) {
-    const target = options.entry
-      ? (() => {
-          const entry = resolve(options.entry);
-          return { dir: dirname(entry), entry, mode: entry.toLowerCase().endsWith(".json") ? ("managed" as const) : ("code" as const) };
-        })()
-      : resolveEntry(options.projectDir);
-    const { dir, entry, mode } = target;
-    const rel = relative(repoRoot, dir).split(sep).join("/");
-    const isManagedDir = mode === "managed" && rel.startsWith("projects/") && !rel.includes("/../");
-    const id = isManagedDir ? rel : "current";
-    const kind: ProjectKind = mode === "managed" ? "managed" : "external";
-    register({ id, dir, entry, mode }, kind);
+  if (options.projectDir || options.entry) {
+    const target = resolveEntry(options.entry ?? options.projectDir!);
+    register({ id: "current", dir: target.dir, entry: target.entry });
   }
 
-  function resourceUrls(id: string, compiled: CompiledDocument): Snapshot["resources"] {
+  function resourceUrls(id: string, compiled: CompiledProject): Snapshot["resources"] {
     const base = `/api/projects/${encodeURIComponent(id)}`;
     const fonts: Record<string, string> = {};
     for (const faceId of Object.keys(compiled.doc.theme.fontFaces)) fonts[faceId] = `${base}/font/${encodeURIComponent(faceId)}`;
@@ -338,19 +274,17 @@ export async function startStudioServer(options: StudioServerOptions = {}): Prom
       type: "project",
       ok: state.ok,
       revision: state.revision,
-      project: { id: state.id, title, kind: state.kind, mode: state.mode, entry: basename(state.entry), readOnly: state.mode === "code", dirName: basename(state.dir) },
+      project: { id: state.id, title, entry: basename(state.entry), dirName: basename(state.dir) },
       scene: snap?.scene ?? null,
       diagnostics: state.diagnostics,
       pageHashes: snap?.pageHashes ?? {},
       resources: snap?.resources ?? { fonts: {}, images: {} },
       theme: snap ? { name: snap.doc.theme.name } : null,
-      ...(state.mode === "managed" && snap ? { document: snap.doc } : {}),
-      ...(state.mode === "managed" && state.documentHash ? { documentHash: state.documentHash } : {}),
       exported: state.exporting ? { name: state.exporting.name, bytes: state.exporting.bytes, pages: state.exporting.pages, createdAt: state.exporting.createdAt } : null,
     };
   }
 
-  function snapshotFrom(stateId: string, compiled: CompiledDocument): Snapshot {
+  function snapshotFrom(stateId: string, compiled: CompiledProject): Snapshot {
     return {
       scene: compiled.result.scene,
       pageHashes: compiled.result.pageHashes,
@@ -395,13 +329,6 @@ export async function startStudioServer(options: StudioServerOptions = {}): Prom
             if (errors.length === 0) {
               state.ok = true;
               state.snapshot = snapshotFrom(state.id, compiled);
-              if (state.mode === "managed") {
-                try {
-                  state.documentHash = hashText(readFileSync(state.entry, "utf8"));
-                } catch {
-                  state.documentHash = undefined;
-                }
-              }
             } else {
               state.ok = false;
             }
@@ -482,7 +409,6 @@ export async function startStudioServer(options: StudioServerOptions = {}): Prom
           id: state.id,
           title,
           ...(snap?.scene.meta.subject ? { subtitle: snap.scene.meta.subject } : {}),
-          kind: state.kind,
           ok: state.ok,
           pages: snap?.scene.pages.length ?? 0,
           diagnostics: state.diagnostics.length,
@@ -490,85 +416,9 @@ export async function startStudioServer(options: StudioServerOptions = {}): Prom
         } satisfies StudioProjectSummary;
       })
       .sort((a, b) => {
-        const rank = (item: StudioProjectSummary) => (item.id === "current" ? 0 : item.kind === "managed" ? 1 : 2);
+        const rank = (item: StudioProjectSummary) => (item.id === "current" ? 0 : 1);
         return rank(a) - rank(b) || a.title.localeCompare(b.title, "zh-CN");
       });
-  }
-
-  function uniqueProjectDir(slug: string): { dirName: string; dir: string } {
-    const root = join(repoRoot, "projects");
-    mkdirSync(root, { recursive: true });
-    for (let i = 1; i < 1000; i++) {
-      const dirName = i === 1 ? slug : `${slug}-${i}`;
-      const dir = join(root, dirName);
-      if (existsSync(dir)) continue;
-      return { dirName, dir };
-    }
-    throw new Error("无法创建唯一项目目录");
-  }
-
-  async function createManagedProject(input: { title?: unknown; theme?: unknown }): Promise<ProjectState> {
-    const rawTitle = typeof input.title === "string" && input.title.trim() ? input.title.trim() : "未命名演示";
-    const title = rawTitle.slice(0, 120);
-    const doc = createManagedDocument(title);
-    const asciiSlug = title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32);
-    const slug = asciiSlug || "deck";
-    const { dirName, dir } = uniqueProjectDir(slug);
-    mkdirSync(join(dir, "assets"), { recursive: true });
-    const entry = join(dir, "deck.doc.json");
-    writeFileSync(entry, serializeDeckDocument(doc), "utf8");
-    const state = register({ id: `projects/${dirName}`, dir, entry, mode: "managed" }, "managed");
-    await compileState(state, false);
-    return state;
-  }
-
-  async function saveManagedDocument(state: ProjectState, rawDoc: unknown, baseHash: unknown): Promise<StudioPayload> {
-    if (state.mode !== "managed") {
-      throw Object.assign(new Error("代码项目只读；请新建托管演示再编辑"), { code: "READ_ONLY_PROJECT" });
-    }
-    let currentText: string;
-    try {
-      currentText = readFileSync(state.entry, "utf8");
-    } catch {
-      throw Object.assign(new Error("托管文档文件不存在"), { code: "DOCUMENT_NOT_FOUND" });
-    }
-    const currentHash = hashText(currentText);
-    if (typeof baseHash !== "string" || baseHash !== currentHash) {
-      throw Object.assign(new Error("文档已被其他操作修改，请重新加载最新版本"), { code: "DOCUMENT_CONFLICT" });
-    }
-    let normalized: DeckDoc;
-    try {
-      normalized = normalizeDeckDocument(rawDoc);
-    } catch (error) {
-      throw Object.assign(error as Error, { code: "DOCUMENT_INVALID", diagnostics: [diagnosticFromError("INVALID_DOCUMENT", error)] });
-    }
-    let compiled: CompiledDocument;
-    try {
-      compiled = await compileDocument(normalized, { baseDir: state.dir });
-    } catch (error) {
-      throw Object.assign(error as Error, { code: "DOCUMENT_INVALID", diagnostics: [diagnosticFromError("INVALID_DOCUMENT", error)] });
-    }
-    const errors = compiled.result.diagnostics.filter((d) => d.severity === "error");
-    if (errors.length > 0) {
-      throw Object.assign(new Error(`预览编译存在 ${errors.length} 个错误，未保存`), { code: "DOCUMENT_INVALID", diagnostics: compiled.result.diagnostics });
-    }
-    const nextText = serializeDeckDocument(normalized);
-    const temp = `${state.entry}.${process.pid}.${Date.now()}.tmp`;
-    try {
-      writeFileSync(temp, nextText, "utf8");
-      renameSync(temp, state.entry);
-    } catch (error) {
-      try {
-        if (existsSync(temp)) rmSync(temp, { force: true });
-      } catch {
-        /* ignore */
-      }
-      throw error;
-    }
-    state.documentHash = hashText(nextText);
-    state.lastFingerprint = fingerprintDir(state.dir);
-    await compileState(state, true);
-    return payload(state);
   }
 
   async function exportProject(state: ProjectState): Promise<{ bytes: Uint8Array; record: ExportRecord }> {
@@ -710,7 +560,7 @@ export async function startStudioServer(options: StudioServerOptions = {}): Prom
               allowed = false;
             }
             if (!allowed) {
-              sendJson(res, 403, { ok: false, error: { code: "CROSS_ORIGIN_FORBIDDEN", message: "仅允许同源本机 Studio 请求修改项目或触发导出" } });
+              sendJson(res, 403, { ok: false, error: { code: "CROSS_ORIGIN_FORBIDDEN", message: "仅允许同源本机 Studio 请求触发重编译、字体预热或导出" } });
               return;
             }
           }
@@ -757,6 +607,10 @@ export async function startStudioServer(options: StudioServerOptions = {}): Prom
                 format: entry.file.toLowerCase().endsWith(".otf") ? "otf" : "ttf",
                 weight: entry.weight,
                 italic: entry.italic,
+                category: entry.category,
+                style: entry.style,
+                usage: entry.usage,
+                license: entry.license,
                 bytes: bytes.byteLength,
                 status: availability.status,
               },
@@ -784,22 +638,6 @@ export async function startStudioServer(options: StudioServerOptions = {}): Prom
           sendJson(res, 200, { projects: await ensureAllForList() });
           return;
         }
-        if (pathname === "/api/projects" && method === "POST") {
-          try {
-            const body = (await readJsonBody(req)) as { title?: unknown; theme?: unknown };
-            if (!body || typeof body !== "object" || Array.isArray(body)) {
-              sendJson(res, 400, { ok: false, error: { code: "BAD_REQUEST", message: "请求体必须是对象" } });
-              return;
-            }
-            const created = await createManagedProject(body);
-            sendJson(res, 201, { ok: true, projectId: created.id, payload: payload(created) });
-          } catch (error) {
-            const e = error as Error & { code?: string; diagnostics?: Diagnostic[] };
-            const status = e.code === "SOURCE_NOT_FOUND" ? 404 : e.code === "SOURCE_INVALID" ? 422 : e.code === "BAD_JSON" || e.code === "PAYLOAD_TOO_LARGE" ? 400 : 422;
-            sendJson(res, status, { ok: false, error: { code: e.code ?? "CREATE_FAILED", message: e.message, diagnostics: e.diagnostics ?? [] } });
-          }
-          return;
-        }
         const route = parseProjectRoute(pathname);
         if (route) {
           const state = projects.get(route.id);
@@ -823,54 +661,9 @@ export async function startStudioServer(options: StudioServerOptions = {}): Prom
             sendJson(res, 200, payload(state));
             return;
           }
-          if (tail === "/document" && method === "PUT") {
-            try {
-              const body = (await readJsonBody(req)) as { doc?: unknown; baseHash?: unknown };
-              if (!body || typeof body !== "object" || Array.isArray(body)) {
-                sendJson(res, 400, { ok: false, error: { code: "BAD_REQUEST", message: "请求体必须是 {doc, baseHash}" } });
-                return;
-              }
-              const saved = await saveManagedDocument(state, body.doc, body.baseHash);
-              sendJson(res, 200, saved);
-            } catch (error) {
-              const e = error as Error & { code?: string; diagnostics?: Diagnostic[] };
-              const status = e.code === "READ_ONLY_PROJECT" ? 403 : e.code === "DOCUMENT_CONFLICT" ? 409 : e.code === "DOCUMENT_INVALID" ? 422 : e.code === "BAD_JSON" || e.code === "PAYLOAD_TOO_LARGE" ? 400 : 500;
-              sendJson(res, status, {
-                ok: false,
-                error: { code: e.code ?? "DOCUMENT_SAVE_FAILED", message: e.message, diagnostics: e.diagnostics ?? [] },
-                ...(e.code === "DOCUMENT_CONFLICT" ? { latest: payload(state) } : {}),
-              });
-            }
-            return;
-          }
-          if (tail === "/assets" && method === "POST") {
-            if (state.mode !== "managed") {
-              sendJson(res, 403, { ok: false, error: { code: "READ_ONLY_PROJECT", message: "代码项目只读，不能上传资产" } });
-              return;
-            }
-            try {
-              const bytes = await readRawBody(req);
-              const info = imageSizeAndMime(bytes);
-              if (!info) {
-                sendJson(res, 415, { ok: false, error: { code: "UNSUPPORTED_IMAGE", message: "仅支持 PNG / JPEG / GIF 图片" } });
-                return;
-              }
-              const ext = info.mime === "image/png" ? "png" : info.mime === "image/jpeg" ? "jpg" : "gif";
-              assetUploadCounter += 1;
-              const asset = `assets/upload-${Date.now().toString(36)}-${assetUploadCounter}.${ext}`;
-              const file = join(state.dir, asset);
-              mkdirSync(dirname(file), { recursive: true });
-              writeFileSync(file, bytes);
-              sendJson(res, 201, { ok: true, asset, mime: info.mime, width: info.width, height: info.height, bytes: bytes.byteLength });
-            } catch (error) {
-              const e = error as Error & { code?: string };
-              sendJson(res, e.code === "PAYLOAD_TOO_LARGE" ? 413 : 500, { ok: false, error: { code: e.code ?? "UPLOAD_FAILED", message: e.message } });
-            }
-            return;
-          }
           if (tail === "/export" && method === "POST") {
             try {
-              const { bytes, record } = await exportProject(state);
+              const { record } = await exportProject(state);
               sendJson(res, 200, { ok: true, name: record.name, bytes: record.bytes, pages: record.pages, createdAt: record.createdAt, outPath: record.path, downloadUrl: `/api/projects/${encodeURIComponent(state.id)}/export/latest` });
             } catch (error) {
               const e = error as Error & { code?: string; diagnostics?: Diagnostic[] };

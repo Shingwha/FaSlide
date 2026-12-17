@@ -1,5 +1,5 @@
-import type { ApiFailure, CreateProjectResponse, EnsureFontResponse, ExportResponse, FontLibraryResponse, ImageUploadResponse, ProjectSummary, StudioPayload } from "./types";
-import type { DeckDoc, Diagnostic } from "@faslide/core";
+import type { ApiFailure, EnsureFontResponse, ExportResponse, FontLibraryResponse, ProjectSummary, StudioPayload } from "./types";
+import type { Diagnostic } from "@faslide/core";
 
 export class ApiError extends Error {
   status: number;
@@ -70,42 +70,6 @@ export async function recompileProject(id: string): Promise<StudioPayload> {
 
 export async function exportProject(id: string): Promise<ExportResponse> {
   return request<ExportResponse>(`${projectApiBase(id)}/export`, { method: "POST" });
-}
-
-export async function createProject(input: { title: string }): Promise<CreateProjectResponse> {
-  return request<CreateProjectResponse>("/api/projects", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-}
-
-export async function saveProjectDocument(id: string, doc: DeckDoc, baseHash: string): Promise<StudioPayload> {
-  return request<StudioPayload>(`${projectApiBase(id)}/document`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ doc, baseHash }),
-  });
-}
-
-export async function uploadProjectAsset(id: string, file: File): Promise<ImageUploadResponse> {
-  const buffer = await file.arrayBuffer();
-  const response = await fetch(`${projectApiBase(id)}/assets`, {
-    method: "POST",
-    headers: { "Content-Type": file.type || "application/octet-stream" },
-    body: buffer,
-  });
-  let body: unknown = null;
-  try {
-    body = await response.json();
-  } catch {
-    body = null;
-  }
-  if (!response.ok) {
-    const failure = body as ApiFailure | null;
-    throw new ApiError(response.status, failure?.error?.message ?? `图片上传失败（${response.status}）`, failure?.error?.code, failure?.error?.diagnostics);
-  }
-  return body as ImageUploadResponse;
 }
 
 export function projectUrl(id: string, page = 0, present = false): string {

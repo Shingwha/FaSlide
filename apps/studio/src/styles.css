@@ -3018,3 +3018,85 @@ a {
 .new-theme-card.deck .new-theme-preview i:nth-child(1) { background: #f6f7fb; flex: 2; }
 .new-theme-card.deck .new-theme-preview i:nth-child(2) { background: #111827; }
 .new-theme-card.deck .new-theme-preview i:nth-child(3) { background: #2456d6; }
+
+/* Read-only font library inventory in the inspector. */
+.font-library-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.font-library-note,
+.font-library-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--ui-ink-3);
+}
+.font-library-note svg,
+.font-library-error svg {
+  flex: none;
+  margin-top: 3px;
+}
+.font-library-error {
+  color: var(--ui-danger);
+}
+.font-library-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.font-library-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 11px;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  background: #fff;
+}
+.font-library-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.font-library-meta strong {
+  font-size: 12.5px;
+  color: var(--ui-ink);
+}
+.font-library-meta code {
+  font-size: 10px;
+  color: var(--ui-ink-3);
+  overflow-wrap: anywhere;
+}
+.font-library-meta small {
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--ui-ink-3);
+}
+.font-library-actions {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.font-status {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ui-ink-3);
+}
+.font-status.cached,
+.font-status.bundled {
+  color: #176149;
+}
+.font-status.downloadable {
+  color: #8a5a00;
+}
+.font-status.missing {
+  color: var(--ui-danger);
+}

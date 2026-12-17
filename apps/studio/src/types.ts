@@ -1,14 +1,9 @@
 import type { Diagnostic, Scene } from "@faslide/core";
-import type { DeckDoc } from "@faslide/core";
-
-export type ProjectKind = "managed" | "external";
-export type ProjectMode = "code" | "managed";
 
 export interface ProjectSummary {
   id: string;
   title: string;
   subtitle?: string;
-  kind: ProjectKind;
   ok: boolean;
   pages: number;
   diagnostics: number;
@@ -19,30 +14,13 @@ export interface StudioPayload {
   type: "project";
   ok: boolean;
   revision: number;
-  project: { id: string; title: string; kind: ProjectKind; mode: ProjectMode; entry: string; readOnly: boolean; dirName: string };
+  project: { id: string; title: string; entry: string; dirName: string };
   scene: Scene | null;
   diagnostics: Diagnostic[];
   pageHashes: Record<string, string>;
   resources: { fonts: Record<string, string>; images: Record<string, string> };
   theme: { name: string } | null;
-  document?: DeckDoc;
-  documentHash?: string;
   exported: { name: string; bytes: number; pages: number; createdAt: string } | null;
-}
-
-export interface CreateProjectResponse {
-  ok: true;
-  projectId: string;
-  payload: StudioPayload;
-}
-
-export interface ImageUploadResponse {
-  ok: true;
-  asset: string;
-  mime: string;
-  width: number;
-  height: number;
-  bytes: number;
 }
 
 export interface FontLibraryEntryView {

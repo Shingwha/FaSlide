@@ -45,7 +45,7 @@ const HELP = `FaSlide 0.1 · Code-driven native editable PPTX
 
 Usage:
   faslide build <deck.ts> [-o <out.pptx>]        Validate and generate a PPTX (defaults to the entry directory)
-  faslide studio [dir] [--port <n>] [--no-open]  Open the local preview and editing studio
+  faslide studio [dir] [--port <n>] [--no-open]  Preview a read-only code project locally
   faslide fonts [name...]                        Inspect font cache status, or prewarm fonts by key / family / file
   faslide skill install [--dir <skills-dir>]     Install the bundled SKILL into an agent directory (default ~/.agents/skills)
   faslide --help                                 Show this help
@@ -53,7 +53,9 @@ Usage:
 Notes:
   - The entry deck.ts default-exports defineDeck(...) from the FaSlide SDK.
   - build validates first; on errors it writes no file, and on success it writes atomically.
-  - studio listens only on 127.0.0.1; it opens the browser by default and stops on Ctrl+C.
+  - studio listens only on 127.0.0.1 and previews code projects read-only; it never edits deck sources.
+  - Without [dir], studio opens the current directory when it contains a code entry, otherwise it shows an empty home.
+  - studio opens the browser by default and stops on Ctrl+C.
   - fonts with no names only reads status; with names it downloads on demand into the user font cache.
 `;
 
@@ -194,7 +196,9 @@ async function run(): Promise<RunOutcome> {
 async function runStudio(options: StudioOptions): Promise<RunOutcome> {
   let studio;
   try {
-    studio = await startStudioServer({ projectDir: options.dir, port: options.port });
+    const cwdHasCodeEntry = ["deck.ts", "deck.js", "deck.mjs"].some((name) => existsSync(join(process.cwd(), name)));
+    const projectDir = options.dir ?? (cwdHasCodeEntry ? process.cwd() : undefined);
+    studio = await startStudioServer({ projectDir, port: options.port });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return { exitCode: 1, stdout: "", stderr: `Failed to start Studio: ${message}\n` };
