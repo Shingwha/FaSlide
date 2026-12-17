@@ -1,3 +1,8 @@
+---
+name: faslide
+description: Create or revise native editable PowerPoint (.pptx) decks from TypeScript projects with FaSlide. Use when the user requests a presentation, slide deck, slides, or changes to an existing FaSlide deck, including design, build, rendered inspection, and delivery.
+---
+
 # FaSlide
 
 FaSlide turns a self-contained TypeScript project into a native, editable PowerPoint presentation. The authored files are the source of truth; the deliverable is the deck folder plus its generated `.pptx`.

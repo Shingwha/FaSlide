@@ -72,6 +72,19 @@ describe("CLI project pipeline", () => {
     expect(runShapesCli(["list"])).toEqual({ exitCode: 0, stdout: [...PRESET_SHAPE_NAMES].join("\n") + "\n", stderr: "" });
   });
 
+  it("ships the authoring skill with discoverable name and description metadata", () => {
+    const source = readFileSync(resolve("skill/faslide/SKILL.md"), "utf8");
+    const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(source);
+    expect(frontmatter, "SKILL.md must start with YAML frontmatter").toBeTruthy();
+    const fields = Object.fromEntries(frontmatter![1]!.split(/\r?\n/).map((line) => {
+      const separator = line.indexOf(":");
+      return [line.slice(0, separator).trim(), line.slice(separator + 1).trim()];
+    }));
+    expect(fields.name).toBe("faslide");
+    expect(fields.description).toMatch(/PowerPoint/);
+    expect(fields.description).toMatch(/Use when/);
+  });
+
   it("keeps fetch explicit and rejects non-canonical or unknown names", async () => {
     expect(await runFontsCli(["fetch", "MiSans"])).toEqual({ exitCode: 0, stdout: "✓ MiSans: already available\n", stderr: "" });
     expect(await runIconsCli(["fetch", "lightbulb"])).toEqual({ exitCode: 0, stdout: "✓ lightbulb: already available\n", stderr: "" });
