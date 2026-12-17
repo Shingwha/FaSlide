@@ -38,12 +38,12 @@ describe("native chart authoring and export", () => {
       chartStyles: { light: { palette, labelColor: "#1F2937", labelSize: 16 } },
       chartPalettes: { categorical: adapted as any },
     });
-    const local = S.defineChartStyle({
+    const local: S.ChartStyleInput = {
       palette: theme.chartPalettes.categorical,
       font: theme.fonts.heading,
       labelColor: theme.colors.text,
       labelSize: 15,
-    });
+    };
     const categories = ["Q1", "Q2", "Q3", "Q4"];
     const values = [0.38, 0.26, 0.2, 0.16];
     const { result, zip } = await exportZip(theme, [
@@ -66,6 +66,71 @@ describe("native chart authoring and export", () => {
     expect(piePointColors(chartXml(zip, 2))).toEqual([...lowerAdapted, lowerAdapted[0]]);
     expect(chartXml(zip, 3)).toMatch(/<c:barChart>.*<c:spPr><a:solidFill><a:srgbClr val="AA2200"\/>/s);
     expect(piePointColors(chartXml(zip, 4))).toEqual(Array(4).fill("#8a4b0f"));
+  });
+
+  it("resolves complete chart text roles, plain role patches, fonts, and legend colors consistently", async () => {
+    const styleTheme = S.defineTheme({
+      colors: { ...COLORS, text: "#223344", accent: "#AA2200" },
+      fonts: { heading: "Source Han Serif CN", body: "MiSans" },
+      chartStyles: {
+        brand: {
+          font: "heading",
+          title: { size: 28, color: "accent" },
+          titleSize: 30,
+          titleColor: "#123456",
+          label: { size: 15, color: "text" },
+          legendColor: "primary",
+        },
+      },
+    });
+    const local: S.ChartStyleInput = {
+      font: styleTheme.fonts.heading,
+      title: { size: 27, color: styleTheme.colors.accent },
+      label: { size: 14 },
+    };
+    const chart = (id: string, style?: S.ChartStyleLike) => S.chart({
+      id, box: [20, 20, 360, 220], type: "column", title: "Revenue", categories: ["A", "B"],
+      series: [{ name: "Actual", values: [1, 2] }], ...(style ? { style } : {}),
+    });
+    const { result, zip } = await exportZip(styleTheme, [chart("brand", styleTheme.chartStyles.brand), chart("local", local), chart("neutral")]);
+    const byId = new Map((result.scene.pages[0]!.nodes as any[]).map((node) => [node.id, node]));
+    expect(byId.get("brand").chart.style).toMatchObject({
+      fontStack: "heading",
+      titleFontFamily: "Tiny Sans",
+      labelFontFamily: "Tiny Sans",
+      axisFontFamily: "Tiny Display",
+      legendFontFamily: "Tiny Display",
+      titleSize: 30,
+      titleColor: "#123456",
+      labelSize: 15,
+      labelColor: "#223344",
+      legendColor: "#1f3a93",
+    });
+    expect(byId.get("local").chart.style).toMatchObject({
+      fontStack: "heading",
+      titleFontFamily: "Tiny Display",
+      labelFontFamily: "Tiny Display",
+      titleSize: 27,
+      titleColor: "#aa2200",
+      labelSize: 14,
+      labelColor: "#17272b",
+      legendColor: "#17272b",
+    });
+    expect(byId.get("neutral").chart.style).toMatchObject({
+      fontStack: "__baseline",
+      titleSize: 20,
+      titleColor: "#17272b",
+      labelSize: 13,
+      labelColor: "#17272b",
+      axisColor: "#52606a",
+      legendColor: "#17272b",
+      gridColor: "#d5cdbd",
+    });
+    const brandXml = chartXml(zip, 1);
+    expect(brandXml).toContain("Tiny Display");
+    expect(brandXml).toContain('<a:srgbClr val="123456"/>');
+    expect(brandXml).toContain('<a:srgbClr val="223344"/>');
+    expect(brandXml).toContain('<a:srgbClr val="1F3A93"/>');
   });
 
   it("writes percentage labels for circular charts and formatted custom waterfall labels", async () => {

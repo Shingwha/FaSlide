@@ -1,6 +1,21 @@
-import { chart, slide, table, cell, text, row, stack } from "@faslide/sdk";
-import { metricCard as themedCard } from "@faslide/components";
+import { chart, slide, table, cell, text, row, stack, paragraph, roundRect, span } from "@faslide/sdk";
+import type { AuthorNode, BoxInput } from "@faslide/sdk";
 import theme from "../theme";
+
+type StatCardProps = { id: string; box: BoxInput; label: string; value: string };
+
+/** A project-local function component made only from ordinary SDK values. */
+function StatCard({ id, box, label, value }: StatCardProps): AuthorNode {
+  return roundRect({
+    id,
+    box,
+    style: theme.surfaceStyles.card,
+    text: [
+      paragraph({ parts: [span(label, { color: theme.colors.muted })], size: 16, lineHeight: 1.45 }),
+      paragraph({ parts: [value], size: 34, lineHeight: 1.2 }),
+    ],
+  });
+}
 
 export default slide({
   id: "results",
@@ -14,8 +29,8 @@ export default slide({
         box: [0, 100, 1100, 160],
         gap: theme.spacing.lg,
         children: [
-          themedCard({ id: "margin", box: [0, 0, 320, 150], label: "Gross margin", value: "42.6%", labelStyle: theme.textStyles.note }),
-          themedCard({ id: "growth", box: [0, 0, 320, 150], label: "Growth", value: "+18%" }),
+          StatCard({ id: "margin", box: [0, 0, 320, 150], label: "Gross margin", value: "42.6%" }),
+          StatCard({ id: "growth", box: [0, 0, 320, 150], label: "Growth", value: "+18%" }),
         ],
       }),
       chart({

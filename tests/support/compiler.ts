@@ -55,7 +55,7 @@ export async function createTestFonts(): Promise<FontRegistry> {
   );
 }
 
-export function deckOf(theme: SDK.Theme, children: SDK.AuthorNode[], title = "Test deck") {
+export function deckOf(theme: SDK.Theme, children: SDK.AuthorChildren, title = "Test deck") {
   return SDK.defineDeck({
     title,
     theme,
@@ -65,7 +65,7 @@ export function deckOf(theme: SDK.Theme, children: SDK.AuthorNode[], title = "Te
 
 export async function compileOk(
   theme: SDK.Theme,
-  children: SDK.AuthorNode[],
+  children: SDK.AuthorChildren,
   dependencies: { fonts: FontRegistry; assets?: AssetTable },
 ): Promise<CompileResult> {
   const result = await compileDeck(deckOf(theme, children), dependencies);

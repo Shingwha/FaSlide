@@ -19,7 +19,7 @@ export default defineTheme({
     note: { font: "body", size: 16, lineHeight: 1.45, color: "muted" },
   },
   surfaceStyles: {
-    card: { fill: "surface", stroke: "border", shadow: "soft", radius: "lg" },
+    card: { fill: "surface", stroke: { color: "border", width: "hairline" }, shadow: "soft", radius: "lg", padding: "md" },
   },
   chartStyles: {
     editorial: { palette: ["#0D5C63", "#B54A2A", "#5B6D9E"], titleSize: 22, titleColor: "text", labelColor: "muted", gridColor: "border" },
