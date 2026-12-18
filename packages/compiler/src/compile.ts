@@ -128,6 +128,8 @@ function resolveChartNode(
         italic: override.roles[role].italic,
         underline: override.roles[role].underline,
         tracking: override.roles[role].tracking,
+        fontWeight: override.roles[role].fontWeight,
+        strike: override.roles[role].strike,
       }]),
     );
     const scheme = ctx.theme.colors[ctx.schemeName] as any;
@@ -492,30 +494,24 @@ function resolveEquation(node: EquationNodeDef & { frame: Rect }, ctx: ComposeCo
   }
 }
 
-/** 递归解析原生组合：子节点保持相对 group.frame 左上角的局部坐标，不经过流式排版。 */
+/** Resolve native groups; child frames are already group-local. */
 function resolveGroup(node: GroupNodeDef & { frame: Rect }, ctx: ComposeContext, resolve: ResolveCtx): SceneGroupNode | null {
-  const absFrame = node.frame;
-  const resolveChild = (child: FramedVisualNode, origin: Rect): SceneNode | null => {
+  const resolveChild = (child: FramedVisualNode): SceneNode | null => {
     if (child.kind === "group") {
-      const nestedFrame = {
-        x: child.frame.x - origin.x, y: child.frame.y - origin.y,
-        width: child.frame.width, height: child.frame.height,
-      };
-      return buildGroup(child as unknown as GroupNodeDef & { frame: Rect }, nestedFrame);
+      return buildGroup(child as unknown as GroupNodeDef & { frame: Rect }, { ...child.frame });
     }
-    const local = { ...child, frame: { x: child.frame.x - origin.x, y: child.frame.y - origin.y, width: child.frame.width, height: child.frame.height } };
-    return resolveVisualNode(local as FramedVisualNode, { ...ctx, nodeId: child.id ?? ctx.nodeId }, { ...resolve, nodeId: child.id ?? resolve.nodeId });
+    return resolveVisualNode({ ...child, frame: { ...child.frame } } as FramedVisualNode, { ...ctx, nodeId: child.id ?? ctx.nodeId }, { ...resolve, nodeId: child.id ?? resolve.nodeId });
   };
 
   const buildGroup = (absNode: GroupNodeDef & { frame: Rect }, sceneFrame: Rect): SceneGroupNode => {
     const children: SceneNode[] = [];
     const rawChildren = (absNode.children ?? []) as unknown as FramedVisualNode[];
     for (const raw of rawChildren) {
-      // Nested layout containers use canvas coordinates and expand here, before native group-local conversion.
+      // Nested layout containers use group-local coordinates.
       if (isLayoutKind(raw.kind)) {
         const expanded = layoutNodes([raw as unknown as DocNode], { ...ctx, nodeId: raw.id ?? ctx.nodeId });
         for (const child of expanded) {
-          const resolved = resolveChild(child, absFrame);
+          const resolved = resolveChild(child);
           if (resolved) children.push(resolved);
         }
         continue;
@@ -526,7 +522,7 @@ function resolveGroup(node: GroupNodeDef & { frame: Rect }, ctx: ComposeContext,
         }));
         continue;
       }
-      const resolved = resolveChild(raw, absFrame);
+      const resolved = resolveChild(raw);
       if (resolved) children.push(resolved);
     }
     return {
@@ -542,7 +538,7 @@ function resolveGroup(node: GroupNodeDef & { frame: Rect }, ctx: ComposeContext,
     };
   };
 
-  return buildGroup(node, { ...absFrame });
+  return buildGroup(node, { ...node.frame });
 }
 
 function resolveVisualNode(node: FramedVisualNode, ctx: ComposeContext, resolve: ResolveCtx): SceneNode | null {

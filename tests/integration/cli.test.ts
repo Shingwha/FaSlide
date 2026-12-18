@@ -86,6 +86,31 @@ describe("CLI project pipeline", () => {
     expect(fields.description).toMatch(/Use when/);
   });
 
+  it("ships a self-contained four-file authoring guide without legacy routes", () => {
+    const root = resolve("skill/faslide");
+    const files = ["SKILL.md", "references/api.md", "references/recipes.md", "references/design.md"];
+    for (const file of files) expect(existsSync(join(root, file)), file).toBe(true);
+    expect(existsSync(join(root, "references/components.md"))).toBe(false);
+
+    const skill = readFileSync(join(root, "SKILL.md"), "utf8");
+    const api = readFileSync(join(root, "references/api.md"), "utf8");
+    const recipes = readFileSync(join(root, "references/recipes.md"), "utf8");
+    expect(skill).toContain("references/recipes.md");
+    expect(skill).not.toContain("references/components.md");
+    expect(api).toContain("interface ThemeTextStyleInput");
+    expect(api).toContain("type ChartSpec");
+    expect(api).toContain("type AnimationSpec");
+    expect(api).toContain("GROUP_COORDINATE_INVALID");
+    expect(recipes).toContain("## 1. Minimal deck");
+    expect(recipes).toContain("## 4. Tables");
+    expect(recipes).toContain("## 5. Charts");
+    for (const source of [skill, api, recipes]) {
+      expect(source).not.toContain("defineDeck");
+      expect(source).not.toContain("defineTheme");
+      expect(source).not.toContain("surfaceStyles");
+    }
+  });
+
   it("keeps fetch explicit and rejects non-canonical or unknown names", async () => {
     expect(await runFontsCli(["fetch", "MiSans"])).toEqual({ exitCode: 0, stdout: "✓ MiSans: already available\n", stderr: "" });
     expect((await runIconsCli(["fetch", "lightbulb"])).exitCode).toBe(1);

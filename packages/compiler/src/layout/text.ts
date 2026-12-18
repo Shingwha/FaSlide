@@ -50,6 +50,7 @@ interface ResolvedStyle {
   fontWeight: number;
   italic: boolean;
   underline: boolean;
+  strike: boolean;
   color: HexColor;
   tracking: number;
   role: string;
@@ -117,6 +118,7 @@ function resolveRoleStyle(
   let colorRole = base.color;
   let italic = base.italic ?? false;
   let underline = base.underline ?? false;
+  let strike = base.strike ?? false;
   if (paragraphColor !== undefined) colorRole = paragraphColor;
   for (const mark of marks ?? []) {
     const markDef: MarkStyleDef | undefined = ctx.theme.marks[mark];
@@ -128,6 +130,7 @@ function resolveRoleStyle(
     if (markDef.color) colorRole = markDef.color;
     if (markDef.italic !== undefined) italic = markDef.italic;
     if (markDef.underline !== undefined) underline = markDef.underline;
+    if (markDef.strike !== undefined) strike = markDef.strike;
   }
   if (runColor !== undefined) {
     const override = getColorRole(ctx.theme, ctx.schemeName, runColor);
@@ -159,9 +162,10 @@ function resolveRoleStyle(
     fontFaceId: faceId,
     fontFamily: font.familyName,
     fontSize: base.size,
-    fontWeight: font.def.weight,
+    fontWeight: base.fontWeight ?? font.def.weight,
     italic,
     underline,
+    strike,
     color,
     tracking: base.tracking ?? 0,
     role,
@@ -180,7 +184,7 @@ function withFace(ctx: TextLayoutContext, style: ResolvedStyle, faceId: string):
     return null;
   }
   const font = ctx.fonts.get(faceId);
-  return { ...style, fontFaceId: faceId, fontFamily: font.familyName, fontWeight: font.def.weight };
+  return { ...style, fontFaceId: faceId, fontFamily: font.familyName };
 }
 
 function pushTokens(
@@ -317,6 +321,7 @@ function spanStyleKey(style: ResolvedStyle): string {
     style.fontWeight,
     style.italic,
     style.underline,
+    style.strike,
     style.color,
     style.tracking,
   ].join("|");
@@ -337,6 +342,7 @@ function lineFromTokens(tokens: Token[], lineWidth: number): { spans: ResolvedTe
         fontWeight: 400,
         italic: false,
         underline: false,
+        strike: false,
         color: token.style.color,
         tracking: 0,
         x,
@@ -369,6 +375,7 @@ function lineFromTokens(tokens: Token[], lineWidth: number): { spans: ResolvedTe
           fontWeight: token.style.fontWeight,
           italic: token.style.italic,
           underline: token.style.underline,
+          strike: token.style.strike,
           color: token.style.color,
           tracking: token.style.tracking,
           x: x,

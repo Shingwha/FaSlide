@@ -29,7 +29,7 @@ function charStyleXml(color: string, fontFamily: string): string {
 /** c:txPr：图表内非 rich 文本（图例、坐标轴刻度、数据标签、chartSpace 默认）的字体/字号/颜色。 */
 function decorationAttributes(role: ResolvedChartRoleStyle | undefined): string {
   if (!role) return "";
-  return `${role.italic ? ' i="1"' : ' i="0"'} u="${role.underline ? "sng" : "none"}"${role.tracking !== 0 ? ` spc="${Math.round(role.tracking * 75)}"` : ""}`;
+  return `${role.fontWeight >= 600 ? ' b="1"' : ' b="0"'}${role.italic ? ' i="1"' : ' i="0"'} u="${role.underline ? "sng" : "none"}" strike="${role.strike ? "sngStrike" : "noStrike"}"${role.tracking !== 0 ? ` spc="${Math.round(role.tracking * 75)}"` : ""}`;
 }
 
 function txPrXml(style: ResolvedChartStyle, sizePx: number, color: string, roleName: ResolvedChartRole): string {

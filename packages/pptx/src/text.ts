@@ -87,6 +87,7 @@ function runXml(span: ResolvedTextSpan, lang: string, opacityMultiplier: number)
     span.fontWeight >= 600 ? 'b="1"' : 'b="0"',
     span.italic ? 'i="1"' : 'i="0"',
     `u="${span.underline ? "sng" : "none"}"`,
+    `strike="${span.strike ? "sngStrike" : "noStrike"}"`,
     'dirty="0"',
     span.tracking !== 0 ? `spc="${Math.round(span.tracking * 75)}"` : 'spc="0"',
   ].join(" ");

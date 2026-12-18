@@ -9,6 +9,7 @@ export type IconStroke = ColorValue | { color: ColorValue; width?: number };
 
 export interface IconOptions extends Animated {
   icon: LibraryIconName;
+  box?: BoxInput;
   frame?: BoxInput;
   size?: SizeInput;
   style?: { stroke?: IconStroke };
@@ -20,7 +21,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function libraryIcon(options: IconOptions): Shape {
-  const { icon, frame = [0, 0, 28, 28], size, style, ...rest } = options;
+  const { icon, box, frame = box ?? [0, 0, 28, 28], size, style, ...rest } = options;
   const commands = tupleCommands(icon);
   if (!commands) throw new TypeError(`Unknown library icon: ${String(icon)}`);
 

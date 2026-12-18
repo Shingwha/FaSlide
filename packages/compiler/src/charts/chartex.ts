@@ -203,6 +203,8 @@ export function resolveChartExSpec(spec: ChartExSpecDef, theme: Theme, schemeNam
     color,
     italic: roleDecoration?.[role]?.italic ?? false,
     underline: roleDecoration?.[role]?.underline ?? false,
+    strike: roleDecoration?.[role]?.strike ?? false,
+    fontWeight: roleDecoration?.[role]?.fontWeight ?? 400,
     tracking: roleDecoration?.[role]?.tracking ?? 0,
   });
   const style: ResolvedChartStyle = {

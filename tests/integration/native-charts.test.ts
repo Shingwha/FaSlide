@@ -132,8 +132,8 @@ describe("native chart authoring and export", () => {
     expect(brandXml).toContain('<a:srgbClr val="123456"/>');
     expect(brandXml).toContain('<a:srgbClr val="223344"/>');
     expect(brandXml).toContain('<a:srgbClr val="1F3A93"/>');
-    expect(brandXml).toContain('i="1" u="sng" spc="113"');
-    expect(chartXml(zip, 2)).toContain('i="1" u="none">');
+    expect(brandXml).toContain('i="1" u="sng" strike="noStrike" spc="113"');
+    expect(chartXml(zip, 2)).toContain('i="1" u="none" strike="noStrike">');
   });
 
   it("writes percentage labels for circular charts and formatted custom waterfall labels", async () => {

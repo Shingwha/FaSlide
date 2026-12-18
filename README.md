@@ -187,6 +187,7 @@ Automated checks do not replace visual review in desktop PowerPoint.
 
 - [Authoring skill](skill/faslide/SKILL.md)
 - [API reference](skill/faslide/references/api.md)
+- [Recipes](skill/faslide/references/recipes.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Development](docs/DEVELOPMENT.md)
 - [Verification](docs/VERIFICATION.md)

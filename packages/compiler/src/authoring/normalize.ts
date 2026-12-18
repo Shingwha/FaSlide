@@ -217,6 +217,8 @@ function registerMark(ctx: AuthorThemeContext, patch: Record<string, unknown>, w
   else if (patch.fontStyle === "normal") mark.italic = false;
   if (patch.textDecoration === "underline") mark.underline = true;
   else if (patch.textDecoration === "none") mark.underline = false;
+  if (patch.textDecoration === "line-through") mark.strike = true;
+  else if (patch.textDecoration === "none") mark.strike = false;
   if (!Object.keys(mark).length) return undefined;
   const key = `__mark_${shortHash(JSON.stringify(mark))}`;
   ctx.theme.marks[key] = mark;
@@ -442,7 +444,8 @@ function applyCommon(ctx: AuthorThemeContext, input: Record<string, any>, out: R
 }
 
 function normalizeShape(ctx: AuthorThemeContext, input: Record<string, any>, where: string, at?: { pageId?: string; nodeId?: string }): ShapeNodeDef | undefined {
-  reportUnknown(ctx, input, ["kind", "frame", "size", "geometry", "style", "textFrame", "id", "name", "animation", "opacity"], where, at);
+  reportUnknown(ctx, input, ["kind", "frame", "size", "geometry", "style", "textFrame", "id", "name", "animation", "opacity", "stroke"], where, at);
+  if (input.stroke !== undefined) ctx.diag("UNKNOWN_OPTION", `${where}.stroke is not supported; use ${where}.style.stroke.`, at);
   const geometry = normalizeGeometry(ctx, input.geometry, `${where}.geometry`, at);
   if (!geometry) return undefined;
   const out: Record<string, any> = { kind: "shape", geometry };
@@ -798,8 +801,21 @@ function normalizeGroup(ctx: AuthorThemeContext, input: Record<string, any>, whe
   const out: Record<string, any> = { kind: "group" };
   applyCommon(ctx, input, out, where, at);
   out.children = normalizeChildren(ctx, input.children, `${where}.children`, at);
-  const frame = frameFromNode(ctx, input, where, at) ?? unionFrames(out.children.map(declaredFrame).filter(Boolean) as Rect[]);
+  let frame = frameFromNode(ctx, input, where, at);
+  if (!frame) {
+    const bounds = unionFrames(out.children.map(declaredFrame).filter(Boolean) as Rect[]);
+    if (bounds) {
+      for (const child of out.children) {
+        if (!child.frame) continue;
+        child.frame = { ...child.frame, x: child.frame.x - bounds.x, y: child.frame.y - bounds.y };
+      }
+      frame = bounds;
+    }
+  }
   if (frame) out.frame = frame;
+  if ((input.frame !== undefined || input.size !== undefined) && out.children.some((child: DocNode) => child.frame && (child.frame.x < 0 || child.frame.y < 0))) {
+    ctx.diag("GROUP_COORDINATE_INVALID", `${where}: group children must use non-negative local coordinates.`, at);
+  }
   if (input.opacity !== undefined && out.children.some(containsNativeAlphaUnsupported)) {
     ctx.diag("OPACITY_UNSUPPORTED", `${where}: group opacity cannot be applied because the group contains a native table, chart, or equation.`, at);
   }

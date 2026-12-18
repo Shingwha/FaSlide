@@ -57,13 +57,13 @@ function charStyleXml(style: ResolvedChartStyle, color: string, fontFamily = sty
 
 function decorationAttributes(role: ResolvedChartRoleStyle | undefined): string {
   if (!role) return "";
-  return `${role.italic ? ' i="1"' : ' i="0"'} u="${role.underline ? "sng" : "none"}"${role.tracking !== 0 ? ` spc="${Math.round(role.tracking * 75)}"` : ""}`;
+  return `${role.fontWeight >= 600 ? ' b="1"' : ' b="0"'}${role.italic ? ' i="1"' : ' i="0"'} u="${role.underline ? "sng" : "none"}" strike="${role.strike ? "sngStrike" : "noStrike"}"${role.tracking !== 0 ? ` spc="${Math.round(role.tracking * 75)}"` : ""}`;
 }
 
 function richXml(text: string, style: ResolvedChartStyle, size: number, color: string, lang: string, fontFamily = style.titleFontFamily, role = style.roles.title): string {
   const sz = cpFromPx(size);
   return (
-    `<cx:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${sz}" b="0"${decorationAttributes(role)} strike="noStrike">${charStyleXml(style, color, fontFamily)}</a:defRPr></a:pPr>` +
+    `<cx:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${sz}"${decorationAttributes(role)}>${charStyleXml(style, color, fontFamily)}</a:defRPr></a:pPr>` +
     `<a:r><a:rPr lang="${escAttr(lang)}" sz="${sz}"${decorationAttributes(role)}>${charStyleXml(style, color, fontFamily)}</a:rPr><a:t>${esc(text)}</a:t></a:r>` +
     `<a:endParaRPr lang="${escAttr(lang)}"/></a:p></cx:rich>`
   );

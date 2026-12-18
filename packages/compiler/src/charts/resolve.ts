@@ -555,6 +555,8 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     color,
     italic: roleDecoration?.[role]?.italic ?? false,
     underline: roleDecoration?.[role]?.underline ?? false,
+    strike: roleDecoration?.[role]?.strike ?? false,
+    fontWeight: roleDecoration?.[role]?.fontWeight ?? 400,
     tracking: roleDecoration?.[role]?.tracking ?? 0,
   });
   const style: ResolvedChartStyle = {

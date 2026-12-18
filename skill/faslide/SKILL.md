@@ -7,6 +7,24 @@ description: Create or revise native editable PowerPoint (.pptx) decks from Type
 
 FaSlide turns a self-contained TypeScript project into a native, editable PowerPoint presentation. Authored files are the source of truth; the deliverable is the deck folder plus its generated `.pptx`.
 
+## Documentation route
+
+Start with the lightest document that answers the task:
+
+| Task | Read |
+|---|---|
+| First Deck or minimal skeleton | [recipes.md](references/recipes.md#1-minimal-deck) |
+| Text inside shapes, mixed spans, lists | [recipes.md](references/recipes.md#2-text--shape) |
+| Tables, merged cells, cell patches | [recipes.md](references/recipes.md#4-tables) |
+| Charts and chart text roles | [recipes.md](references/recipes.md#5-charts) |
+| Flex/Grid layout and components | [recipes.md](references/recipes.md#6-layout--components) |
+| Animation | [recipes.md](references/recipes.md#7-animation) |
+| Exact type, default, or semantic | [api.md](references/api.md) |
+| Build error | [api.md](references/api.md#14-diagnostics) |
+| Visual direction or delivery review | [design.md](references/design.md) |
+
+Do not read implementation files under `packages/**` to author a deck. If the recipes and API reference do not answer a question, a single source read is allowed to unblock the work, but report the missing documentation in the final delivery.
+
 ## Step 1 — Check the CLI
 
 Run `faslide --help`. If usage prints, the CLI is available. Otherwise use the official installer, then run `faslide --help` again.
@@ -78,7 +96,7 @@ Use exact canonical names. Library fonts are fetched explicitly; `build` is offl
 
 ## Step 6 — Author the deck
 
-Read [references/api.md](references/api.md) for exact signatures and [references/design.md](references/design.md) for visual judgment.
+Use a recipe as the starting point, then adapt content and visual values.
 
 Core rules:
 
@@ -92,6 +110,7 @@ Core rules:
 - Use `padding` for content insets.
 - Use `Container` for all flow layout. It supports a deterministic Flex/Grid subset.
 - Use `frame` for absolute placement and `size` for layout size hints.
+- `Group` children always use group-local coordinates.
 - Use ordinary functions for reusable UI. Returned arrays inline nodes.
 - Use `"none"` to clear paint, stroke, shadow, or borders.
 - Fix structured diagnostics; invalid options are never silently dropped.
@@ -115,11 +134,4 @@ Deliver absolute paths to the deck folder and PPTX. Revise the same named deck f
 - CLI resource names are canonical.
 - One entry, one self-contained deck, one PPTX.
 - Automated compilation does not prove desktop PowerPoint rendering or playback.
-
-## Reference map
-
-| File | Read when |
-|---|---|
-| [references/api.md](references/api.md) | Writing or revising themes, styles, nodes, layouts, charts, tables, equations, animation, or diagnostics |
-| [references/design.md](references/design.md) | Choosing visual direction, fonts, layout, data graphics, or rendered inspection |
-| [references/components.md](references/components.md) | Extracting repeated cards, headers, footers, or other UI into ordinary functions |
+- Do not read `packages/**` implementation sources during normal authoring.

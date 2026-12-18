@@ -35,6 +35,7 @@ Theme definitions are opt-in. Passing a theme to `Presentation` does not restyle
 - Named text styles create repeatable hierarchy.
 - Use `fontFamily`, `fontSize`, `fontWeight`, `fontStyle`, `lineHeight`, `letterSpacing`, and `color`.
 - Use inline spans for semantic emphasis.
+- `fontWeight: "bold"` and `textDecoration: "line-through"` export as native bold and strike.
 - Plain style objects patch only written fields; `base` selects a named role.
 - Give text enough room. FaSlide diagnoses overflow instead of auto-shrinking.
 - Use native lists for sequences and verify wrapped/restarted numbering when it matters.
@@ -47,7 +48,7 @@ Theme definitions are opt-in. Passing a theme to `Presentation` does not restyle
 - Prefer proximity and whitespace to unnecessary cards.
 - `Container` is the only flow layout node. Use Flex for rows/columns and Grid for equal-column structures.
 - `frame` is absolute placement; `size` is a layout hint.
-- `Group` is a native selectable unit, not a layout substitute.
+- `Group` is a native selectable unit, not a layout substitute. Its children always use group-local coordinates.
 - Align edges, baselines, and optical centers intentionally.
 
 ## 6. Data and evidence

@@ -137,7 +137,7 @@ describe("v3 authoring schema and compilation", () => {
       children: [
         StatCard({ label: "A" }),
         StatCard({ label: "B" }),
-        SDK.group({ id: "g", box: [300, 200, 100, 80], animation: { effect: "fadeIn" }, children: [SDK.rect({ box: [300, 200, 20, 20], style: { fill: theme.colors.primary } })] }),
+        SDK.group({ id: "g", box: [300, 200, 100, 80], animation: { effect: "fadeIn" }, children: [SDK.rect({ box: [0, 0, 20, 20], style: { fill: theme.colors.primary } })] }),
         SDK.container({ id: "row", frame: [50, 320, 300, 80], display: "flex", flexDirection: "row", gap: 16, children: [SDK.rect({ size: { width: 40, height: 40 }, style: { fill: theme.colors.accent } }), SDK.rect({ size: { width: 40, height: 40 }, style: { fill: theme.colors.primary } })] }),
         SDK.container({ id: "grid", frame: [50, 420, 300, 100], display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, children: [SDK.rect({ size: { width: 40, height: 40 }, style: { fill: theme.colors.accent } }), SDK.rect({ size: { width: 40, height: 40 }, style: { fill: theme.colors.primary } })] }),
       ],

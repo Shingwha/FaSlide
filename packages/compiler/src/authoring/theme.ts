@@ -26,7 +26,7 @@ import { shortHash } from "../hash";
 
 export type ValueMode = "local" | "theme";
 export type StyleLocation = { pageId?: string; nodeId?: string };
-export type CompleteTypeStyle = TypeStyleDef & { tracking: number; italic: boolean; underline: boolean };
+export type CompleteTypeStyle = TypeStyleDef & { tracking: number; italic: boolean; underline: boolean; fontWeight: number; strike: boolean };
 
 export interface TextStylePatch {
   font?: string;
@@ -36,6 +36,8 @@ export interface TextStylePatch {
   color?: string;
   italic?: boolean;
   underline?: boolean;
+  fontWeight?: number;
+  strike?: boolean;
 }
 
 export interface NormalizedShapeStyle {
@@ -162,11 +164,13 @@ export function completeRole(def: TypeStyleDef): CompleteTypeStyle {
     tracking: def.tracking ?? 0,
     italic: def.italic ?? false,
     underline: def.underline ?? false,
+    fontWeight: def.fontWeight ?? 400,
+    strike: def.strike ?? false,
   };
 }
 
 export function neutralBaseline(): CompleteTypeStyle {
-  return { font: "__baseline", size: 18, lineHeight: 1.4, color: "#111827", tracking: 0, italic: false, underline: false };
+  return { font: "__baseline", size: 18, lineHeight: 1.4, color: "#111827", tracking: 0, italic: false, underline: false, fontWeight: 400, strike: false };
 }
 
 export function applyRolePatch(base: TypeStyleDef, patch: TextStylePatch): CompleteTypeStyle {
@@ -178,6 +182,8 @@ export function applyRolePatch(base: TypeStyleDef, patch: TextStylePatch): Compl
   if (patch.color !== undefined) result.color = patch.color;
   if (patch.italic !== undefined) result.italic = patch.italic;
   if (patch.underline !== undefined) result.underline = patch.underline;
+  if (patch.fontWeight !== undefined) result.fontWeight = patch.fontWeight;
+  if (patch.strike !== undefined) result.strike = patch.strike;
   return result;
 }
 
@@ -191,6 +197,8 @@ function registerRoleIn(ctx: AuthorThemeContext, def: TypeStyleDef): string {
     tracking: full.tracking,
     italic: full.italic,
     underline: full.underline,
+    fontWeight: full.fontWeight,
+    strike: full.strike,
   });
   const key = `__role_${shortHash(payload)}`;
   ctx.theme.type[key] = full;
@@ -495,6 +503,8 @@ function rolePatch(role: CompleteTypeStyle): TextStylePatch {
     color: role.color,
     italic: role.italic,
     underline: role.underline,
+    fontWeight: role.fontWeight,
+    strike: role.strike,
   };
 }
 
@@ -527,12 +537,24 @@ function parseTextPatch(ctx: AuthorThemeContext, input: Record<string, unknown>,
     else ctx.diag("VALUE_INVALID", `${where}.fontStyle must be "normal" or "italic".`, at);
   }
   if (input.textDecoration !== undefined) {
-    if (input.textDecoration === "none") patch.underline = false;
-    else if (input.textDecoration === "underline") patch.underline = true;
-    else ctx.diag("CAPABILITY_UNSUPPORTED", `${where}.textDecoration "line-through" is not supported by the native PPTX text writer.`, at);
+    if (input.textDecoration === "none") {
+      patch.underline = false;
+      patch.strike = false;
+    } else if (input.textDecoration === "underline") {
+      patch.underline = true;
+      patch.strike = false;
+    } else if (input.textDecoration === "line-through") {
+      patch.underline = false;
+      patch.strike = true;
+    } else {
+      ctx.diag("VALUE_INVALID", `${where}.textDecoration must be "none", "underline", or "line-through".`, at);
+    }
   }
-  if (input.fontWeight !== undefined && input.fontWeight !== "normal" && input.fontWeight !== 400) {
-    ctx.diag("CAPABILITY_UNSUPPORTED", `${where}.fontWeight is not supported by the current text resolver.`, at);
+  if (input.fontWeight !== undefined) {
+    if (input.fontWeight === "normal") patch.fontWeight = 400;
+    else if (input.fontWeight === "bold") patch.fontWeight = 700;
+    else if (isFiniteNumber(input.fontWeight) && input.fontWeight >= 100 && input.fontWeight <= 900) patch.fontWeight = input.fontWeight;
+    else ctx.diag("VALUE_INVALID", `${where}.fontWeight must be "normal", "bold", or a number from 100 through 900.`, at);
   }
   return patch;
 }
@@ -862,6 +884,8 @@ function themeMaterializationBaseline(ctx: AuthorThemeContext): CompleteTypeStyl
     tracking: 0,
     italic: false,
     underline: false,
+    fontWeight: 400,
+    strike: false,
   };
 }
 

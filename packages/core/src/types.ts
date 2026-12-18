@@ -140,6 +140,8 @@ export interface TypeStyleDef {
   tracking?: number;
   italic?: boolean;
   underline?: boolean;
+  fontWeight?: number;
+  strike?: boolean;
 }
 
 export interface MarkStyleDef {
@@ -147,12 +149,15 @@ export interface MarkStyleDef {
   color?: ColorRole;
   italic?: boolean;
   underline?: boolean;
+  strike?: boolean;
 }
 
 export interface ChartRoleDecoration {
   italic?: boolean;
   underline?: boolean;
   tracking?: number;
+  fontWeight?: number;
+  strike?: boolean;
 }
 
 export interface ChartThemeDef {
@@ -641,6 +646,7 @@ export interface ResolvedTextSpan {
   fontWeight: number;
   italic: boolean;
   underline: boolean;
+  strike: boolean;
   color: HexColor;
   tracking: number;
   /** Left edge relative to the line's left edge. */
@@ -814,6 +820,8 @@ export interface ResolvedChartRoleStyle {
   color: HexColor;
   italic: boolean;
   underline: boolean;
+  strike: boolean;
+  fontWeight: number;
   tracking: number;
 }
 
