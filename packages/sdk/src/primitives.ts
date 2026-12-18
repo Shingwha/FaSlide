@@ -12,7 +12,6 @@ export interface Size {
   height: number;
 }
 
-export type SizeInput = Partial<Size>;
 export type PageSizeInput = "16:9" | "4:3" | Size;
 
 export interface Point {

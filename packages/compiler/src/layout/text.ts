@@ -115,6 +115,9 @@ function resolveRoleStyle(
     return null;
   }
   let fontStack = base.font;
+  let fontSize = base.size;
+  let tracking = base.tracking ?? 0;
+  let fontWeight = base.fontWeight;
   let colorRole = base.color;
   let italic = base.italic ?? false;
   let underline = base.underline ?? false;
@@ -127,6 +130,9 @@ function resolveRoleStyle(
       continue;
     }
     if (markDef.font) fontStack = markDef.font;
+    if (markDef.size !== undefined) fontSize = markDef.size;
+    if (markDef.tracking !== undefined) tracking = markDef.tracking;
+    if (markDef.fontWeight !== undefined) fontWeight = markDef.fontWeight;
     if (markDef.color) colorRole = markDef.color;
     if (markDef.italic !== undefined) italic = markDef.italic;
     if (markDef.underline !== undefined) underline = markDef.underline;
@@ -161,13 +167,13 @@ function resolveRoleStyle(
     fontStack,
     fontFaceId: faceId,
     fontFamily: font.familyName,
-    fontSize: base.size,
-    fontWeight: base.fontWeight ?? font.def.weight,
+    fontSize,
+    fontWeight: fontWeight ?? font.def.weight,
     italic,
     underline,
     strike,
     color,
-    tracking: base.tracking ?? 0,
+    tracking,
     role,
     typeStyle: base,
   };
@@ -570,10 +576,6 @@ export function layoutTextBody(body: TextBodyDef, frame: Rect, ctx: TextLayoutCo
     }
     const fontSize = style.size;
     const baseLineHeightPx = Math.max(1, fontSize * style.lineHeight);
-    const ascent = font ? (font.ascent / font.unitsPerEm) * fontSize : fontSize * 0.8;
-    const descent = font ? (-font.descent / font.unitsPerEm) * fontSize : fontSize * 0.2;
-    const naturalHeight = ascent + descent;
-    const baseBaselineFromLineTop = (baseLineHeightPx - naturalHeight) / 2 + ascent;
     const lines: ResolvedLine[] = [];
     if (!first) cursorY += spaceBefore;
     else if (spaceBefore > 0) cursorY += spaceBefore;
@@ -581,21 +583,28 @@ export function layoutTextBody(body: TextBodyDef, frame: Rect, ctx: TextLayoutCo
       const lineWidth = lineTokens.reduce((sum, token) => sum + token.width, 0);
       maxLineWidth = Math.max(maxLineWidth, lineWidth);
       const { spans } = lineFromTokens(lineTokens, lineWidth);
+      const lineFontSize = lineTokens.reduce(
+        (max, token) => token.kind === "formula" ? max : Math.max(max, token.style.fontSize),
+        fontSize,
+      );
+      const lineAscent = font ? (font.ascent / font.unitsPerEm) * lineFontSize : lineFontSize * 0.8;
+      const lineDescent = font ? (-font.descent / font.unitsPerEm) * lineFontSize : lineFontSize * 0.2;
+      const lineNaturalHeight = lineAscent + lineDescent;
       // 含分式/根号/矩阵/大型运算符的行内公式比正文基线上下更高：按公式估算的
       // ascent/descent 对称扩展该行行盒，并同步下移基线，避免固定行距裁切公式或压住相邻行。
-      let lineHeightPx = baseLineHeightPx;
-      let baselineFromLineTop = baseBaselineFromLineTop;
+      let lineHeightPx = Math.max(baseLineHeightPx, lineFontSize * style.lineHeight);
+      let baselineFromLineTop = (lineHeightPx - lineNaturalHeight) / 2 + lineAscent;
       const formulas = lineTokens.filter((token) => token.kind === "formula");
       if (formulas.length) {
         const formulaAscent = Math.max(...formulas.map((token) => token.ascent));
         const formulaDescent = Math.max(...formulas.map((token) => token.descent));
         const pad = Math.max(1, fontSize * 0.06);
-        const topRequirement = 2 * (formulaAscent + pad - ascent) + naturalHeight;
-        const bottomRequirement = 2 * (formulaDescent + pad + ascent) - naturalHeight;
-        const needed = Math.max(baseLineHeightPx, topRequirement, bottomRequirement);
-        if (needed > baseLineHeightPx) {
+        const topRequirement = 2 * (formulaAscent + pad - lineAscent) + lineNaturalHeight;
+        const bottomRequirement = 2 * (formulaDescent + pad + lineAscent) - lineNaturalHeight;
+        const needed = Math.max(lineHeightPx, topRequirement, bottomRequirement);
+        if (needed > lineHeightPx) {
           lineHeightPx = Math.round(needed * 100) / 100;
-          baselineFromLineTop = (lineHeightPx - naturalHeight) / 2 + ascent;
+          baselineFromLineTop = (lineHeightPx - lineNaturalHeight) / 2 + lineAscent;
         }
       }
       const offset = align === "center" ? (innerWidth - lineWidth) / 2 : align === "end" ? innerWidth - lineWidth : 0;

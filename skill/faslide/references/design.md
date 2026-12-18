@@ -34,10 +34,10 @@ Theme definitions are opt-in. Passing a theme to `Presentation` does not restyle
 
 - Named text styles create repeatable hierarchy.
 - Use `fontFamily`, `fontSize`, `fontWeight`, `fontStyle`, `lineHeight`, `letterSpacing`, and `color`.
-- Use inline spans for semantic emphasis.
+- Use inline spans for semantic emphasis. Spans support `fontFamily`, `fontSize`, `fontWeight`, `fontStyle`, `letterSpacing`, `color`, and `textDecoration`.
 - `fontWeight: "bold"` and `textDecoration: "line-through"` export as native bold and strike.
 - Plain style objects patch only written fields; `base` selects a named role.
-- Give text enough room. FaSlide diagnoses overflow instead of auto-shrinking.
+- Give text enough room. FaSlide reports `LAYOUT_OVERFLOW` as a warning instead of auto-shrinking or blocking generation.
 - Use native lists for sequences and verify wrapped/restarted numbering when it matters.
 - Vertical anchoring centers typographic line boxes, not necessarily glyph ink.
 
@@ -47,8 +47,8 @@ Theme definitions are opt-in. Passing a theme to `Presentation` does not restyle
 - Use a consistent grid and generous margins.
 - Prefer proximity and whitespace to unnecessary cards.
 - `Container` is the only flow layout node. Use Flex for rows/columns and Grid for equal-column structures.
-- `frame` is absolute placement; `size` is a layout hint.
-- `Group` is a native selectable unit, not a layout substitute. Its children always use group-local coordinates.
+- Use `frame`/`box` on Slides and inside Groups. Use `size` only for direct Container children; Container computes their positions.
+- `Group` is a native selectable unit, not a layout substitute. Its children always use non-negative group-local coordinates.
 - Align edges, baselines, and optical centers intentionally.
 
 ## 6. Data and evidence

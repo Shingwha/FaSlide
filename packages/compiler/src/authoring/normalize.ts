@@ -39,6 +39,9 @@ import {
   applyRolePatch,
   completeRole,
   materializeTheme,
+  normalizeFontSize,
+  normalizeFontWeight,
+  normalizeLetterSpacing,
   neutralBaseline,
   neutralTableStyle,
   type AuthorThemeContext,
@@ -49,6 +52,8 @@ export interface NormalizeResult {
   doc: DeckDoc;
   diagnostics: Diagnostic[];
 }
+
+type PlacementContext = "slide" | "container" | "group";
 
 const NODE_KINDS = new Set(["shape", "picture", "equation", "table", "chart", "group", "container"]);
 const ALIGN_VALUES = new Set(["start", "center", "end", "justify"]);
@@ -72,7 +77,9 @@ function isFiniteNumber(value: unknown): value is number {
 function reportUnknown(ctx: AuthorThemeContext, value: Record<string, unknown>, allowed: readonly string[] | ReadonlySet<string>, where: string, at?: { pageId?: string; nodeId?: string }): void {
   const allow = allowed instanceof Set ? allowed : new Set(allowed);
   for (const key of Object.keys(value)) {
-    if (!allow.has(key)) ctx.diag("UNKNOWN_OPTION", `Unknown option "${key}" in ${where}.`, { ...(at ?? {}) });
+    if (!allow.has(key)) {
+      ctx.diag("UNKNOWN_OPTION", `Unknown option "${key}" in ${where}. Supported options: ${[...allow].join(", ")}.`, { ...(at ?? {}) });
+    }
   }
 }
 
@@ -111,6 +118,10 @@ function normalizeRect(ctx: AuthorThemeContext, input: unknown, where: string, a
     ctx.diag("VALUE_INVALID", `${where} must provide finite left, top, width, and height.`, at);
     return undefined;
   }
+  if (input.width <= 0 || input.height <= 0) {
+    ctx.diag("VALUE_INVALID", `${where}.width and ${where}.height must be positive finite numbers.`, at);
+    return undefined;
+  }
   return { x: input.left, y: input.top, width: input.width, height: input.height };
 }
 
@@ -141,15 +152,34 @@ function frameFromNode(ctx: AuthorThemeContext, input: Record<string, any>, wher
       return undefined;
     }
     reportUnknown(ctx, input.size, ["width", "height"], `${where}.size`, at);
-    const width = input.size.width ?? 0;
-    const height = input.size.height ?? 0;
-    if (!isFiniteNumber(width) || !isFiniteNumber(height) || width < 0 || height < 0) {
-      ctx.diag("VALUE_INVALID", `${where}.size must contain non-negative finite dimensions.`, at);
+    if (!isFiniteNumber(input.size.width) || !isFiniteNumber(input.size.height)) {
+      ctx.diag("VALUE_INVALID", `${where}.size must provide finite width and height.`, at);
       return undefined;
     }
-    return { x: 0, y: 0, width, height };
+    if (input.size.width <= 0 || input.size.height <= 0) {
+      ctx.diag("VALUE_INVALID", `${where}.size.width and ${where}.size.height must be positive finite numbers.`, at);
+      return undefined;
+    }
+    return { x: 0, y: 0, width: input.size.width, height: input.size.height };
   }
   return undefined;
+}
+
+function validateGeometryContext(ctx: AuthorThemeContext, input: Record<string, any>, context: PlacementContext, where: string, at?: { pageId?: string; nodeId?: string }): void {
+  const hasFrame = input.frame !== undefined;
+  const hasSize = input.size !== undefined;
+  if (hasFrame && hasSize) {
+    ctx.diag("VALUE_INVALID", `${where}: provide either frame or size, not both.`, at);
+  }
+  if (context === "container" && hasFrame) {
+    ctx.diag("DOC_INVALID", `${where}: frame is not valid for Container children; use size.`, at);
+  }
+  if (context === "group" && hasSize) {
+    ctx.diag("DOC_INVALID", `${where}: size is not valid for Group children; use frame or box with group-local coordinates.`, at);
+  }
+  if (context === "slide" && hasSize) {
+    ctx.diag("DOC_INVALID", `${where}: size is only valid for Container children; use frame or box here.`, at);
+  }
 }
 
 function storeAnimations(input: Record<string, any>, out: Record<string, any>): void {
@@ -209,6 +239,18 @@ function registerMark(ctx: AuthorThemeContext, patch: Record<string, unknown>, w
     const font = ctx.resolveFontStack(patch.fontFamily, `${where}.fontFamily`, "local", at);
     if (font !== undefined) mark.font = font;
   }
+  if (patch.fontSize !== undefined) {
+    const size = normalizeFontSize(ctx, patch.fontSize, `${where}.fontSize`, at);
+    if (size !== undefined) mark.size = size;
+  }
+  if (patch.fontWeight !== undefined) {
+    const fontWeight = normalizeFontWeight(ctx, patch.fontWeight, `${where}.fontWeight`, at);
+    if (fontWeight !== undefined) mark.fontWeight = fontWeight;
+  }
+  if (patch.letterSpacing !== undefined) {
+    const tracking = normalizeLetterSpacing(ctx, patch.letterSpacing, `${where}.letterSpacing`, at);
+    if (tracking !== undefined) mark.tracking = tracking;
+  }
   if (patch.color !== undefined) {
     const color = ctx.resolveColor(patch.color, `${where}.color`, "local", at);
     if (color !== undefined) mark.color = color;
@@ -261,12 +303,12 @@ function normalizeParagraph(ctx: AuthorThemeContext, input: Record<string, any>,
         continue;
       }
       if (kind === "span" && isRecord(part)) {
-        reportUnknown(ctx, part, ["kind", "text", "fontFamily", "color", "fontStyle", "textDecoration"], partWhere, at);
+        reportUnknown(ctx, part, ["kind", "text", "fontFamily", "fontSize", "fontWeight", "fontStyle", "letterSpacing", "color", "textDecoration"], partWhere, at);
         if (typeof part.text !== "string") {
           ctx.diag("VALUE_INVALID", `${partWhere}.text must be a string.`, at);
           continue;
         }
-        const mark = registerMark(ctx, part, `${partWhere}.style`, at);
+        const mark = registerMark(ctx, part, partWhere, at);
         runs.push({ text: part.text, ...(mark ? { marks: [mark] } : {}) });
         continue;
       }
@@ -450,6 +492,7 @@ function normalizeShape(ctx: AuthorThemeContext, input: Record<string, any>, whe
   if (!geometry) return undefined;
   const out: Record<string, any> = { kind: "shape", geometry };
   const frame = frameFromNode(ctx, input, where, at);
+  if ((input.frame !== undefined || input.size !== undefined) && !frame) return undefined;
   if (frame) out.frame = frame;
   applyCommon(ctx, input, out, where, at);
   const style = ctx.resolveShapeStyle(input.style, `${where}.style`, at) ?? {};
@@ -477,6 +520,7 @@ function normalizePicture(ctx: AuthorThemeContext, input: Record<string, any>, w
   }
   const out: Record<string, any> = { kind: "picture", asset: input.src, fit: "cover" };
   const frame = frameFromNode(ctx, input, where, at);
+  if ((input.frame !== undefined || input.size !== undefined) && !frame) return undefined;
   if (frame) out.frame = frame;
   applyCommon(ctx, input, out, where, at);
   if (input.objectFit !== undefined) {
@@ -517,6 +561,7 @@ function normalizeEquation(ctx: AuthorThemeContext, input: Record<string, any>, 
   }
   const out: Record<string, any> = { kind: "equation", latex: input.latex };
   const frame = frameFromNode(ctx, input, where, at);
+  if ((input.frame !== undefined || input.size !== undefined) && !frame) return undefined;
   if (frame) out.frame = frame;
   applyCommon(ctx, input, out, where, at);
   if (input.fontFamily !== undefined) ctx.diag("CAPABILITY_UNSUPPORTED", `${where}.fontFamily is not supported by the native equation writer.`, at);
@@ -606,6 +651,7 @@ function normalizeTable(ctx: AuthorThemeContext, input: Record<string, any>, whe
     padding: { ...style.padding },
   };
   const frame = frameFromNode(ctx, input, where, at);
+  if ((input.frame !== undefined || input.size !== undefined) && !frame) return undefined;
   if (frame) out.frame = frame;
   applyCommon(ctx, input, out, where, at);
   if (!Array.isArray(input.columns) || input.columns.length === 0) {
@@ -767,6 +813,7 @@ function normalizeChart(ctx: AuthorThemeContext, input: Record<string, any>, whe
   if (!spec) return undefined;
   const out: Record<string, any> = { kind: "chart", spec };
   const frame = frameFromNode(ctx, input, where, at);
+  if ((input.frame !== undefined || input.size !== undefined) && !frame) return undefined;
   if (frame) out.frame = frame;
   applyCommon(ctx, input, out, where, at);
   const style = ctx.resolveChartStyle(input.spec.style, `${where}.spec.style`, at);
@@ -796,12 +843,13 @@ function containsNativeAlphaUnsupported(node: any): boolean {
   return false;
 }
 
-function normalizeGroup(ctx: AuthorThemeContext, input: Record<string, any>, where: string, at?: { pageId?: string; nodeId?: string }): GroupNodeDef {
+function normalizeGroup(ctx: AuthorThemeContext, input: Record<string, any>, where: string, at?: { pageId?: string; nodeId?: string }): GroupNodeDef | undefined {
   reportUnknown(ctx, input, ["kind", "frame", "size", "children", "id", "name", "animation", "opacity"], where, at);
   const out: Record<string, any> = { kind: "group" };
   applyCommon(ctx, input, out, where, at);
-  out.children = normalizeChildren(ctx, input.children, `${where}.children`, at);
+  out.children = normalizeChildren(ctx, input.children, `${where}.children`, at, "group");
   let frame = frameFromNode(ctx, input, where, at);
+  if ((input.frame !== undefined || input.size !== undefined) && !frame) return undefined;
   if (!frame) {
     const bounds = unionFrames(out.children.map(declaredFrame).filter(Boolean) as Rect[]);
     if (bounds) {
@@ -822,15 +870,16 @@ function normalizeGroup(ctx: AuthorThemeContext, input: Record<string, any>, whe
   return out as GroupNodeDef;
 }
 
-function normalizeContainer(ctx: AuthorThemeContext, input: Record<string, any>, where: string, at?: { pageId?: string; nodeId?: string }): ContainerNodeDef {
-  reportUnknown(ctx, input, ["kind", "frame", "display", "flexDirection", "gap", "rowGap", "columnGap", "alignItems", "justifyContent", "gridTemplateColumns", "padding", "children", "id", "name", "animation", "opacity"], where, at);
+function normalizeContainer(ctx: AuthorThemeContext, input: Record<string, any>, where: string, at?: { pageId?: string; nodeId?: string }): ContainerNodeDef | undefined {
+  reportUnknown(ctx, input, ["kind", "frame", "size", "display", "flexDirection", "gap", "rowGap", "columnGap", "alignItems", "justifyContent", "gridTemplateColumns", "padding", "children", "id", "name", "animation", "opacity"], where, at);
   if (input.animation !== undefined) ctx.diag("MOTION_TARGET_UNSUPPORTED", `${where}: layout containers cannot be animation targets.`, at);
   if (input.opacity !== undefined) ctx.diag("OPACITY_UNSUPPORTED", `${where}: layout containers do not support opacity.`, at);
   const out: Record<string, any> = { kind: "container" };
   const id = validateId(ctx, input.id, where, at);
   if (id !== undefined) out.id = id;
   if (typeof input.name === "string") out.name = input.name;
-  const frame = normalizeRect(ctx, input.frame, `${where}.frame`, at);
+  const frame = frameFromNode(ctx, input, where, at);
+  if ((input.frame !== undefined || input.size !== undefined) && !frame) return undefined;
   if (frame) out.frame = frame;
   const display = enumValue(ctx, input.display, new Set(["flex", "grid"]), `${where}.display`, at);
   if (display) out.display = display;
@@ -860,16 +909,17 @@ function normalizeContainer(ctx: AuthorThemeContext, input: Record<string, any>,
     const padding = ctx.resolveInsets(input.padding, `${where}.padding`, "local", at);
     if (padding !== undefined) out.padding = padding;
   }
-  out.children = normalizeChildren(ctx, input.children, `${where}.children`, at);
+  out.children = normalizeChildren(ctx, input.children, `${where}.children`, at, "container");
   return out as ContainerNodeDef;
 }
 
-function normalizeNode(ctx: AuthorThemeContext, input: unknown, where: string, at?: { pageId?: string; nodeId?: string }): DocNode | undefined {
+function normalizeNode(ctx: AuthorThemeContext, input: unknown, where: string, at: { pageId?: string; nodeId?: string } | undefined, context: PlacementContext): DocNode | undefined {
   const kind = kindOf(input);
   if (!isRecord(input) || !kind || !NODE_KINDS.has(kind)) {
     ctx.diag("DOC_INVALID", `${where} is not a supported authoring node.`, at);
     return undefined;
   }
+  validateGeometryContext(ctx, input, context, where, at);
   const nodeAt = { ...(at ?? {}), nodeId: validateId(ctx, input.id, where, at) ?? at?.nodeId };
   switch (kind) {
     case "shape": return normalizeShape(ctx, input, where, nodeAt);
@@ -883,16 +933,16 @@ function normalizeNode(ctx: AuthorThemeContext, input: unknown, where: string, a
   }
 }
 
-function normalizeChildren(ctx: AuthorThemeContext, input: unknown, where: string, at?: { pageId?: string; nodeId?: string }): DocNode[] {
+function normalizeChildren(ctx: AuthorThemeContext, input: unknown, where: string, at: { pageId?: string; nodeId?: string } | undefined, context: PlacementContext): DocNode[] {
   if (input === undefined || input === null || input === false) return [];
   if (Array.isArray(input)) {
     const out: DocNode[] = [];
     for (let index = 0; index < input.length; index++) {
-      out.push(...normalizeChildren(ctx, input[index], `${where}[${index}]`, at));
+      out.push(...normalizeChildren(ctx, input[index], `${where}[${index}]`, at, context));
     }
     return out;
   }
-  const node = normalizeNode(ctx, input, where, at);
+  const node = normalizeNode(ctx, input, where, at, context);
   return node ? [node] : [];
 }
 
@@ -1024,7 +1074,7 @@ function normalizeAuthorDeckUnsafe(source: Presentation): NormalizeResult {
         if (typeof rawSlide.transition === "string" && TRANSITIONS.has(rawSlide.transition)) slide.transition = rawSlide.transition as SlideDoc["transition"];
         else themeCtx.diag("TRANSITION_UNSUPPORTED", `${slideWhere}.transition is not supported.`, pageAt);
       }
-      slide.nodes = normalizeChildren(themeCtx, rawSlide.children, `${slideWhere}.children`, pageAt);
+        slide.nodes = normalizeChildren(themeCtx, rawSlide.children, `${slideWhere}.children`, pageAt, "slide");
       const counter = { value: 0 };
       for (const node of slide.nodes) assignIds(node, counter, pageId);
       for (const node of slide.nodes) collectAnimations(node, pageId, slide.animations);

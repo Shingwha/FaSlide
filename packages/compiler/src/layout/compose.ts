@@ -140,7 +140,11 @@ function layoutFlex(node: ContainerNodeDef, frame: Rect, ctx: ComposeContext): F
       cursor += height;
     }
     if (natural > inner.height + 0.5) {
-      ctx.diagnostics.push(diagnostic("error", "LAYOUT_OVERFLOW", `Container ${node.id ?? ""} content height ${natural.toFixed(1)}px exceeds its ${inner.height}px content box.`, { pageId: ctx.pageId, nodeId: node.id }));
+      ctx.diagnostics.push(diagnostic("warning", "LAYOUT_OVERFLOW", `Container ${node.id ?? ""} content may exceed its height: required ${natural.toFixed(1)}px, available ${inner.height.toFixed(1)}px.`, {
+        pageId: ctx.pageId,
+        nodeId: node.id,
+        details: { kind: "container", axis: "y", required: natural, available: inner.height },
+      }));
     }
     return out;
   }
@@ -150,7 +154,11 @@ function layoutFlex(node: ContainerNodeDef, frame: Rect, ctx: ComposeContext): F
   const gaps = axisGap * Math.max(0, children.length - 1);
   let share = autoCount > 0 ? (inner.width - gaps - explicit) / autoCount : 0;
   if (autoCount > 0 && share < 1) {
-    ctx.diagnostics.push(diagnostic("error", "LAYOUT_OVERFLOW", `Container ${node.id ?? ""} children exceed the available width.`, { pageId: ctx.pageId, nodeId: node.id }));
+    ctx.diagnostics.push(diagnostic("warning", "LAYOUT_OVERFLOW", `Container ${node.id ?? ""} children may exceed the available width.`, {
+      pageId: ctx.pageId,
+      nodeId: node.id,
+      details: { kind: "container", axis: "x", required: explicit + gaps + autoCount, available: inner.width },
+    }));
     share = Math.max(1, share);
   }
   const widths = children.map((child) => child.frame?.width ?? share);
@@ -176,7 +184,11 @@ function layoutFlex(node: ContainerNodeDef, frame: Rect, ctx: ComposeContext): F
     cursor += width;
   }
   if (natural > inner.width + 0.5) {
-    ctx.diagnostics.push(diagnostic("error", "LAYOUT_OVERFLOW", `Container ${node.id ?? ""} content width ${natural.toFixed(1)}px exceeds its ${inner.width}px content box.`, { pageId: ctx.pageId, nodeId: node.id }));
+    ctx.diagnostics.push(diagnostic("warning", "LAYOUT_OVERFLOW", `Container ${node.id ?? ""} content may exceed its width: required ${natural.toFixed(1)}px, available ${inner.width.toFixed(1)}px.`, {
+      pageId: ctx.pageId,
+      nodeId: node.id,
+      details: { kind: "container", axis: "x", required: natural, available: inner.width },
+    }));
   }
   return out;
 }
@@ -198,9 +210,14 @@ function layoutGrid(node: ContainerNodeDef, frame: Rect, ctx: ComposeContext): F
   const cols = gridColumnCount(node.gridTemplateColumns);
   const colGap = node.columnGap ?? node.gap ?? 0;
   const rowGap = node.rowGap ?? node.gap ?? 0;
-  const colWidth = (inner.width - colGap * (cols - 1)) / cols;
+  let colWidth = (inner.width - colGap * (cols - 1)) / cols;
   if (colWidth <= 0) {
-    ctx.diagnostics.push(diagnostic("error", "LAYOUT_OVERFLOW", `Container ${node.id ?? ""} computed a non-positive column width.`, { pageId: ctx.pageId, nodeId: node.id }));
+    ctx.diagnostics.push(diagnostic("warning", "LAYOUT_OVERFLOW", `Container ${node.id ?? ""} computed a non-positive column width; using 1px columns.`, {
+      pageId: ctx.pageId,
+      nodeId: node.id,
+      details: { kind: "container", axis: "x", required: colGap * (cols - 1), available: inner.width },
+    }));
+    colWidth = 1;
   }
   const align = node.alignItems ?? "stretch";
   const out: FramedVisualNode[] = [];
@@ -227,7 +244,11 @@ function layoutGrid(node: ContainerNodeDef, frame: Rect, ctx: ComposeContext): F
   }
   const needed = rowTop - frame.y + pad.bottom;
   if (needed > frame.height + 0.5) {
-    ctx.diagnostics.push(diagnostic("error", "LAYOUT_OVERFLOW", `Container ${node.id ?? ""} content height ${needed.toFixed(1)}px exceeds its ${frame.height}px frame.`, { pageId: ctx.pageId, nodeId: node.id }));
+    ctx.diagnostics.push(diagnostic("warning", "LAYOUT_OVERFLOW", `Container ${node.id ?? ""} content may exceed its frame: required ${needed.toFixed(1)}px, available ${frame.height.toFixed(1)}px.`, {
+      pageId: ctx.pageId,
+      nodeId: node.id,
+      details: { kind: "container", axis: "y", required: needed, available: frame.height },
+    }));
   }
   return out;
 }

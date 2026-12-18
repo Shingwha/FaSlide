@@ -1,13 +1,13 @@
 import { cell, chart, container, paragraph, roundRect, Slide, span, table, text } from "@faslide/sdk";
-import type { AuthorNode, BoxInput } from "@faslide/sdk";
+import type { AuthorNode, Size } from "@faslide/sdk";
 import theme from "../theme";
 
-type StatCardProps = { id: string; box: BoxInput; label: string; value: string };
+type StatCardProps = { id: string; size: Size; label: string; value: string };
 
-function StatCard({ id, box, label, value }: StatCardProps): AuthorNode {
+function StatCard({ id, size, label, value }: StatCardProps): AuthorNode {
   return roundRect({
     id,
-    box,
+    size,
     style: theme.shapeStyles.card,
     textFrame: {
       text: [
@@ -29,17 +29,17 @@ export default Slide({
     children: [
       text({ id: "results-title", size: { width: 900, height: 90 }, text: "Results", style: theme.textStyles.cover }),
       container({
-        frame: [0, 100, 1100, 160],
+        size: { width: 1100, height: 160 },
         display: "flex",
         flexDirection: "row",
         gap: theme.spacing.lg,
         children: [
-          StatCard({ id: "margin", box: [0, 0, 320, 150], label: "Gross margin", value: "42.6%" }),
-          StatCard({ id: "growth", box: [0, 0, 320, 150], label: "Growth", value: "+18%" }),
+          StatCard({ id: "margin", size: { width: 320, height: 150 }, label: "Gross margin", value: "42.6%" }),
+          StatCard({ id: "growth", size: { width: 320, height: 150 }, label: "Growth", value: "+18%" }),
         ],
       }),
       container({
-        frame: [0, 290, 1100, 220],
+        size: { width: 1100, height: 220 },
         display: "grid",
         gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
         gap: 24,

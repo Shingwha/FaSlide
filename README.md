@@ -150,7 +150,7 @@ export default Presentation({
     children: [...],
   });
   ```
-- `frame` is an absolute canvas rectangle. `size` is a layout size hint.
+- `frame`/`box` is an absolute canvas rectangle on Slides and a local rectangle inside Groups. `size` is only a Container-child layout hint; Container computes the child position.
 - `textFrame` groups shape text content, typography, padding, alignment, anchoring, and auto-size behavior.
 - Ordinary TypeScript functions are components. Returned arrays inline nodes; `false`, `null`, and `undefined` omit items.
 

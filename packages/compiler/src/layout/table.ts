@@ -168,8 +168,12 @@ export function layoutTable(table: TableNodeDef, frame: Rect, ctx: TextLayoutCon
   const autoCount = table.columns.filter((column) => column.width == null).length;
   const remaining = frame.width - explicitTotal;
   let autoWidth = autoCount > 0 ? remaining / autoCount : 0;
-  if (autoCount > 0 && autoWidth < 1) {
-    pageNode(`Table columns exceed the available width (${explicitTotal} > ${frame.width}).`);
+  if (explicitTotal > frame.width + 0.5 || (autoCount > 0 && autoWidth < 1)) {
+    diags.push(diagnostic("warning", "LAYOUT_OVERFLOW", `Table columns may exceed the available width (${explicitTotal.toFixed(1)}px explicit, ${frame.width.toFixed(1)}px available).`, {
+      pageId: ctx.pageId,
+      nodeId: ctx.nodeId,
+      details: { kind: "table", axis: "x", required: explicitTotal, available: frame.width },
+    }));
     autoWidth = Math.max(1, remaining / autoCount);
   }
   const columnWidths = table.columns.map((column) => column.width ?? autoWidth);

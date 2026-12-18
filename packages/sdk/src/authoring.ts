@@ -10,6 +10,7 @@ import type {
   SpacingValue,
   StrokeValue,
   TableStyleLike,
+  TextStyleInput,
   TextStyleLike,
   Theme,
   ThemeDefinition,
@@ -23,7 +24,6 @@ import type {
   PointInput,
   Rect,
   Size,
-  SizeInput,
   SlideTransition,
   TextAlign,
   TextAutoSize,
@@ -59,12 +59,18 @@ export interface BackgroundPicture {
 
 export type BackgroundInput = Exclude<FillValue, "none"> | BackgroundPicture;
 
-export interface SpanProps {
-  fontFamily?: FontRef;
-  color?: ColorValue;
-  fontStyle?: "normal" | "italic";
-  textDecoration?: "none" | "underline" | "line-through";
-}
+export type InlineTextStyle = Pick<
+  TextStyleInput,
+  | "fontFamily"
+  | "fontSize"
+  | "fontWeight"
+  | "fontStyle"
+  | "letterSpacing"
+  | "color"
+  | "textDecoration"
+>;
+
+export type SpanProps = InlineTextStyle;
 
 export interface InlineSpan extends SpanProps {
   kind: "span";
@@ -116,7 +122,7 @@ export type GeometryInput =
 export interface Shape extends VisualProps {
   kind: "shape";
   frame?: Rect;
-  size?: SizeInput;
+  size?: Size;
   geometry: GeometryInput;
   style?: ShapeStyleLike;
   textFrame?: TextFrame;
@@ -148,7 +154,7 @@ export interface Picture extends VisualProps {
   kind: "picture";
   src: string;
   frame?: Rect;
-  size?: SizeInput;
+  size?: Size;
   objectFit?: "cover" | "contain";
   crop?: { left?: number; top?: number; right?: number; bottom?: number };
   alt?: string;
@@ -164,7 +170,7 @@ export interface Equation extends Identified {
   kind: "equation";
   latex: string;
   frame?: Rect;
-  size?: SizeInput;
+  size?: Size;
   fontFamily?: FontRef;
   fontSize?: number;
   color?: ColorValue;
@@ -207,7 +213,7 @@ export type CellInput = Omit<Cell, "kind">;
 export interface Table extends Animated {
   kind: "table";
   frame?: Rect;
-  size?: SizeInput;
+  size?: Size;
   columns: readonly (number | TableColumn)[];
   rows: readonly (readonly Cell[])[];
   style?: TableStyleLike;
@@ -296,7 +302,7 @@ export type ChartSpec = ClassicChartSpec | HierarchyChartSpec;
 export interface Chart extends Animated {
   kind: "chart";
   frame?: Rect;
-  size?: SizeInput;
+  size?: Size;
   spec: ChartSpec;
 }
 
@@ -310,7 +316,8 @@ export type ContainerJustify = "flex-start" | "flex-end" | "center" | "space-bet
 
 export interface Container extends Identified {
   kind: "container";
-  frame: Rect;
+  frame?: Rect;
+  size?: Size;
   display: "flex" | "grid";
   flexDirection?: "row" | "column";
   gap?: SpacingValue;
@@ -324,14 +331,15 @@ export interface Container extends Identified {
 }
 
 export type ContainerInput = Omit<Container, "kind" | "frame" | "children"> & {
-  frame: BoxInput;
+  box?: BoxInput;
+  frame?: BoxInput;
   children: AuthorChildren;
 };
 
 export interface Group extends VisualProps {
   kind: "group";
   frame?: Rect;
-  size?: SizeInput;
+  size?: Size;
   children: AuthorChildren;
 }
 
@@ -391,7 +399,7 @@ export type PresentationInput = Omit<Presentation, "kind" | "schemaVersion" | "t
 };
 
 export type ShapeProps = Omit<ShapeInput, "geometry">;
-export type LineInput = Omit<ShapeInput, "geometry" | "textFrame" | "size"> & {
+export type LineInput = Omit<ShapeInput, "geometry" | "textFrame" | "size" | "box" | "frame"> & {
   from: PointInput;
   to: PointInput;
   startArrow?: ArrowType;
@@ -406,8 +414,14 @@ function toRect(input: BoxInput): Rect {
   return { ...(input as Rect) };
 }
 
-function frameFields(input: { box?: BoxInput; frame?: BoxInput; size?: SizeInput }): { frame?: Rect; size?: SizeInput } {
-  const out: { frame?: Rect; size?: SizeInput } = {};
+function frameFields(input: { box?: BoxInput; frame?: BoxInput; size?: Size }): { frame?: Rect; size?: Size } {
+  if (input.frame !== undefined && input.box !== undefined) {
+    throw new TypeError("Provide either box or frame, not both.");
+  }
+  if ((input.frame !== undefined || input.box !== undefined) && input.size !== undefined) {
+    throw new TypeError("Provide either frame/box or size, not both.");
+  }
+  const out: { frame?: Rect; size?: Size } = {};
   const frame = input.frame ?? input.box;
   if (frame !== undefined) out.frame = toRect(frame);
   if (input.size !== undefined) out.size = { ...input.size };
@@ -544,8 +558,8 @@ export function group(input: GroupInput): Group {
 }
 
 export function container(input: ContainerInput): Container {
-  const { frame, children, ...rest } = input;
-  return { ...rest, kind: "container", frame: toRect(frame), children: children ?? [] };
+  const { box, frame, size, children, ...rest } = input;
+  return { ...rest, kind: "container", ...frameFields({ box, frame, size }), children: children ?? [] };
 }
 
 export function Section(input: SectionInput): Section {

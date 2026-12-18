@@ -146,7 +146,10 @@ export interface TypeStyleDef {
 
 export interface MarkStyleDef {
   font?: string;
+  size?: number;
   color?: ColorRole;
+  tracking?: number;
+  fontWeight?: number;
   italic?: boolean;
   underline?: boolean;
   strike?: boolean;

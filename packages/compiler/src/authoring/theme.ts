@@ -133,7 +133,7 @@ function reportUnknownKeys(
 ): void {
   const allow = allowed instanceof Set ? allowed : new Set(allowed);
   for (const key of Object.keys(value)) {
-    if (!allow.has(key)) ctx.diag("UNKNOWN_OPTION", `Unknown option "${key}" in ${where}.`, { ...(at ?? {}) });
+    if (!allow.has(key)) ctx.diag("UNKNOWN_OPTION", `Unknown option "${key}" in ${where}. Supported options: ${[...allow].join(", ")}.`, { ...(at ?? {}) });
   }
 }
 
@@ -427,7 +427,10 @@ function normalizeShadowIn(ctx: AuthorThemeContext, value: unknown, where: strin
     return { ...shadow };
   }
   if (!isRecord(value)) {
-    ctx.diag("VALUE_INVALID", `${where} must be a shadow descriptor, shadow reference, or "none".`, at);
+    const hint = typeof value === "string" && mode === "local"
+      ? ` String shadow tokens are only valid inside Theme(...); use theme.shadows.${value} outside Theme(...).`
+      : "";
+    ctx.diag("VALUE_INVALID", `${where} must be a shadow descriptor, shadow reference, or "none".${hint}`, at);
     return undefined;
   }
   reportUnknownKeys(ctx, value, SHADOW_KEYS, where, at);
@@ -508,6 +511,30 @@ function rolePatch(role: CompleteTypeStyle): TextStylePatch {
   };
 }
 
+export function normalizeFontSize(ctx: AuthorThemeContext, value: unknown, where: string, at?: StyleLocation): number | undefined {
+  if (!isFiniteNumber(value) || value <= 0) {
+    ctx.diag("VALUE_INVALID", `${where} must be a positive finite number.`, at);
+    return undefined;
+  }
+  return value;
+}
+
+export function normalizeLetterSpacing(ctx: AuthorThemeContext, value: unknown, where: string, at?: StyleLocation): number | undefined {
+  if (!isFiniteNumber(value)) {
+    ctx.diag("VALUE_INVALID", `${where} must be a finite number.`, at);
+    return undefined;
+  }
+  return value;
+}
+
+export function normalizeFontWeight(ctx: AuthorThemeContext, value: unknown, where: string, at?: StyleLocation): number | undefined {
+  if (value === "normal") return 400;
+  if (value === "bold") return 700;
+  if (isFiniteNumber(value) && value >= 100 && value <= 900) return value;
+  ctx.diag("VALUE_INVALID", `${where} must be "normal", "bold", or a number from 100 through 900.`, at);
+  return undefined;
+}
+
 function parseTextPatch(ctx: AuthorThemeContext, input: Record<string, unknown>, where: string, mode: ValueMode, at?: StyleLocation): TextStylePatch {
   reportUnknownKeys(ctx, input, TEXT_KEYS, where, at);
   const patch: TextStylePatch = {};
@@ -516,16 +543,16 @@ function parseTextPatch(ctx: AuthorThemeContext, input: Record<string, unknown>,
     if (font !== undefined) patch.font = font;
   }
   if (input.fontSize !== undefined) {
-    if (!isFiniteNumber(input.fontSize) || input.fontSize <= 0) ctx.diag("VALUE_INVALID", `${where}.fontSize must be a positive finite number.`, at);
-    else patch.size = input.fontSize;
+    const size = normalizeFontSize(ctx, input.fontSize, `${where}.fontSize`, at);
+    if (size !== undefined) patch.size = size;
   }
   if (input.lineHeight !== undefined) {
     if (!isFiniteNumber(input.lineHeight) || input.lineHeight <= 0) ctx.diag("VALUE_INVALID", `${where}.lineHeight must be a positive finite number.`, at);
     else patch.lineHeight = input.lineHeight;
   }
   if (input.letterSpacing !== undefined) {
-    if (!isFiniteNumber(input.letterSpacing)) ctx.diag("VALUE_INVALID", `${where}.letterSpacing must be a finite number.`, at);
-    else patch.tracking = input.letterSpacing;
+    const tracking = normalizeLetterSpacing(ctx, input.letterSpacing, `${where}.letterSpacing`, at);
+    if (tracking !== undefined) patch.tracking = tracking;
   }
   if (input.color !== undefined) {
     const color = resolveColorIn(ctx, input.color, `${where}.color`, mode, at);
@@ -551,10 +578,8 @@ function parseTextPatch(ctx: AuthorThemeContext, input: Record<string, unknown>,
     }
   }
   if (input.fontWeight !== undefined) {
-    if (input.fontWeight === "normal") patch.fontWeight = 400;
-    else if (input.fontWeight === "bold") patch.fontWeight = 700;
-    else if (isFiniteNumber(input.fontWeight) && input.fontWeight >= 100 && input.fontWeight <= 900) patch.fontWeight = input.fontWeight;
-    else ctx.diag("VALUE_INVALID", `${where}.fontWeight must be "normal", "bold", or a number from 100 through 900.`, at);
+    const fontWeight = normalizeFontWeight(ctx, input.fontWeight, `${where}.fontWeight`, at);
+    if (fontWeight !== undefined) patch.fontWeight = fontWeight;
   }
   return patch;
 }

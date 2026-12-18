@@ -108,6 +108,7 @@ describe("native preset shape contract", () => {
       textFrame: { text: "S", padding: 0, style: { fontSize: 24, lineHeight: 1.2 }, textAlign: "center", verticalAnchor: "middle" },
     })]), { fonts });
     expect(overflow.diagnostics.map((item) => item.code)).toContain("LAYOUT_OVERFLOW");
+    expect(overflow.diagnostics.find((item) => item.code === "LAYOUT_OVERFLOW")).toMatchObject({ severity: "warning" });
     expect(overflow.diagnostics.find((item) => item.code === "LAYOUT_OVERFLOW")?.message).toContain("available 17.7px");
   });
 

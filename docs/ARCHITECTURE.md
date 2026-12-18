@@ -39,7 +39,7 @@ The compiler normalizes once. Scene contains only resolved values: actual colors
 - `style` objects are patches. `base` selects a named style; other fields override it.
 - `undefined` inherits. `"none"` clears supported values.
 - `Container` is the only layout node and supports a deterministic Flex/Grid subset.
-- `frame` is absolute canvas geometry; `size` is a layout hint.
+- `frame`/`box` is absolute canvas geometry on Slides and group-local geometry inside Groups; `size` is only a Container-child layout hint.
 - The full presentation can be JSON serialized and compiled after restoration.
 
 ## 4. Compiler stages
@@ -58,7 +58,7 @@ Materialize theme defaults, resolve colors/fonts/styles, load assets and fonts, 
 
 ### Layout
 
-Expand `Container`, measure text, size tables, compute group-local coordinates, and produce Scene.
+Expand `Container`, measure text, size tables, compute group-local coordinates, and produce Scene. Measured overflow is a warning; invalid geometry is an error.
 
 ### Export
 

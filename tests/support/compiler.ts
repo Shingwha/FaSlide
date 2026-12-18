@@ -7,6 +7,7 @@ import { TINY_DISPLAY_TTF, TINY_TTF } from "./fonts";
 
 export const FIXTURE = resolve("tests/fixtures/projects/multifile-deck");
 export const BROKEN_FIXTURE = resolve("tests/fixtures/projects/overflow-deck");
+export const INVALID_FIXTURE = resolve("tests/fixtures/projects/invalid-deck");
 
 export const COLORS = {
   background: "#FFFFFF",

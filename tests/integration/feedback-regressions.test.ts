@@ -112,6 +112,90 @@ describe("upstream feedback regressions", () => {
     expect(result.scene.pages[0]!.nodes[0]!.frame).toMatchObject({ x: 104, y: 220, width: 80, height: 80 });
   });
 
+  it("uses size for libraryIcon inside a Container", async () => {
+    const result = await compileOk(theme, [SDK.container({
+      frame: [40, 40, 300, 160],
+      display: "flex",
+      flexDirection: "row",
+      children: [libraryIcon({ icon: "house", size: { width: 96, height: 96 } })],
+    })], { fonts });
+    expect(result.scene.pages[0]!.nodes[0]!.frame).toMatchObject({ x: 40, y: 40, width: 96, height: 96 });
+  });
+
+  it("exports inline size, weight, and tracking as native run properties", async () => {
+    const result = await compileOk(theme, [SDK.text({
+      box: [40, 40, 700, 120],
+      text: [SDK.paragraph({
+        parts: ["plain ", SDK.span("emphasis", { fontSize: 30, fontWeight: "bold", letterSpacing: 1 })],
+        style: theme.textStyles.body,
+      })],
+    })], { fonts });
+    const spans = (result.scene.pages[0]!.nodes[0] as any).text.paragraphs[0].logicalRuns;
+    expect(spans[1]).toMatchObject({ fontSize: 30, fontWeight: 700, tracking: 1 });
+    const bytes = await writePptx({ scene: result.scene, assets: result.assets, fonts }, { deterministic: true });
+    const xml = strFromU8(unzipSync(bytes)["ppt/slides/slide1.xml"]!);
+    expect(xml).toContain('b="1"');
+    expect(xml).toContain('sz="2250"');
+    expect(xml).toContain('spc="75"');
+  });
+
+  it("enforces geometry context and positive dimensions", async () => {
+    const topLevelSize = await compileDeck(deckOf(theme, [SDK.text({ size: { width: 100, height: 40 }, text: "x" })]), { fonts });
+    expect(topLevelSize.diagnostics.map((item) => item.code)).toContain("DOC_INVALID");
+
+    const containerFrame = await compileDeck(deckOf(theme, [SDK.container({
+      frame: [0, 0, 200, 100],
+      display: "flex",
+      children: [SDK.rect({ frame: [0, 0, 100, 40] })],
+    })]), { fonts });
+    expect(containerFrame.diagnostics.map((item) => item.code)).toContain("DOC_INVALID");
+
+    const groupSize = await compileDeck(deckOf(theme, [SDK.group({
+      frame: [0, 0, 200, 100],
+      children: [SDK.rect({ size: { width: 100, height: 40 } })],
+    })]), { fonts });
+    expect(groupSize.diagnostics.map((item) => item.code)).toContain("DOC_INVALID");
+
+    const negative = await compileDeck(deckOf(theme, [SDK.text({ box: [0, 0, 100, -40], text: "x" })]), { fonts });
+    expect(negative.diagnostics.map((item) => item.code)).toContain("VALUE_INVALID");
+    expect(negative.diagnostics.some((item) => item.code === "DOC_MISSING_FRAME")).toBe(false);
+
+    const partial = await compileDeck(deckOf(theme, [SDK.container({
+      frame: [0, 0, 200, 100],
+      display: "flex",
+      children: [SDK.rect({ size: { width: 100 } as any })],
+    })]), { fonts });
+    expect(partial.diagnostics.map((item) => item.code)).toContain("VALUE_INVALID");
+  });
+
+  it("rejects conflicting geometry aliases in builders", () => {
+    expect(() => SDK.text({ frame: [0, 0, 100, 40], size: { width: 100, height: 40 }, text: "x" } as any)).toThrow(/either frame\/box or size/);
+    expect(() => SDK.rect({ frame: [0, 0, 100, 40], box: [0, 0, 100, 40] } as any)).toThrow(/either box or frame/);
+  });
+
+  it("reports overflow as a warning and still produces a Scene", async () => {
+    const result = await compileDeck(deckOf(theme, [SDK.text({
+      box: [40, 40, 160, 20],
+      text: "This content cannot fit in one line of the available height.",
+    })]), { fonts });
+    expect(result.diagnostics.find((item) => item.code === "LAYOUT_OVERFLOW")).toMatchObject({ severity: "warning" });
+    expect(result.scene.pages[0]!.nodes).toHaveLength(1);
+  });
+
+  it("provides actionable shadow and unknown-option diagnostics", async () => {
+    const shadow = await compileDeck(deckOf(theme, [SDK.roundRect({
+      box: [0, 0, 100, 40],
+      style: { boxShadow: "soft" as any },
+    })]), { fonts });
+    expect(shadow.diagnostics.find((item) => item.code === "VALUE_INVALID")?.message).toContain("theme.shadows.soft");
+
+    const unknown = await compileDeck(deckOf(theme, [SDK.text({
+      box: [0, 0, 300, 80],
+      text: [SDK.paragraph({ parts: [SDK.span("x", { unknown: true } as any)] })],
+    })]), { fonts });
+    expect(unknown.diagnostics.find((item) => item.code === "UNKNOWN_OPTION")?.message).toContain("Supported options:");
+  });
+
   it("diagnoses negative group-local coordinates", async () => {
     const result = await compileDeck(deckOf(theme, [SDK.group({
       frame: [0, 0, 100, 100],

@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -7,7 +7,7 @@ import { loadFontLibraryRegistry } from "@faslide/fonts";
 import { LIBRARY_ICON_NAMES } from "../../packages/sdk/src/icon-library";
 import { PRESET_SHAPE_NAMES } from "../../packages/sdk/src/presets";
 import { buildDeck, runFontsCli, runIconsCli, runShapesCli } from "../../packages/cli/src/cli";
-import { BROKEN_FIXTURE, FIXTURE } from "../support/compiler";
+import { BROKEN_FIXTURE, FIXTURE, INVALID_FIXTURE } from "../support/compiler";
 import { useTinyFontCache } from "../support/font-cache";
 import { TINY_TTF } from "../support/fonts";
 
@@ -37,15 +37,43 @@ describe("CLI project pipeline", () => {
     }
   });
 
-  it("reports diagnostics and writes no output for invalid content", async () => {
+  it("writes output and reports overflow as a warning", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "faslide-cli-overflow-"));
+    try {
+      const output = join(dir, "overflow.pptx");
+      const result = await buildDeck(BROKEN_FIXTURE, { output });
+      expect(result.exitCode, result.stderr).toBe(0);
+      expect(result.stdout).toContain("Generated");
+      expect(result.stderr).toContain("LAYOUT_OVERFLOW");
+      expect(existsSync(output)).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("reports errors and writes no output for invalid content", async () => {
     const dir = mkdtempSync(join(tmpdir(), "faslide-cli-invalid-"));
     try {
       const output = join(dir, "must-not-exist.pptx");
-      const result = await buildDeck(BROKEN_FIXTURE, { output });
+      const result = await buildDeck(INVALID_FIXTURE, { output });
       expect(result.exitCode).toBe(1);
       expect(result.stdout).toBe("");
-      expect(result.stderr).toContain("LAYOUT_OVERFLOW");
+      expect(result.stderr).toContain("VALUE_INVALID");
       expect(existsSync(output)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("cleans temporary output when the destination cannot be replaced", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "faslide-cli-output-"));
+    try {
+      const output = join(dir, "blocked.pptx");
+      mkdirSync(output);
+      const result = await buildDeck(FIXTURE, { output });
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain("OUTPUT_WRITE_FAILED");
+      expect(readdirSync(dir).filter((name) => name.startsWith("blocked.pptx."))).toEqual([]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

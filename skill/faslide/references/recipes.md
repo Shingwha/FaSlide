@@ -143,7 +143,7 @@ roundRect({
 
 ## 3. Inline text styles
 
-Mix normal text, color, italic, underline, strike, and a different font in one paragraph.
+Mix normal text, color, italic, underline, strike, bold, size, tracking, and a different font in one paragraph.
 
 ```ts
 import { paragraph, span, text } from "@faslide/sdk";
@@ -161,6 +161,8 @@ text({
       span("下划线", { textDecoration: "underline" }),
       " + ",
       span("删除线", { textDecoration: "line-through" }),
+      span("粗体", { fontWeight: "bold" }),
+      span("大字", { fontSize: 36, letterSpacing: 1 }),
       " + ",
       span("衬线字体", { fontFamily: theme.fonts.heading }),
       "。",
@@ -273,6 +275,8 @@ chart({
 
 Flex row and Grid:
 
+Use `frame` for the Container itself and `size` for its direct children. Container children cannot use `frame`; Group children use local `frame`/`box` instead.
+
 ```ts
 import { container, roundRect, text } from "@faslide/sdk";
 import theme from "./theme";
@@ -380,7 +384,8 @@ text({
 | `GROUP_COORDINATE_INVALID` | Group children must use non-negative local coordinates |
 | `FONT_MISSING` | Run `faslide fonts fetch "<exact family>"` |
 | `FONT_MISSING_GLYPH` | Choose a font that contains the characters |
-| `LAYOUT_OVERFLOW` | Increase the frame, reduce font size, or shorten text |
+| `LAYOUT_OVERFLOW` | Warning only; review the layout, increase the frame, reduce font size, or shorten text |
 | `THEME_REFERENCE_FOREIGN` | Use a handle from the same theme |
-| `DOC_MISSING_FRAME` | Add `frame` or `size` to the node |
+| `DOC_MISSING_FRAME` | Add `frame`/`box` on Slides or in Groups; use `size` in Containers |
+| `OUTPUT_WRITE_FAILED` | Close the PPTX in PowerPoint or check output permissions, then retry |
 | `OPACITY_UNSUPPORTED` | Remove opacity from tables, charts, or unsupported groups |

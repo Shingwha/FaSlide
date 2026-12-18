@@ -373,10 +373,28 @@ function resolveShape(node: ShapeNodeDef & { frame: Rect }, ctx: ComposeContext,
       if (laid.requiredHeight > textFrame.height + 0.5) {
         ctx.diagnostics.push(
           diagnostic(
-            "error",
+            "warning",
             "LAYOUT_OVERFLOW",
-            `Text overflows shape ${node.id ?? ""}: required height ${laid.requiredHeight.toFixed(1)}px, available ${textFrame.height.toFixed(1)}px.`,
-            { pageId: ctx.pageId, nodeId: node.id },
+            `Text may overflow shape ${node.id ?? ""}: required height ${laid.requiredHeight.toFixed(1)}px, available ${textFrame.height.toFixed(1)}px. PowerPoint may render text outside the box.`,
+            {
+              pageId: ctx.pageId,
+              nodeId: node.id,
+              details: { kind: "text", axis: "y", required: laid.requiredHeight, available: textFrame.height },
+            },
+          ),
+        );
+      }
+      if (laid.horizontalOverflow) {
+        ctx.diagnostics.push(
+          diagnostic(
+            "warning",
+            "LAYOUT_OVERFLOW",
+            `Text may overflow shape ${node.id ?? ""} horizontally: longest line ${laid.maxLineWidth.toFixed(1)}px, available ${laid.innerWidth.toFixed(1)}px.`,
+            {
+              pageId: ctx.pageId,
+              nodeId: node.id,
+              details: { kind: "text", axis: "x", required: laid.maxLineWidth, available: laid.innerWidth },
+            },
           ),
         );
       }

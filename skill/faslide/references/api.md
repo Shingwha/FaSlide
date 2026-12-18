@@ -54,7 +54,6 @@ Bare token names are valid only inside `Theme(...)`. Outside the theme, use lite
 interface Rect { left: number; top: number; width: number; height: number }
 type BoxInput = readonly [number, number, number, number] | Rect;
 interface Size { width: number; height: number }
-type SizeInput = Partial<Size>;
 interface Point { x: number; y: number }
 type PointInput = readonly [number, number] | Point;
 type TextAlign = "start" | "center" | "end" | "justify";
@@ -64,7 +63,19 @@ type PaddingSide = { top?: SpacingValue; right?: SpacingValue; bottom?: SpacingV
 type Padding = SpacingValue | PaddingSide;
 ```
 
-Builders accept `box` or `frame`; canonical schema objects use `frame`. `size` is a layout size hint.
+Builders accept `box` or `frame`; canonical schema objects use `frame`. `box` and `frame` are aliases and cannot be combined. `frame` and `size` are mutually exclusive.
+
+Geometry is context-dependent:
+
+| Context | Allowed geometry |
+|---|---|
+| Slide-level node | `frame` / `box` |
+| Direct `Container` child | `size`, or omit it for intrinsic sizing |
+| `Group` child | local `frame` / `box` |
+| Top-level `Group` | `frame` / `box`, or omit it to derive bounds |
+| Nested `Container` | `size` when it is a Container child |
+
+`size` must contain positive finite `width` and `height`. Top-level `size` is invalid because it has no position semantics.
 
 ## 3. Drawing values
 
@@ -274,7 +285,16 @@ Cascade order:
 4. paragraph patch;
 5. inline span overrides.
 
-Inline spans support `fontFamily`, `color`, `fontStyle`, and `textDecoration`.
+Inline spans use a run-level subset of text styles:
+
+```ts
+type InlineTextStyle = Pick<
+  TextStyleInput,
+  "fontFamily" | "fontSize" | "fontWeight" | "fontStyle" | "letterSpacing" | "color" | "textDecoration"
+>;
+```
+
+`lineHeight` remains paragraph-level. Inline `fontSize`, `fontWeight`, and `letterSpacing` export as native run properties.
 
 ## 6. Text content and lists
 
@@ -326,7 +346,7 @@ type GeometryInput =
 interface Shape {
   kind: "shape";
   frame?: Rect;
-  size?: SizeInput;
+  size?: Size;
   geometry: GeometryInput;
   style?: ShapeStyleLike;
   textFrame?: TextFrame;
@@ -381,13 +401,15 @@ import { libraryIcon } from "@faslide/sdk/icons";
 
 libraryIcon({
   icon: "house",
-  box: [0, 0, 28, 28],
-  frame: [0, 0, 28, 28],
+  box: [104, 220, 96, 96],
   style: { stroke: { color: theme.colors.primary, width: 2 } },
 });
+
+// Inside a Container:
+libraryIcon({ icon: "house", size: { width: 96, height: 96 } });
 ```
 
-Icons compile to native editable path geometry. `box` and `frame` are both accepted; `frame` wins when both are provided.
+Icons compile to native editable path geometry. They follow the same geometry context rules as other nodes and do not implicit-default to `28×28`.
 
 ## 8. Pictures and equations
 
@@ -396,7 +418,7 @@ interface Picture {
   kind: "picture";
   src: string;
   frame?: Rect;
-  size?: SizeInput;
+  size?: Size;
   objectFit?: "cover" | "contain";
   crop?: { left?: number; top?: number; right?: number; bottom?: number };
   alt?: string;
@@ -411,7 +433,7 @@ interface Equation {
   kind: "equation";
   latex: string;
   frame?: Rect;
-  size?: SizeInput;
+  size?: Size;
   fontFamily?: FontValue;
   fontSize?: number;
   color?: ColorValue;
@@ -429,7 +451,8 @@ Equations export as native OMML. They do not support object animation.
 ```ts
 interface Container {
   kind: "container";
-  frame: Rect;
+  frame?: Rect;
+  size?: Size;
   display: "flex" | "grid";
   flexDirection?: "row" | "column";
   gap?: SpacingValue;
@@ -449,7 +472,7 @@ Supported grid template syntax:
 gridTemplateColumns: "repeat(3, minmax(0, 1fr))"
 ```
 
-`Group` creates one native selectable group. Its children always use group-local coordinates. `frame` positions the group on the canvas; `size` creates a group at `[0, 0, width, height]` before layout. When neither is provided, the compiler derives the group frame from its children's local bounds.
+`Group` creates one native selectable group. Its children always use non-negative group-local `frame`/`box` coordinates. A top-level Group uses `frame`/`box` for canvas placement; when neither is provided, the compiler derives its frame from the children's bounds. A Group that is a direct Container child uses `size` like other layout children.
 
 ```ts
 type AuthorNode = Shape | Picture | Equation | Table | Chart | Group | Container;
@@ -493,7 +516,7 @@ interface Cell {
 interface Table {
   kind: "table";
   frame?: Rect;
-  size?: SizeInput;
+  size?: Size;
   columns: readonly (number | { width?: number; align?: TextAlign })[];
   rows: readonly (readonly Cell[])[];
   style?: TableStyleLike;
@@ -511,7 +534,7 @@ interface Table {
 interface Chart {
   kind: "chart";
   frame?: Rect;
-  size?: SizeInput;
+  size?: Size;
   spec: ChartSpec;
 }
 ```
@@ -690,17 +713,17 @@ buildProject(entry, options?): Promise<BuildResult>
 
 ## 14. Diagnostics
 
-Diagnostics contain `code`, `severity`, `message`, and page/node context when available. Errors block output; warnings are reported without blocking by default.
+Diagnostics contain `code`, `severity`, `message`, and page/node context when available. Errors block output; warnings are reported without blocking and are printed by the CLI after a successful build.
 
 | Code | Meaning | Typical fix |
 |---|---|---|
 | `UNKNOWN_OPTION` | A field is not part of the current schema | Remove it or use the documented nested field |
 | `VALUE_INVALID` | A value has the wrong type or range | Use the expected type/range |
 | `DOC_INVALID` | The document structure is invalid | Use SDK builders and required fields |
-| `DOC_MISSING_FRAME` | A visual node has no usable geometry | Add `frame` or `size` |
+| `DOC_MISSING_FRAME` | A node has no geometry where one is required | Add `frame`/`box` on Slides or in Groups; use `size` in Containers |
 | `DOC_DUPLICATE_ID` | Two IDs collide on a page | Use unique explicit IDs |
 | `GROUP_COORDINATE_INVALID` | A group child has negative local coordinates | Use non-negative group-local `box` values |
-| `LAYOUT_OVERFLOW` | Text or layout exceeds its frame | Increase the frame, reduce font size, or shorten content |
+| `LAYOUT_OVERFLOW` | Warning: text, Container, or table content may exceed its frame | Review the layout; increase the frame, reduce font size, or shorten content |
 | `THEME_INVALID` | The theme definition is invalid | Check theme fields and token names |
 | `THEME_INVALID_COLOR` | A theme color is not strict `#RRGGBB` | Use a six-digit hex color |
 | `THEME_UNKNOWN_FONT` | A font role/family cannot be resolved | Use a canonical family or valid local `{ file }` |
@@ -728,5 +751,6 @@ Diagnostics contain `code`, `severity`, `message`, and page/node context when av
 | `TRANSITION_UNSUPPORTED` | The slide transition is unknown | Use a supported transition |
 | `CAPABILITY_UNSUPPORTED` | A feature is not implemented for this target | Use the supported alternative |
 | `BUILD_FAILED` | Project loading or export failed | Read the message and fix the reported stage |
+| `OUTPUT_WRITE_FAILED` | The PPTX could not be written or replaced | Check permissions and close the file in PowerPoint, then retry |
 
 Line stroke errors use `UNKNOWN_OPTION` with a `style.stroke` hint.

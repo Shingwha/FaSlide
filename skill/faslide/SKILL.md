@@ -109,8 +109,8 @@ Core rules:
 - Use `style` for shape/table/chart styling and `textFrame.style` for text.
 - Use `padding` for content insets.
 - Use `Container` for all flow layout. It supports a deterministic Flex/Grid subset.
-- Use `frame` for absolute placement and `size` for layout size hints.
-- `Group` children always use group-local coordinates.
+- Use `frame`/`box` on Slides and inside Groups. Use `size` only for direct `Container` children; the Container computes their positions.
+- `Group` children always use non-negative group-local `frame`/`box` coordinates.
 - Use ordinary functions for reusable UI. Returned arrays inline nodes.
 - Use `"none"` to clear paint, stroke, shadow, or borders.
 - Fix structured diagnostics; invalid options are never silently dropped.
@@ -121,7 +121,7 @@ Core rules:
 faslide build <deck-folder>/deck.ts -o <deck-folder>/<deck-name>.pptx
 ```
 
-Errors block output and leave an existing file untouched. A successful export can be delivered immediately.
+Errors block output and leave an existing file untouched. Warnings such as `LAYOUT_OVERFLOW` do not block generation; review them before delivery. A successful export can be delivered immediately.
 
 Open the generated PPTX in local PowerPoint only when the user asks for rendered inspection or a concrete risk requires it, such as wrapping, native lists, equations, charts, embedded fonts, or animation. Report exactly what software and effects were observed. If no visual inspection was performed, say so.
 
