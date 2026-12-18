@@ -10,12 +10,13 @@ import {
   type CompileResult,
   type Crop,
   type DeckDoc,
+  type DeckMeta,
   type Diagnostic,
   type DocNode,
-  type FormulaNodeDef,
+  type EquationNodeDef,
   type GroupNodeDef,
   type HexColor,
-  type ImageNodeDef,
+  type PictureNodeDef,
   type LoadedAsset,
   type PaintDef,
   type Rect,
@@ -25,8 +26,8 @@ import {
   type ResolvedStroke,
   type Scene,
   type SceneAssetManifest,
-  type SceneImageNode,
-  type SceneFormulaNode,
+  type ScenePictureNode,
+  type SceneEquationNode,
   type SceneGroupNode,
   type SceneNode,
   type ScenePage,
@@ -46,7 +47,7 @@ import { resolveChartExSpec } from "./charts/chartex";
 import { latexToMathml } from "./formula/index";
 import { resolveSlideMotion } from "./motion";
 import { normalizeAuthorDeck } from "./authoring/normalize";
-import type { DeckSpec } from "@faslide/sdk";
+import type { Presentation } from "@faslide/sdk";
 import {
   layoutNodes,
   layoutTable,
@@ -63,6 +64,19 @@ export interface CompileOptions {
   fonts?: FontRegistry;
   /** Explicit opt-in for network downloads during compilation. The default is offline. */
   allowFontDownload?: boolean;
+}
+
+export interface Compilation {
+  scene: Scene;
+  assets: AssetTable;
+  fonts?: FontRegistry;
+  diagnostics: Diagnostic[];
+  pageHashes: Record<string, string>;
+  meta: DeckMeta;
+  source?: {
+    entryPath: string;
+    rootDir: string;
+  };
 }
 
 /** Native full-page transitions accepted by SlideDoc.transition and written as p:transition. */
@@ -92,7 +106,7 @@ function resolveChartNode(
   ctx: ComposeContext,
 ): SceneNode | null {
   let chartTheme = ctx.theme;
-  const override = (node as any).__chartStyle as Record<string, any> | undefined;
+  const override = node.chartStyle;
   if (override) {
     const effective: any = { ...ctx.theme.data.chart };
     effective.fontStack = override.fontStack;
@@ -107,7 +121,7 @@ function resolveChartNode(
     effective.axisSize = override.roles.axis.size;
     effective.axisColor = override.roles.axis.color;
     effective.legendSize = override.roles.legend.size;
-    effective.legendColor = override.legendColor;
+    effective.legendColor = override.roles.legend.color;
     effective.gridColor = override.gridColor;
     effective.roleDecorations = Object.fromEntries(
       (["title", "label", "axis", "legend"] as const).map((role) => [role, {
@@ -387,7 +401,7 @@ function resolveShape(node: ShapeNodeDef & { frame: Rect }, ctx: ComposeContext,
   };
 }
 
-function resolveImage(node: ImageNodeDef & { frame: Rect }, resolve: ResolveCtx): SceneImageNode | null {
+function resolvePicture(node: PictureNodeDef & { frame: Rect }, resolve: ResolveCtx): ScenePictureNode | null {
   const asset = resolve.assets.get(node.asset);
   if (!asset) {
     resolve.bag.error("ASSET_MISSING", `Missing image asset: ${node.asset}.`, { pageId: resolve.pageId, nodeId: resolve.nodeId });
@@ -409,7 +423,7 @@ function resolveImage(node: ImageNodeDef & { frame: Rect }, resolve: ResolveCtx)
   const border = resolveStroke(node.border, resolve);
   const shadow = resolveShadow(node.shadow, resolve);
   return {
-    kind: "image",
+    kind: "picture",
     id: node.id ?? "image",
     ...(node.name ? { name: node.name } : {}),
     ...(node.tags ? { tags: [...node.tags] } : {}),
@@ -447,13 +461,13 @@ function resolveTable(node: TableNodeDef & { frame: Rect }, ctx: ComposeContext,
   };
 }
 
-function resolveFormula(node: FormulaNodeDef & { frame: Rect }, ctx: ComposeContext, resolve: ResolveCtx): SceneFormulaNode | null {
+function resolveEquation(node: EquationNodeDef & { frame: Rect }, ctx: ComposeContext, resolve: ResolveCtx): SceneEquationNode | null {
   try {
     const color = resolveColor(ctx.theme, ctx.schemeName, node.color ?? "text");
     const mathml = latexToMathml(node.latex);
     const fontSize = Math.max(8, Math.min(200, Number.isFinite(node.fontSize) ? Number(node.fontSize) : 32));
     return {
-      kind: "formula",
+      kind: "equation",
       id: node.id ?? "formula",
       ...(node.name ? { name: node.name } : {}),
       ...(node.tags ? { tags: [...node.tags] } : {}),
@@ -532,12 +546,12 @@ function resolveGroup(node: GroupNodeDef & { frame: Rect }, ctx: ComposeContext,
 }
 
 function resolveVisualNode(node: FramedVisualNode, ctx: ComposeContext, resolve: ResolveCtx): SceneNode | null {
-  resolve.nodeId = node.kind === "shape" || node.kind === "image" || node.kind === "table" || node.kind === "formula" ? node.id : undefined;
+  resolve.nodeId = node.kind === "shape" || node.kind === "picture" || node.kind === "table" || node.kind === "equation" ? node.id : undefined;
   switch (node.kind) {
     case "shape":
       return resolveShape(node as ShapeNodeDef & { frame: Rect }, { ...ctx, nodeId: node.id }, resolve);
-    case "image":
-      return resolveImage(node as ImageNodeDef & { frame: Rect }, resolve);
+    case "picture":
+      return resolvePicture(node as PictureNodeDef & { frame: Rect }, resolve);
     case "table":
       return resolveTable(node as TableNodeDef & { frame: Rect }, ctx, resolve);
     case "chart": {
@@ -553,8 +567,8 @@ function resolveVisualNode(node: FramedVisualNode, ctx: ComposeContext, resolve:
       }
       return null;
     }
-    case "formula":
-      return resolveFormula(node as FormulaNodeDef & { frame: Rect }, ctx, resolve);
+    case "equation":
+      return resolveEquation(node as EquationNodeDef & { frame: Rect }, ctx, resolve);
     case "group":
       return resolveGroup(node as GroupNodeDef & { frame: Rect }, ctx, resolve);
   }
@@ -739,7 +753,7 @@ export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOption
         if (node.id && isLayoutKind(node.kind)) containerIds.add(node.id);
       });
       // Normalization already rejects unsupported motion targets with structured diagnostics.
-      const authorAnimations: unknown[] = (slide as any).__animations ?? [];
+      const authorAnimations: unknown[] = slide.animations ?? [];
       if (authorAnimations.length > 0) {
         const motionResult = resolveSlideMotion(authorAnimations, { pageId: slide.id, nodeIds: new Set(ordered.map((node) => node.id)), containerIds });
         for (const item of motionResult.diagnostics) bag.add(item);
@@ -763,11 +777,18 @@ export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOption
 }
 
 /**
- * Compile an authored DeckSpec. This is the only public compiler input contract;
+ * Compile an authored Presentation. This is the only public compiler input contract;
  * normalization and capability elision happen before the Scene is finalized.
  */
-export async function compileDeck(source: DeckSpec, options: CompileOptions = {}): Promise<CompileResult> {
+export async function compileDeck(source: Presentation, options: CompileOptions = {}): Promise<Compilation> {
   const normalized = normalizeAuthorDeck(source);
-  const { result } = await compileNormalizedDeck(normalized.doc, options);
-  return { ...result, diagnostics: sortDiagnostics([...normalized.diagnostics, ...result.diagnostics]) };
+  const assets = options.assets ?? new Map();
+  const { result, fonts } = await compileNormalizedDeck(normalized.doc, { ...options, assets });
+  return {
+    ...result,
+    assets,
+    ...(fonts ? { fonts } : {}),
+    diagnostics: sortDiagnostics([...normalized.diagnostics, ...result.diagnostics]),
+    meta: normalized.doc.meta,
+  };
 }

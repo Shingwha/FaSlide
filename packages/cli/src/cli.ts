@@ -1,13 +1,10 @@
-import { mkdirSync, renameSync, writeFileSync } from "node:fs";
-import { basename, dirname, extname, join, resolve } from "node:path";
-import { compileProject } from "@faslide/compiler";
+import { buildProject } from "@faslide/build";
 import {
   libraryFontAvailability,
   loadFontLibraryRegistry,
   resolveLibraryFontBytes,
   type FontLibraryOptions,
 } from "@faslide/fonts";
-import { writePptx } from "@faslide/pptx";
 import { LIBRARY_ICON_NAMES } from "../../sdk/src/icon-library";
 import { PRESET_SHAPE_NAMES } from "../../sdk/src/presets";
 
@@ -21,19 +18,6 @@ export interface RunOutcome {
   stderr: string;
 }
 
-function defaultOutput(entryPath: string): string {
-  const ext = extname(entryPath);
-  const stem = basename(entryPath, ext);
-  return join(dirname(entryPath), `${stem}.pptx`);
-}
-
-function atomicWrite(path: string, bytes: Uint8Array): void {
-  mkdirSync(dirname(path), { recursive: true });
-  const tmp = `${path}.${process.pid}.${Date.now()}.tmp`;
-  writeFileSync(tmp, bytes);
-  renameSync(tmp, path);
-}
-
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -42,23 +26,23 @@ function failure(error: unknown): RunOutcome {
   return { exitCode: 1, stdout: "", stderr: `Error: ${errorMessage(error)}\n` };
 }
 
-/** Build one native PPTX. Warnings and errors block output; successful builds are written atomically. */
+/** Build one native PPTX through the stable build API. */
 export async function buildDeck(entry: string, options: BuildOptions = {}): Promise<RunOutcome> {
   try {
-    const { doc, entryPath, assets, fonts, result } = await compileProject(entry, { allowFontDownload: false });
-    const errors = result.diagnostics.filter((item) => item.severity === "error").map((item) => `${item.code}: ${item.message}`);
-    const warnings = result.diagnostics.filter((item) => item.severity === "warning").map((item) => `${item.code}: ${item.message}`);
-    if (errors.length || warnings.length) {
-      const warningCount = warnings.length ? ` · ${warnings.length} warnings` : "";
-      const lines = [`build failed (${errors.length} errors${warningCount})`, ...errors.map((item) => `  ✗ ${item}`), ...warnings.map((item) => `  ⚠ ${item}`)];
+    const result = await buildProject(entry, { output: options.output, deterministic: true, allowFontDownload: false });
+    if (!result.ok) {
+      const errors = result.diagnostics.filter((item) => item.severity === "error");
+      const warnings = result.diagnostics.filter((item) => item.severity === "warning");
+      const lines = [
+        `build failed (${errors.length} errors${warnings.length ? ` · ${warnings.length} warnings` : ""})`,
+        ...errors.map((item) => `  ✗ ${item.code}: ${item.message}`),
+        ...warnings.map((item) => `  ⚠ ${item.code}: ${item.message}`),
+      ];
       return { exitCode: 1, stdout: "", stderr: lines.join("\n") + "\n" };
     }
-    const outPath = resolve(options.output ?? defaultOutput(entryPath));
-    const bytes = await writePptx(result.scene, { fonts, images: assets }, { title: doc.meta.title, creator: doc.meta.author, deterministic: true });
-    atomicWrite(outPath, bytes);
     return {
       exitCode: 0,
-      stdout: `✓ Generated ${outPath} · ${result.scene.pages.length} pages · ${(bytes.byteLength / 1024).toFixed(1)} KB\n`,
+      stdout: `✓ Generated ${result.outputPath} · ${(result.bytes.byteLength / 1024).toFixed(1)} KB\n`,
       stderr: "",
     };
   } catch (error) {
@@ -137,7 +121,7 @@ export async function runFontsCli(args: string[], options: Pick<FontLibraryOptio
   }
 }
 
-/** List built-in icon names or explicitly request named icon resources. */
+/** List built-in icon names. */
 export async function runIconsCli(args: string[]): Promise<RunOutcome> {
   try {
     const names = [...LIBRARY_ICON_NAMES] as string[];
@@ -146,13 +130,7 @@ export async function runIconsCli(args: string[]): Promise<RunOutcome> {
       if (requested.length) throw new Error("Usage: faslide icons list");
       return plainList(names);
     }
-    if (action === "fetch") {
-      if (!requested.length) throw new Error("Usage: faslide icons fetch <name...>");
-      requireKnownNames("icon", requested, names);
-      // All current icons ship with the CLI. Future optional resources use this same explicit command.
-      return { exitCode: 0, stdout: requested.map((name) => `✓ ${name}: already available`).join("\n") + "\n", stderr: "" };
-    }
-    throw new Error(action ? `Unknown icons operation: ${action}` : "Usage: faslide icons list | faslide icons fetch <name...>");
+    throw new Error(action ? `Unknown icons operation: ${action}` : "Usage: faslide icons list");
   } catch (error) {
     return { exitCode: 1, stdout: "", stderr: `Icon operation failed: ${errorMessage(error)}\n` };
   }

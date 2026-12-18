@@ -73,8 +73,9 @@ export interface ResolvedShadow {
 /* Theme                                                                       */
 /* -------------------------------------------------------------------------- */
 
-/** Resolved public palette tokens authored through defineTheme. */
+/** Resolved public palette tokens authored through Theme. */
 export interface ThemePalette {
+  [key: string]: HexColor;
   background: HexColor;
   surface: HexColor;
   text: HexColor;
@@ -90,7 +91,7 @@ export interface ThemePalette {
   info: HexColor;
 }
 
-/** Derived chart/data pools (internal expansion; authored via defineTheme colors.chart). */
+/** Derived chart/data pools used by the chart resolver. */
 export interface ThemeDataColors {
   categorical: HexColor[];
   sequential: HexColor[];
@@ -195,7 +196,7 @@ export interface ShadowTokenDef {
 
 export interface Theme {
   name: string;
-  /** @internal Single resolved color scheme; authors never touch this directly and should call defineTheme(). */
+  /** @internal Single resolved color scheme; authors never touch this directly. */
   colors: Record<string, ColorScheme>;
   /** @internal */
   defaultScheme: string;
@@ -311,10 +312,10 @@ export type GeometryDef =
   | { kind: "preset"; name: PresetShapeName; adjustments?: Readonly<Record<string, number>> }
   | { kind: "path"; viewBox: Size; commands: PathCommand[] }
   /** 原生直线/连接线：连接 frame 的一组对角点，从 (flipH ? w : 0, flipV ? h : 0) 指向另一角。 */
-  | { kind: "line"; flipH?: boolean; flipV?: boolean };
+  | { kind: "line"; flipH?: boolean; flipV?: boolean; startArrow?: ArrowType; endArrow?: ArrowType };
 
 export interface NodeBase {
-  /** Stable id. SDK helpers may omit it; defineDeck assigns deterministic ids. */
+  /** Stable id. SDK helpers may omit it; the compiler assigns deterministic ids. */
   id?: string;
   frame?: Rect;
   name?: string;
@@ -322,6 +323,7 @@ export interface NodeBase {
   locked?: boolean;
   layer?: "chrome" | "content";
   opacity?: number;
+  animations?: MotionSpec[];
 }
 
 export interface ShapeNodeDef extends NodeBase {
@@ -341,8 +343,8 @@ export type ImageMaskDef =
   | { kind: "ellipse" }
   | { kind: "path"; viewBox: Size; commands: PathCommand[] };
 
-export interface ImageNodeDef extends NodeBase {
-  kind: "image";
+export interface PictureNodeDef extends NodeBase {
+  kind: "picture";
   frame?: Rect;
   asset: string;
   fit: "cover" | "contain";
@@ -502,11 +504,17 @@ export interface ChartNodeDef extends NodeBase {
   kind: "chart";
   frame?: Rect;
   spec: ChartSpecDef | ChartExSpecDef;
+  chartStyle?: {
+    fontStack: string;
+    palette?: string[];
+    roles: Record<"title" | "label" | "axis" | "legend", TypeStyleDef>;
+    gridColor: string;
+  };
 }
 
 /** Native math formula: LaTeX source compiled to MathML (browser) and OMML (PPTX). */
-export interface FormulaNodeDef extends NodeBase {
-  kind: "formula";
+export interface EquationNodeDef extends NodeBase {
+  kind: "equation";
   frame?: Rect;
   latex: string;
   fontSize?: number;
@@ -522,26 +530,16 @@ export interface LayoutBoxBase {
   padding?: number | Partial<Insets>;
 }
 
-export interface StackNodeDef extends LayoutBoxBase {
-  kind: "stack";
+export interface ContainerNodeDef extends LayoutBoxBase {
+  kind: "container";
+  display: "flex" | "grid";
+  flexDirection?: "row" | "column";
   gap?: number;
-  align?: "start" | "center" | "end" | "stretch";
-  children: DocNode[];
-}
-
-export interface RowNodeDef extends LayoutBoxBase {
-  kind: "row";
-  gap?: number;
-  align?: "start" | "center" | "end" | "stretch";
-  children: DocNode[];
-}
-
-export interface GridNodeDef extends LayoutBoxBase {
-  kind: "grid";
-  columns: number;
-  align?: "start" | "center" | "end" | "stretch";
   columnGap?: number;
   rowGap?: number;
+  alignItems?: "flex-start" | "flex-end" | "center" | "stretch" | "start" | "end";
+  justifyContent?: "flex-start" | "flex-end" | "center" | "space-between" | "space-around" | "start" | "end";
+  gridTemplateColumns?: string;
   children: DocNode[];
 }
 
@@ -555,12 +553,12 @@ export interface GroupNodeDef extends NodeBase {
   children: GroupChildNode[];
 }
 
-export type GroupChildNode = ShapeNodeDef | ImageNodeDef | TableNodeDef | ChartNodeDef | FormulaNodeDef | GroupNodeDef;
+export type GroupChildNode = ShapeNodeDef | PictureNodeDef | TableNodeDef | ChartNodeDef | EquationNodeDef | GroupNodeDef | ContainerNodeDef;
 
-export type DocNode = ShapeNodeDef | ImageNodeDef | TableNodeDef | ChartNodeDef | FormulaNodeDef | GroupNodeDef | StackNodeDef | RowNodeDef | GridNodeDef;
+export type DocNode = ShapeNodeDef | PictureNodeDef | TableNodeDef | ChartNodeDef | EquationNodeDef | GroupNodeDef | ContainerNodeDef;
 
-export type LayoutNode = StackNodeDef | RowNodeDef | GridNodeDef;
-export type VisualNodeDef = ShapeNodeDef | ImageNodeDef | TableNodeDef | ChartNodeDef | FormulaNodeDef | GroupNodeDef;
+export type LayoutNode = ContainerNodeDef;
+export type VisualNodeDef = ShapeNodeDef | PictureNodeDef | TableNodeDef | ChartNodeDef | EquationNodeDef | GroupNodeDef;
 
 /** Native full-page transition effects supported by PPTX export. */
 export type SlideTransitionType = "fade" | "push" | "wipe" | "cover" | "dissolve" | "zoom";
@@ -573,7 +571,7 @@ export interface SlideDoc {
   /** Optional page transition exported as native p:transition. */
   transition?: SlideTransitionType;
   /** Object-level animations in playback order; validated by the compiler into ScenePage.motion. */
-  animations?: MotionSpec[];
+  animations: MotionSpec[];
   nodes: DocNode[];
 }
 
@@ -746,8 +744,8 @@ export interface SceneShapeNode extends SceneNodeBase {
   text?: ResolvedTextBody;
 }
 
-export interface SceneImageNode extends SceneNodeBase {
-  kind: "image";
+export interface ScenePictureNode extends SceneNodeBase {
+  kind: "picture";
   asset: string;
   fit: "cover" | "contain";
   crop?: Crop;
@@ -904,8 +902,8 @@ export interface SceneChartExNode extends SceneNodeBase {
   chart: ResolvedChartExSpec;
 }
 
-export interface SceneFormulaNode extends SceneNodeBase {
-  kind: "formula";
+export interface SceneEquationNode extends SceneNodeBase {
+  kind: "equation";
   latex: string;
   mathml: string;
   fontSize: number;
@@ -919,7 +917,7 @@ export interface SceneGroupNode extends SceneNodeBase {
   children: SceneNode[];
 }
 
-export type SceneNode = SceneShapeNode | SceneImageNode | SceneTableNode | SceneChartNode | SceneChartExNode | SceneFormulaNode | SceneGroupNode;
+export type SceneNode = SceneShapeNode | ScenePictureNode | SceneTableNode | SceneChartNode | SceneChartExNode | SceneEquationNode | SceneGroupNode;
 
 export type ResolvedBackgroundLayer =
   | { kind: "solid"; color: HexColor; opacity?: number }

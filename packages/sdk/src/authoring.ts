@@ -1,231 +1,247 @@
-/* Public authoring values and pure builders. Semantic validation belongs to the compiler. */
 import type {
-  MotionSpec as CoreMotionSpec,
-  PathCommand as CorePathCommand,
-  SlideTransitionType,
-} from "@faslide/core";
-import { AUTHOR_BRAND, LINE_ARROWS } from "./theme-defaults";
-import type {
-  ArrowType,
   ChartStyleLike,
   ColorValue,
   FillValue,
   FontRef,
-  InsetsInput as ThemeInsetsInput,
-  RadiusRef,
+  Padding,
+  RadiusValue,
   ShadowValue,
-  SpacingRef,
+  ShapeStyleLike,
+  SpacingValue,
   StrokeValue,
-  StrokeWidthRef,
-  SurfaceStyleLike,
   TableStyleLike,
-  TextStyleInput,
   TextStyleLike,
   Theme,
+  ThemeDefinition,
 } from "./theme";
+import type {
+  AnimationSpec,
+  ArrowType,
+  BoxInput,
+  PageSizeInput,
+  PathCommand,
+  PointInput,
+  Rect,
+  Size,
+  SizeInput,
+  SlideTransition,
+  TextAlign,
+  TextAutoSize,
+  VerticalAnchor,
+} from "./primitives";
 import {
   isPresetShapeName,
-  type PresetShapeName as PresetName,
   type PresetAdjustmentValues,
+  type PresetShapeName,
 } from "./presets";
 
-export type { ArrowType, ChartStyleLike, ChartStyleRef, ColorRef, ColorValue, FillValue, FontRef, Insets, RadiusRef, ShadowRef, ShadowValue, SpacingRef, StrokeValue, StrokeWidthRef, SurfaceStyleLike, SurfaceStyleRef, TableStyleLike, TableStyleRef, TextStyleInput, TextStyleLike, TextStyleRef } from "./theme";
-export type { PresetAdjustmentName, PresetAdjustmentValues } from "./presets";
-
-export type PathCommand = CorePathCommand;
-export type GeometryInput =
-  | { kind: "rect" }
-  | { kind: "roundRect"; radius?: number | RadiusRef }
-  | { kind: "ellipse" }
-  | { kind: "preset"; name: PresetShapeName; adjustments?: Readonly<Record<string, number>> }
-  | { kind: "path"; viewBox: { width: number; height: number }; commands: readonly PathCommand[] }
-  | { kind: "line"; flipH?: boolean; flipV?: boolean };
-
-export interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-export type BoxInput = [number, number, number, number] | Box;
-export type PointInput = [number, number] | { x: number; y: number };
-export type PageSizeInput = "16:9" | "4:3" | { width: number; height: number };
-export type TextAlign = "start" | "center" | "end";
-export type VerticalAlign = "top" | "middle" | "bottom";
-export type TextFit = "fixed" | "growShape";
-
-export type SizeInput = number | SpacingRef;
-export type RadiusInput = number | RadiusRef;
-export type StrokeWidthInput = number | StrokeWidthRef;
-export type InsetsInput = ThemeInsetsInput;
-
-export type MotionSpec = CoreMotionSpec extends infer M ? (M extends { target: string } ? Omit<M, "target"> : never) : never;
-export type SlideTransition = SlideTransitionType;
-
-/* -------------------------------------------------------------------------- */
-/* Shared node traits                                                         */
-/* -------------------------------------------------------------------------- */
+export type { PresetAdjustmentName, PresetAdjustmentValues, PresetShapeName } from "./presets";
 
 export interface Identified {
   id?: string;
+  name?: string;
 }
+
 export interface Animated extends Identified {
-  motion?: MotionSpec | readonly MotionSpec[];
+  animation?: AnimationSpec | readonly AnimationSpec[];
 }
+
 export interface VisualProps extends Animated {
   opacity?: number;
 }
 
-/* -------------------------------------------------------------------------- */
-/* Background and text values                                                 */
-/* -------------------------------------------------------------------------- */
-
-export interface BackgroundImage {
+export interface BackgroundPicture {
   image: string;
-  fit?: "cover" | "contain";
+  objectFit?: "cover" | "contain";
   crop?: { left?: number; top?: number; right?: number; bottom?: number };
   opacity?: number;
 }
-export type BackgroundInput = Exclude<FillValue, null> | BackgroundImage;
+
+export type BackgroundInput = Exclude<FillValue, "none"> | BackgroundPicture;
 
 export interface SpanProps {
-  font?: FontRef;
+  fontFamily?: FontRef;
   color?: ColorValue;
-  italic?: boolean;
-  underline?: boolean;
+  fontStyle?: "normal" | "italic";
+  textDecoration?: "none" | "underline" | "line-through";
 }
+
 export interface InlineSpan extends SpanProps {
-  readonly text: string;
+  kind: "span";
+  text: string;
 }
+
 export interface InlineMath {
-  readonly latex: string;
+  kind: "inlineMath";
+  latex: string;
 }
+
 export type InlinePart = string | InlineSpan | InlineMath;
 
 export interface ListInput {
-  kind: "bullet" | "number";
+  type: "bullet" | "number";
   level?: number;
   start?: number;
 }
-export interface Paragraph extends TextStyleInput {
-  style?: TextStyleLike;
+
+export interface Paragraph {
+  kind: "paragraph";
   parts: readonly InlinePart[];
+  style?: TextStyleLike;
   align?: TextAlign;
   list?: ListInput;
   spaceBefore?: number;
   spaceAfter?: number;
 }
+
 export type TextContent = string | Paragraph | readonly (string | Paragraph)[];
 
-export interface TextSpec extends TextStyleInput, Animated {
-  box?: BoxInput;
+export interface TextFrame {
   text: TextContent;
   style?: TextStyleLike;
-  align?: TextAlign;
-  verticalAlign?: VerticalAlign;
-  inset?: InsetsInput;
-  fit?: TextFit;
-  opacity?: number;
-}
-
-/* -------------------------------------------------------------------------- */
-/* Shapes, images, formulas                                                   */
-/* -------------------------------------------------------------------------- */
-
-export interface ShapeSpec extends VisualProps {
-  geometry: GeometryInput;
-  box?: BoxInput;
-  style?: SurfaceStyleLike;
-  fill?: FillValue;
-  stroke?: StrokeValue;
-  shadow?: ShadowValue;
-  radius?: RadiusInput;
-  text?: TextContent;
-  textStyle?: TextStyleLike;
-  textColor?: ColorValue;
+  padding?: Padding;
   textAlign?: TextAlign;
-  verticalAlign?: VerticalAlign;
-  inset?: InsetsInput;
-  fit?: TextFit;
+  verticalAnchor?: VerticalAnchor;
+  autoSize?: TextAutoSize;
 }
-export type ShapeProps = Omit<ShapeSpec, "geometry">;
 
-export interface ImageSpec extends VisualProps {
-  src: string;
+export type GeometryInput =
+  | { kind: "rect" }
+  | { kind: "roundRect" }
+  | { kind: "ellipse" }
+  | { kind: "preset"; name: PresetShapeName; adjustments?: Readonly<Record<string, number>> }
+  | { kind: "path"; viewBox: Size; commands: readonly PathCommand[] }
+  | { kind: "line"; flipH?: boolean; flipV?: boolean; startArrow?: ArrowType; endArrow?: ArrowType };
+
+export interface Shape extends VisualProps {
+  kind: "shape";
+  frame?: Rect;
+  size?: SizeInput;
+  geometry: GeometryInput;
+  style?: ShapeStyleLike;
+  textFrame?: TextFrame;
+}
+
+export type ShapeInput = Omit<Shape, "kind" | "frame"> & {
   box?: BoxInput;
-  fit?: "cover" | "contain";
+  frame?: BoxInput;
+};
+
+export type TextInput = Omit<Shape, "kind" | "geometry" | "style" | "textFrame" | "frame"> & {
+  box?: BoxInput;
+  frame?: BoxInput;
+  text: TextContent;
+  style?: TextStyleLike;
+  padding?: Padding;
+  textAlign?: TextAlign;
+  verticalAnchor?: VerticalAnchor;
+  autoSize?: TextAutoSize;
+};
+
+export interface PictureStyle {
+  stroke?: StrokeValue;
+  boxShadow?: ShadowValue;
+  borderRadius?: RadiusValue;
+}
+
+export interface Picture extends VisualProps {
+  kind: "picture";
+  src: string;
+  frame?: Rect;
+  size?: SizeInput;
+  objectFit?: "cover" | "contain";
   crop?: { left?: number; top?: number; right?: number; bottom?: number };
   alt?: string;
-  radius?: number | RadiusRef;
-  stroke?: StrokeValue;
-  shadow?: ShadowValue;
+  style?: PictureStyle;
 }
 
-export interface FormulaSpec extends Identified {
-  latex: string;
+export type PictureInput = Omit<Picture, "kind" | "frame"> & {
   box?: BoxInput;
+  frame?: BoxInput;
+};
+
+export interface Equation extends Identified {
+  kind: "equation";
+  latex: string;
+  frame?: Rect;
+  size?: SizeInput;
+  fontFamily?: FontRef;
   fontSize?: number;
   color?: ColorValue;
-  align?: TextAlign;
+  textAlign?: TextAlign;
   opacity?: number;
 }
 
-/* -------------------------------------------------------------------------- */
-/* Tables                                                                     */
-/* -------------------------------------------------------------------------- */
+export type EquationInput = Omit<Equation, "kind" | "frame"> & {
+  box?: BoxInput;
+  frame?: BoxInput;
+};
 
-export interface TableColumnInput {
+export interface TableColumn {
   width?: number;
   align?: TextAlign;
 }
-export interface TableCellBordersInput {
+
+export interface TableCellBorders {
   top?: StrokeValue;
   right?: StrokeValue;
   bottom?: StrokeValue;
   left?: StrokeValue;
 }
-export interface CellInput {
+
+export interface Cell {
+  kind: "cell";
   text: TextContent;
   style?: TextStyleLike;
   align?: TextAlign;
-  verticalAlign?: VerticalAlign;
+  verticalAnchor?: VerticalAnchor;
   fill?: FillValue;
   colSpan?: number;
   rowSpan?: number;
-  borders?: TableCellBordersInput | null;
-  padding?: InsetsInput;
+  borders?: TableCellBorders | "none";
+  padding?: Padding;
 }
-export interface TableSpec extends Animated {
-  box?: BoxInput;
-  columns: readonly (number | TableColumnInput)[];
-  rows: readonly (readonly CellInput[])[];
+
+export type CellInput = Omit<Cell, "kind">;
+
+export interface Table extends Animated {
+  kind: "table";
+  frame?: Rect;
+  size?: SizeInput;
+  columns: readonly (number | TableColumn)[];
+  rows: readonly (readonly Cell[])[];
   style?: TableStyleLike;
   headerRows?: number;
   rowHeights?: readonly number[];
   border?: StrokeValue;
 }
 
-/* -------------------------------------------------------------------------- */
-/* Charts                                                                     */
-/* -------------------------------------------------------------------------- */
+export type TableInput = Omit<Table, "kind" | "frame"> & {
+  box?: BoxInput;
+  frame?: BoxInput;
+};
 
-export interface ValueSeries {
+export interface Series {
   name: string;
   values: readonly number[];
   color?: ColorValue;
 }
-export interface XYSeries extends ValueSeries {
+
+export interface XYSeries extends Series {
   xValues: readonly number[];
 }
+
 export interface BubbleSeries extends XYSeries {
   sizeValues: readonly number[];
 }
-export interface OHLCSeries extends ValueSeries {
+
+export interface OHLCSeries extends Series {
   openValues?: readonly number[];
   highValues: readonly number[];
   lowValues: readonly number[];
 }
-export interface ComboSeries extends ValueSeries {
+
+export interface ComboSeries extends Series {
   type: "column" | "line" | "area";
 }
 
@@ -236,9 +252,7 @@ export interface ChartYAxis {
   numberFormat?: "number" | "percent" | "integer";
 }
 
-export interface ChartCommon extends Animated {
-  categories: readonly string[];
-  box?: BoxInput;
+export interface ChartCommon {
   title?: string;
   showLegend?: boolean;
   legendPosition?: "top" | "bottom" | "right";
@@ -250,18 +264,16 @@ export interface ChartCommon extends Animated {
 export type ClassicChartType =
   | "column" | "bar" | "line" | "area" | "pie" | "doughnut"
   | "scatter" | "bubble" | "radar" | "candlestick" | "waterfall" | "combo";
-export type ChartType = ClassicChartType | "treemap" | "sunburst";
 
-export type ClassicChartSpec = ChartCommon &
-  (
-    | { type: "column" | "bar" | "line" | "area" | "waterfall"; series: readonly ValueSeries[] }
-    | { type: "pie" | "doughnut"; series: readonly [ValueSeries] }
-    | { type: "scatter"; series: readonly XYSeries[] }
-    | { type: "bubble"; series: readonly BubbleSeries[] }
-    | { type: "radar"; series: readonly ValueSeries[]; radarStyle?: "standard" | "marker" | "filled" }
-    | { type: "candlestick"; series: readonly OHLCSeries[] }
-    | { type: "combo"; series: readonly ComboSeries[] }
-  );
+export type ClassicChartSpec = ChartCommon & (
+  | { type: "column" | "bar" | "line" | "area" | "waterfall"; categories: readonly string[]; series: readonly Series[] }
+  | { type: "pie" | "doughnut"; categories: readonly string[]; series: readonly [Series] }
+  | { type: "scatter"; series: readonly XYSeries[] }
+  | { type: "bubble"; series: readonly BubbleSeries[] }
+  | { type: "radar"; categories: readonly string[]; series: readonly Series[]; radarStyle?: "standard" | "marker" | "filled" }
+  | { type: "candlestick"; categories: readonly string[]; series: readonly OHLCSeries[] }
+  | { type: "combo"; categories: readonly string[]; series: readonly ComboSeries[] }
+);
 
 export interface HierarchyNode {
   id?: string;
@@ -271,247 +283,288 @@ export interface HierarchyNode {
   children?: readonly HierarchyNode[];
 }
 
-export interface HierarchyChartSpec extends Animated {
+export interface HierarchyChartSpec extends ChartCommon {
   type: "treemap" | "sunburst";
   nodes: readonly HierarchyNode[];
   name?: string;
-  box?: BoxInput;
-  title?: string;
-  style?: ChartStyleLike;
-  showLegend?: boolean;
-  legendPosition?: "top" | "bottom" | "right";
-  showDataLabels?: boolean;
   labelContent?: "category" | "value";
   levels?: number;
 }
+
 export type ChartSpec = ClassicChartSpec | HierarchyChartSpec;
 
-/* -------------------------------------------------------------------------- */
-/* Layouts, native groups and children                                        */
-/* -------------------------------------------------------------------------- */
+export interface Chart extends Animated {
+  kind: "chart";
+  frame?: Rect;
+  size?: SizeInput;
+  spec: ChartSpec;
+}
 
-export type StackAlign = "start" | "center" | "end" | "stretch";
-
-export interface StackSpec extends Identified {
-  readonly box: BoxInput;
-  gap?: SizeInput;
-  padding?: InsetsInput;
-  align?: StackAlign;
-  children: AuthorChildren;
-}
-export interface RowSpec extends Identified {
-  readonly box: BoxInput;
-  gap?: SizeInput;
-  padding?: InsetsInput;
-  align?: StackAlign;
-  children: AuthorChildren;
-}
-export interface GridSpec extends Identified {
-  readonly box: BoxInput;
-  columns: number;
-  gap?: SizeInput;
-  columnGap?: SizeInput;
-  rowGap?: SizeInput;
-  padding?: InsetsInput;
-  align?: StackAlign;
-  children: AuthorChildren;
-}
-export interface GroupSpec extends VisualProps {
+export type ChartInput = Omit<Chart, "kind" | "frame" | "spec"> & ChartSpec & {
   box?: BoxInput;
+  frame?: BoxInput;
+};
+
+export type ContainerAlign = "flex-start" | "flex-end" | "center" | "stretch" | "start" | "end";
+export type ContainerJustify = "flex-start" | "flex-end" | "center" | "space-between" | "space-around" | "start" | "end";
+
+export interface Container extends Identified {
+  kind: "container";
+  frame: Rect;
+  display: "flex" | "grid";
+  flexDirection?: "row" | "column";
+  gap?: SpacingValue;
+  rowGap?: SpacingValue;
+  columnGap?: SpacingValue;
+  alignItems?: ContainerAlign;
+  justifyContent?: ContainerJustify;
+  gridTemplateColumns?: string;
+  padding?: Padding;
   children: AuthorChildren;
 }
 
-export type AuthorNode =
-  | TextSpec | ShapeSpec | ImageSpec | FormulaSpec | TableSpec | ChartSpec
-  | StackSpec | RowSpec | GridSpec | GroupSpec;
+export type ContainerInput = Omit<Container, "kind" | "frame" | "children"> & {
+  frame: BoxInput;
+  children: AuthorChildren;
+};
+
+export interface Group extends VisualProps {
+  kind: "group";
+  frame?: Rect;
+  size?: SizeInput;
+  children: AuthorChildren;
+}
+
+export type GroupInput = Omit<Group, "kind" | "frame"> & {
+  box?: BoxInput;
+  frame?: BoxInput;
+};
+
+export type AuthorNode = Shape | Picture | Equation | Table | Chart | Group | Container;
 export type AuthorChild = AuthorNode | false | null | undefined | readonly AuthorChild[];
 export type AuthorChildren = AuthorChild | readonly AuthorChildren[];
 export type Component<Props = Record<string, never>> = (props: Props) => AuthorChildren;
 
-/* -------------------------------------------------------------------------- */
-/* Deck, sections and slides                                                  */
-/* -------------------------------------------------------------------------- */
-
 export interface DeckDefaults {
   background?: BackgroundInput;
 }
-export interface DeckInput {
+
+export interface Section {
+  kind: "section";
+  id?: string;
+  title?: string;
+  background?: BackgroundInput;
+  slides: readonly Slide[];
+}
+
+export type SectionInput = Omit<Section, "kind" | "slides"> & { slides: readonly Slide[] };
+
+export interface Slide {
+  kind: "slide";
+  id?: string;
+  background?: BackgroundInput;
+  notes?: string;
+  transition?: SlideTransition;
+  children: AuthorChildren;
+}
+
+export type SlideInput = Omit<Slide, "kind" | "children"> & { children?: AuthorChildren };
+
+export interface Presentation {
+  kind: "presentation";
+  schemaVersion: 1;
   title: string;
-  theme: Theme;
-  size?: PageSizeInput;
+  theme: ThemeDefinition;
+  size?: Size;
   language?: string;
   author?: string;
   subject?: string;
   fontEmbedding?: "none" | "subset" | "full";
   defaults?: DeckDefaults;
-  sections: readonly SectionSpec[];
-}
-export interface DeckSpec extends Omit<DeckInput, "sections"> {
-  readonly sections: readonly SectionSpec[];
-}
-export interface SectionInput {
-  id?: string;
-  title?: string;
-  background?: BackgroundInput;
-  slides: readonly SlideSpec[];
-}
-export interface SectionSpec extends Omit<SectionInput, "slides"> {
-  readonly slides: readonly SlideSpec[];
-}
-export interface SlideInput {
-  id?: string;
-  background?: BackgroundInput;
-  notes?: string;
-  transition?: SlideTransition;
-  children?: AuthorChildren;
-}
-export interface SlideSpec extends Omit<SlideInput, "children"> {
-  readonly children: AuthorChildren;
+  sections: readonly Section[];
 }
 
-/* -------------------------------------------------------------------------- */
-/* Pure constructors                                                          */
-/* -------------------------------------------------------------------------- */
+export type PresentationInput = Omit<Presentation, "kind" | "schemaVersion" | "theme" | "size" | "sections"> & {
+  theme: Theme | ThemeDefinition;
+  size?: PageSizeInput;
+  sections: readonly Section[];
+};
 
-export type PresetShapeName = PresetName;
+export type ShapeProps = Omit<ShapeInput, "geometry">;
+export type LineInput = Omit<ShapeInput, "geometry" | "textFrame" | "size"> & {
+  from: PointInput;
+  to: PointInput;
+  startArrow?: ArrowType;
+  endArrow?: ArrowType;
+};
 
-function branded<T extends object>(value: T, kind: string): T {
-  Object.defineProperty(value, AUTHOR_BRAND, { value: kind, enumerable: false, configurable: true });
-  return value;
+function toRect(input: BoxInput): Rect {
+  if (Array.isArray(input)) {
+    const tuple = input as readonly [number, number, number, number];
+    return { left: tuple[0], top: tuple[1], width: tuple[2], height: tuple[3] };
+  }
+  return { ...(input as Rect) };
 }
 
-/** Builders preserve author fields and never flatten children or fill style defaults. */
-export function paragraph(input: Omit<Paragraph, never>): Paragraph {
+function frameFields(input: { box?: BoxInput; frame?: BoxInput; size?: SizeInput }): { frame?: Rect; size?: SizeInput } {
+  const out: { frame?: Rect; size?: SizeInput } = {};
+  const frame = input.frame ?? input.box;
+  if (frame !== undefined) out.frame = toRect(frame);
+  if (input.size !== undefined) out.size = { ...input.size };
+  return out;
+}
+
+function pageSize(input: PageSizeInput | undefined): Size | undefined {
+  if (input === undefined) return undefined;
+  if (input === "16:9") return { width: 1280, height: 720 };
+  if (input === "4:3") return { width: 1024, height: 768 };
+  return { ...input };
+}
+
+function themeDefinition(theme: Theme | ThemeDefinition): ThemeDefinition {
+  return "definition" in theme ? theme.definition : theme;
+}
+
+export function paragraph(input: Omit<Paragraph, "kind">): Paragraph {
   const { parts, ...rest } = input;
-  return branded({ ...rest, parts: Array.isArray(parts) ? [...parts] : parts } as Paragraph, "paragraph");
+  return { ...rest, kind: "paragraph", parts: Array.isArray(parts) ? [...parts] : parts };
 }
+
 export function span(text: string, props: SpanProps = {}): InlineSpan {
-  return branded({ ...props, text } as InlineSpan, "span");
+  return { ...props, kind: "span", text };
 }
+
 export function inlineMath(latex: string): InlineMath {
-  return branded({ latex } as InlineMath, "inlineMath");
+  return { kind: "inlineMath", latex };
 }
-export function text(input: Omit<TextSpec, never>): TextSpec {
-  return branded({ ...input }, "text");
+
+export function text(input: TextInput): Shape {
+  const { box, frame, size, text: content, style, padding, textAlign, verticalAnchor, autoSize, ...rest } = input;
+  return {
+    ...rest,
+    kind: "shape",
+    ...frameFields({ box, frame, size }),
+    geometry: { kind: "rect" },
+    textFrame: {
+      text: content,
+      ...(style !== undefined ? { style } : {}),
+      ...(padding !== undefined ? { padding } : {}),
+      ...(textAlign !== undefined ? { textAlign } : {}),
+      ...(verticalAnchor !== undefined ? { verticalAnchor } : {}),
+      ...(autoSize !== undefined ? { autoSize } : {}),
+    },
+  };
 }
-export function shape(input: ShapeSpec): ShapeSpec {
-  return branded({ ...input }, "shape");
+
+export function shape(input: ShapeInput): Shape {
+  const { box, frame, ...rest } = input;
+  return { ...rest, kind: "shape", ...frameFields({ box, frame, size: rest.size }) };
 }
-export function rect(input: ShapeProps = {}): ShapeSpec {
+
+export function rect(input: ShapeProps = {}): Shape {
   return shape({ ...input, geometry: { kind: "rect" } });
 }
-export function roundRect(input: ShapeProps = {}): ShapeSpec {
-  return shape({ ...input, geometry: { kind: "roundRect", radius: input.radius } });
+
+export function roundRect(input: ShapeProps = {}): Shape {
+  return shape({ ...input, geometry: { kind: "roundRect" } });
 }
-export function ellipse(input: ShapeProps = {}): ShapeSpec {
+
+export function ellipse(input: ShapeProps = {}): Shape {
   return shape({ ...input, geometry: { kind: "ellipse" } });
 }
-export function path(input: ShapeProps & {
-  viewBox: { width: number; height: number };
-  commands: readonly PathCommand[];
-}): ShapeSpec {
+
+export function path(input: ShapeProps & { viewBox: Size; commands: readonly PathCommand[] }): Shape {
   const { viewBox, commands, ...rest } = input;
   return shape({ ...rest, geometry: { kind: "path", viewBox, commands } });
 }
-export function presetShape<N extends PresetShapeName>(input: ShapeProps & {
-  name: N;
-  adjustments?: PresetAdjustmentValues<N>;
-}): ShapeSpec {
+
+export function presetShape<N extends PresetShapeName>(input: ShapeProps & { name: N; adjustments?: PresetAdjustmentValues<N> }): Shape {
   const { name, adjustments, ...rest } = input;
   if (!isPresetShapeName(name)) throw new TypeError(`Unknown preset shape: ${String(name)}`);
-  const normalizedAdjustments = adjustments
-    ? Object.fromEntries(Object.entries(adjustments).filter((entry): entry is [string, number] => entry[1] !== undefined))
-    : undefined;
-  return shape({
-    ...rest,
-    box: rest.box ?? [0, 0, 80, 80],
-    geometry: { kind: "preset", name, ...(normalizedAdjustments ? { adjustments: normalizedAdjustments } : {}) },
-  });
+  return shape({ ...rest, geometry: { kind: "preset", name, ...(adjustments ? { adjustments: adjustments as Record<string, number> } : {}) } });
 }
-export interface LineInput extends VisualProps {
-  from: PointInput;
-  to: PointInput;
-  stroke?: StrokeValue;
-  startArrow?: ArrowType;
-  endArrow?: ArrowType;
-  shadow?: ShadowValue;
-}
-export function line(input: LineInput): ShapeSpec {
-  const { from, to, stroke: strokeValue, startArrow, endArrow, shadow: shadowValue, ...rest } = input;
-  const point = (p: PointInput) => (Array.isArray(p) ? { x: p[0], y: p[1] } : { x: p.x, y: p.y });
+
+export function line(input: LineInput): Shape {
+  const { from, to, startArrow, endArrow, ...rest } = input;
+  const point = (value: PointInput) => Array.isArray(value)
+    ? { x: (value as readonly [number, number])[0], y: (value as readonly [number, number])[1] }
+    : value as { x: number; y: number };
   const a = point(from);
   const b = point(to);
   const dx = b.x - a.x;
   const dy = b.y - a.y;
-  const result = shape({
+  return shape({
     ...rest,
-    box: [Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(1, Math.abs(dx)), Math.max(1, Math.abs(dy))],
-    geometry: { kind: "line", ...(dx < 0 ? { flipH: true } : {}), ...(dy < 0 ? { flipV: true } : {}) },
-    fill: null,
-    stroke: strokeValue === undefined ? { color: "#111827", width: 1, dash: "solid" } : strokeValue,
-    ...(shadowValue !== undefined ? { shadow: shadowValue } : {}),
+    geometry: {
+      kind: "line",
+      ...(dx < 0 ? { flipH: true } : {}),
+      ...(dy < 0 ? { flipV: true } : {}),
+      ...(startArrow !== undefined ? { startArrow } : {}),
+      ...(endArrow !== undefined ? { endArrow } : {}),
+    },
+    frame: { left: Math.min(a.x, b.x), top: Math.min(a.y, b.y), width: Math.max(1, Math.abs(dx)), height: Math.max(1, Math.abs(dy)) },
   });
-  if (startArrow !== undefined || endArrow !== undefined) {
-    const arrows: { startArrow?: ArrowType; endArrow?: ArrowType } = {};
-    if (startArrow !== undefined) arrows.startArrow = startArrow;
-    if (endArrow !== undefined) arrows.endArrow = endArrow;
-    Object.defineProperty(result, LINE_ARROWS, { value: Object.freeze(arrows), enumerable: false });
-  }
-  return result;
-}
-export function image(input: ImageSpec): ImageSpec {
-  return branded({ ...input }, "image");
-}
-export function cell(input: CellInput): CellInput {
-  return branded({ ...input }, "cell");
-}
-export function table(input: TableSpec): TableSpec {
-  return branded({ ...input }, "table");
-}
-export function formula(input: FormulaSpec): FormulaSpec {
-  return branded({ ...input }, "formula");
-}
-export function chart(input: ChartSpec): ChartSpec {
-  return branded({ ...input } as ChartSpec, "chart");
 }
 
-function childrenOf(value: unknown): AuthorChildren {
-  return (value === undefined ? [] : value) as AuthorChildren;
-}
-export function stack(input: Omit<StackSpec, "children"> & { children: AuthorChildren }): StackSpec {
-  const { children, ...rest } = input;
-  return branded({ ...rest, children: childrenOf(children) }, "stack");
-}
-export function row(input: Omit<RowSpec, "children"> & { children: AuthorChildren }): RowSpec {
-  const { children, ...rest } = input;
-  return branded({ ...rest, children: childrenOf(children) }, "row");
-}
-export function grid(input: Omit<GridSpec, "children"> & { children: AuthorChildren }): GridSpec {
-  const { children, ...rest } = input;
-  return branded({ ...rest, children: childrenOf(children) }, "grid");
-}
-export function group(input: Omit<GroupSpec, "children"> & { children: AuthorChildren }): GroupSpec {
-  const { children, ...rest } = input;
-  return branded({ ...rest, children: childrenOf(children) }, "group");
+export function picture(input: PictureInput): Picture {
+  const { box, frame, ...rest } = input;
+  return { ...rest, kind: "picture", ...frameFields({ box, frame, size: rest.size }) };
 }
 
-export function defineDeck(input: DeckInput): DeckSpec {
-  const source = (input ?? {}) as DeckInput;
-  const sections = source.sections;
-  return branded(
-    { ...source, sections: Array.isArray(sections) ? [...sections] : sections } as DeckSpec,
-    "deck",
-  );
+export function equation(input: EquationInput): Equation {
+  const { box, frame, ...rest } = input;
+  return { ...rest, kind: "equation", ...frameFields({ box, frame, size: rest.size }) };
 }
-export function section(input: SectionInput): SectionSpec {
-  const source = (input ?? {}) as SectionInput;
-  const slides = source.slides;
-  return branded(
-    { ...source, slides: Array.isArray(slides) ? [...slides] : slides } as SectionSpec,
-    "section",
-  );
+
+export function cell(input: CellInput): Cell {
+  return { ...input, kind: "cell" };
 }
-export function slide(input: SlideInput): SlideSpec {
-  const source = (input ?? {}) as SlideInput;
-  return branded({ ...source, children: childrenOf(source.children) } as SlideSpec, "slide");
+
+export function table(input: TableInput): Table {
+  const { box, frame, ...rest } = input;
+  return { ...rest, kind: "table", ...frameFields({ box, frame, size: rest.size }) };
+}
+
+export function chart(input: ChartInput): Chart {
+  const { box, frame, size, id, name, animation, ...spec } = input;
+  const hierarchy = spec.type === "treemap" || spec.type === "sunburst";
+  return {
+    kind: "chart",
+    ...(id !== undefined ? { id } : {}),
+    ...(!hierarchy && name !== undefined ? { name } : {}),
+    ...(animation !== undefined ? { animation } : {}),
+    ...frameFields({ box, frame, size }),
+    spec: hierarchy && name !== undefined ? { ...spec, name } : spec,
+  };
+}
+
+export function group(input: GroupInput): Group {
+  const { box, frame, children, ...rest } = input;
+  return { ...rest, kind: "group", ...frameFields({ box, frame, size: rest.size }), children: children ?? [] };
+}
+
+export function container(input: ContainerInput): Container {
+  const { frame, children, ...rest } = input;
+  return { ...rest, kind: "container", frame: toRect(frame), children: children ?? [] };
+}
+
+export function Section(input: SectionInput): Section {
+  return { ...input, kind: "section", slides: [...input.slides] };
+}
+
+export function Slide(input: SlideInput): Slide {
+  return { ...input, kind: "slide", children: input.children ?? [] };
+}
+
+export function Presentation(input: PresentationInput): Presentation {
+  const { theme, size, sections, ...rest } = input;
+  const normalizedSize = pageSize(size);
+  return {
+    ...rest,
+    kind: "presentation",
+    schemaVersion: 1,
+    theme: themeDefinition(theme),
+    ...(normalizedSize ? { size: normalizedSize } : {}),
+    sections: [...sections],
+  };
 }

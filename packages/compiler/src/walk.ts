@@ -1,7 +1,7 @@
 import type { BackgroundDef, DeckDoc, DocNode, GroupNodeDef, LayoutNode } from "@faslide/core";
 
 export function isLayoutKind(kind: string): boolean {
-  return kind === "stack" || kind === "row" || kind === "grid";
+  return kind === "container";
 }
 
 export function isContainerNode(node: DocNode): node is LayoutNode | GroupNodeDef {
@@ -31,7 +31,7 @@ export function collectDocumentImageRefs(doc: DeckDoc): Set<string> {
     for (const slide of section.slides) {
       collectBackgroundImageRefs(slide.background, images);
       walkDocNodes(slide.nodes, (node) => {
-        if (node.kind === "image") images.add(node.asset);
+        if (node.kind === "picture") images.add(node.asset);
       });
     }
   }

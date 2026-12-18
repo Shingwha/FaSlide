@@ -1,15 +1,15 @@
-import { defineDeck, section } from "@faslide/sdk";
+import { Presentation, Section } from "@faslide/sdk";
 import theme from "./theme";
 import cover from "./pages/cover";
 import results from "./pages/results";
 
-export default defineDeck({
+export default Presentation({
   title: "2026 Kickoff",
   author: "FaSlide",
   language: "en-US",
   theme,
   sections: [
-    section({ id: "opening", title: "Opening", slides: [cover] }),
-    section({ id: "evidence", slides: [results] }),
+    Section({ id: "opening", title: "Opening", slides: [cover] }),
+    Section({ id: "evidence", slides: [results] }),
   ],
 });

@@ -1,6 +1,6 @@
-import { defineTheme } from "@faslide/sdk";
+import { Theme } from "@faslide/sdk";
 
-export default defineTheme({
+export default Theme({
   name: "Harbor Review",
   colors: {
     background: "#F4F0E7",
@@ -15,13 +15,24 @@ export default defineTheme({
   },
   fonts: { heading: "Source Han Serif CN", body: "MiSans", emphasis: "MiSans", mono: "MiSans" },
   textStyles: {
-    cover: { font: "heading", size: 66, lineHeight: 1.12, color: "text" },
-    note: { font: "body", size: 16, lineHeight: 1.45, color: "muted" },
+    cover: { fontFamily: "heading", fontSize: 66, lineHeight: 1.12, color: "text" },
+    note: { fontFamily: "body", fontSize: 16, lineHeight: 1.45, color: "muted" },
   },
-  surfaceStyles: {
-    card: { fill: "surface", stroke: { color: "border", width: "hairline" }, shadow: "soft", radius: "lg", padding: "md" },
+  shapeStyles: {
+    card: {
+      fill: "surface",
+      stroke: { color: "border", width: "hairline" },
+      boxShadow: "soft",
+      borderRadius: "lg",
+      padding: "md",
+    },
   },
   chartStyles: {
-    editorial: { palette: ["#0D5C63", "#B54A2A", "#5B6D9E"], titleSize: 22, titleColor: "text", labelColor: "muted", gridColor: "border" },
+    editorial: {
+      palette: ["#0D5C63", "#B54A2A", "#5B6D9E"],
+      title: { fontSize: 22, color: "text" },
+      label: { color: "muted" },
+      grid: { color: "border" },
+    },
   },
 });

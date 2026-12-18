@@ -4,9 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@faslide/compiler": "0.1.0",
-    "@faslide/core": "0.1.0",
-    "@faslide/fonts": "0.1.0",
-    "@faslide/pptx": "0.1.0"
+    "@faslide/build": "0.1.0",
+    "@faslide/fonts": "0.1.0"
   }
 }

@@ -24,6 +24,9 @@ if (typeof __FASLIDE_BUNDLE__ !== "undefined" && __FASLIDE_BUNDLE__) {
     const sdkFiles: Record<string, string> = {
       "@faslide/sdk": "packages/sdk/src/index.ts",
       "@faslide/sdk/icons": "packages/sdk/src/icons-api.ts",
+      "@faslide/sdk/theme-defaults": "packages/sdk/src/theme-defaults.ts",
+      "@faslide/sdk/preset-shapes.generated": "packages/sdk/src/preset-shapes.generated.ts",
+      "@faslide/sdk/preset-shapes": "packages/sdk/src/preset-shapes.ts",
       "@faslide/core": "packages/core/src/index.ts",
       "@faslide/core/zip": "packages/core/src/zip.ts",
       "@faslide/core/mathml": "packages/core/src/mathml/index.js",
@@ -47,13 +50,12 @@ Usage:
   faslide fonts list                             List built-in font family names
   faslide fonts fetch <family...>                Fetch named fonts into the local cache
   faslide icons list                             List built-in icon names
-  faslide icons fetch <name...>                  Make named icon resources available locally
   faslide shapes list                            List built-in preset shape names
   faslide skill install [--dir <skills-dir>]     Install the bundled SKILL into an agent directory (default ~/.agents/skills)
   faslide --help                                 Show this help
 
 Notes:
-  - The entry deck.ts default-exports defineDeck(...) from the FaSlide SDK.
+  - The entry deck.ts default-exports Presentation(...) from the FaSlide SDK.
   - build validates first; on errors it writes no file, and on success it writes atomically.
   - build never downloads fonts. Use "faslide fonts fetch <family...>" with exact names from "faslide fonts list".
   - Resource lists print one canonical name per line. Use those names directly in the SDK.

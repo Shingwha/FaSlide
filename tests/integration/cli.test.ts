@@ -88,7 +88,7 @@ describe("CLI project pipeline", () => {
 
   it("keeps fetch explicit and rejects non-canonical or unknown names", async () => {
     expect(await runFontsCli(["fetch", "MiSans"])).toEqual({ exitCode: 0, stdout: "✓ MiSans: already available\n", stderr: "" });
-    expect(await runIconsCli(["fetch", "lightbulb"])).toEqual({ exitCode: 0, stdout: "✓ lightbulb: already available\n", stderr: "" });
+    expect((await runIconsCli(["fetch", "lightbulb"])).exitCode).toBe(1);
 
     const unknownFont = await runFontsCli(["fetch", "MiSans "]);
     expect(unknownFont.exitCode).toBe(1);
@@ -99,7 +99,7 @@ describe("CLI project pipeline", () => {
     expect(positional.stderr).toContain("Unknown fonts operation");
     const unknownIcon = await runIconsCli(["fetch", "lightbulbb"]);
     expect(unknownIcon.exitCode).toBe(1);
-    expect(unknownIcon.stderr).toContain('Did you mean "lightbulb"?');
+    expect(unknownIcon.stderr).toContain("Unknown icons operation: fetch");
     const shapesFetch = runShapesCli(["fetch", "triangle"]);
     expect(shapesFetch.exitCode).toBe(1);
     expect(shapesFetch.stderr).toContain("require no fetch");

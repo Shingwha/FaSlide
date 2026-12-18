@@ -1,8 +1,8 @@
 import { resolve } from "node:path";
 import * as SDK from "@faslide/sdk";
-import { compileDeck } from "@faslide/compiler";
+import { compileDeck, type Compilation } from "@faslide/compiler";
 import { loadFontRegistry, type FontFaceDef, type FontRegistry } from "@faslide/fonts";
-import type { AssetTable, CompileResult } from "@faslide/core";
+import type { AssetTable } from "@faslide/core";
 import { TINY_DISPLAY_TTF, TINY_TTF } from "./fonts";
 
 export const FIXTURE = resolve("tests/fixtures/projects/multifile-deck");
@@ -56,10 +56,10 @@ export async function createTestFonts(): Promise<FontRegistry> {
 }
 
 export function deckOf(theme: SDK.Theme, children: SDK.AuthorChildren, title = "Test deck") {
-  return SDK.defineDeck({
+  return SDK.Presentation({
     title,
     theme,
-    sections: [SDK.section({ id: "main", slides: [SDK.slide({ id: "page", children })] })],
+    sections: [SDK.Section({ id: "main", slides: [SDK.Slide({ id: "page", children })] })],
   });
 }
 
@@ -67,7 +67,7 @@ export async function compileOk(
   theme: SDK.Theme,
   children: SDK.AuthorChildren,
   dependencies: { fonts: FontRegistry; assets?: AssetTable },
-): Promise<CompileResult> {
+): Promise<Compilation> {
   const result = await compileDeck(deckOf(theme, children), dependencies);
   if (result.diagnostics.length) {
     throw new Error(result.diagnostics.map((item) => `${item.code}: ${item.message}`).join("\n"));

@@ -1,5 +1,5 @@
 /* Native path catalog derived from lucide-static v0.468.0 (ISC). Generated data; edit via the catalog source. */
-import type { PathCommand } from "@faslide/core";
+import type { PathCommand } from "./primitives";
 
 export type IconTuple = ["M" | "L", number, number] | ["Q", number, number, number, number] | ["C", number, number, number, number, number, number] | ["Z"];
 

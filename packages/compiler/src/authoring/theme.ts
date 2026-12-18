@@ -18,24 +18,15 @@ import {
   type ThemePalette,
   type TypeStyleDef,
 } from "@faslide/core";
-import type { Theme as PublicTheme } from "@faslide/sdk";
-import {
-  AUTHOR_BRAND,
-  COLOR_REF_HEX,
-  DEFAULT_THEME_PARTS,
-  REF_BRAND,
-  THEME_BRAND,
-  THEME_DEFINITION,
-} from "@faslide/sdk/theme-defaults";
+import type {
+  ThemeDefinition,
+} from "@faslide/sdk";
+import { DEFAULT_THEME_PARTS } from "@faslide/sdk/theme-defaults";
 import { shortHash } from "../hash";
 
 export type ValueMode = "local" | "theme";
 export type StyleLocation = { pageId?: string; nodeId?: string };
-export type CompleteTypeStyle = TypeStyleDef & {
-  tracking: number;
-  italic: boolean;
-  underline: boolean;
-};
+export type CompleteTypeStyle = TypeStyleDef & { tracking: number; italic: boolean; underline: boolean };
 
 export interface TextStylePatch {
   font?: string;
@@ -47,11 +38,11 @@ export interface TextStylePatch {
   underline?: boolean;
 }
 
-export interface NormalizedSurfaceStyle {
+export interface NormalizedShapeStyle {
   fill?: PaintDef | null;
   stroke?: ResolvedStroke | null;
-  shadow?: ShadowTokenDef | null;
-  radius?: number;
+  boxShadow?: ShadowTokenDef | null;
+  borderRadius?: number;
   padding?: Insets;
 }
 
@@ -63,7 +54,7 @@ export interface NormalizedTableStyle {
   stripeFill: PaintDef | null;
   stripeRows: boolean;
   border: TableBorderDef | null;
-  cellPadding: Insets;
+  padding: Insets;
 }
 
 export const CHART_ROLE_NAMES = ["title", "label", "axis", "legend"] as const;
@@ -74,40 +65,41 @@ export interface NormalizedChartStyle {
   palette?: string[];
   roles: Record<ChartRoleName, CompleteTypeStyle>;
   gridColor: string;
-  legendColor: string;
-}
-
-export interface TextSource {
-  kind: "complete";
-  def: CompleteTypeStyle;
-}
-export interface TextPatchSource {
-  kind: "patch";
-  patch: TextStylePatch;
 }
 
 export interface AuthorThemeContext {
   theme: Theme;
-  publicTheme: PublicTheme;
-  tokenValues: Record<string, string>;
+  definition: ThemeDefinition;
+  textStyles: Map<string, CompleteTypeStyle>;
+  shapeStyles: Map<string, NormalizedShapeStyle>;
+  tableStyles: Map<string, NormalizedTableStyle>;
+  chartStyles: Map<string, NormalizedChartStyle>;
   diag(code: string, message: string, where?: StyleLocation & { details?: Record<string, unknown> }): void;
   resolveColor(value: unknown, where: string, mode: ValueMode, at?: StyleLocation): string | undefined;
   resolveFontStack(value: unknown, where: string, mode: ValueMode, at?: StyleLocation): string | undefined;
-  resolveNumber(value: unknown, bucket: "spacing" | "radius" | "strokeWidth", where: string, mode: ValueMode, at?: StyleLocation): number | undefined;
+  resolveNumber(value: unknown, bucket: "spacing" | "radii" | "strokeWidths", where: string, mode: ValueMode, at?: StyleLocation): number | undefined;
   resolveInsets(value: unknown, where: string, mode: ValueMode, at?: StyleLocation): Insets | undefined;
   normalizeFill(value: unknown, where: string, mode: ValueMode, at?: StyleLocation): PaintDef | null | undefined;
   normalizeStroke(value: unknown, where: string, mode: ValueMode, at?: StyleLocation): ResolvedStroke | null | undefined;
   normalizeShadow(value: unknown, where: string, mode: ValueMode, at?: StyleLocation): ShadowTokenDef | null | undefined;
-  resolveTextStyleSource(value: unknown, where: string, at?: StyleLocation): TextSource | TextPatchSource | undefined;
+  resolveTextStyle(value: unknown, where: string, at?: StyleLocation, mode?: ValueMode): TextStylePatch | undefined;
   registerRole(def: TypeStyleDef): string;
-  resolveSurfaceStyle(value: unknown, where: string, at?: StyleLocation): NormalizedSurfaceStyle | undefined;
-  resolveTableStyle(value: unknown, where: string, at?: StyleLocation): NormalizedTableStyle | undefined;
-  resolveChartStyle(value: unknown, where: string, at?: StyleLocation): NormalizedChartStyle | undefined;
+  resolveShapeStyle(value: unknown, where: string, at?: StyleLocation, mode?: ValueMode): NormalizedShapeStyle | undefined;
+  resolveTableStyle(value: unknown, where: string, at?: StyleLocation, mode?: ValueMode): NormalizedTableStyle | undefined;
+  resolveChartStyle(value: unknown, where: string, at?: StyleLocation, mode?: ValueMode): NormalizedChartStyle | undefined;
 }
 
 const IDENTIFIER_RE = /^[A-Za-z][A-Za-z0-9_-]*$/;
-const REQUIRED_COLOR_TOKENS = ["background", "surface", "text", "muted", "primary", "onPrimary", "border"] as const;
-const REQUIRED_TEXT_STYLES = ["display", "h1", "h2", "h3", "eyebrow", "lead", "body", "small", "caption", "metric", "tableHeader", "tableBody"] as const;
+const THEME_ROOT_KEYS = new Set([
+  "kind", "id", "name", "colors", "fonts", "spacing", "radii", "strokeWidths", "shadows",
+  "chartPalettes", "textStyles", "shapeStyles", "tableStyles", "chartStyles",
+]);
+const TEXT_KEYS = ["base", "fontFamily", "fontSize", "fontWeight", "fontStyle", "lineHeight", "letterSpacing", "color", "textDecoration"] as const;
+const SHADOW_KEYS = ["color", "blur", "offsetX", "offsetY", "opacity"] as const;
+const SHAPE_KEYS = ["base", "fill", "stroke", "boxShadow", "borderRadius", "padding"] as const;
+const TABLE_KEYS = ["base", "header", "body", "border", "padding"] as const;
+const CHART_KEYS = ["base", "palette", "fontFamily", "title", "label", "axis", "legend", "grid"] as const;
+const INSET_SIDES = ["top", "right", "bottom", "left"] as const;
 const NEUTRAL_CHART_DATA: ThemeDataColors = {
   categorical: ["#2456d6", "#b4532a", "#1f6b4f", "#5b6d9e", "#8a5d8c", "#3f7e8c"],
   sequential: ["#eef3fa", "#c7d8ea", "#95b8da", "#5b90c4", "#2456d6"],
@@ -117,21 +109,6 @@ const NEUTRAL_CHART_DATA: ThemeDataColors = {
     positive: ["#dcece5", "#a8d1c1", "#5ea68a", "#1f6b4f"],
   },
 };
-const THEME_ROOT_KEYS = new Set([
-  "name", "colors", "fonts", "spacing", "radii", "strokeWidths", "shadows", "chartPalettes",
-  "textStyles", "surfaceStyles", "tableStyles", "chartStyles",
-]);
-const TEXT_KEYS = ["font", "size", "lineHeight", "tracking", "color", "italic", "underline"] as const;
-const SHADOW_KEYS = ["color", "blur", "offsetX", "offsetY", "opacity"] as const;
-const SURFACE_KEYS = ["fill", "stroke", "shadow", "radius", "padding"] as const;
-const TABLE_STYLE_KEYS = ["header", "body", "border", "cellPadding"] as const;
-const CHART_STYLE_KEYS = [
-  "palette", "font", "title", "label", "axis", "legend", "titleSize", "labelSize", "axisSize", "legendSize",
-  "titleColor", "labelColor", "axisColor", "legendColor", "gridColor",
-] as const;
-const FILL_COLOR_KEYS = ["color", "opacity"] as const;
-const STROKE_KEYS = ["color", "width", "dash", "opacity"] as const;
-const INSET_SIDES = ["top", "right", "bottom", "left"] as const;
 
 function isRecord(value: unknown): value is Record<string, any> {
   return !!value && typeof value === "object" && !Array.isArray(value);
@@ -145,42 +122,35 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-interface RefInfo {
-  kind: unknown;
-  name: unknown;
-  sameTheme: boolean;
-}
-
-function refInfo(value: unknown, publicTheme: PublicTheme): RefInfo | undefined {
-  if (!isRecord(value)) return undefined;
-  const brand = (value as Record<PropertyKey, unknown>)[REF_BRAND];
-  if (brand === undefined) return undefined;
-  return {
-    kind: value.kind,
-    name: value.name,
-    sameTheme: brand === publicTheme && value.theme === publicTheme,
-  };
-}
-
 function reportUnknownKeys(
   ctx: Pick<AuthorThemeContext, "diag">,
   value: Record<string, unknown>,
   allowed: readonly string[] | ReadonlySet<string>,
   where: string,
   at?: StyleLocation,
-): string[] {
+): void {
   const allow = allowed instanceof Set ? allowed : new Set(allowed);
-  const bad: string[] = [];
   for (const key of Object.keys(value)) {
-    if (allow.has(key)) continue;
-    bad.push(key);
-    ctx.diag("UNKNOWN_OPTION", `Unknown option "${key}" in ${where}.`, { ...(at ?? {}) });
+    if (!allow.has(key)) ctx.diag("UNKNOWN_OPTION", `Unknown option "${key}" in ${where}.`, { ...(at ?? {}) });
   }
-  return bad;
 }
 
 function normalizedHex(value: string): string {
   return value.toLowerCase();
+}
+
+interface RefInfo {
+  themeId: string;
+  path: string;
+  group: string;
+  key: string;
+}
+
+function refInfo(value: unknown): RefInfo | undefined {
+  if (!isRecord(value) || typeof value.$theme !== "string" || typeof value.$path !== "string") return undefined;
+  const [group, ...rest] = value.$path.split(".");
+  if (!group || rest.length === 0) return undefined;
+  return { themeId: value.$theme, path: value.$path, group, key: rest.join(".") };
 }
 
 export function completeRole(def: TypeStyleDef): CompleteTypeStyle {
@@ -222,503 +192,261 @@ function registerRoleIn(ctx: AuthorThemeContext, def: TypeStyleDef): string {
     italic: full.italic,
     underline: full.underline,
   });
-  const key = `__style_${shortHash(payload)}`;
-  ctx.theme.type[key] = { ...full };
+  const key = `__role_${shortHash(payload)}`;
+  ctx.theme.type[key] = full;
   return key;
 }
 
-function resolveColorIn(
-  ctx: AuthorThemeContext,
-  value: unknown,
-  where: string,
-  mode: ValueMode,
-  at?: StyleLocation,
-): string | undefined {
+function resolveColorIn(ctx: AuthorThemeContext, value: unknown, where: string, mode: ValueMode, at?: StyleLocation): string | undefined {
+  const ref = refInfo(value);
+  if (ref) {
+    if (ref.themeId !== ctx.definition.id) {
+      ctx.diag("THEME_REFERENCE_FOREIGN", `${where} references a value from another theme.`, at);
+      return undefined;
+    }
+    if (ref.group !== "colors") {
+      if (ref.group === "chartPalettes") {
+        const match = /^categorical\.(\d+)$/.exec(ref.key);
+        const color = match ? ctx.definition.chartPalettes?.categorical?.[Number(match[1])] : undefined;
+        if (typeof color !== "string") {
+          ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown chart palette color ${JSON.stringify(ref.key)}.`, at);
+          return undefined;
+        }
+        return normalizedHex(color);
+      }
+      ctx.diag("VALUE_INVALID", `${where} requires a color reference.`, at);
+      return undefined;
+    }
+    const color = ctx.theme.colors.default!.tokens[ref.key as keyof ThemePalette];
+    if (typeof color !== "string") {
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown theme color ${JSON.stringify(ref.key)}.`, at);
+      return undefined;
+    }
+    return normalizedHex(color);
+  }
   if (typeof value === "string") {
     if (isStrictHex6(value)) return normalizedHex(value);
-    if (mode === "theme") {
-      if (own(ctx.tokenValues, value)) return ctx.tokenValues[value];
-      ctx.diag("THEME_INVALID_COLOR", `${where}: unknown theme color token ${JSON.stringify(value)}.`, at);
-      return undefined;
+    if (mode === "theme" && own(ctx.theme.colors.default!.tokens, value)) {
+      const token = ctx.theme.colors.default!.tokens[value as keyof ThemePalette];
+      if (typeof token === "string") return normalizedHex(token);
     }
-    ctx.diag(
-      "VALUE_INVALID",
-      `${where} must be a #RRGGBB color or a color handle returned by defineTheme(...). Raw token names such as ${JSON.stringify(value)} are valid only inside defineTheme.`,
-      at,
-    );
+    ctx.diag(mode === "theme" ? "THEME_UNKNOWN_ROLE" : "VALUE_INVALID", `${where} must be a strict #RRGGBB color or a same-theme color reference.`, at);
     return undefined;
   }
-  const ref = refInfo(value, ctx.publicTheme);
-  if (ref) {
-    if (!ref.sameTheme) {
-      ctx.diag("THEME_REFERENCE_FOREIGN", `${where} references a value created by another theme.`, at);
-      return undefined;
-    }
-    if (ref.kind !== "color") {
-      ctx.diag("VALUE_INVALID", `${where} requires a color handle, received a "${String(ref.kind)}" handle.`, at);
-      return undefined;
-    }
-    const embedded = (value as Record<PropertyKey, unknown>)[COLOR_REF_HEX];
-    if (embedded !== undefined) {
-      if (typeof embedded !== "string" || !isStrictHex6(embedded)) {
-        ctx.diag("THEME_INVALID_COLOR", `${where} references an invalid theme chart palette color.`, at);
-        return undefined;
-      }
-      return normalizedHex(embedded);
-    }
-    if (typeof ref.name === "string" && own(ctx.tokenValues, ref.name)) return ctx.tokenValues[ref.name];
-    ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown theme color ${JSON.stringify(ref.name)}.`, at);
-    return undefined;
-  }
-  ctx.diag(
-    mode === "theme" ? "THEME_INVALID_COLOR" : "VALUE_INVALID",
-    `${where} must be a #RRGGBB color or a color handle returned by the same defineTheme(...).`,
-    at,
-  );
+  ctx.diag("VALUE_INVALID", `${where} must be a color value.`, at);
   return undefined;
 }
 
-function resolveFontStackIn(
-  ctx: AuthorThemeContext,
-  value: unknown,
-  where: string,
-  mode: ValueMode,
-  at?: StyleLocation,
-): string | undefined {
-  if (typeof value === "string") {
-    if (mode === "theme" && own(ctx.theme.fontStacks, value)) return value;
-    ctx.diag(
-      "THEME_UNKNOWN_FONT",
-      mode === "theme"
-        ? `${where} references unknown theme font role ${JSON.stringify(value)}.`
-        : `${where} requires a font handle returned by the same defineTheme(...), such as theme.fonts.body or theme.fonts.heading. Raw font names are valid only inside defineTheme.`,
-      at,
-    );
-    return undefined;
-  }
-  const ref = refInfo(value, ctx.publicTheme);
+function resolveFontStackIn(ctx: AuthorThemeContext, value: unknown, where: string, mode: ValueMode, at?: StyleLocation): string | undefined {
+  const ref = refInfo(value);
   if (ref) {
-    if (!ref.sameTheme) {
-      ctx.diag("THEME_REFERENCE_FOREIGN", `${where} references a font created by another theme.`, at);
+    if (ref.themeId !== ctx.definition.id) {
+      ctx.diag("THEME_REFERENCE_FOREIGN", `${where} references a font from another theme.`, at);
       return undefined;
     }
-    if (ref.kind !== "font") {
-      ctx.diag("VALUE_INVALID", `${where} requires a font handle, received a "${String(ref.kind)}" handle.`, at);
+    if (ref.group !== "fonts") {
+      ctx.diag("VALUE_INVALID", `${where} requires a font reference.`, at);
       return undefined;
     }
-    if (typeof ref.name === "string" && own(ctx.theme.fontStacks, ref.name)) return ref.name;
-    ctx.diag("THEME_UNKNOWN_FONT", `${where} references unknown theme font role ${JSON.stringify(ref.name)}.`, at);
-    return undefined;
+    const stack = ctx.theme.fontStacks[ref.key];
+    if (!stack) {
+      ctx.diag("THEME_UNKNOWN_FONT", `${where} references unknown theme font ${JSON.stringify(ref.key)}.`, at);
+      return undefined;
+    }
+    return ref.key;
   }
-  ctx.diag(
-    "THEME_UNKNOWN_FONT",
-    `${where} requires a font handle returned by the same defineTheme(...), such as theme.fonts.body. Raw font names are valid only inside defineTheme.`,
-    at,
-  );
+  if (typeof value === "string" && mode === "theme" && ctx.theme.fontStacks[value]) return value;
+  ctx.diag(mode === "theme" ? "THEME_UNKNOWN_FONT" : "VALUE_INVALID", `${where} must be a same-theme font reference.`, at);
   return undefined;
 }
 
-const NUMBER_STORES: Record<"spacing" | "radius" | "strokeWidth", "space" | "radius" | "stroke"> = {
-  spacing: "space",
-  radius: "radius",
-  strokeWidth: "stroke",
-};
-
-function resolveNumberIn(
-  ctx: AuthorThemeContext,
-  value: unknown,
-  bucket: "spacing" | "radius" | "strokeWidth",
-  where: string,
-  mode: ValueMode,
-  at?: StyleLocation,
-): number | undefined {
-  const store = ctx.theme[NUMBER_STORES[bucket]];
-  if (isFiniteNumber(value)) {
-    if (value < 0) {
-      ctx.diag("VALUE_INVALID", `${where} must be greater than or equal to 0.`, at);
-      return undefined;
-    }
-    return value;
-  }
-  if (typeof value === "string") {
-    if (mode === "theme" && own(store, value) && isFiniteNumber(store[value])) return store[value];
-    if (mode === "theme") ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown theme ${bucket} token ${JSON.stringify(value)}.`, at);
-    else ctx.diag("VALUE_INVALID", `${where} must be a non-negative number or a ${bucket} handle returned by the same defineTheme(...); raw token names are valid only inside defineTheme.`, at);
-    return undefined;
-  }
-  const ref = refInfo(value, ctx.publicTheme);
+function resolveNumberIn(ctx: AuthorThemeContext, value: unknown, bucket: "spacing" | "radii" | "strokeWidths", where: string, mode: ValueMode, at?: StyleLocation): number | undefined {
+  const store = bucket === "spacing" ? ctx.theme.space : bucket === "radii" ? ctx.theme.radius : ctx.theme.stroke;
+  const ref = refInfo(value);
   if (ref) {
-    if (!ref.sameTheme) {
-      ctx.diag("THEME_REFERENCE_FOREIGN", `${where} references a ${bucket} token created by another theme.`, at);
+    if (ref.themeId !== ctx.definition.id) {
+      ctx.diag("THEME_REFERENCE_FOREIGN", `${where} references a token from another theme.`, at);
       return undefined;
     }
-    if (ref.kind !== bucket) {
-      ctx.diag("VALUE_INVALID", `${where} requires a ${bucket} handle, received a "${String(ref.kind)}" handle.`, at);
+    if (ref.group !== bucket) {
+      ctx.diag("VALUE_INVALID", `${where} requires a ${bucket} reference.`, at);
       return undefined;
     }
-    if (typeof ref.name === "string" && own(store, ref.name) && isFiniteNumber(store[ref.name])) return store[ref.name];
-    ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown theme ${bucket} token ${JSON.stringify(ref.name)}.`, at);
-    return undefined;
+    const token = store[ref.key];
+    if (typeof token !== "number") {
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown theme token ${JSON.stringify(ref.key)}.`, at);
+      return undefined;
+    }
+    return token;
   }
-  ctx.diag("VALUE_INVALID", `${where} must be a non-negative finite number or a ${bucket} handle returned by the same defineTheme(...).`, at);
+  if (isFiniteNumber(value) && value >= 0) return value;
+  if (typeof value === "string" && mode === "theme" && typeof store[value] === "number") return store[value];
+  ctx.diag("VALUE_INVALID", `${where} must be a non-negative finite number or a same-theme token.`, at);
   return undefined;
 }
 
-function resolveInsetsIn(
-  ctx: AuthorThemeContext,
-  value: unknown,
-  where: string,
-  mode: ValueMode,
-  at?: StyleLocation,
-): Insets | undefined {
-  if (value === undefined) return undefined;
-  if (isRecord(value) && refInfo(value, ctx.publicTheme)) {
-    // A handle is accepted where a uniform spacing value is legal; the number resolver validates its kind.
-    const n = resolveNumberIn(ctx, value, "spacing", where, mode, at);
-    return n === undefined ? undefined : { top: n, right: n, bottom: n, left: n };
+function resolveInsetsIn(ctx: AuthorThemeContext, value: unknown, where: string, mode: ValueMode, at?: StyleLocation): Insets | undefined {
+  if (isFiniteNumber(value) && value >= 0) return { top: value, right: value, bottom: value, left: value };
+  const ref = refInfo(value);
+  if (ref) {
+    if (ref.themeId !== ctx.definition.id || ref.group !== "spacing") {
+      ctx.diag("VALUE_INVALID", `${where} requires a same-theme spacing reference.`, at);
+      return undefined;
+    }
+    const token = ctx.theme.space[ref.key];
+    if (typeof token !== "number") {
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown spacing token ${JSON.stringify(ref.key)}.`, at);
+      return undefined;
+    }
+    return { top: token, right: token, bottom: token, left: token };
   }
-  if (typeof value === "number" || typeof value === "string") {
-    const n = resolveNumberIn(ctx, value, "spacing", where, mode, at);
-    return n === undefined ? undefined : { top: n, right: n, bottom: n, left: n };
+  if (typeof value === "string" && mode === "theme" && typeof ctx.theme.space[value] === "number") {
+    const token = ctx.theme.space[value];
+    return { top: token, right: token, bottom: token, left: token };
   }
   if (!isRecord(value)) {
-    ctx.diag("VALUE_INVALID", `${where} must be a non-negative number, a spacing handle, or an object with top/right/bottom/left values.`, at);
+    ctx.diag("VALUE_INVALID", `${where} must be a number, spacing reference, or inset object.`, at);
     return undefined;
   }
   reportUnknownKeys(ctx, value, INSET_SIDES, where, at);
-  const inset: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
-  let ok = true;
+  const out: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
   for (const side of INSET_SIDES) {
     if (value[side] === undefined) continue;
-    const n = resolveNumberIn(ctx, value[side], "spacing", `${where}.${side}`, mode, at);
-    if (n === undefined) ok = false;
-    else inset[side] = n;
+    const resolved = resolveNumberIn(ctx, value[side], "spacing", `${where}.${side}`, mode, at);
+    if (resolved !== undefined) out[side] = resolved;
   }
-  return ok ? inset : undefined;
+  return out;
 }
 
-function normalizeFillIn(
-  ctx: AuthorThemeContext,
-  value: unknown,
-  where: string,
-  mode: ValueMode,
-  at?: StyleLocation,
-): PaintDef | null | undefined {
+function normalizeFillIn(ctx: AuthorThemeContext, value: unknown, where: string, mode: ValueMode, at?: StyleLocation): PaintDef | null | undefined {
+  if (value === "none") return null;
   if (value === undefined) return undefined;
-  if (value === null) return null;
-  if (typeof value === "string" || (isRecord(value) && refInfo(value, ctx.publicTheme)?.kind === "color")) {
+  if (typeof value === "string" || refInfo(value)) {
     const color = resolveColorIn(ctx, value, where, mode, at);
     return color ? { kind: "solid", color } : undefined;
   }
-  if (!isRecord(value) || refInfo(value, ctx.publicTheme)) {
-    ctx.diag("VALUE_INVALID", `${where} must be a #RRGGBB color, a color handle, a solid fill, a linear gradient, or null.`, at);
+  if (!isRecord(value)) {
+    ctx.diag("VALUE_INVALID", `${where} must be a color, gradient, solid fill, or "none".`, at);
     return undefined;
   }
-  if (own(value, "kind")) {
-    if (value.kind !== "linearGradient") {
-      ctx.diag("VALUE_INVALID", `${where}.kind must be "linearGradient" for a gradient fill.`, at);
+  if (value.kind === "linearGradient") {
+    reportUnknownKeys(ctx, value, ["kind", "angle", "stops"], where, at);
+    if (!isFiniteNumber(value.angle) || !Array.isArray(value.stops) || value.stops.length < 2) {
+      ctx.diag("VALUE_INVALID", `${where} requires a finite angle and at least two gradient stops.`, at);
       return undefined;
     }
-    reportUnknownKeys(ctx, value, ["kind", "angle", "stops"], where, at);
-    let ok = true;
-    if (!isFiniteNumber(value.angle)) {
-      ctx.diag("VALUE_INVALID", `${where}.angle must be a finite number.`, at);
-      ok = false;
-    }
-    if (!Array.isArray(value.stops) || value.stops.length < 2) {
-      ctx.diag("VALUE_INVALID", `${where}.stops must contain at least two gradient stops.`, at);
-      ok = false;
-    }
     const stops: Array<{ position: number; color: string; opacity?: number }> = [];
-    if (Array.isArray(value.stops)) {
-      for (let i = 0; i < value.stops.length; i++) {
-        const stop: unknown = value.stops[i];
-        const stopWhere = `${where}.stops[${i}]`;
-        if (!isRecord(stop)) {
-          ctx.diag("VALUE_INVALID", `${stopWhere} must be an object with position, color and optional opacity.`, at);
-          ok = false;
-          continue;
-        }
-        reportUnknownKeys(ctx, stop, ["position", "color", "opacity"], stopWhere, at);
-        if (!isFiniteNumber(stop.position) || stop.position < 0 || stop.position > 1) {
-          ctx.diag("VALUE_INVALID", `${stopWhere}.position must be a finite number between 0 and 1.`, at);
-          ok = false;
-        }
-        const color = resolveColorIn(ctx, stop.color, `${stopWhere}.color`, mode, at);
-        if (color === undefined) ok = false;
-        let opacity: number | undefined;
-        if (stop.opacity !== undefined) {
-          opacity = checkedOpacity(ctx, stop.opacity, `${stopWhere}.opacity`, at);
-          if (opacity === undefined) ok = false;
-        }
-        if (color !== undefined && isFiniteNumber(stop.position)) {
-          stops.push({ position: stop.position, color, ...(opacity !== undefined ? { opacity } : {}) });
-        }
+    for (let index = 0; index < value.stops.length; index++) {
+      const stop = value.stops[index];
+      if (!isRecord(stop)) {
+        ctx.diag("VALUE_INVALID", `${where}.stops[${index}] must be an object.`, at);
+        return undefined;
       }
+      reportUnknownKeys(ctx, stop, ["position", "color", "opacity"], `${where}.stops[${index}]`, at);
+      if (!isFiniteNumber(stop.position) || stop.position < 0 || stop.position > 1) {
+        ctx.diag("VALUE_INVALID", `${where}.stops[${index}].position must be between 0 and 1.`, at);
+        return undefined;
+      }
+      const color = resolveColorIn(ctx, stop.color, `${where}.stops[${index}].color`, mode, at);
+      if (!color) return undefined;
+      if (stop.opacity !== undefined && (!isFiniteNumber(stop.opacity) || stop.opacity < 0 || stop.opacity > 1)) {
+        ctx.diag("VALUE_INVALID", `${where}.stops[${index}].opacity must be between 0 and 1.`, at);
+        return undefined;
+      }
+      stops.push({ position: stop.position, color, ...(stop.opacity !== undefined ? { opacity: stop.opacity } : {}) });
     }
-    if (!ok) return undefined;
     return { kind: "linearGradient", angle: value.angle, stops };
   }
-  reportUnknownKeys(ctx, value, FILL_COLOR_KEYS, where, at);
-  let ok = true;
-  if (value.color === undefined) {
-    ctx.diag("VALUE_INVALID", `${where}.color is required for a solid fill descriptor.`, at);
-    ok = false;
-  }
-  const color = value.color === undefined ? undefined : resolveColorIn(ctx, value.color, `${where}.color`, mode, at);
-  if (color === undefined) ok = false;
-  let opacity: number | undefined;
-  if (value.opacity !== undefined) {
-    opacity = checkedOpacity(ctx, value.opacity, `${where}.opacity`, at);
-    if (opacity === undefined) ok = false;
-  }
-  return ok && color ? { kind: "solid", color, ...(opacity !== undefined ? { opacity } : {}) } : undefined;
-}
-
-function checkedOpacity(ctx: AuthorThemeContext, value: unknown, where: string, at?: StyleLocation): number | undefined {
-  if (!isFiniteNumber(value) || value < 0 || value > 1) {
-    ctx.diag("VALUE_INVALID", `${where} must be a finite number between 0 and 1.`, at);
+  reportUnknownKeys(ctx, value, ["color", "opacity"], where, at);
+  const color = resolveColorIn(ctx, value.color, `${where}.color`, mode, at);
+  if (!color) return undefined;
+  if (value.opacity !== undefined && (!isFiniteNumber(value.opacity) || value.opacity < 0 || value.opacity > 1)) {
+    ctx.diag("VALUE_INVALID", `${where}.opacity must be between 0 and 1.`, at);
     return undefined;
   }
-  return value;
+  return { kind: "solid", color, ...(value.opacity !== undefined ? { opacity: value.opacity } : {}) };
 }
 
-function normalizeStrokeIn(
-  ctx: AuthorThemeContext,
-  value: unknown,
-  where: string,
-  mode: ValueMode,
-  at?: StyleLocation,
-): ResolvedStroke | null | undefined {
+function normalizeStrokeIn(ctx: AuthorThemeContext, value: unknown, where: string, mode: ValueMode, at?: StyleLocation): ResolvedStroke | null | undefined {
+  if (value === "none") return null;
   if (value === undefined) return undefined;
-  if (value === null) return null;
-  if (typeof value === "string" || (isRecord(value) && refInfo(value, ctx.publicTheme)?.kind === "color")) {
+  if (typeof value === "string" || refInfo(value)) {
     const color = resolveColorIn(ctx, value, where, mode, at);
     return color ? { color, width: 1, dash: "solid" } : undefined;
   }
-  if (!isRecord(value) || refInfo(value, ctx.publicTheme)) {
-    ctx.diag("VALUE_INVALID", `${where} must be a #RRGGBB color, a color handle, a stroke descriptor, or null.`, at);
+  if (!isRecord(value)) {
+    ctx.diag("VALUE_INVALID", `${where} must be a color, stroke descriptor, or "none".`, at);
     return undefined;
   }
-  reportUnknownKeys(ctx, value, STROKE_KEYS, where, at);
-  let ok = true;
-  if (value.color === undefined) {
-    ctx.diag("VALUE_INVALID", `${where}.color is required for a stroke descriptor.`, at);
-    ok = false;
+  reportUnknownKeys(ctx, value, ["color", "width", "dasharray", "opacity", "linecap", "linejoin"], where, at);
+  const color = resolveColorIn(ctx, value.color, `${where}.color`, mode, at);
+  if (!color) return undefined;
+  const width = value.width === undefined ? 1 : resolveNumberIn(ctx, value.width, "strokeWidths", `${where}.width`, mode, at);
+  if (width === undefined) return undefined;
+  if (value.opacity !== undefined && (!isFiniteNumber(value.opacity) || value.opacity < 0 || value.opacity > 1)) {
+    ctx.diag("VALUE_INVALID", `${where}.opacity must be between 0 and 1.`, at);
+    return undefined;
   }
-  const color = value.color === undefined ? undefined : resolveColorIn(ctx, value.color, `${where}.color`, mode, at);
-  if (color === undefined) ok = false;
-  let width = 1;
-  if (value.width !== undefined) {
-    const n = resolveNumberIn(ctx, value.width, "strokeWidth", `${where}.width`, mode, at);
-    if (n === undefined) ok = false;
-    else width = n;
+  if (value.dasharray !== undefined && typeof value.dasharray !== "string") {
+    ctx.diag("VALUE_INVALID", `${where}.dasharray must be a string.`, at);
+    return undefined;
   }
-  let dash: "solid" | "dash" | "dot" = "solid";
-  if (value.dash !== undefined) {
-    if (value.dash !== "solid" && value.dash !== "dash" && value.dash !== "dot") {
-      ctx.diag("VALUE_INVALID", `${where}.dash must be "solid", "dash", or "dot".`, at);
-      ok = false;
-    } else dash = value.dash;
-  }
-  let opacity: number | undefined;
-  if (value.opacity !== undefined) {
-    opacity = checkedOpacity(ctx, value.opacity, `${where}.opacity`, at);
-    if (opacity === undefined) ok = false;
-  }
-  return ok && color ? { color, width, dash, ...(opacity !== undefined ? { opacity } : {}) } : undefined;
+  return {
+    color,
+    width,
+    dash: value.dasharray ? "dash" : "solid",
+    ...(value.opacity !== undefined ? { opacity: value.opacity } : {}),
+    ...(value.linecap !== undefined ? { linecap: value.linecap } : {}),
+    ...(value.linejoin !== undefined ? { linejoin: value.linejoin } : {}),
+  } as ResolvedStroke;
 }
 
-function normalizeShadowIn(
-  ctx: AuthorThemeContext,
-  value: unknown,
-  where: string,
-  mode: ValueMode,
-  at?: StyleLocation,
-): ShadowTokenDef | null | undefined {
+function normalizeShadowIn(ctx: AuthorThemeContext, value: unknown, where: string, mode: ValueMode, at?: StyleLocation): ShadowTokenDef | null | undefined {
+  if (value === "none") return null;
   if (value === undefined) return undefined;
-  if (value === null) return null;
-  const ref = refInfo(value, ctx.publicTheme);
-  if (ref) {
-    if (!ref.sameTheme) {
-      ctx.diag("THEME_REFERENCE_FOREIGN", `${where} references a shadow created by another theme.`, at);
+  const ref = refInfo(value);
+  if (ref || (typeof value === "string" && mode === "theme")) {
+    const name = ref ? ref.key : value as string;
+    if (ref && (ref.themeId !== ctx.definition.id || ref.group !== "shadows")) {
+      ctx.diag("VALUE_INVALID", `${where} requires a same-theme shadow reference.`, at);
       return undefined;
     }
-    if (ref.kind !== "shadow") {
-      ctx.diag("VALUE_INVALID", `${where} requires a shadow handle, received a "${String(ref.kind)}" handle.`, at);
+    const shadow = ctx.theme.shadows[name];
+    if (!shadow) {
+      ctx.diag("THEME_UNKNOWN_SHADOW", `${where} references unknown shadow ${JSON.stringify(name)}.`, at);
       return undefined;
     }
-    if (typeof ref.name === "string" && own(ctx.theme.shadows, ref.name)) return { ...ctx.theme.shadows[ref.name]! };
-    ctx.diag("THEME_UNKNOWN_SHADOW", `${where} references unknown theme shadow ${JSON.stringify(ref.name)}.`, at);
-    return undefined;
-  }
-  if (typeof value === "string") {
-    if (mode === "theme") {
-      if (own(ctx.theme.shadows, value)) return { ...ctx.theme.shadows[value]! };
-      ctx.diag("THEME_UNKNOWN_SHADOW", `${where}: unknown theme shadow token ${JSON.stringify(value)}.`, at);
-      return undefined;
-    }
-    ctx.diag("VALUE_INVALID", `${where} requires a plain shadow descriptor, a shadow handle from the same theme, or null. Bare shadow token names are valid only inside defineTheme.`, at);
-    return undefined;
+    return { ...shadow };
   }
   if (!isRecord(value)) {
-    ctx.diag("VALUE_INVALID", `${where} must be a shadow descriptor, a shadow handle from the same theme, or null.`, at);
+    ctx.diag("VALUE_INVALID", `${where} must be a shadow descriptor, shadow reference, or "none".`, at);
     return undefined;
   }
   reportUnknownKeys(ctx, value, SHADOW_KEYS, where, at);
-  let ok = true;
-  if (value.color === undefined) {
-    ctx.diag("VALUE_INVALID", `${where}.color is required for a shadow descriptor.`, at);
-    ok = false;
-  }
-  const color = value.color === undefined ? undefined : resolveColorIn(ctx, value.color, `${where}.color`, mode, at);
-  if (color === undefined) ok = false;
+  const color = resolveColorIn(ctx, value.color, `${where}.color`, mode, at);
+  if (!color) return undefined;
   if (!isFiniteNumber(value.blur) || value.blur < 0) {
-    ctx.diag("VALUE_INVALID", `${where}.blur is required and must be a finite number greater than or equal to 0.`, at);
-    ok = false;
-  }
-  let offsetX = 0;
-  let offsetY = 0;
-  if (value.offsetX !== undefined) {
-    if (!isFiniteNumber(value.offsetX)) { ctx.diag("VALUE_INVALID", `${where}.offsetX must be a finite number.`, at); ok = false; }
-    else offsetX = value.offsetX;
-  }
-  if (value.offsetY !== undefined) {
-    if (!isFiniteNumber(value.offsetY)) { ctx.diag("VALUE_INVALID", `${where}.offsetY must be a finite number.`, at); ok = false; }
-    else offsetY = value.offsetY;
-  }
-  let opacity: number | undefined;
-  if (value.opacity !== undefined) {
-    opacity = checkedOpacity(ctx, value.opacity, `${where}.opacity`, at);
-    if (opacity === undefined) ok = false;
-  }
-  return ok && color ? { color, blur: value.blur, offsetX, offsetY, ...(opacity !== undefined ? { opacity } : {}) } : undefined;
-}
-
-function resolveTextPatchIn(
-  ctx: AuthorThemeContext,
-  value: Record<string, unknown>,
-  where: string,
-  mode: ValueMode,
-  at?: StyleLocation,
-): TextStylePatch {
-  reportUnknownKeys(ctx, value, TEXT_KEYS, where, at);
-  const patch: TextStylePatch = {};
-  if (value.font !== undefined) {
-    const font = resolveFontStackIn(ctx, value.font, `${where}.font`, mode, at);
-    if (font !== undefined) patch.font = font;
-  }
-  if (value.size !== undefined) {
-    if (!isFiniteNumber(value.size) || value.size <= 0) ctx.diag("VALUE_INVALID", `${where}.size must be a finite number greater than 0.`, at);
-    else patch.size = value.size;
-  }
-  if (value.lineHeight !== undefined) {
-    if (!isFiniteNumber(value.lineHeight) || value.lineHeight <= 0) ctx.diag("VALUE_INVALID", `${where}.lineHeight must be a finite number greater than 0.`, at);
-    else patch.lineHeight = value.lineHeight;
-  }
-  if (value.tracking !== undefined) {
-    if (!isFiniteNumber(value.tracking)) ctx.diag("VALUE_INVALID", `${where}.tracking must be a finite number.`, at);
-    else patch.tracking = value.tracking;
-  }
-  if (value.color !== undefined) {
-    const color = resolveColorIn(ctx, value.color, `${where}.color`, mode, at);
-    if (color !== undefined) patch.color = color;
-  }
-  for (const key of ["italic", "underline"] as const) {
-    if (value[key] !== undefined) {
-      if (typeof value[key] !== "boolean") ctx.diag("VALUE_INVALID", `${where}.${key} must be a boolean.`, at);
-      else patch[key] = value[key];
-    }
-  }
-  return patch;
-}
-
-function resolveTextSourceIn(
-  ctx: AuthorThemeContext,
-  value: unknown,
-  where: string,
-  at?: StyleLocation,
-): TextSource | TextPatchSource | undefined {
-  if (value === undefined) return undefined;
-  const ref = refInfo(value, ctx.publicTheme);
-  if (ref) {
-    if (!ref.sameTheme) {
-      ctx.diag("THEME_REFERENCE_FOREIGN", `${where} references a text style created by another theme.`, at);
-      return undefined;
-    }
-    if (ref.kind !== "textStyle") {
-      ctx.diag("VALUE_INVALID", `${where} requires a text style handle, received a "${String(ref.kind)}" handle.`, at);
-      return undefined;
-    }
-    if (typeof ref.name !== "string" || !own(ctx.theme.type, ref.name)) {
-      ctx.diag("THEME_UNKNOWN_TYPE", `${where} references unknown theme text style ${JSON.stringify(ref.name)}.`, at);
-      return undefined;
-    }
-    return { kind: "complete", def: completeRole(ctx.theme.type[ref.name]!) };
-  }
-  if (typeof value === "string") {
-    ctx.diag("VALUE_INVALID", `${where} requires a plain text style object or a text style handle returned by the same defineTheme(...). Bare role names are valid only inside defineTheme.`, at);
+    ctx.diag("VALUE_INVALID", `${where}.blur must be a non-negative finite number.`, at);
     return undefined;
   }
-  if (!isRecord(value)) {
-    ctx.diag("VALUE_INVALID", `${where} must be a plain text style object or a text style handle from the same theme.`, at);
+  const offsetX = value.offsetX === undefined ? 0 : value.offsetX;
+  const offsetY = value.offsetY === undefined ? 0 : value.offsetY;
+  if (!isFiniteNumber(offsetX) || !isFiniteNumber(offsetY)) {
+    ctx.diag("VALUE_INVALID", `${where} offsets must be finite numbers.`, at);
     return undefined;
   }
-  return { kind: "patch", patch: resolveTextPatchIn(ctx, value, where, "local", at) };
-}
-
-function themeMaterializationBaseline(ctx: AuthorThemeContext): CompleteTypeStyle {
-  return {
-    font: own(ctx.theme.fontStacks, "body") ? "body" : "__baseline",
-    size: 18,
-    lineHeight: 1.4,
-    color: ctx.tokenValues.text ?? "#111827",
-    tracking: 0,
-    italic: false,
-    underline: false,
-  };
-}
-
-/** Materializes a complete theme role. Plain inline theme roles never act as local patches. */
-function materializeThemeRole(
-  ctx: AuthorThemeContext,
-  input: unknown,
-  where: string,
-): { key: string; def: CompleteTypeStyle } | undefined {
-  const ref = refInfo(input, ctx.publicTheme);
-  if (ref) {
-    if (!ref.sameTheme) {
-      ctx.diag("THEME_REFERENCE_FOREIGN", `${where} references a text style created by another theme.`);
-      return undefined;
-    }
-    if (ref.kind !== "textStyle") {
-      ctx.diag("VALUE_INVALID", `${where} requires a text style role.`);
-      return undefined;
-    }
-    if (typeof ref.name !== "string" || !own(ctx.theme.type, ref.name)) {
-      ctx.diag("THEME_UNKNOWN_TYPE", `${where} references unknown theme text style ${JSON.stringify(ref.name)}.`);
-      return undefined;
-    }
-    return { key: ref.name, def: completeRole(ctx.theme.type[ref.name]!) };
-  }
-  if (typeof input === "string") {
-    if (own(ctx.theme.type, input)) return { key: input, def: completeRole(ctx.theme.type[input]!) };
-    ctx.diag("THEME_UNKNOWN_TYPE", `${where} references unknown theme text style ${JSON.stringify(input)}.`);
+  if (value.opacity !== undefined && (!isFiniteNumber(value.opacity) || value.opacity < 0 || value.opacity > 1)) {
+    ctx.diag("VALUE_INVALID", `${where}.opacity must be between 0 and 1.`, at);
     return undefined;
   }
-  if (!isRecord(input)) {
-    ctx.diag("THEME_INVALID", `${where} must be a theme text style role name, a text style handle, or a plain theme text style object.`);
-    return undefined;
-  }
-  const patch = resolveTextPatchIn(ctx, input, where, "theme");
-  const def = applyRolePatch(themeMaterializationBaseline(ctx), patch);
-  return { key: registerRoleIn(ctx, def), def };
+  return { color, blur: value.blur, offsetX, offsetY, ...(value.opacity !== undefined ? { opacity: value.opacity } : {}) };
 }
 
 function clonePaint(paint: PaintDef | null | undefined): PaintDef | null | undefined {
   if (paint === undefined || paint === null) return paint;
-  if (paint.kind === "solid") return { ...paint };
-  return { ...paint, stops: paint.stops.map((stop) => ({ ...stop })) };
+  return paint.kind === "solid"
+    ? { ...paint }
+    : { ...paint, stops: paint.stops.map((stop) => ({ ...stop })) };
 }
 
 function cloneStroke(stroke: ResolvedStroke | null | undefined): ResolvedStroke | null | undefined {
@@ -729,12 +457,12 @@ function cloneShadow(shadow: ShadowTokenDef | null | undefined): ShadowTokenDef 
   return shadow === undefined || shadow === null ? shadow : { ...shadow };
 }
 
-function cloneSurface(style: NormalizedSurfaceStyle): NormalizedSurfaceStyle {
+function cloneShapeStyle(style: NormalizedShapeStyle): NormalizedShapeStyle {
   return {
     ...(style.fill !== undefined ? { fill: clonePaint(style.fill) } : {}),
     ...(style.stroke !== undefined ? { stroke: cloneStroke(style.stroke) } : {}),
-    ...(style.shadow !== undefined ? { shadow: cloneShadow(style.shadow) } : {}),
-    ...(style.radius !== undefined ? { radius: style.radius } : {}),
+    ...(style.boxShadow !== undefined ? { boxShadow: cloneShadow(style.boxShadow) } : {}),
+    ...(style.borderRadius !== undefined ? { borderRadius: style.borderRadius } : {}),
     ...(style.padding !== undefined ? { padding: { ...style.padding } } : {}),
   };
 }
@@ -748,46 +476,127 @@ function cloneTableStyle(style: NormalizedTableStyle): NormalizedTableStyle {
     stripeFill: clonePaint(style.stripeFill) ?? null,
     stripeRows: style.stripeRows,
     border: style.border ? { ...style.border } : null,
-    cellPadding: { ...style.cellPadding },
+    padding: { ...style.padding },
   };
 }
 
 function cloneChartStyle(style: NormalizedChartStyle): NormalizedChartStyle {
   const roles = {} as Record<ChartRoleName, CompleteTypeStyle>;
-  for (const role of CHART_ROLE_NAMES) roles[role] = { ...style.roles[role] };
+  for (const role of CHART_ROLE_NAMES) roles[role] = completeRole(style.roles[role]);
+  return { fontStack: style.fontStack, ...(style.palette ? { palette: [...style.palette] } : {}), roles, gridColor: style.gridColor };
+}
+
+function rolePatch(role: CompleteTypeStyle): TextStylePatch {
   return {
-    fontStack: style.fontStack,
-    ...(style.palette ? { palette: [...style.palette] } : {}),
-    roles,
-    gridColor: style.gridColor,
-    legendColor: style.legendColor,
+    font: role.font,
+    size: role.size,
+    lineHeight: role.lineHeight,
+    tracking: role.tracking,
+    color: role.color,
+    italic: role.italic,
+    underline: role.underline,
   };
 }
 
-function parseSurfaceFields(
-  ctx: AuthorThemeContext,
-  input: Record<string, unknown>,
-  where: string,
-  mode: ValueMode,
-  at?: StyleLocation,
-): NormalizedSurfaceStyle {
-  reportUnknownKeys(ctx, input, SURFACE_KEYS, where, at);
-  const out: NormalizedSurfaceStyle = {};
+function parseTextPatch(ctx: AuthorThemeContext, input: Record<string, unknown>, where: string, mode: ValueMode, at?: StyleLocation): TextStylePatch {
+  reportUnknownKeys(ctx, input, TEXT_KEYS, where, at);
+  const patch: TextStylePatch = {};
+  if (input.fontFamily !== undefined) {
+    const font = resolveFontStackIn(ctx, input.fontFamily, `${where}.fontFamily`, mode, at);
+    if (font !== undefined) patch.font = font;
+  }
+  if (input.fontSize !== undefined) {
+    if (!isFiniteNumber(input.fontSize) || input.fontSize <= 0) ctx.diag("VALUE_INVALID", `${where}.fontSize must be a positive finite number.`, at);
+    else patch.size = input.fontSize;
+  }
+  if (input.lineHeight !== undefined) {
+    if (!isFiniteNumber(input.lineHeight) || input.lineHeight <= 0) ctx.diag("VALUE_INVALID", `${where}.lineHeight must be a positive finite number.`, at);
+    else patch.lineHeight = input.lineHeight;
+  }
+  if (input.letterSpacing !== undefined) {
+    if (!isFiniteNumber(input.letterSpacing)) ctx.diag("VALUE_INVALID", `${where}.letterSpacing must be a finite number.`, at);
+    else patch.tracking = input.letterSpacing;
+  }
+  if (input.color !== undefined) {
+    const color = resolveColorIn(ctx, input.color, `${where}.color`, mode, at);
+    if (color !== undefined) patch.color = color;
+  }
+  if (input.fontStyle !== undefined) {
+    if (input.fontStyle === "normal") patch.italic = false;
+    else if (input.fontStyle === "italic") patch.italic = true;
+    else ctx.diag("VALUE_INVALID", `${where}.fontStyle must be "normal" or "italic".`, at);
+  }
+  if (input.textDecoration !== undefined) {
+    if (input.textDecoration === "none") patch.underline = false;
+    else if (input.textDecoration === "underline") patch.underline = true;
+    else ctx.diag("CAPABILITY_UNSUPPORTED", `${where}.textDecoration "line-through" is not supported by the native PPTX text writer.`, at);
+  }
+  if (input.fontWeight !== undefined && input.fontWeight !== "normal" && input.fontWeight !== 400) {
+    ctx.diag("CAPABILITY_UNSUPPORTED", `${where}.fontWeight is not supported by the current text resolver.`, at);
+  }
+  return patch;
+}
+
+function namedTextPatch(ctx: AuthorThemeContext, value: unknown, where: string, mode: ValueMode, at?: StyleLocation): TextStylePatch | undefined {
+  const ref = refInfo(value);
+  if (ref) {
+    if (ref.themeId !== ctx.definition.id) {
+      ctx.diag("THEME_REFERENCE_FOREIGN", `${where} references a text style from another theme.`, at);
+      return undefined;
+    }
+    if (ref.group !== "textStyles") {
+      ctx.diag("VALUE_INVALID", `${where} requires a text style reference.`, at);
+      return undefined;
+    }
+    const role = ctx.textStyles.get(ref.key);
+    if (!role) {
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown text style ${JSON.stringify(ref.key)}.`, at);
+      return undefined;
+    }
+    return rolePatch(role);
+  }
+  if (typeof value === "string" && mode === "theme") {
+    const role = ctx.textStyles.get(value);
+    if (!role) {
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown text style ${JSON.stringify(value)}.`, at);
+      return undefined;
+    }
+    return rolePatch(role);
+  }
+  ctx.diag("VALUE_INVALID", `${where} requires a same-theme text style reference.`, at);
+  return undefined;
+}
+
+function resolveTextStyleIn(ctx: AuthorThemeContext, value: unknown, where: string, at?: StyleLocation, mode: ValueMode = "local"): TextStylePatch | undefined {
+  if (value === undefined) return undefined;
+  if (refInfo(value) || typeof value === "string") return namedTextPatch(ctx, value, `${where}.base`, mode, at);
+  if (!isRecord(value)) {
+    ctx.diag("VALUE_INVALID", `${where} must be a text style patch or text style reference.`, at);
+    return undefined;
+  }
+  let patch: TextStylePatch = {};
+  if (value.base !== undefined) patch = namedTextPatch(ctx, value.base, `${where}.base`, mode, at) ?? {};
+  return { ...patch, ...parseTextPatch(ctx, value, where, mode, at) };
+}
+
+function parseShapeStyle(ctx: AuthorThemeContext, input: Record<string, unknown>, where: string, mode: ValueMode, at?: StyleLocation): NormalizedShapeStyle {
+  reportUnknownKeys(ctx, input, SHAPE_KEYS, where, at);
+  const out: NormalizedShapeStyle = {};
   if (input.fill !== undefined) {
-    const fill = ctx.normalizeFill(input.fill, `${where}.fill`, mode, at);
+    const fill = normalizeFillIn(ctx, input.fill, `${where}.fill`, mode, at);
     if (fill !== undefined) out.fill = fill;
   }
   if (input.stroke !== undefined) {
-    const stroke = ctx.normalizeStroke(input.stroke, `${where}.stroke`, mode, at);
+    const stroke = normalizeStrokeIn(ctx, input.stroke, `${where}.stroke`, mode, at);
     if (stroke !== undefined) out.stroke = stroke;
   }
-  if (input.shadow !== undefined) {
-    const shadow = ctx.normalizeShadow(input.shadow, `${where}.shadow`, mode, at);
-    if (shadow !== undefined) out.shadow = shadow;
+  if (input.boxShadow !== undefined) {
+    const shadow = normalizeShadowIn(ctx, input.boxShadow, `${where}.boxShadow`, mode, at);
+    if (shadow !== undefined) out.boxShadow = shadow;
   }
-  if (input.radius !== undefined) {
-    const radius = resolveNumberIn(ctx, input.radius, "radius", `${where}.radius`, mode, at);
-    if (radius !== undefined) out.radius = radius;
+  if (input.borderRadius !== undefined) {
+    const radius = resolveNumberIn(ctx, input.borderRadius, "radii", `${where}.borderRadius`, mode, at);
+    if (radius !== undefined) out.borderRadius = radius;
   }
   if (input.padding !== undefined) {
     const padding = resolveInsetsIn(ctx, input.padding, `${where}.padding`, mode, at);
@@ -796,37 +605,61 @@ function parseSurfaceFields(
   return out;
 }
 
-function parseTablePadding(
-  ctx: AuthorThemeContext,
-  input: unknown,
-  where: string,
-  mode: ValueMode,
-  at?: StyleLocation,
-): { horizontal?: number; vertical?: number } | undefined {
-  if (input === undefined) return undefined;
-  if (isRecord(input) && refInfo(input, ctx.publicTheme)) {
-    const n = resolveNumberIn(ctx, input, "spacing", where, mode, at);
-    return n === undefined ? undefined : { horizontal: n, vertical: n };
+function resolveShapeStyleIn(ctx: AuthorThemeContext, value: unknown, where: string, at?: StyleLocation, mode: ValueMode = "local"): NormalizedShapeStyle | undefined {
+  if (value === undefined) return undefined;
+  const ref = refInfo(value);
+  if (ref) {
+    if (ref.themeId !== ctx.definition.id) {
+      ctx.diag("THEME_REFERENCE_FOREIGN", `${where} references a shape style from another theme.`, at);
+      return undefined;
+    }
+    if (ref.group !== "shapeStyles") {
+      ctx.diag("VALUE_INVALID", `${where} requires a shape style reference.`, at);
+      return undefined;
+    }
+    const style = ctx.shapeStyles.get(ref.key);
+    if (!style) {
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown shape style ${JSON.stringify(ref.key)}.`, at);
+      return undefined;
+    }
+    return cloneShapeStyle(style);
   }
-  if (typeof input === "number" || typeof input === "string") {
-    const n = resolveNumberIn(ctx, input, "spacing", where, mode, at);
-    return n === undefined ? undefined : { horizontal: n, vertical: n };
-  }
-  if (!isRecord(input)) {
-    ctx.diag("VALUE_INVALID", `${where} must be a spacing value or an object with horizontal and vertical spacing.`, at);
+  if (!isRecord(value)) {
+    ctx.diag("VALUE_INVALID", `${where} must be a shape style patch or reference.`, at);
     return undefined;
   }
-  reportUnknownKeys(ctx, input, ["horizontal", "vertical"], where, at);
-  const out: { horizontal?: number; vertical?: number } = {};
-  if (input.horizontal !== undefined) {
-    const n = resolveNumberIn(ctx, input.horizontal, "spacing", `${where}.horizontal`, mode, at);
-    if (n !== undefined) out.horizontal = n;
+  let out: NormalizedShapeStyle = {};
+  if (value.base !== undefined) {
+    const base = namedShapeStyle(ctx, value.base, `${where}.base`, mode, at);
+    if (base) out = cloneShapeStyle(base);
   }
-  if (input.vertical !== undefined) {
-    const n = resolveNumberIn(ctx, input.vertical, "spacing", `${where}.vertical`, mode, at);
-    if (n !== undefined) out.vertical = n;
+  return { ...out, ...parseShapeStyle(ctx, value, where, mode, at) };
+}
+
+function namedShapeStyle(ctx: AuthorThemeContext, value: unknown, where: string, mode: ValueMode, at?: StyleLocation): NormalizedShapeStyle | undefined {
+  const ref = refInfo(value);
+  if (ref) {
+    if (ref.themeId !== ctx.definition.id || ref.group !== "shapeStyles") {
+      ctx.diag("VALUE_INVALID", `${where} requires a same-theme shape style reference.`, at);
+      return undefined;
+    }
+    const style = ctx.shapeStyles.get(ref.key);
+    if (!style) {
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown shape style ${JSON.stringify(ref.key)}.`, at);
+      return undefined;
+    }
+    return cloneShapeStyle(style);
   }
-  return out;
+  if (typeof value === "string" && mode === "theme") {
+    const style = ctx.shapeStyles.get(value);
+    if (!style) {
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown shape style ${JSON.stringify(value)}.`, at);
+      return undefined;
+    }
+    return cloneShapeStyle(style);
+  }
+  ctx.diag("VALUE_INVALID", `${where} requires a same-theme shape style reference.`, at);
+  return undefined;
 }
 
 export function neutralTableStyle(): NormalizedTableStyle {
@@ -838,225 +671,241 @@ export function neutralTableStyle(): NormalizedTableStyle {
     stripeFill: { kind: "solid", color: "#f6f7f9" },
     stripeRows: false,
     border: { color: "#d5cdbd", width: 1, dash: "solid" },
-    cellPadding: { top: 10, right: 14, bottom: 10, left: 14 },
+    padding: { top: 10, right: 14, bottom: 10, left: 14 },
   };
 }
 
-function normalizeTableStyleInput(
-  ctx: AuthorThemeContext,
-  input: Record<string, unknown>,
-  where: string,
-  mode: ValueMode,
-  at?: StyleLocation,
-): NormalizedTableStyle {
-  reportUnknownKeys(ctx, input, TABLE_STYLE_KEYS, where, at);
+function tableRole(ctx: AuthorThemeContext, value: unknown, fallback: CompleteTypeStyle, where: string, mode: ValueMode, at?: StyleLocation): CompleteTypeStyle {
+  if (value === undefined) return completeRole(fallback);
+  const patch = resolveTextStyleIn(ctx, value, where, at, mode);
+  return patch ? applyRolePatch(fallback, patch) : completeRole(fallback);
+}
+
+function parseTableStyle(ctx: AuthorThemeContext, input: Record<string, unknown>, where: string, mode: ValueMode, at?: StyleLocation): NormalizedTableStyle {
+  reportUnknownKeys(ctx, input, TABLE_KEYS, where, at);
   const out = neutralTableStyle();
   if (input.header !== undefined) {
-    if (!isRecord(input.header)) ctx.diag("VALUE_INVALID", `${where}.header must be an object with optional fill and text.`, at);
+    if (!isRecord(input.header)) ctx.diag("VALUE_INVALID", `${where}.header must be an object.`, at);
     else {
-      const header = input.header;
-      reportUnknownKeys(ctx, header, ["fill", "text"], `${where}.header`, at);
-      if (header.fill !== undefined) {
-        const fill = ctx.normalizeFill(header.fill, `${where}.header.fill`, mode, at);
+      reportUnknownKeys(ctx, input.header, ["fill", "text"], `${where}.header`, at);
+      if (input.header.fill !== undefined) {
+        const fill = normalizeFillIn(ctx, input.header.fill, `${where}.header.fill`, mode, at);
         if (fill !== undefined) out.headerFill = fill;
       }
-      if (header.text !== undefined) {
-        if (mode === "theme") {
-          const role = materializeThemeRole(ctx, header.text, `${where}.header.text`);
-          if (role) out.headerRoleKey = role.key;
-        } else {
-          const source = ctx.resolveTextStyleSource(header.text, `${where}.header.text`, at);
-          if (source) {
-            const def = source.kind === "complete" ? completeRole(source.def) : applyRolePatch(ctx.theme.type[out.headerRoleKey]!, source.patch);
-            out.headerRoleKey = registerRoleIn(ctx, def);
-          }
-        }
+      if (input.header.text !== undefined) {
+        const fallback = completeRole(ctx.theme.type[out.headerRoleKey] ?? { ...neutralBaseline(), color: "#ffffff" });
+        out.headerRoleKey = ctx.registerRole(tableRole(ctx, input.header.text, fallback, `${where}.header.text`, mode, at));
       }
     }
   }
   if (input.body !== undefined) {
-    if (!isRecord(input.body)) ctx.diag("VALUE_INVALID", `${where}.body must be an object with fill, text, stripeFill, and stripeRows options.`, at);
+    if (!isRecord(input.body)) ctx.diag("VALUE_INVALID", `${where}.body must be an object.`, at);
     else {
-      const body = input.body;
-      reportUnknownKeys(ctx, body, ["fill", "text", "stripeFill", "stripeRows"], `${where}.body`, at);
-      if (body.fill !== undefined) {
-        const fill = ctx.normalizeFill(body.fill, `${where}.body.fill`, mode, at);
+      reportUnknownKeys(ctx, input.body, ["fill", "text", "stripeFill", "stripeRows"], `${where}.body`, at);
+      if (input.body.fill !== undefined) {
+        const fill = normalizeFillIn(ctx, input.body.fill, `${where}.body.fill`, mode, at);
         if (fill !== undefined) out.bodyFill = fill;
       }
-      if (body.text !== undefined) {
-        if (mode === "theme") {
-          const role = materializeThemeRole(ctx, body.text, `${where}.body.text`);
-          if (role) out.bodyRoleKey = role.key;
-        } else {
-          const source = ctx.resolveTextStyleSource(body.text, `${where}.body.text`, at);
-          if (source) {
-            const def = source.kind === "complete" ? completeRole(source.def) : applyRolePatch(ctx.theme.type[out.bodyRoleKey]!, source.patch);
-            out.bodyRoleKey = registerRoleIn(ctx, def);
-          }
-        }
+      if (input.body.text !== undefined) {
+        const fallback = completeRole(ctx.theme.type[out.bodyRoleKey] ?? neutralBaseline());
+        out.bodyRoleKey = ctx.registerRole(tableRole(ctx, input.body.text, fallback, `${where}.body.text`, mode, at));
       }
-      if (body.stripeFill !== undefined) {
-        const fill = ctx.normalizeFill(body.stripeFill, `${where}.body.stripeFill`, mode, at);
+      if (input.body.stripeFill !== undefined) {
+        const fill = normalizeFillIn(ctx, input.body.stripeFill, `${where}.body.stripeFill`, mode, at);
         if (fill !== undefined) out.stripeFill = fill;
       }
-      if (body.stripeRows !== undefined) {
-        if (typeof body.stripeRows !== "boolean") ctx.diag("VALUE_INVALID", `${where}.body.stripeRows must be a boolean.`, at);
-        else out.stripeRows = body.stripeRows;
+      if (input.body.stripeRows !== undefined) {
+        if (typeof input.body.stripeRows !== "boolean") ctx.diag("VALUE_INVALID", `${where}.body.stripeRows must be a boolean.`, at);
+        else out.stripeRows = input.body.stripeRows;
       }
     }
   }
   if (input.border !== undefined) {
-    const stroke = ctx.normalizeStroke(input.border, `${where}.border`, mode, at);
-    if (stroke !== undefined) out.border = stroke;
+    const border = normalizeStrokeIn(ctx, input.border, `${where}.border`, mode, at);
+    if (border !== undefined) out.border = border ? { color: border.color, width: border.width, dash: border.dash, ...(border.opacity !== undefined ? { opacity: border.opacity } : {}) } : null;
   }
-  if (input.cellPadding !== undefined) {
-    const padding = parseTablePadding(ctx, input.cellPadding, `${where}.cellPadding`, mode, at);
-    if (padding) {
-      if (padding.horizontal !== undefined) {
-        out.cellPadding.left = padding.horizontal;
-        out.cellPadding.right = padding.horizontal;
-      }
-      if (padding.vertical !== undefined) {
-        out.cellPadding.top = padding.vertical;
-        out.cellPadding.bottom = padding.vertical;
-      }
-    }
+  if (input.padding !== undefined) {
+    const padding = resolveInsetsIn(ctx, input.padding, `${where}.padding`, mode, at);
+    if (padding !== undefined) out.padding = padding;
   }
   return out;
+}
+
+function namedTableStyle(ctx: AuthorThemeContext, value: unknown, where: string, mode: ValueMode, at?: StyleLocation): NormalizedTableStyle | undefined {
+  const ref = refInfo(value);
+  if (ref) {
+    if (ref.themeId !== ctx.definition.id || ref.group !== "tableStyles") {
+      ctx.diag("VALUE_INVALID", `${where} requires a same-theme table style reference.`, at);
+      return undefined;
+    }
+    const style = ctx.tableStyles.get(ref.key);
+    if (!style) {
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown table style ${JSON.stringify(ref.key)}.`, at);
+      return undefined;
+    }
+    return cloneTableStyle(style);
+  }
+  if (typeof value === "string" && mode === "theme") {
+    const style = ctx.tableStyles.get(value);
+    if (!style) {
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown table style ${JSON.stringify(value)}.`, at);
+      return undefined;
+    }
+    return cloneTableStyle(style);
+  }
+  ctx.diag("VALUE_INVALID", `${where} requires a same-theme table style reference.`, at);
+  return undefined;
+}
+
+function resolveTableStyleIn(ctx: AuthorThemeContext, value: unknown, where: string, at?: StyleLocation, mode: ValueMode = "local"): NormalizedTableStyle | undefined {
+  if (value === undefined) return undefined;
+  const ref = refInfo(value);
+  if (ref) return namedTableStyle(ctx, value, where, mode, at);
+  if (!isRecord(value)) {
+    ctx.diag("VALUE_INVALID", `${where} must be a table style patch or reference.`, at);
+    return undefined;
+  }
+  let out = neutralTableStyle();
+  if (value.base !== undefined) out = namedTableStyle(ctx, value.base, `${where}.base`, mode, at) ?? out;
+  return parseTableStyle(ctx, value, where, mode, at);
 }
 
 function chartBaselineRoles(): Record<ChartRoleName, CompleteTypeStyle> {
   return {
-    title: { font: "__baseline", size: 20, lineHeight: 1.2, color: "#17272b", tracking: 0, italic: false, underline: false },
-    label: { font: "__baseline", size: 13, lineHeight: 1.4, color: "#17272b", tracking: 0, italic: false, underline: false },
-    axis: { font: "__baseline", size: 12, lineHeight: 1.4, color: "#52606a", tracking: 0, italic: false, underline: false },
-    legend: { font: "__baseline", size: 13, lineHeight: 1.4, color: "#17272b", tracking: 0, italic: false, underline: false },
+    title: { ...neutralBaseline(), size: 20, color: "#17272b" },
+    label: { ...neutralBaseline(), size: 13, color: "#17272b" },
+    axis: { ...neutralBaseline(), size: 12, color: "#52606a" },
+    legend: { ...neutralBaseline(), size: 13, color: "#17272b" },
   };
 }
 
-function normalizeChartStyleInput(
-  ctx: AuthorThemeContext,
-  input: Record<string, unknown>,
-  where: string,
-  mode: ValueMode,
-  at?: StyleLocation,
-): NormalizedChartStyle {
-  reportUnknownKeys(ctx, input, CHART_STYLE_KEYS, where, at);
-  const roles = chartBaselineRoles();
-  let fontStack: string | undefined;
-  if (input.font !== undefined) {
-    const resolved = resolveFontStackIn(ctx, input.font, `${where}.font`, mode, at);
-    if (resolved !== undefined) {
-      fontStack = resolved;
-      for (const role of CHART_ROLE_NAMES) roles[role].font = resolved;
+function namedChartStyle(ctx: AuthorThemeContext, value: unknown, where: string, mode: ValueMode, at?: StyleLocation): NormalizedChartStyle | undefined {
+  const ref = refInfo(value);
+  if (ref) {
+    if (ref.themeId !== ctx.definition.id || ref.group !== "chartStyles") {
+      ctx.diag("VALUE_INVALID", `${where} requires a same-theme chart style reference.`, at);
+      return undefined;
     }
+    const style = ctx.chartStyles.get(ref.key);
+    if (!style) {
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown chart style ${JSON.stringify(ref.key)}.`, at);
+      return undefined;
+    }
+    return cloneChartStyle(style);
   }
-  let palette: string[] | undefined;
-  if (input.palette !== undefined) {
-    if (!Array.isArray(input.palette) || input.palette.length === 0) {
-      ctx.diag("VALUE_INVALID", `${where}.palette must be a non-empty array of colors.`, at);
-    } else {
-      const colors: string[] = [];
-      let ok = true;
-      for (let i = 0; i < input.palette.length; i++) {
-        const c = resolveColorIn(ctx, input.palette[i], `${where}.palette[${i}]`, mode, at);
-        if (c === undefined) ok = false;
-        else colors.push(c);
+  if (typeof value === "string" && mode === "theme") {
+    const style = ctx.chartStyles.get(value);
+    if (!style) {
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown chart style ${JSON.stringify(value)}.`, at);
+      return undefined;
+    }
+    return cloneChartStyle(style);
+  }
+  ctx.diag("VALUE_INVALID", `${where} requires a same-theme chart style reference.`, at);
+  return undefined;
+}
+
+function resolveChartStyleIn(ctx: AuthorThemeContext, value: unknown, where: string, at?: StyleLocation, mode: ValueMode = "local"): NormalizedChartStyle | undefined {
+  if (value === undefined) return undefined;
+  const ref = refInfo(value);
+  if (ref) return namedChartStyle(ctx, value, where, mode, at);
+  if (!isRecord(value)) {
+    ctx.diag("VALUE_INVALID", `${where} must be a chart style patch or reference.`, at);
+    return undefined;
+  }
+  const out: NormalizedChartStyle = value.base !== undefined
+    ? namedChartStyle(ctx, value.base, `${where}.base`, mode, at) ?? { fontStack: "__baseline", roles: chartBaselineRoles(), gridColor: "#d5cdbd" }
+    : { fontStack: "__baseline", roles: chartBaselineRoles(), gridColor: "#d5cdbd" };
+  if (value.palette !== undefined) {
+    if (!Array.isArray(value.palette) || value.palette.length === 0) ctx.diag("VALUE_INVALID", `${where}.palette must be a non-empty color array.`, at);
+    else {
+      const palette: string[] = [];
+      for (let index = 0; index < value.palette.length; index++) {
+        const color = resolveColorIn(ctx, value.palette[index], `${where}.palette[${index}]`, mode, at);
+        if (color) palette.push(color);
       }
-      if (ok) palette = colors;
+      out.palette = palette;
+    }
+  }
+  if (value.fontFamily !== undefined) {
+    const font = resolveFontStackIn(ctx, value.fontFamily, `${where}.fontFamily`, mode, at);
+    if (font) {
+      out.fontStack = font;
+      for (const role of CHART_ROLE_NAMES) out.roles[role].font = font;
     }
   }
   for (const role of CHART_ROLE_NAMES) {
-    const raw = input[role];
-    if (raw === undefined) continue;
-    if (mode === "theme") {
-      const resolved = materializeThemeRole(ctx, raw, `${where}.${role}`);
-      if (resolved) roles[role] = completeRole(resolved.def);
-    } else {
-      const source = ctx.resolveTextStyleSource(raw, `${where}.${role}`, at);
-      if (source) roles[role] = source.kind === "complete" ? completeRole(source.def) : applyRolePatch(roles[role], source.patch);
+    if (value[role] === undefined) continue;
+    const patch = resolveTextStyleIn(ctx, value[role], `${where}.${role}`, at, mode);
+    if (patch) out.roles[role] = applyRolePatch(out.roles[role], patch);
+  }
+  if (value.grid !== undefined) {
+    if (!isRecord(value.grid)) ctx.diag("VALUE_INVALID", `${where}.grid must be an object.`, at);
+    else {
+      reportUnknownKeys(ctx, value.grid, ["color"], `${where}.grid`, at);
+      if (value.grid.color !== undefined) {
+        const color = resolveColorIn(ctx, value.grid.color, `${where}.grid.color`, mode, at);
+        if (color) out.gridColor = color;
+      }
     }
   }
-  for (const role of CHART_ROLE_NAMES) {
-    const sizeKey = `${role}Size`;
-    if (input[sizeKey] !== undefined) {
-      if (!isFiniteNumber(input[sizeKey]) || input[sizeKey] <= 0) ctx.diag("VALUE_INVALID", `${where}.${sizeKey} must be a finite number greater than 0.`, at);
-      else roles[role].size = input[sizeKey];
-    }
-    const colorKey = `${role}Color`;
-    if (input[colorKey] !== undefined) {
-      const c = resolveColorIn(ctx, input[colorKey], `${where}.${colorKey}`, mode, at);
-      if (c !== undefined) roles[role].color = c;
-    }
-  }
-  let gridColor = "#d5cdbd";
-  if (input.gridColor !== undefined) {
-    const c = resolveColorIn(ctx, input.gridColor, `${where}.gridColor`, mode, at);
-    if (c !== undefined) gridColor = c;
-  }
-  return {
-    fontStack: fontStack ?? roles.title.font,
-    ...(palette ? { palette } : {}),
-    roles,
-    gridColor,
-    legendColor: roles.legend.color,
-  };
-}
-
-function defaultShadowTable(): Record<string, ShadowTokenDef> {
-  const out: Record<string, ShadowTokenDef> = Object.create(null);
-  for (const [name, def] of Object.entries(DEFAULT_THEME_PARTS.shadows)) out[name] = { ...def };
+  reportUnknownKeys(ctx, value, CHART_KEYS, where, at);
   return out;
 }
 
-export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): AuthorThemeContext {
-  const rawValue = (publicTheme as unknown as Record<PropertyKey, unknown>)[THEME_DEFINITION];
-  const raw: Record<string, unknown> = isRecord(rawValue) ? rawValue : {};
-  const themeName = isRecord(rawValue) && typeof rawValue.name === "string" && rawValue.name.trim() ? rawValue.name.trim() : "Deck theme";
+function themeMaterializationBaseline(ctx: AuthorThemeContext): CompleteTypeStyle {
+  return {
+    font: ctx.theme.fontStacks.body ? "body" : "__baseline",
+    size: 18,
+    lineHeight: 1.4,
+    color: ctx.theme.colors.default!.tokens.text,
+    tracking: 0,
+    italic: false,
+    underline: false,
+  };
+}
+
+export function materializeTheme(definition: ThemeDefinition, bag: Diagnostic[]): AuthorThemeContext {
   const diag: AuthorThemeContext["diag"] = (code, message, where = {}) => {
     bag.push(diagnostic("error", code, message, where));
   };
-  if (!isRecord(rawValue)) {
-    diag("THEME_INVALID", "defineDeck(...) requires a theme returned by defineTheme(...).");
-  }
+  if (!isRecord(definition) || definition.kind !== "theme") diag("THEME_INVALID", "Presentation.theme must be a theme definition.");
+  const raw = (isRecord(definition) ? definition : {}) as Record<string, unknown>;
+  const themeId = typeof raw.id === "string" && raw.id.trim() ? raw.id.trim() : "default";
+  const themeName = typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : "Deck theme";
   reportUnknownKeys({ diag }, raw, THEME_ROOT_KEYS, "theme");
-  if (raw.name !== undefined && (typeof raw.name !== "string" || raw.name.trim().length === 0)) {
-    diag("THEME_INVALID", "theme.name must be a non-empty string when provided.");
-  }
 
-  const tokenValues: Record<string, string> = Object.create(null);
-  if (!isRecord(raw.colors)) {
-    diag("THEME_INVALID_COLOR", "theme.colors must be an object of #RRGGBB color values.");
-  } else {
-    for (const [key, value] of Object.entries(raw.colors)) {
-      if (!IDENTIFIER_RE.test(key)) {
-        diag("THEME_INVALID_COLOR", `theme.colors.${key} is not a valid token name.`);
-        continue;
+  const tokenValues: Record<string, string> = { ...DEFAULT_THEME_PARTS.colors };
+  if (raw.colors !== undefined) {
+    if (!isRecord(raw.colors)) diag("THEME_INVALID_COLOR", "theme.colors must be an object of #RRGGBB values.");
+    else {
+      for (const [key, value] of Object.entries(raw.colors)) {
+        if (!IDENTIFIER_RE.test(key)) {
+          diag("THEME_INVALID_COLOR", `theme.colors.${key} is not a valid token name.`);
+          continue;
+        }
+        if (!isStrictHex6(value)) {
+          diag("THEME_INVALID_COLOR", `theme.colors.${key} must be a strict #RRGGBB color.`);
+          continue;
+        }
+        tokenValues[key] = normalizedHex(value);
       }
-      if (!isStrictHex6(value)) {
-        diag("THEME_INVALID_COLOR", `theme.colors.${key} must be a strict #RRGGBB color, received ${JSON.stringify(value)}.`);
-        continue;
-      }
-      tokenValues[key] = normalizedHex(value);
     }
   }
-  for (const key of REQUIRED_COLOR_TOKENS) {
-    if (!own(tokenValues, key)) diag("THEME_INVALID_COLOR", `theme.colors.${key} is required and must be a strict #RRGGBB color.`);
-  }
-  const background = tokenValues.background ?? DEFAULT_THEME_PARTS.colors.background;
-  const primary = tokenValues.primary ?? DEFAULT_THEME_PARTS.colors.primary;
-  const accent = tokenValues.accent ?? primary;
+  const background = tokenValues.background!;
+  const primary = tokenValues.primary!;
   const states = defaultStateColors(background);
   const tokens: ThemePalette = {
+    ...tokenValues,
     background,
-    surface: tokenValues.surface ?? DEFAULT_THEME_PARTS.colors.surface,
-    text: tokenValues.text ?? DEFAULT_THEME_PARTS.colors.text,
-    muted: tokenValues.muted ?? DEFAULT_THEME_PARTS.colors.muted,
+    surface: tokenValues.surface!,
+    text: tokenValues.text!,
+    muted: tokenValues.muted!,
     primary,
-    onPrimary: tokenValues.onPrimary ?? DEFAULT_THEME_PARTS.colors.onPrimary,
-    accent,
-    onAccent: tokenValues.onAccent ?? deriveOnAccent(accent),
-    border: tokenValues.border ?? DEFAULT_THEME_PARTS.colors.border,
+    onPrimary: tokenValues.onPrimary!,
+    accent: tokenValues.accent ?? primary,
+    onAccent: tokenValues.onAccent ?? deriveOnAccent(tokenValues.accent ?? primary),
+    border: tokenValues.border!,
     positive: tokenValues.positive ?? states.positive,
     warning: tokenValues.warning ?? states.warning,
     danger: tokenValues.danger ?? states.danger,
@@ -1064,21 +913,6 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
   };
   for (const [key, value] of Object.entries(tokens)) tokenValues[key] = value;
   const scheme: ColorScheme = { tokens, data: NEUTRAL_CHART_DATA };
-
-  if (raw.chartPalettes !== undefined) {
-    if (!isRecord(raw.chartPalettes)) diag("THEME_INVALID_COLOR", "theme.chartPalettes must be an object with an optional categorical color array.");
-    else {
-      reportUnknownKeys({ diag }, raw.chartPalettes, ["categorical"], "theme.chartPalettes");
-      if (raw.chartPalettes.categorical !== undefined) {
-        const list = raw.chartPalettes.categorical;
-        if (!Array.isArray(list) || list.length === 0) diag("THEME_INVALID_COLOR", "theme.chartPalettes.categorical must be a non-empty array of #RRGGBB colors.");
-        else for (let i = 0; i < list.length; i++) {
-          if (typeof list[i] !== "string" || !isStrictHex6(list[i])) diag("THEME_INVALID_COLOR", `theme.chartPalettes.categorical[${i}] must be a strict #RRGGBB color.`);
-        }
-      }
-    }
-  }
-
   const theme: Theme = {
     name: themeName,
     colors: { default: scheme },
@@ -1090,7 +924,7 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
     space: { ...DEFAULT_THEME_PARTS.spacing },
     radius: { ...DEFAULT_THEME_PARTS.radii },
     stroke: { ...DEFAULT_THEME_PARTS.strokeWidths },
-    shadows: defaultShadowTable(),
+    shadows: Object.fromEntries(Object.entries(DEFAULT_THEME_PARTS.shadows).map(([name, value]) => [name, { ...value }])),
     data: {
       chart: {
         fontStack: "__baseline",
@@ -1123,23 +957,22 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
     },
   };
 
-  /* Fonts */
-  if (raw.fonts !== undefined && !isRecord(raw.fonts)) diag("VALUE_INVALID", "theme.fonts must be an object of font definitions.");
   const fontConfig: Record<string, unknown> = {
     ...DEFAULT_THEME_PARTS.fonts,
     ...(isRecord(raw.fonts) ? raw.fonts : {}),
   };
+  if (raw.fonts !== undefined && !isRecord(raw.fonts)) diag("VALUE_INVALID", "theme.fonts must be an object of font definitions.");
   const fontFaces: Record<string, FontFaceDef> = {};
   const fontStacks: Theme["fontStacks"] = Object.create(null) as Theme["fontStacks"];
   for (const [name, value] of Object.entries(fontConfig)) {
     if (!IDENTIFIER_RE.test(name)) {
-      diag("THEME_UNKNOWN_FONT", `Font role ${JSON.stringify(name)} is not a valid token name. Use ASCII letters, digits, "_" or "-", starting with a letter.`);
+      diag("THEME_UNKNOWN_FONT", `Font role ${JSON.stringify(name)} is not a valid token name.`);
       continue;
     }
     if (typeof value === "string") {
       const meta = findBuiltinFontMeta(value);
       if (!meta) {
-        diag("THEME_UNKNOWN_FONT", `theme.fonts.${name} references unknown library font ${JSON.stringify(value)}. Use an exact family name from "faslide fonts list", or { file: "assets/fonts/name.ttf" } for a project-local font.`);
+        diag("THEME_UNKNOWN_FONT", `theme.fonts.${name} references unknown library font ${JSON.stringify(value)}.`);
         continue;
       }
       const id = `lib.${meta.file.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9_-]/g, "-")}`;
@@ -1160,95 +993,48 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
         fontStacks[name] = { latin: id, cjk: id };
       } else if (extra.length === 0) {
         diag("THEME_UNKNOWN_FONT", `theme.fonts.${name}.file must be a non-empty relative .ttf or .otf path.`);
-      } else {
-        diag("THEME_UNKNOWN_FONT", `theme.fonts.${name} must be an exact library family name from "faslide fonts list" or { file: "assets/fonts/name.ttf" } with only the file field for a project-local font.`);
       }
     } else {
-      diag("THEME_UNKNOWN_FONT", `theme.fonts.${name} must be an exact library family name from "faslide fonts list" or { file: "assets/fonts/name.ttf" } for a project-local font.`);
-    }
-  }
-  if (Object.keys(fontStacks).length === 0) {
-    for (const [name, value] of Object.entries(DEFAULT_THEME_PARTS.fonts)) {
-      const meta = findBuiltinFontMeta(value);
-      if (!meta) continue;
-      const id = `lib.${meta.file.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9_-]/g, "-")}`;
-      fontFaces[id] ??= { id, family: meta.family, weight: meta.weight, style: meta.italic ? "italic" : "normal", format: builtinFontFormat(meta), source: `builtin:${meta.file}`, embed: true };
-      fontStacks[name] = { latin: id, cjk: id };
+      diag("THEME_UNKNOWN_FONT", `theme.fonts.${name} must be an exact library family name or { file } descriptor.`);
     }
   }
   const baselineMeta = findBuiltinFontMeta("MiSans")!;
   const baselineId = `lib.${baselineMeta.file.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9_-]/g, "-")}`;
-  fontFaces[baselineId] ??= {
-    id: baselineId,
-    family: baselineMeta.family,
-    weight: baselineMeta.weight,
-    style: baselineMeta.italic ? "italic" : "normal",
-    format: builtinFontFormat(baselineMeta),
-    source: `builtin:${baselineMeta.file}`,
-    embed: true,
-  };
+  fontFaces[baselineId] ??= { id: baselineId, family: baselineMeta.family, weight: baselineMeta.weight, style: baselineMeta.italic ? "italic" : "normal", format: builtinFontFormat(baselineMeta), source: `builtin:${baselineMeta.file}`, embed: true };
   fontStacks.__baseline = { latin: baselineId, cjk: baselineId };
   theme.fontFaces = fontFaces;
   theme.fontStacks = fontStacks;
 
-  /* Scalar tokens */
-  const scalarTokens: Array<["spacing" | "radii" | "strokeWidths", "space" | "radius" | "stroke"]> = [
-    ["spacing", "space"],
-    ["radii", "radius"],
-    ["strokeWidths", "stroke"],
-  ];
-  for (const [rawKey, storeKey] of scalarTokens) {
-    const rawBucket = raw[rawKey];
-    if (rawBucket === undefined) continue;
-    if (!isRecord(rawBucket)) {
+  for (const [rawKey, storeKey] of [["spacing", "space"], ["radii", "radius"], ["strokeWidths", "stroke"]] as const) {
+    const bucket = raw[rawKey];
+    if (bucket === undefined) continue;
+    if (!isRecord(bucket)) {
       diag("VALUE_INVALID", `theme.${rawKey} must be an object of non-negative finite numbers.`);
       continue;
     }
-    for (const [key, value] of Object.entries(rawBucket)) {
+    for (const [key, value] of Object.entries(bucket)) {
       if (!IDENTIFIER_RE.test(key)) {
         diag("VALUE_INVALID", `theme.${rawKey}.${key} is not a valid token name.`);
         continue;
       }
       if (!isFiniteNumber(value) || value < 0) {
-        diag("VALUE_INVALID", `theme.${rawKey}.${key} must be a finite number greater than or equal to 0.`);
+        diag("VALUE_INVALID", `theme.${rawKey}.${key} must be a non-negative finite number.`);
         continue;
       }
       theme[storeKey][key] = value;
     }
   }
 
-  /* Fixed neutral roles and baseline data */
   theme.type.__baseline = neutralBaseline();
   theme.type.__tableHeaderBaseline = { ...neutralBaseline(), color: "#ffffff" };
-  theme.marks = Object.create(null) as Theme["marks"];
 
-  /* Raw shadow tokens are materialized after colors but before styles. */
-  if (raw.shadows !== undefined) {
-    if (!isRecord(raw.shadows)) diag("VALUE_INVALID", "theme.shadows must be an object of shadow token definitions.");
-    else {
-      for (const [name, def] of Object.entries(raw.shadows)) {
-        if (!IDENTIFIER_RE.test(name)) {
-          diag("VALUE_INVALID", `theme.shadows.${name} is not a valid token name.`);
-          continue;
-        }
-        if (!isRecord(def)) {
-          diag("VALUE_INVALID", `theme.shadows.${name} must be a plain shadow descriptor.`);
-          continue;
-        }
-        const normalized = normalizeShadowIn(tempContext(publicTheme, theme, tokenValues, diag), def, `theme.shadows.${name}`, "theme");
-        if (normalized) theme.shadows[name] = normalized;
-      }
-    }
-  }
-
-  let ctx: AuthorThemeContext;
-  const surfaceStyles = new Map<string, NormalizedSurfaceStyle>();
-  const tableStyles = new Map<string, NormalizedTableStyle>();
-  const chartStyles = new Map<string, NormalizedChartStyle>();
-  ctx = {
+  const ctx: AuthorThemeContext = {
     theme,
-    publicTheme,
-    tokenValues,
+    definition: { ...(definition as ThemeDefinition), id: themeId } as ThemeDefinition,
+    textStyles: new Map(),
+    shapeStyles: new Map(),
+    tableStyles: new Map(),
+    chartStyles: new Map(),
     diag,
     resolveColor: (value, where, mode, at) => resolveColorIn(ctx, value, where, mode, at),
     resolveFontStack: (value, where, mode, at) => resolveFontStackIn(ctx, value, where, mode, at),
@@ -1257,153 +1043,70 @@ export function materializeTheme(publicTheme: PublicTheme, bag: Diagnostic[]): A
     normalizeFill: (value, where, mode, at) => normalizeFillIn(ctx, value, where, mode, at),
     normalizeStroke: (value, where, mode, at) => normalizeStrokeIn(ctx, value, where, mode, at),
     normalizeShadow: (value, where, mode, at) => normalizeShadowIn(ctx, value, where, mode, at),
-    resolveTextStyleSource: (value, where, at) => resolveTextSourceIn(ctx, value, where, at),
+    resolveTextStyle: (value, where, at, mode) => resolveTextStyleIn(ctx, value, where, at, mode),
     registerRole: (def) => registerRoleIn(ctx, def),
-    resolveSurfaceStyle(value, where, at) {
-      if (value === undefined) return undefined;
-      const ref = refInfo(value, publicTheme);
-      if (ref) {
-        if (!ref.sameTheme) { diag("THEME_REFERENCE_FOREIGN", `${where} references a surface style created by another theme.`, at); return undefined; }
-        if (ref.kind !== "surfaceStyle") { diag("VALUE_INVALID", `${where} requires a surface style handle.`, at); return undefined; }
-        if (typeof ref.name !== "string" || !surfaceStyles.has(ref.name)) { diag("THEME_UNKNOWN_ROLE", `${where} references unknown theme surface style ${JSON.stringify(ref.name)}.`, at); return undefined; }
-        return cloneSurface(surfaceStyles.get(ref.name)!);
-      }
-      if (!isRecord(value)) { diag("VALUE_INVALID", `${where} must be a plain surface style or a surface style handle from the same theme.`, at); return undefined; }
-      return parseSurfaceFields(ctx, value, where, "local", at);
-    },
-    resolveTableStyle(value, where, at) {
-      if (value === undefined) return undefined;
-      const ref = refInfo(value, publicTheme);
-      if (ref) {
-        if (!ref.sameTheme) { diag("THEME_REFERENCE_FOREIGN", `${where} references a table style created by another theme.`, at); return undefined; }
-        if (ref.kind !== "tableStyle") { diag("VALUE_INVALID", `${where} requires a table style handle.`, at); return undefined; }
-        if (typeof ref.name !== "string" || !tableStyles.has(ref.name)) { diag("THEME_UNKNOWN_ROLE", `${where} references unknown theme table style ${JSON.stringify(ref.name)}.`, at); return undefined; }
-        return cloneTableStyle(tableStyles.get(ref.name)!);
-      }
-      if (!isRecord(value)) { diag("VALUE_INVALID", `${where} must be a plain table style or a table style handle from the same theme.`, at); return undefined; }
-      return normalizeTableStyleInput(ctx, value, where, "local", at);
-    },
-    resolveChartStyle(value, where, at) {
-      if (value === undefined) return undefined;
-      const ref = refInfo(value, publicTheme);
-      if (ref) {
-        if (!ref.sameTheme) { diag("THEME_REFERENCE_FOREIGN", `${where} references a chart style created by another theme.`, at); return undefined; }
-        if (ref.kind !== "chartStyle") { diag("VALUE_INVALID", `${where} requires a chart style handle.`, at); return undefined; }
-        if (typeof ref.name !== "string" || !chartStyles.has(ref.name)) { diag("THEME_UNKNOWN_ROLE", `${where} references unknown theme chart style ${JSON.stringify(ref.name)}.`, at); return undefined; }
-        return cloneChartStyle(chartStyles.get(ref.name)!);
-      }
-      if (!isRecord(value)) { diag("VALUE_INVALID", `${where} must be a plain chart style or a chart style handle from the same theme.`, at); return undefined; }
-      return normalizeChartStyleInput(ctx, value, where, "local", at);
-    },
+    resolveShapeStyle: (value, where, at, mode) => resolveShapeStyleIn(ctx, value, where, at, mode),
+    resolveTableStyle: (value, where, at, mode) => resolveTableStyleIn(ctx, value, where, at, mode),
+    resolveChartStyle: (value, where, at, mode) => resolveChartStyleIn(ctx, value, where, at, mode),
   };
 
-  /* Text roles: defaults + configured entries replace by name. */
-  if (raw.textStyles !== undefined && !isRecord(raw.textStyles)) diag("VALUE_INVALID", "theme.textStyles must be an object of text style definitions.");
-  const textConfig: Record<string, unknown> = {
-    ...DEFAULT_THEME_PARTS.textStyles,
-    ...(isRecord(raw.textStyles) ? raw.textStyles : {}),
-  };
-  for (const [name, input] of Object.entries(textConfig)) {
-    if (!IDENTIFIER_RE.test(name)) { diag("THEME_INVALID", `theme.textStyles.${name} is not a valid role name.`); continue; }
-    if (!isRecord(input)) {
-      diag("THEME_INVALID", `theme.textStyles.${name} must be a plain theme text style object.`);
-      theme.type[name] = { ...themeMaterializationBaseline(ctx) };
+  if (raw.shadows !== undefined) {
+    if (!isRecord(raw.shadows)) diag("VALUE_INVALID", "theme.shadows must be an object of shadow definitions.");
+    else {
+      for (const [name, value] of Object.entries(raw.shadows)) {
+        if (!IDENTIFIER_RE.test(name)) {
+          diag("VALUE_INVALID", `theme.shadows.${name} is not a valid token name.`);
+          continue;
+        }
+        const shadow = normalizeShadowIn(ctx, value, `theme.shadows.${name}`, "theme");
+        if (shadow) theme.shadows[name] = shadow;
+      }
+    }
+  }
+
+  const textConfig: Record<string, unknown> = { ...DEFAULT_THEME_PARTS.textStyles, ...(isRecord(raw.textStyles) ? raw.textStyles : {}) };
+  if (raw.textStyles !== undefined && !isRecord(raw.textStyles)) diag("VALUE_INVALID", "theme.textStyles must be an object of text styles.");
+  for (const [name, value] of Object.entries(textConfig)) {
+    if (!IDENTIFIER_RE.test(name)) {
+      diag("THEME_INVALID", `theme.textStyles.${name} is not a valid role name.`);
       continue;
     }
-    const patch = resolveTextPatchIn(ctx, input, `theme.textStyles.${name}`, "theme");
-    theme.type[name] = applyRolePatch(themeMaterializationBaseline(ctx), patch);
-  }
-  for (const required of REQUIRED_TEXT_STYLES) {
-    if (!own(theme.type, required)) theme.type[required] = { ...themeMaterializationBaseline(ctx) };
-  }
-
-  /* Surface styles */
-  if (raw.surfaceStyles !== undefined && !isRecord(raw.surfaceStyles)) diag("VALUE_INVALID", "theme.surfaceStyles must be an object of surface style definitions.");
-  const surfaceConfig: Record<string, unknown> = {
-    ...DEFAULT_THEME_PARTS.surfaceStyles,
-    ...(isRecord(raw.surfaceStyles) ? raw.surfaceStyles : {}),
-  };
-  if (!own(surfaceConfig, "plain")) surfaceConfig.plain = {};
-  for (const [name, input] of Object.entries(surfaceConfig)) {
-    if (!IDENTIFIER_RE.test(name)) { diag("THEME_INVALID", `theme.surfaceStyles.${name} is not a valid style name.`); continue; }
-    if (!isRecord(input)) { diag("THEME_INVALID", `theme.surfaceStyles.${name} must be a plain theme surface style object.`); continue; }
-    surfaceStyles.set(name, parseSurfaceFields(ctx, input, `theme.surfaceStyles.${name}`, "theme"));
-  }
-  surfaceStyles.set("plain", surfaceStyles.get("plain") ?? {});
-
-  /* Table styles */
-  if (raw.tableStyles !== undefined && !isRecord(raw.tableStyles)) diag("VALUE_INVALID", "theme.tableStyles must be an object of table style definitions.");
-  const tableConfig: Record<string, unknown> = {
-    ...DEFAULT_THEME_PARTS.tableStyles,
-    ...(isRecord(raw.tableStyles) ? raw.tableStyles : {}),
-  };
-  for (const [name, input] of Object.entries(tableConfig)) {
-    if (!IDENTIFIER_RE.test(name)) { diag("THEME_INVALID", `theme.tableStyles.${name} is not a valid style name.`); continue; }
-    if (!isRecord(input)) { diag("THEME_INVALID", `theme.tableStyles.${name} must be a plain theme table style object.`); tableStyles.set(name, neutralTableStyle()); continue; }
-    tableStyles.set(name, normalizeTableStyleInput(ctx, input, `theme.tableStyles.${name}`, "theme"));
+    const patch = resolveTextStyleIn(ctx, value, `theme.textStyles.${name}`, undefined, "theme") ?? {};
+    const role = applyRolePatch(themeMaterializationBaseline(ctx), patch);
+    theme.type[name] = role;
+    ctx.textStyles.set(name, role);
   }
 
-  /* Chart styles */
-  if (raw.chartStyles !== undefined && !isRecord(raw.chartStyles)) diag("VALUE_INVALID", "theme.chartStyles must be an object of chart style definitions.");
-  const chartConfig: Record<string, unknown> = {
-    ...DEFAULT_THEME_PARTS.chartStyles,
-    ...(isRecord(raw.chartStyles) ? raw.chartStyles : {}),
-  };
-  for (const [name, input] of Object.entries(chartConfig)) {
-    if (!IDENTIFIER_RE.test(name)) { diag("THEME_INVALID", `theme.chartStyles.${name} is not a valid style name.`); continue; }
-    if (!isRecord(input)) { diag("THEME_INVALID", `theme.chartStyles.${name} must be a plain theme chart style object.`); chartStyles.set(name, normalizeChartStyleInput(ctx, {}, `theme.chartStyles.${name}`, "theme")); continue; }
-    chartStyles.set(name, normalizeChartStyleInput(ctx, input, `theme.chartStyles.${name}`, "theme"));
+  const shapeConfig: Record<string, unknown> = { ...DEFAULT_THEME_PARTS.shapeStyles, ...(isRecord(raw.shapeStyles) ? raw.shapeStyles : {}) };
+  if (raw.shapeStyles !== undefined && !isRecord(raw.shapeStyles)) diag("VALUE_INVALID", "theme.shapeStyles must be an object of shape styles.");
+  for (const [name, value] of Object.entries(shapeConfig)) {
+    if (!IDENTIFIER_RE.test(name)) {
+      diag("THEME_INVALID", `theme.shapeStyles.${name} is not a valid style name.`);
+      continue;
+    }
+    const style = resolveShapeStyleIn(ctx, value, `theme.shapeStyles.${name}`, undefined, "theme") ?? {};
+    ctx.shapeStyles.set(name, style);
+  }
+
+  const tableConfig: Record<string, unknown> = { ...DEFAULT_THEME_PARTS.tableStyles, ...(isRecord(raw.tableStyles) ? raw.tableStyles : {}) };
+  if (raw.tableStyles !== undefined && !isRecord(raw.tableStyles)) diag("VALUE_INVALID", "theme.tableStyles must be an object of table styles.");
+  for (const [name, value] of Object.entries(tableConfig)) {
+    if (!IDENTIFIER_RE.test(name)) {
+      diag("THEME_INVALID", `theme.tableStyles.${name} is not a valid style name.`);
+      continue;
+    }
+    ctx.tableStyles.set(name, resolveTableStyleIn(ctx, value, `theme.tableStyles.${name}`, undefined, "theme") ?? neutralTableStyle());
+  }
+
+  const chartConfig: Record<string, unknown> = { ...DEFAULT_THEME_PARTS.chartStyles, ...(isRecord(raw.chartStyles) ? raw.chartStyles : {}) };
+  if (raw.chartStyles !== undefined && !isRecord(raw.chartStyles)) diag("VALUE_INVALID", "theme.chartStyles must be an object of chart styles.");
+  for (const [name, value] of Object.entries(chartConfig)) {
+    if (!IDENTIFIER_RE.test(name)) {
+      diag("THEME_INVALID", `theme.chartStyles.${name} is not a valid style name.`);
+      continue;
+    }
+    ctx.chartStyles.set(name, resolveChartStyleIn(ctx, value, `theme.chartStyles.${name}`, undefined, "theme") ?? { fontStack: "__baseline", roles: chartBaselineRoles(), gridColor: "#d5cdbd" });
   }
 
   return ctx;
-}
-
-/** A minimal context used only for validating raw shadow token definitions before the full context exists. */
-function tempContext(
-  publicTheme: PublicTheme,
-  theme: Theme,
-  tokenValues: Record<string, string>,
-  diag: AuthorThemeContext["diag"],
-): AuthorThemeContext {
-  const bag: Diagnostic[] = [];
-  const wrapper: AuthorThemeContext = {
-    theme,
-    publicTheme,
-    tokenValues,
-    diag: (code, message, where = {}) => {
-      if (code === "THEME_REFERENCE_FOREIGN" || code === "VALUE_INVALID" || code === "UNKNOWN_OPTION" || code === "THEME_INVALID_COLOR" || code === "THEME_UNKNOWN_SHADOW") {
-        diag(code, message, where);
-      } else bag.push(diagnostic("error", code, message, where));
-    },
-    resolveColor: (value, where, mode, at) => resolveColorIn(wrapper, value, where, mode, at),
-    resolveFontStack: (value, where, mode, at) => resolveFontStackIn(wrapper, value, where, mode, at),
-    resolveNumber: (value, bucket, where, mode, at) => resolveNumberIn(wrapper, value, bucket, where, mode, at),
-    resolveInsets: () => undefined,
-    normalizeFill: () => undefined,
-    normalizeStroke: () => undefined,
-    normalizeShadow: (value, where, mode, at) => normalizeShadowIn(wrapper, value, where, mode, at),
-    resolveTextStyleSource: () => undefined,
-    registerRole: () => "",
-    resolveSurfaceStyle: () => undefined,
-    resolveTableStyle: () => undefined,
-    resolveChartStyle: () => undefined,
-  };
-  return wrapper;
-}
-
-export function isThemeHandle(value: unknown): value is PublicTheme {
-  return isRecord(value)
-    && (value as Record<PropertyKey, unknown>)[THEME_BRAND] === true
-    && (value as Record<PropertyKey, unknown>)[AUTHOR_BRAND] === "theme"
-    && own(value as Record<PropertyKey, unknown>, THEME_DEFINITION);
-}
-
-/** Validate only the explicitly provided local typography fields; never inject neutral defaults. */
-export function parseLocalTextPatch(
-  ctx: AuthorThemeContext,
-  value: Record<string, unknown>,
-  where: string,
-  at?: StyleLocation,
-): TextStylePatch {
-  return resolveTextPatchIn(ctx, value, where, "local", at);
 }

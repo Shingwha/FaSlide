@@ -1,6 +1,7 @@
 import { zipSync } from "@faslide/core/zip";
 import type {
-  LoadedAsset,
+  AssetTable,
+  DeckMeta,
   Scene,
   SceneChartExNode,
   SceneNode,
@@ -29,15 +30,15 @@ import {
 } from "./parts";
 import { buildNotesSlideRels, buildSlide, type SlideContext } from "./slide";
 
-export interface PptxResources {
+export interface PptxCompilation {
+  scene: Scene;
+  assets: AssetTable;
   fonts: FontRegistry;
-  images: Map<string, LoadedAsset>;
+  meta?: DeckMeta;
 }
 
 export interface PptxOptions {
   deterministic?: boolean;
-  title?: string;
-  creator?: string;
 }
 
 export { PptxUnsupportedError } from "./errors";
@@ -134,7 +135,9 @@ interface MediaPart {
  * Project a resolved Scene into a native, editable PPTX package.
  * Pure in-memory write: no filesystem access, no re-layout, no theme resolution.
  */
-export async function writePptx(scene: Scene, resources: PptxResources, options: PptxOptions = {}): Promise<Uint8Array> {
+export async function writePptx(compilation: PptxCompilation, options: PptxOptions = {}): Promise<Uint8Array> {
+  const scene = compilation.scene;
+  const resources = { fonts: compilation.fonts, images: compilation.assets };
   if (!scene || scene.schema !== 1) throw new PptxUnsupportedError("writePptx 只接受 schema=1 的 Scene");
   if (!scene.pages.length) throw new PptxUnsupportedError("Scene 没有页面，无法导出 PPTX");
   if (!resources?.fonts) throw new PptxUnsupportedError("writePptx 需要 resources.fonts（FontRegistry）");
@@ -146,8 +149,8 @@ export async function writePptx(scene: Scene, resources: PptxResources, options:
   const lang = scene.meta.language || "zh-CN";
   const deterministic = options.deterministic !== false;
   const timestamp = deterministic ? "2000-01-01T00:00:00Z" : new Date().toISOString();
-  const creator = options.creator ?? scene.meta.author ?? "FaSlide";
-  const title = options.title ?? scene.meta.title ?? scene.name;
+  const creator = scene.meta.author ?? "FaSlide";
+  const title = scene.meta.title ?? scene.name;
 
   /* ----------------------------- fonts ---------------------------------- */
   const fontParts: Array<{ path: string; bytes: Uint8Array }> = [];

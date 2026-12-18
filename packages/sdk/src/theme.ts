@@ -1,104 +1,60 @@
-/* Public authoring theme values. Semantic validation belongs to the compiler. */
-import {
-  AUTHOR_BRAND,
-  COLOR_REF_HEX,
-  COLOR_REF_PALETTE,
-  DEFAULT_CHART_STYLES,
-  DEFAULT_COLORS,
-  DEFAULT_FONTS,
-  DEFAULT_RADII,
-  DEFAULT_SHADOWS,
-  DEFAULT_SPACING,
-  DEFAULT_STROKES,
-  DEFAULT_SURFACE_STYLES,
-  DEFAULT_TABLE_STYLES,
-  DEFAULT_TEXT_STYLES,
-  REF_BRAND,
-  THEME_BRAND,
-  THEME_DEFINITION,
-} from "./theme-defaults";
-
+import { DEFAULT_THEME_PARTS } from "./theme-defaults";
 export type HexColor = `#${string}`;
-export type StrokeDash = "solid" | "dash" | "dot";
-export type ArrowType = "none" | "triangle" | "stealth" | "diamond" | "oval";
 
-/* -------------------------------------------------------------------------- */
-/* Opaque theme references                                                     */
-/* -------------------------------------------------------------------------- */
-
-export interface ColorRef<Name extends string = string> {
-  readonly kind: "color";
-  readonly name: Name;
-  readonly theme: Theme;
-}
-export interface FontRef<Name extends string = string> {
-  readonly kind: "font";
-  readonly name: Name;
-  readonly theme: Theme;
-}
-export interface NumberRef<K extends "spacing" | "radius" | "strokeWidth" = "spacing", Name extends string = string> {
-  readonly kind: K;
-  readonly name: Name;
-  readonly theme: Theme;
-}
-export type SpacingRef = NumberRef<"spacing">;
-export type RadiusRef = NumberRef<"radius">;
-export type StrokeWidthRef = NumberRef<"strokeWidth">;
-export interface ShadowRef<Name extends string = string> {
-  readonly kind: "shadow";
-  readonly name: Name;
-  readonly theme: Theme;
-}
-export interface TextStyleRef<Name extends string = string> {
-  readonly kind: "textStyle";
-  readonly name: Name;
-  readonly theme: Theme;
-}
-export interface SurfaceStyleRef<Name extends string = string> {
-  readonly kind: "surfaceStyle";
-  readonly name: Name;
-  readonly theme: Theme;
-}
-export interface TableStyleRef<Name extends string = string> {
-  readonly kind: "tableStyle";
-  readonly name: Name;
-  readonly theme: Theme;
-}
-export interface ChartStyleRef<Name extends string = string> {
-  readonly kind: "chartStyle";
-  readonly name: Name;
-  readonly theme: Theme;
+export interface ThemeRef<Path extends string = string> {
+  readonly $theme: string;
+  readonly $path: Path;
 }
 
-/* -------------------------------------------------------------------------- */
-/* Plain drawing values                                                       */
-/* -------------------------------------------------------------------------- */
+export type ColorRef = ThemeRef<`colors.${string}`>;
+export type FontRef = ThemeRef<`fonts.${string}`>;
+export type SpacingRef = ThemeRef<`spacing.${string}`>;
+export type RadiusRef = ThemeRef<`radii.${string}`>;
+export type StrokeWidthRef = ThemeRef<`strokeWidths.${string}`>;
+export type ShadowRef = ThemeRef<`shadows.${string}`>;
+export type TextStyleRef = ThemeRef<`textStyles.${string}`>;
+export type ShapeStyleRef = ThemeRef<`shapeStyles.${string}`>;
+export type TableStyleRef = ThemeRef<`tableStyles.${string}`>;
+export type ChartStyleRef = ThemeRef<`chartStyles.${string}`>;
 
-export type ColorValue = HexColor | ColorRef;
+export type ColorValue = HexColor | ThemeRef;
+export type FontValue = FontRef;
+export type SpacingValue = number | SpacingRef;
+export type RadiusValue = number | RadiusRef;
+export type StrokeWidthValue = number | StrokeWidthRef;
 
 export interface SolidFill {
   color: ColorValue;
   opacity?: number;
 }
+
 export interface LinearGradientStop {
   position: number;
   color: ColorValue;
   opacity?: number;
 }
+
 export interface LinearGradientFill {
   kind: "linearGradient";
   angle: number;
   stops: readonly LinearGradientStop[];
 }
-export type FillValue = ColorValue | SolidFill | LinearGradientFill | null;
+
+export type FillValue = ColorValue | SolidFill | LinearGradientFill | "none";
+
+export type StrokeLinecap = "butt" | "round" | "square";
+export type StrokeLinejoin = "miter" | "round" | "bevel";
 
 export interface StrokeDescriptor {
   color: ColorValue;
-  width?: number | StrokeWidthRef;
-  dash?: StrokeDash;
+  width?: StrokeWidthValue;
+  dasharray?: string;
   opacity?: number;
+  linecap?: StrokeLinecap;
+  linejoin?: StrokeLinejoin;
 }
-export type StrokeValue = ColorValue | StrokeDescriptor | null;
+
+export type StrokeValue = ColorValue | StrokeDescriptor | "none";
 
 export interface ShadowDescriptor {
   color: ColorValue;
@@ -107,34 +63,116 @@ export interface ShadowDescriptor {
   offsetY?: number;
   opacity?: number;
 }
-export type ShadowValue = ShadowDescriptor | ShadowRef | null;
 
-/** Theme-local mirror types. Bare token strings are legal only inside defineTheme. */
-export type ThemeColorValue = string | ColorRef;
+export type ShadowValue = ShadowDescriptor | ShadowRef | "none";
+
+export interface PaddingSide {
+  top?: SpacingValue;
+  right?: SpacingValue;
+  bottom?: SpacingValue;
+  left?: SpacingValue;
+}
+
+export type Padding = SpacingValue | PaddingSide;
+
+export interface TextStyleInput {
+  base?: TextStyleRef;
+  fontFamily?: FontValue;
+  fontSize?: number;
+  fontWeight?: number | "normal" | "bold";
+  fontStyle?: "normal" | "italic";
+  lineHeight?: number;
+  letterSpacing?: number;
+  color?: ColorValue;
+  textDecoration?: "none" | "underline" | "line-through";
+}
+
+export type TextStyleLike = TextStyleInput | TextStyleRef;
+
+export interface ShapeStyleInput {
+  base?: ShapeStyleRef;
+  fill?: FillValue;
+  stroke?: StrokeValue;
+  boxShadow?: ShadowValue;
+  borderRadius?: RadiusValue;
+  padding?: Padding;
+}
+
+export type ShapeStyleLike = ShapeStyleInput | ShapeStyleRef;
+
+export interface PictureStyleInput {
+  stroke?: StrokeValue;
+  boxShadow?: ShadowValue;
+  borderRadius?: RadiusValue;
+}
+
+export interface TableHeaderStyleInput {
+  fill?: FillValue;
+  text?: TextStyleLike;
+}
+
+export interface TableBodyStyleInput {
+  fill?: FillValue;
+  text?: TextStyleLike;
+  stripeFill?: FillValue;
+  stripeRows?: boolean;
+}
+
+export interface TableStyleInput {
+  base?: TableStyleRef;
+  header?: TableHeaderStyleInput;
+  body?: TableBodyStyleInput;
+  border?: StrokeValue;
+  padding?: Padding;
+}
+
+export type TableStyleLike = TableStyleInput | TableStyleRef;
+
+export interface ChartStyleInput {
+  base?: ChartStyleRef;
+  palette?: readonly ColorValue[];
+  fontFamily?: FontValue;
+  title?: TextStyleLike;
+  label?: TextStyleLike;
+  axis?: TextStyleLike;
+  legend?: TextStyleLike;
+  grid?: { color?: ColorValue };
+}
+
+export type ChartStyleLike = ChartStyleInput | ChartStyleRef;
+
+export type ThemeColorValue = string;
+export type ThemeFontValue = string | { file: string };
 
 export interface ThemeSolidFill {
   color: ThemeColorValue;
   opacity?: number;
 }
+
 export interface ThemeLinearGradientStop {
   position: number;
   color: ThemeColorValue;
   opacity?: number;
 }
+
 export interface ThemeLinearGradientFill {
   kind: "linearGradient";
   angle: number;
   stops: readonly ThemeLinearGradientStop[];
 }
-export type ThemeFillValue = ThemeColorValue | ThemeSolidFill | ThemeLinearGradientFill | null;
+
+export type ThemeFillValue = ThemeColorValue | ThemeSolidFill | ThemeLinearGradientFill | "none";
 
 export interface ThemeStrokeDescriptor {
   color: ThemeColorValue;
-  width?: number | StrokeWidthRef | string;
-  dash?: StrokeDash;
+  width?: StrokeWidthValue | string;
+  dasharray?: string;
   opacity?: number;
+  linecap?: StrokeLinecap;
+  linejoin?: StrokeLinejoin;
 }
-export type ThemeStrokeValue = ThemeColorValue | ThemeStrokeDescriptor | null;
+
+export type ThemeStrokeValue = ThemeColorValue | ThemeStrokeDescriptor | "none";
 
 export interface ThemeShadowDescriptor {
   color: ThemeColorValue;
@@ -143,155 +181,60 @@ export interface ThemeShadowDescriptor {
   offsetY?: number;
   opacity?: number;
 }
-export type ThemeShadowValue = ThemeShadowDescriptor | ShadowRef | string | null;
 
-/* -------------------------------------------------------------------------- */
-/* Typography                                                                 */
-/* -------------------------------------------------------------------------- */
+export type ThemeShadowValue = ThemeShadowDescriptor | ShadowRef | string | "none";
+export type ThemePaddingSide = Partial<Record<"top" | "right" | "bottom" | "left", SpacingValue | string>>;
+export type ThemePadding = SpacingValue | string | ThemePaddingSide;
 
-export interface TextStyleInput {
-  font?: FontRef;
-  size?: number;
-  /** Unitless multiplier of the effective font size. */
-  lineHeight?: number;
-  tracking?: number;
-  color?: ColorValue;
-  italic?: boolean;
-  underline?: boolean;
-}
-export type TextStyleLike = TextStyleInput | TextStyleRef;
-
-export type ThemeTextStyleInput = Omit<TextStyleInput, "font" | "color"> & {
-  /** Theme font role name (or a same-theme FontRef). */
-  font?: string | FontRef;
-  /** #RRGGBB, theme color token name, or a same-theme ColorRef. */
+export type ThemeTextStyleInput = Omit<TextStyleInput, "base" | "fontFamily" | "color"> & {
+  base?: string | TextStyleRef;
+  fontFamily?: string | FontRef;
   color?: ThemeColorValue;
 };
-/** A bare string names an existing theme text role and is valid only inside defineTheme. */
+
 export type ThemeTextStyleLike = ThemeTextStyleInput | TextStyleRef | string;
 
-/* -------------------------------------------------------------------------- */
-/* Surface, table and chart styles                                            */
-/* -------------------------------------------------------------------------- */
-
-export interface Insets {
-  top: number;
-  right: number;
-  bottom: number;
-  left: number;
-}
-export type InsetsInput = number | SpacingRef | Partial<Insets>;
-export type ThemeInsetsInput =
-  | number
-  | SpacingRef
-  | string
-  | Partial<Record<keyof Insets, number | SpacingRef | string>>;
-
-export interface SurfaceStyleInput {
-  fill?: FillValue;
-  stroke?: StrokeValue;
-  shadow?: ShadowValue;
-  radius?: number | RadiusRef;
-  padding?: InsetsInput;
-}
-export type SurfaceStyleLike = SurfaceStyleInput | SurfaceStyleRef;
-
-export interface ThemeSurfaceStyleInput {
+export interface ThemeShapeStyleInput {
+  base?: string | ShapeStyleRef;
   fill?: ThemeFillValue;
   stroke?: ThemeStrokeValue;
-  shadow?: ThemeShadowValue;
-  radius?: number | RadiusRef | string;
-  padding?: ThemeInsetsInput;
+  boxShadow?: ThemeShadowValue;
+  borderRadius?: RadiusValue | string;
+  padding?: ThemePadding;
 }
-
-export interface TableHeaderStyleInput {
-  fill?: FillValue;
-  text?: TextStyleLike;
-}
-export interface TableBodyStyleInput {
-  fill?: FillValue;
-  text?: TextStyleLike;
-  stripeFill?: FillValue;
-  stripeRows?: boolean;
-}
-export interface CellPaddingAxes {
-  horizontal?: number | SpacingRef;
-  vertical?: number | SpacingRef;
-}
-export type CellPaddingInput = number | SpacingRef | CellPaddingAxes;
-export interface TableStyleInput {
-  header?: TableHeaderStyleInput;
-  body?: TableBodyStyleInput;
-  border?: StrokeValue;
-  cellPadding?: CellPaddingInput;
-}
-export type TableStyleLike = TableStyleInput | TableStyleRef;
 
 export interface ThemeTableHeaderStyleInput {
   fill?: ThemeFillValue;
   text?: ThemeTextStyleLike;
 }
+
 export interface ThemeTableBodyStyleInput {
   fill?: ThemeFillValue;
   text?: ThemeTextStyleLike;
   stripeFill?: ThemeFillValue;
   stripeRows?: boolean;
 }
-export interface ThemeCellPaddingAxes {
-  horizontal?: number | SpacingRef | string;
-  vertical?: number | SpacingRef | string;
-}
-export type ThemeCellPaddingInput = number | SpacingRef | string | ThemeCellPaddingAxes;
+
 export interface ThemeTableStyleInput {
+  base?: string | TableStyleRef;
   header?: ThemeTableHeaderStyleInput;
   body?: ThemeTableBodyStyleInput;
   border?: ThemeStrokeValue;
-  cellPadding?: ThemeCellPaddingInput;
+  padding?: ThemePadding;
 }
-
-export interface ChartStyleInput {
-  /** Categorical series palette. */
-  palette?: readonly ColorValue[];
-  font?: FontRef;
-  title?: TextStyleLike;
-  label?: TextStyleLike;
-  axis?: TextStyleLike;
-  legend?: TextStyleLike;
-  titleSize?: number;
-  labelSize?: number;
-  axisSize?: number;
-  legendSize?: number;
-  titleColor?: ColorValue;
-  labelColor?: ColorValue;
-  axisColor?: ColorValue;
-  legendColor?: ColorValue;
-  gridColor?: ColorValue;
-}
-export type ChartStyleLike = ChartStyleInput | ChartStyleRef;
 
 export interface ThemeChartStyleInput {
+  base?: string | ChartStyleRef;
   palette?: readonly ThemeColorValue[];
-  font?: string | FontRef;
+  fontFamily?: string | FontRef;
   title?: ThemeTextStyleLike;
   label?: ThemeTextStyleLike;
   axis?: ThemeTextStyleLike;
   legend?: ThemeTextStyleLike;
-  titleSize?: number;
-  labelSize?: number;
-  axisSize?: number;
-  legendSize?: number;
-  titleColor?: ThemeColorValue;
-  labelColor?: ThemeColorValue;
-  axisColor?: ThemeColorValue;
-  legendColor?: ThemeColorValue;
-  gridColor?: ThemeColorValue;
+  grid?: { color?: ThemeColorValue };
 }
 
-/* -------------------------------------------------------------------------- */
-/* Theme input and handles                                                    */
-/* -------------------------------------------------------------------------- */
-
-export type FontDefinitionInput = string | { file: string };
+export type FontDefinitionInput = ThemeFontValue;
 
 export interface ShadowTokenInput {
   color: ThemeColorValue;
@@ -300,13 +243,16 @@ export interface ShadowTokenInput {
   offsetY?: number;
   opacity?: number;
 }
+
 export interface ChartPalettesInput {
   categorical?: readonly HexColor[];
 }
 
-export interface ThemeInput {
+export interface ThemeDefinition {
+  kind: "theme";
+  id: string;
   name?: string;
-  colors: Record<string, string>;
+  colors?: Record<string, HexColor>;
   fonts?: Record<string, FontDefinitionInput>;
   spacing?: Record<string, number>;
   radii?: Record<string, number>;
@@ -314,11 +260,12 @@ export interface ThemeInput {
   shadows?: Record<string, ShadowTokenInput>;
   chartPalettes?: ChartPalettesInput;
   textStyles?: Record<string, ThemeTextStyleInput>;
-  surfaceStyles?: Record<string, ThemeSurfaceStyleInput>;
+  shapeStyles?: Record<string, ThemeShapeStyleInput>;
   tableStyles?: Record<string, ThemeTableStyleInput>;
   chartStyles?: Record<string, ThemeChartStyleInput>;
 }
-export type DefineThemeInput = ThemeInput;
+
+export type ThemeInput = Omit<ThemeDefinition, "kind" | "id"> & { id?: string };
 
 export type DefaultColorName =
   | "background" | "surface" | "text" | "muted" | "primary" | "onPrimary"
@@ -327,23 +274,25 @@ export type DefaultFontName = "heading" | "body" | "emphasis" | "mono";
 export type DefaultTextStyleName =
   | "display" | "h1" | "h2" | "h3" | "eyebrow" | "lead" | "body" | "small"
   | "caption" | "metric" | "tableHeader" | "tableBody";
-export type DefaultSurfaceStyleName = "card" | "plain";
+export type DefaultShapeStyleName = "card" | "plain";
 export type DefaultSpacingName = "xs" | "sm" | "md" | "lg" | "xl" | "xxl" | "huge";
 export type DefaultRadiusName = "none" | "sm" | "md" | "lg" | "xl" | "pill";
 export type DefaultStrokeWidthName = "hairline" | "regular" | "strong";
 export type DefaultShadowName = "soft" | "lifted";
 
 export interface Theme {
-  readonly name: string;
+  readonly kind: "theme";
+  readonly id: string;
+  readonly definition: ThemeDefinition;
   readonly colors: Readonly<Record<string, ColorRef>> & Record<DefaultColorName, ColorRef>;
-  readonly fonts: Readonly<Record<string, FontRef>> & Partial<Record<DefaultFontName, FontRef>>;
-  readonly spacing: Readonly<Record<string, SpacingRef>> & Partial<Record<DefaultSpacingName, SpacingRef>>;
-  readonly radii: Readonly<Record<string, RadiusRef>> & Partial<Record<DefaultRadiusName, RadiusRef>>;
-  readonly strokeWidths: Readonly<Record<string, StrokeWidthRef>> & Partial<Record<DefaultStrokeWidthName, StrokeWidthRef>>;
-  readonly shadows: Readonly<Record<string, ShadowRef>> & Partial<Record<DefaultShadowName, ShadowRef>>;
-  readonly chartPalettes: { readonly categorical: readonly ColorRef[] };
-  readonly textStyles: Readonly<Record<string, TextStyleRef>> & Partial<Record<DefaultTextStyleName, TextStyleRef>>;
-  readonly surfaceStyles: Readonly<Record<string, SurfaceStyleRef>> & Partial<Record<DefaultSurfaceStyleName, SurfaceStyleRef>>;
+  readonly fonts: Readonly<Record<string, FontRef>> & Record<DefaultFontName, FontRef>;
+  readonly spacing: Readonly<Record<string, SpacingRef>> & Record<DefaultSpacingName, SpacingRef>;
+  readonly radii: Readonly<Record<string, RadiusRef>> & Record<DefaultRadiusName, RadiusRef>;
+  readonly strokeWidths: Readonly<Record<string, StrokeWidthRef>> & Record<DefaultStrokeWidthName, StrokeWidthRef>;
+  readonly shadows: Readonly<Record<string, ShadowRef>> & Record<DefaultShadowName, ShadowRef>;
+  readonly chartPalettes: { readonly categorical: readonly ThemeRef[] };
+  readonly textStyles: Readonly<Record<string, TextStyleRef>> & Record<DefaultTextStyleName, TextStyleRef>;
+  readonly shapeStyles: Readonly<Record<string, ShapeStyleRef>> & Record<DefaultShapeStyleName, ShapeStyleRef>;
   readonly tableStyles: Readonly<Record<string, TableStyleRef>>;
   readonly chartStyles: Readonly<Record<string, ChartStyleRef>>;
 }
@@ -360,72 +309,50 @@ function uniqueKeys(...groups: readonly (readonly string[])[]): string[] {
   return [...new Set(groups.flat())];
 }
 
-/** Pure construction: semantic validation belongs to the compiler. */
-export function defineTheme(input: ThemeInput): Theme {
-  const config: Record<string, unknown> = isRecord(input) ? input : {};
-  const rawName = typeof config.name === "string" ? config.name.trim() : "";
-  const theme = { name: rawName || "Deck theme" } as Record<string, unknown>;
-  const self = theme as unknown as Theme;
+function makeRefs(themeId: string, group: string, keys: readonly string[]): Record<string, ThemeRef> {
+  const out: Record<string, ThemeRef> = Object.create(null);
+  for (const key of keys) out[key] = Object.freeze({ $theme: themeId, $path: `${group}.${key}` });
+  return Object.freeze(out);
+}
 
-  const tokenMap = <T>(kind: string, keys: readonly string[], kinds: readonly string[] = []): Readonly<Record<string, T>> => {
-    const map = Object.create(null) as Record<string, T>;
-    keys.forEach((name, index) => {
-      const handle: Record<string | symbol, unknown> = { kind: kinds[index] ?? kind, name, theme: self };
-      Object.defineProperty(handle, REF_BRAND, { value: self, enumerable: false });
-      map[name] = Object.freeze(handle) as unknown as T;
-    });
-    return Object.freeze(map);
+export function Theme(input: ThemeInput): Theme {
+  const source = isRecord(input) ? input : {};
+  const id = typeof source.id === "string" && source.id.trim() ? source.id.trim() : "default";
+  const definition: ThemeDefinition = {
+    kind: "theme",
+    id,
+    ...(source.name !== undefined ? { name: source.name as string } : {}),
+    ...(source.colors !== undefined ? { colors: source.colors as Record<string, HexColor> } : {}),
+    ...(source.fonts !== undefined ? { fonts: source.fonts as Record<string, FontDefinitionInput> } : {}),
+    ...(source.spacing !== undefined ? { spacing: source.spacing as Record<string, number> } : {}),
+    ...(source.radii !== undefined ? { radii: source.radii as Record<string, number> } : {}),
+    ...(source.strokeWidths !== undefined ? { strokeWidths: source.strokeWidths as Record<string, number> } : {}),
+    ...(source.shadows !== undefined ? { shadows: source.shadows as Record<string, ShadowTokenInput> } : {}),
+    ...(source.chartPalettes !== undefined ? { chartPalettes: source.chartPalettes as ChartPalettesInput } : {}),
+    ...(source.textStyles !== undefined ? { textStyles: source.textStyles as Record<string, ThemeTextStyleInput> } : {}),
+    ...(source.shapeStyles !== undefined ? { shapeStyles: source.shapeStyles as Record<string, ThemeShapeStyleInput> } : {}),
+    ...(source.tableStyles !== undefined ? { tableStyles: source.tableStyles as Record<string, ThemeTableStyleInput> } : {}),
+    ...(source.chartStyles !== undefined ? { chartStyles: source.chartStyles as Record<string, ThemeChartStyleInput> } : {}),
   };
 
-  const colorKeys = uniqueKeys(Object.keys(DEFAULT_COLORS), keysOf(config.colors));
-  const colorHandles = new Map<string, ColorRef>();
-  const getColorHandle = (name: string): ColorRef => {
-    let handle = colorHandles.get(name);
-    if (!handle) {
-      const value: Record<string | symbol, unknown> = { kind: "color", name, theme: self };
-      Object.defineProperty(value, REF_BRAND, { value: self, enumerable: false });
-      handle = Object.freeze(value) as unknown as ColorRef;
-      colorHandles.set(name, handle);
-    }
-    return handle;
+  const palette = definition.chartPalettes?.categorical ?? [];
+  const handle: Theme = {
+    kind: "theme",
+    id,
+    definition: Object.freeze(definition),
+    colors: makeRefs(id, "colors", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.colors), keysOf(definition.colors))) as Theme["colors"],
+    fonts: makeRefs(id, "fonts", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.fonts), keysOf(definition.fonts))) as Theme["fonts"],
+    spacing: makeRefs(id, "spacing", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.spacing), keysOf(definition.spacing))) as Theme["spacing"],
+    radii: makeRefs(id, "radii", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.radii), keysOf(definition.radii))) as Theme["radii"],
+    strokeWidths: makeRefs(id, "strokeWidths", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.strokeWidths), keysOf(definition.strokeWidths))) as Theme["strokeWidths"],
+    shadows: makeRefs(id, "shadows", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.shadows), keysOf(definition.shadows))) as Theme["shadows"],
+    chartPalettes: Object.freeze({
+      categorical: Object.freeze(palette.map((_color, index) => Object.freeze({ $theme: id, $path: `chartPalettes.categorical.${index}` }))),
+    }),
+    textStyles: makeRefs(id, "textStyles", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.textStyles), keysOf(definition.textStyles))) as Theme["textStyles"],
+    shapeStyles: makeRefs(id, "shapeStyles", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.shapeStyles), keysOf(definition.shapeStyles))) as Theme["shapeStyles"],
+    tableStyles: makeRefs(id, "tableStyles", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.tableStyles), keysOf(definition.tableStyles))) as Theme["tableStyles"],
+    chartStyles: makeRefs(id, "chartStyles", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.chartStyles), keysOf(definition.chartStyles))) as Theme["chartStyles"],
   };
-  theme.colors = new Proxy(Object.create(null) as Record<string, ColorRef>, {
-    get(_target, property) {
-      return typeof property === "string" ? getColorHandle(property) : undefined;
-    },
-    ownKeys() {
-      return [...colorKeys];
-    },
-    getOwnPropertyDescriptor(_target, property) {
-      return typeof property === "string" && colorKeys.includes(property)
-        ? { configurable: true, enumerable: true, writable: false, value: getColorHandle(property) }
-        : undefined;
-    },
-  });
-  theme.fonts = tokenMap<FontRef>("font", uniqueKeys(Object.keys(DEFAULT_FONTS), keysOf(config.fonts)));
-  theme.spacing = tokenMap<SpacingRef>("spacing", uniqueKeys(Object.keys(DEFAULT_SPACING), keysOf(config.spacing)));
-  theme.radii = tokenMap<RadiusRef>("radius", uniqueKeys(Object.keys(DEFAULT_RADII), keysOf(config.radii)));
-  theme.strokeWidths = tokenMap<StrokeWidthRef>("strokeWidth", uniqueKeys(Object.keys(DEFAULT_STROKES), keysOf(config.strokeWidths)));
-  theme.shadows = tokenMap<ShadowRef>("shadow", uniqueKeys(Object.keys(DEFAULT_SHADOWS), keysOf(config.shadows)));
-  theme.textStyles = tokenMap<TextStyleRef>("textStyle", uniqueKeys(Object.keys(DEFAULT_TEXT_STYLES), keysOf(config.textStyles)));
-  theme.surfaceStyles = tokenMap<SurfaceStyleRef>("surfaceStyle", uniqueKeys(Object.keys(DEFAULT_SURFACE_STYLES), keysOf(config.surfaceStyles)));
-  theme.tableStyles = tokenMap<TableStyleRef>("tableStyle", uniqueKeys(Object.keys(DEFAULT_TABLE_STYLES), keysOf(config.tableStyles)));
-  theme.chartStyles = tokenMap<ChartStyleRef>("chartStyle", uniqueKeys(Object.keys(DEFAULT_CHART_STYLES), keysOf(config.chartStyles)));
-
-  const paletteConfig = isRecord(config.chartPalettes) && Array.isArray(config.chartPalettes.categorical)
-    ? config.chartPalettes.categorical
-    : [];
-  const paletteHandles = paletteConfig.map((hex, index) => {
-    const value: Record<string | symbol, unknown> = { kind: "color", name: String(index), theme: self };
-    Object.defineProperty(value, REF_BRAND, { value: self, enumerable: false });
-    Object.defineProperty(value, COLOR_REF_HEX, { value: hex, enumerable: false });
-    Object.defineProperty(value, COLOR_REF_PALETTE, { value: "categorical", enumerable: false });
-    return Object.freeze(value) as unknown as ColorRef;
-  });
-  theme.chartPalettes = Object.freeze({ categorical: Object.freeze(paletteHandles) });
-
-  Object.defineProperty(theme, THEME_BRAND, { value: true, enumerable: false });
-  Object.defineProperty(theme, AUTHOR_BRAND, { value: "theme", enumerable: false });
-  Object.defineProperty(theme, THEME_DEFINITION, { value: input, enumerable: false });
-  return Object.freeze(theme) as unknown as Theme;
+  return Object.freeze(handle);
 }

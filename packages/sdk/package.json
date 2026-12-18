@@ -6,9 +6,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./icons": "./src/icons-api.ts",
-    "./theme-defaults": "./src/theme-defaults.ts"
+    "./theme-defaults": "./src/theme-defaults.ts",
+    "./preset-shapes.generated": "./src/preset-shapes.generated.ts",
+    "./preset-shapes": "./src/preset-shapes.ts"
   },
-  "dependencies": {
-    "@faslide/core": "0.1.0"
-  }
+  "dependencies": {}
 }

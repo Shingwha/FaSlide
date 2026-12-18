@@ -1,20 +1,3 @@
-/**
- * Internal bridges shared by SDK construction and compiler materialization.
- * Nothing in this module is part of the authoring surface or re-exported from the SDK root.
- */
-
-export const THEME_DEFINITION = Symbol.for("@faslide.theme.definition");
-export const REF_BRAND = Symbol.for("@faslide.ref.brand");
-export const COLOR_REF_HEX = Symbol.for("@faslide.colorRef.hex");
-export const COLOR_REF_PALETTE = Symbol.for("@faslide.colorRef.palette");
-/** Non-enumerable brand on SDK-built nodes, cells, inline parts, decks, sections, slides and themes. */
-export const AUTHOR_BRAND = Symbol.for("@faslide.author.brand");
-export const THEME_BRAND = Symbol.for("@faslide.theme.brand");
-/** Non-enumerable arrow metadata carried only by the result of line(). */
-export const LINE_ARROWS = Symbol.for("@faslide.line.arrows");
-/** Non-enumerable marker on libraryIcon() results so the compiler can enforce icon-only stroke rules. */
-export const ICON_MARK = Symbol.for("@faslide.icon.mark");
-
 export const DEFAULT_COLORS = {
   background: "#ffffff",
   surface: "#ffffff",
@@ -69,25 +52,25 @@ export const DEFAULT_SHADOWS = {
 } as const;
 
 export const DEFAULT_TEXT_STYLES = {
-  display: { font: "heading", size: 72, color: "text", lineHeight: 1.12, tracking: -1.0 },
-  h1: { font: "heading", size: 48, color: "text", lineHeight: 1.2, tracking: -0.5 },
-  h2: { font: "heading", size: 34, color: "text", lineHeight: 1.28, tracking: -0.2 },
-  h3: { font: "heading", size: 24, color: "text", lineHeight: 1.32 },
-  eyebrow: { font: "emphasis", size: 14, color: "accent", lineHeight: 1.35, tracking: 2.0 },
-  lead: { font: "body", size: 26, color: "text", lineHeight: 1.55 },
-  body: { font: "body", size: 20, color: "text", lineHeight: 1.62 },
-  small: { font: "body", size: 16, color: "text", lineHeight: 1.5 },
-  caption: { font: "body", size: 13, color: "muted", lineHeight: 1.45 },
-  metric: { font: "emphasis", size: 50, color: "text", lineHeight: 1.05 },
-  tableHeader: { font: "emphasis", size: 15, color: "onPrimary", lineHeight: 1.35 },
-  tableBody: { font: "body", size: 15, color: "text", lineHeight: 1.4 },
+  display: { fontFamily: "heading", fontSize: 72, color: "text", lineHeight: 1.12, letterSpacing: -1.0 },
+  h1: { fontFamily: "heading", fontSize: 48, color: "text", lineHeight: 1.2, letterSpacing: -0.5 },
+  h2: { fontFamily: "heading", fontSize: 34, color: "text", lineHeight: 1.28, letterSpacing: -0.2 },
+  h3: { fontFamily: "heading", fontSize: 24, color: "text", lineHeight: 1.32 },
+  eyebrow: { fontFamily: "emphasis", fontSize: 14, color: "accent", lineHeight: 1.35, letterSpacing: 2.0 },
+  lead: { fontFamily: "body", fontSize: 26, color: "text", lineHeight: 1.55 },
+  body: { fontFamily: "body", fontSize: 20, color: "text", lineHeight: 1.62 },
+  small: { fontFamily: "body", fontSize: 16, color: "text", lineHeight: 1.5 },
+  caption: { fontFamily: "body", fontSize: 13, color: "muted", lineHeight: 1.45 },
+  metric: { fontFamily: "emphasis", fontSize: 50, color: "text", lineHeight: 1.05 },
+  tableHeader: { fontFamily: "emphasis", fontSize: 15, color: "onPrimary", lineHeight: 1.35 },
+  tableBody: { fontFamily: "body", fontSize: 15, color: "text", lineHeight: 1.4 },
 } as const;
 
-export const DEFAULT_SURFACE_STYLES = {
+export const DEFAULT_SHAPE_STYLES = {
   card: {
     fill: "surface",
     stroke: { color: "border", width: 1 },
-    shadow: "soft",
+    boxShadow: "soft",
   },
   plain: {},
 } as const;
@@ -97,22 +80,18 @@ export const DEFAULT_TABLE_STYLES = {
     header: { fill: "primary", text: "tableHeader" },
     body: { fill: "surface", text: "tableBody", stripeFill: "background" },
     border: { color: "border", width: 1 },
-    cellPadding: { horizontal: 14, vertical: 10 },
+    padding: { top: 10, right: 14, bottom: 10, left: 14 },
   },
 } as const;
 
 export const DEFAULT_CHART_STYLES = {
   default: {
-    font: "body",
-    titleSize: 20,
-    labelSize: 13,
-    axisSize: 12,
-    legendSize: 13,
-    titleColor: "text",
-    labelColor: "text",
-    axisColor: "muted",
-    gridColor: "border",
-    legendColor: "text",
+    fontFamily: "body",
+    title: { fontSize: 20, color: "text" },
+    label: { fontSize: 13, color: "text" },
+    axis: { fontSize: 12, color: "muted" },
+    legend: { fontSize: 13, color: "text" },
+    grid: { color: "border" },
   },
 } as const;
 
@@ -124,7 +103,7 @@ export const DEFAULT_THEME_PARTS = {
   strokeWidths: DEFAULT_STROKES,
   shadows: DEFAULT_SHADOWS,
   textStyles: DEFAULT_TEXT_STYLES,
-  surfaceStyles: DEFAULT_SURFACE_STYLES,
+  shapeStyles: DEFAULT_SHAPE_STYLES,
   tableStyles: DEFAULT_TABLE_STYLES,
   chartStyles: DEFAULT_CHART_STYLES,
 } as const;

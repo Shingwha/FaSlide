@@ -4,13 +4,12 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
-import type { DeckSpec } from "@faslide/sdk";
-import { AUTHOR_BRAND } from "@faslide/sdk/theme-defaults";
+import type { Presentation } from "@faslide/sdk";
 
 declare const __FASLIDE_BUNDLE__: boolean;
 
 interface LoadedAuthorDeck {
-  source: DeckSpec;
+  source: Presentation;
   entryPath: string;
   rootDir: string;
 }
@@ -72,10 +71,10 @@ export async function loadDeckEntry(entry: string): Promise<LoadedAuthorDeck> {
     }
     let source = mod.default as any;
     if (source && typeof source === "object" && "default" in source && source.default) source = source.default;
-    if (!source || typeof source !== "object" || (source as Record<PropertyKey, unknown>)[AUTHOR_BRAND] !== "deck" || !Array.isArray(source.sections)) {
-      throw new Error("The entry module must default-export the DeckSpec returned by defineDeck(...).");
+    if (!source || typeof source !== "object" || (source as Record<string, unknown>).kind !== "presentation" || !Array.isArray(source.sections)) {
+      throw new Error("The entry module must default-export a Presentation created by Presentation(...).");
     }
-    return { source: source as DeckSpec, entryPath, rootDir: dirname(entryPath) };
+    return { source: source as Presentation, entryPath, rootDir: dirname(entryPath) };
   } finally {
     await rm(tempDir, { recursive: true, force: true });
   }

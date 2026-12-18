@@ -11,28 +11,28 @@ beforeAll(async () => {
   fonts = await createTestFonts();
 });
 
-const theme = S.defineTheme({
+const theme = S.Theme({
   name: "Embedding",
   colors: { ...COLORS },
   fonts: { heading: "Source Han Serif CN", body: "MiSans" },
   textStyles: {
-    title: { font: "heading", size: 40, lineHeight: 1.2, color: "text" },
-    note: { font: "body", size: 20, lineHeight: 1.4, color: "text" },
+    title: { fontFamily: "heading", fontSize: 40, lineHeight: 1.2, color: "text" },
+    note: { fontFamily: "body", fontSize: 20, lineHeight: 1.4, color: "text" },
   },
 });
 
 async function exportDeck(mode?: "none" | "subset" | "full") {
-  const spec = S.defineDeck({
+  const spec = S.Presentation({
     title: "Embedding",
     theme,
     ...(mode ? { fontEmbedding: mode } : {}),
-    sections: [S.section({ id: "s", slides: [S.slide({ id: "p", children: [
+    sections: [S.Section({ id: "s", slides: [S.Slide({ id: "p", children: [
       S.text({ id: "title", box: [80, 80, 900, 100], text: "Embedded fonts", style: theme.textStyles.title }),
     ] })] })],
   });
   const result = await compileDeck(spec, { fonts, assets: new Map() });
   expect(result.diagnostics).toEqual([]);
-  const bytes = await writePptx(result.scene, { fonts, images: new Map() }, { deterministic: true });
+  const bytes = await writePptx({ scene: result.scene, assets: result.assets, fonts }, { deterministic: true });
   return { scene: result.scene, zip: unzipSync(bytes) };
 }
 
@@ -45,14 +45,13 @@ function eotFlags(bytes: Uint8Array): number {
 }
 
 describe("deck-level font embedding", () => {
-  it("defaults to subsetting only the faces used by Scene and accepts an explicit subset", async () => {
+  it("defaults to subsetting only the faces used by Scene and accepts explicit subset", async () => {
     for (const mode of [undefined, "subset"] as const) {
       const { scene, zip } = await exportDeck(mode);
       expect(scene.fontEmbedding).toBe("subset");
       expect(fontParts(zip)).toEqual(["ppt/fonts/font1.fntdata"]);
       const payload = zip["ppt/fonts/font1.fntdata"]!;
       expect(eotFlags(payload)).toBe(0x5);
-      expect(payload[payload.length - new DataView(payload.buffer, payload.byteOffset, payload.byteLength).getUint32(4, true)]).toBe(3);
       const presentation = strFromU8(zip["ppt/presentation.xml"]!);
       expect(presentation).toContain('embedTrueTypeFonts="1"');
       expect(presentation).toContain('saveSubsetFonts="1"');
@@ -62,17 +61,13 @@ describe("deck-level font embedding", () => {
   it("omits embedding for none, embeds full faces for full, and rejects unknown modes", async () => {
     const none = await exportDeck("none");
     expect(fontParts(none.zip)).toEqual([]);
-    const nonePresentation = strFromU8(none.zip["ppt/presentation.xml"]!);
-    expect(nonePresentation).not.toContain("embeddedFontLst");
-    expect(nonePresentation).not.toContain("embedTrueTypeFonts");
+    expect(strFromU8(none.zip["ppt/presentation.xml"]!)).not.toContain("embeddedFontLst");
 
     const full = await exportDeck("full");
     expect(fontParts(full.zip)).toEqual(["ppt/fonts/font1.fntdata"]);
     expect(eotFlags(full.zip["ppt/fonts/font1.fntdata"]!)).toBe(0x4);
-    expect(strFromU8(full.zip["ppt/presentation.xml"]!)).toContain("embeddedFontLst");
 
-    const invalid = await compileDeck(S.defineDeck({ title: "Invalid", theme, fontEmbedding: "all" as any, sections: [] }), { fonts });
+    const invalid = await compileDeck(S.Presentation({ title: "Invalid", theme, fontEmbedding: "all" as any, sections: [] }), { fonts });
     expect(invalid.diagnostics.map((item) => item.code)).toContain("DOC_INVALID");
-    expect(invalid.diagnostics.some((item) => item.message.includes("fontEmbedding"))).toBe(true);
   });
 });

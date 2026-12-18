@@ -30,7 +30,7 @@ describe("project assets", () => {
         slides: [{
           id: "p",
           nodes: assets.map((asset, index) => ({
-            kind: "image",
+            kind: "picture",
             id: `img-${index}`,
             frame: { x: 0, y: 0, width: 1, height: 1 },
             asset,

@@ -2,18 +2,15 @@ import {
   diagnostic,
   normalizeInsets,
   type AssetTable,
+  type ContainerNodeDef,
   type DocNode,
-  type GridNodeDef,
-  type LayoutNode,
   type Rect,
-  type RowNodeDef,
   type ShapeNodeDef,
-  type StackNodeDef,
   type VisualNodeDef,
 } from "@faslide/core";
 import { layoutTable } from "./table";
-import { layoutTextBody, type TextLayoutContext } from "./text";
 import { growShapeFrame, shapeTextFrame } from "./shape";
+import { layoutTextBody, type TextLayoutContext } from "./text";
 
 export interface ComposeContext extends TextLayoutContext {
   assets: AssetTable;
@@ -21,21 +18,18 @@ export interface ComposeContext extends TextLayoutContext {
 
 export type FramedVisualNode = VisualNodeDef & { frame: Rect };
 
-function isContainer(node: DocNode): node is LayoutNode {
-  return node.kind === "stack" || node.kind === "row" || node.kind === "grid";
+function isContainer(node: DocNode): node is ContainerNodeDef {
+  return node.kind === "container";
 }
 
 function missingFrame(ctx: ComposeContext, message: string, nodeId?: string): void {
-  ctx.diagnostics.push(
-    diagnostic("error", "DOC_MISSING_FRAME", message, { pageId: ctx.pageId, nodeId: nodeId ?? ctx.nodeId }),
-  );
+  ctx.diagnostics.push(diagnostic("error", "DOC_MISSING_FRAME", message, { pageId: ctx.pageId, nodeId: nodeId ?? ctx.nodeId }));
 }
 
 function shapeRequiredHeight(node: ShapeNodeDef, width: number, ctx: ComposeContext): number | null {
   if (!node.text) return null;
   const frame = shapeTextFrame(node.geometry, { x: 0, y: 0, width, height: 0 });
-  const measured = layoutTextBody(node.text, frame, ctx);
-  return measured.requiredHeight;
+  return layoutTextBody(node.text, frame, ctx).requiredHeight;
 }
 
 export function intrinsicHeight(node: DocNode, width: number, ctx: ComposeContext): number {
@@ -46,9 +40,7 @@ export function intrinsicHeight(node: DocNode, width: number, ctx: ComposeContex
   switch (node.kind) {
     case "shape": {
       if (node.frame?.height != null) {
-        if (node.text?.fit === "growShape") {
-          return Math.max(node.frame.height, shapeRequiredHeight(node, width, ctx) ?? 0);
-        }
+        if (node.text?.fit === "growShape") return Math.max(node.frame.height, shapeRequiredHeight(node, width, ctx) ?? 0);
         return node.frame.height;
       }
       const required = shapeRequiredHeight(node, width, ctx);
@@ -56,25 +48,19 @@ export function intrinsicHeight(node: DocNode, width: number, ctx: ComposeContex
       missingFrame(ctx, `Shape ${node.id ?? ""} has no height and no measurable text to infer one.`, node.id);
       return 0;
     }
-    case "image": {
+    case "picture": {
       if (node.frame?.height != null) return node.frame.height;
       const asset = ctx.assets.get(node.asset);
       if (asset?.width && asset.height) return (width * asset.height) / asset.width;
       missingFrame(ctx, `Image ${node.id ?? ""} has no height and its asset dimensions are unavailable.`, node.id);
       return 0;
     }
-    case "table": {
-      const measured = layoutTable(node, { x: 0, y: 0, width, height: 0 }, ctx);
-      return measured.totalHeight;
-    }
-    case "chart": {
+    case "table":
+      return layoutTable(node, { x: 0, y: 0, width, height: 0 }, ctx).totalHeight;
+    case "chart":
+    case "equation": {
       if (node.frame?.height != null) return node.frame.height;
-      missingFrame(ctx, `Chart ${node.id ?? ""} needs an explicit height.`, node.id);
-      return 0;
-    }
-    case "formula": {
-      if (node.frame?.height != null) return node.frame.height;
-      missingFrame(ctx, `Formula ${node.id ?? ""} needs an explicit height.`, node.id);
+      missingFrame(ctx, `${node.kind} ${node.id ?? ""} needs an explicit height.`, node.id);
       return 0;
     }
     case "group": {
@@ -85,12 +71,11 @@ export function intrinsicHeight(node: DocNode, width: number, ctx: ComposeContex
   }
 }
 
-function layoutVisualAt(node: Exclude<DocNode, LayoutNode>, frame: Rect, ctx: ComposeContext): FramedVisualNode {
+function layoutVisualAt(node: Exclude<DocNode, ContainerNodeDef>, frame: Rect, ctx: ComposeContext): FramedVisualNode {
   if (node.kind === "shape") {
     let finalFrame = { ...frame };
     if (node.text?.fit === "growShape") {
-      const textFrame = shapeTextFrame(node.geometry, finalFrame);
-      const measured = layoutTextBody(node.text, textFrame, ctx);
+      const measured = layoutTextBody(node.text, shapeTextFrame(node.geometry, finalFrame), ctx);
       finalFrame = growShapeFrame(node.geometry, finalFrame, measured.requiredHeight);
     }
     return { ...node, frame: finalFrame };
@@ -102,63 +87,23 @@ function layoutVisualAt(node: Exclude<DocNode, LayoutNode>, frame: Rect, ctx: Co
   return { ...node, frame: { ...frame } };
 }
 
-function layoutStack(node: StackNodeDef, frame: Rect, ctx: ComposeContext): FramedVisualNode[] {
-  const pad = normalizeInsets(node.padding);
-  const inner = {
-    x: frame.x + pad.left,
-    y: frame.y + pad.top,
-    width: Math.max(0, frame.width - pad.left - pad.right),
-    height: Math.max(0, frame.height - pad.top - pad.bottom),
-  };
-  const gap = Math.max(0, node.gap ?? 0);
-  const align = node.align ?? "stretch";
-  const out: FramedVisualNode[] = [];
-  let cursor = inner.y;
-  let count = 0;
-  for (const child of node.children) {
-    if (count > 0) cursor += gap;
-    if (isContainer(child)) {
-      if (!child.frame || !(child.frame.width > 0) || !(child.frame.height > 0)) {
-        missingFrame(ctx, `Child container ${child.id ?? ""} of stack ${node.id ?? ""} needs explicit width and height.`, child.id);
-        continue;
-      }
-      const w = child.frame.width ?? inner.width;
-      const h = child.frame.height;
-      const x = align === "center" ? inner.x + (inner.width - w) / 2 : align === "end" ? inner.x + inner.width - w : inner.x;
-      out.push(...layoutContainer(child, { x, y: cursor, width: w, height: h }, ctx));
-      cursor += h;
-      count++;
-      continue;
-    }
-    const w = child.frame?.width ?? inner.width;
-    const h = child.frame?.height ?? intrinsicHeight(child, w, ctx);
-    let finalH = h;
-    if (child.kind === "shape" && child.text?.fit === "growShape") {
-      finalH = Math.max(h, shapeRequiredHeight(child, w, ctx) ?? 0);
-    }
-    const x =
-      align === "center" && w < inner.width
-        ? inner.x + (inner.width - w) / 2
-        : align === "end" && w < inner.width
-          ? inner.x + inner.width - w
-          : inner.x;
-    out.push(layoutVisualAt(child, { x, y: cursor, width: w, height: finalH }, ctx));
-    cursor += finalH;
-    count++;
-  }
-  const needed = cursor - frame.y + pad.bottom;
-  if (needed > frame.height + 0.5) {
-    ctx.diagnostics.push(
-      diagnostic("error", "LAYOUT_OVERFLOW", `Stack ${node.id ?? ""} content height ${needed.toFixed(1)}px exceeds its ${frame.height}px container.`, {
-        pageId: ctx.pageId,
-        nodeId: node.id,
-      }),
-    );
-  }
-  return out;
+function crossAlign(align: ContainerNodeDef["alignItems"], innerStart: number, innerSize: number, size: number, stretch: number): number {
+  if (align === "center") return innerStart + (innerSize - size) / 2;
+  if (align === "end" || align === "flex-end") return innerStart + innerSize - size;
+  if (align === "stretch" && stretch > 0) return innerStart;
+  return innerStart;
 }
 
-function layoutRow(node: RowNodeDef, frame: Rect, ctx: ComposeContext): FramedVisualNode[] {
+function justifyGap(justify: ContainerNodeDef["justifyContent"], free: number, count: number): { leading: number; between: number } {
+  if (free <= 0 || count <= 1) return { leading: 0, between: 0 };
+  if (justify === "center") return { leading: free / 2, between: 0 };
+  if (justify === "end" || justify === "flex-end") return { leading: free, between: 0 };
+  if (justify === "space-between") return { leading: 0, between: free / (count - 1) };
+  if (justify === "space-around") return { leading: free / (2 * count), between: free / count };
+  return { leading: 0, between: 0 };
+}
+
+function layoutFlex(node: ContainerNodeDef, frame: Rect, ctx: ComposeContext): FramedVisualNode[] {
   const pad = normalizeInsets(node.padding);
   const inner = {
     x: frame.x + pad.left,
@@ -166,71 +111,83 @@ function layoutRow(node: RowNodeDef, frame: Rect, ctx: ComposeContext): FramedVi
     width: Math.max(0, frame.width - pad.left - pad.right),
     height: Math.max(0, frame.height - pad.top - pad.bottom),
   };
-  const gap = Math.max(0, node.gap ?? 0);
-  const align = node.align ?? "stretch";
+  const direction = node.flexDirection ?? "row";
+  const align = node.alignItems ?? "stretch";
+  const justify = node.justifyContent ?? "flex-start";
+  const axisGap = direction === "row" ? node.columnGap ?? node.gap ?? 0 : node.rowGap ?? node.gap ?? 0;
   const children = node.children;
   if (!children.length) return [];
+
+  if (direction === "column") {
+    const widths = children.map((child) => child.frame?.width ?? inner.width);
+    const heights = children.map((child) => {
+      if (isContainer(child)) return child.frame?.height ?? 0;
+      return child.frame?.height ?? intrinsicHeight(child, widths[children.indexOf(child)] ?? inner.width, ctx);
+    });
+    const natural = heights.reduce((sum, value) => sum + value, 0) + axisGap * Math.max(0, children.length - 1);
+    const extra = justifyGap(justify, inner.height - natural, children.length);
+    const out: FramedVisualNode[] = [];
+    let cursor = inner.y + extra.leading;
+    for (let index = 0; index < children.length; index++) {
+      if (index > 0) cursor += axisGap + extra.between;
+      const child = children[index]!;
+      const width = widths[index] ?? inner.width;
+      const height = heights[index] ?? 0;
+      const x = crossAlign(align, inner.x, inner.width, width, inner.width);
+      const childFrame = { x, y: cursor, width, height };
+      if (isContainer(child)) out.push(...layoutContainer(child, childFrame, ctx));
+      else out.push(layoutVisualAt(child, childFrame, ctx));
+      cursor += height;
+    }
+    if (natural > inner.height + 0.5) {
+      ctx.diagnostics.push(diagnostic("error", "LAYOUT_OVERFLOW", `Container ${node.id ?? ""} content height ${natural.toFixed(1)}px exceeds its ${inner.height}px content box.`, { pageId: ctx.pageId, nodeId: node.id }));
+    }
+    return out;
+  }
+
   const explicit = children.reduce((sum, child) => sum + (child.frame?.width ?? 0), 0);
   const autoCount = children.filter((child) => child.frame?.width == null).length;
-  const gaps = gap * Math.max(0, children.length - 1);
+  const gaps = axisGap * Math.max(0, children.length - 1);
   let share = autoCount > 0 ? (inner.width - gaps - explicit) / autoCount : 0;
   if (autoCount > 0 && share < 1) {
-    ctx.diagnostics.push(
-      diagnostic("error", "LAYOUT_OVERFLOW", `Row ${node.id ?? ""} children exceed the available width.`, { pageId: ctx.pageId, nodeId: node.id }),
-    );
+    ctx.diagnostics.push(diagnostic("error", "LAYOUT_OVERFLOW", `Container ${node.id ?? ""} children exceed the available width.`, { pageId: ctx.pageId, nodeId: node.id }));
     share = Math.max(1, share);
   }
+  const widths = children.map((child) => child.frame?.width ?? share);
+  const heights = children.map((child, index) => {
+    if (isContainer(child)) return child.frame?.height ?? 0;
+    if (child.frame?.height != null) return child.frame.height;
+    if (align === "stretch") return inner.height;
+    return intrinsicHeight(child, widths[index] ?? share, ctx);
+  });
+  const natural = widths.reduce((sum, value) => sum + value, 0) + gaps;
+  const extra = justifyGap(justify, inner.width - natural, children.length);
   const out: FramedVisualNode[] = [];
-  let cursor = inner.x;
+  let cursor = inner.x + extra.leading;
   for (let index = 0; index < children.length; index++) {
+    if (index > 0) cursor += axisGap + extra.between;
     const child = children[index]!;
-    if (index > 0) cursor += gap;
-    const width = child.frame?.width ?? share;
-    if (isContainer(child)) {
-      if (!child.frame || !(child.frame.height > 0)) {
-        missingFrame(ctx, `Child container ${child.id ?? ""} of row ${node.id ?? ""} needs an explicit height.`, child.id);
-        cursor += width;
-        continue;
-      }
-      const height = align === "stretch" ? Math.max(child.frame.height, inner.height) : child.frame.height;
-      const y = align === "center" ? inner.y + (inner.height - height) / 2 : align === "end" ? inner.y + inner.height - height : inner.y;
-      out.push(...layoutContainer(child, { x: cursor, y, width, height }, ctx));
-      cursor += width;
-      continue;
-    }
-    let height: number;
-    if (child.frame?.height != null) {
-      height = child.kind === "shape" && child.text?.fit === "growShape" ? Math.max(child.frame.height, shapeRequiredHeight(child, width, ctx) ?? 0) : child.frame.height;
-    } else if (align === "stretch") {
-      height = inner.height;
-      if (child.kind === "shape" && child.text?.fit === "growShape") {
-        height = Math.max(height, shapeRequiredHeight(child, width, ctx) ?? 0);
-      }
-    } else {
-      height = intrinsicHeight(child, width, ctx);
-    }
-    const y =
-      align === "center"
-        ? inner.y + (inner.height - height) / 2
-        : align === "end"
-          ? inner.y + inner.height - height
-          : inner.y;
-    out.push(layoutVisualAt(child, { x: cursor, y, width, height }, ctx));
+    const width = widths[index] ?? share;
+    const height = heights[index] ?? 0;
+    const y = crossAlign(align, inner.y, inner.height, height, inner.height);
+    const childFrame = { x: cursor, y, width, height };
+    if (isContainer(child)) out.push(...layoutContainer(child, childFrame, ctx));
+    else out.push(layoutVisualAt(child, childFrame, ctx));
     cursor += width;
   }
-  const needed = cursor - frame.x + pad.right;
-  if (needed > frame.width + 0.5) {
-    ctx.diagnostics.push(
-      diagnostic("error", "LAYOUT_OVERFLOW", `Row ${node.id ?? ""} content width ${needed.toFixed(1)}px exceeds its ${frame.width}px container.`, {
-        pageId: ctx.pageId,
-        nodeId: node.id,
-      }),
-    );
+  if (natural > inner.width + 0.5) {
+    ctx.diagnostics.push(diagnostic("error", "LAYOUT_OVERFLOW", `Container ${node.id ?? ""} content width ${natural.toFixed(1)}px exceeds its ${inner.width}px content box.`, { pageId: ctx.pageId, nodeId: node.id }));
   }
   return out;
 }
 
-function layoutGrid(node: GridNodeDef, frame: Rect, ctx: ComposeContext): FramedVisualNode[] {
+function gridColumnCount(template: string | undefined): number {
+  if (!template) return 1;
+  const match = /^repeat\(\s*(\d+)\s*,\s*minmax\(0\s*,\s*1fr\)\s*\)$/.exec(template.trim());
+  return match ? Math.max(1, Number(match[1])) : 1;
+}
+
+function layoutGrid(node: ContainerNodeDef, frame: Rect, ctx: ComposeContext): FramedVisualNode[] {
   const pad = normalizeInsets(node.padding);
   const inner = {
     x: frame.x + pad.left,
@@ -238,95 +195,65 @@ function layoutGrid(node: GridNodeDef, frame: Rect, ctx: ComposeContext): Framed
     width: Math.max(0, frame.width - pad.left - pad.right),
     height: Math.max(0, frame.height - pad.top - pad.bottom),
   };
-  const cols = Math.max(1, Math.trunc(node.columns));
-  const colGap = Math.max(0, node.columnGap ?? 0);
-  const rowGap = Math.max(0, node.rowGap ?? 0);
-  const colW = (inner.width - colGap * (cols - 1)) / cols;
-  if (colW <= 0) {
-    ctx.diagnostics.push(
-      diagnostic("error", "LAYOUT_OVERFLOW", `Grid ${node.id ?? ""} computed a non-positive column width (${colW}).`, { pageId: ctx.pageId, nodeId: node.id }),
-    );
+  const cols = gridColumnCount(node.gridTemplateColumns);
+  const colGap = node.columnGap ?? node.gap ?? 0;
+  const rowGap = node.rowGap ?? node.gap ?? 0;
+  const colWidth = (inner.width - colGap * (cols - 1)) / cols;
+  if (colWidth <= 0) {
+    ctx.diagnostics.push(diagnostic("error", "LAYOUT_OVERFLOW", `Container ${node.id ?? ""} computed a non-positive column width.`, { pageId: ctx.pageId, nodeId: node.id }));
   }
+  const align = node.alignItems ?? "stretch";
   const out: FramedVisualNode[] = [];
   let rowTop = inner.y;
   for (let start = 0; start < node.children.length; start += cols) {
     if (start > 0) rowTop += rowGap;
     const rowChildren = node.children.slice(start, start + cols);
     const heights = rowChildren.map((child) => {
-      if (isContainer(child)) {
-        if (!child.frame || !(child.frame.height > 0)) {
-          missingFrame(ctx, `Child container ${child.id ?? ""} of grid ${node.id ?? ""} needs an explicit height.`, child.id);
-          return 0;
-        }
-        return child.frame.height;
-      }
-      if (child.frame?.height != null) {
-        if (child.kind === "shape" && child.text?.fit === "growShape") {
-          return Math.max(child.frame.height, shapeRequiredHeight(child, colW, ctx) ?? 0);
-        }
-        return child.frame.height;
-      }
-      return intrinsicHeight(child, colW, ctx);
+      if (isContainer(child)) return child.frame?.height ?? 0;
+      return child.frame?.height ?? intrinsicHeight(child, colWidth, ctx);
     });
-    const rowH = Math.max(1, ...heights);
-    const align = node.align;
-    for (let i = 0; i < rowChildren.length; i++) {
-      const child = rowChildren[i]!;
-      const x = inner.x + i * (colW + colGap);
-      const intrinsic = heights[i]!;
-      const height = align === "stretch" ? rowH : align === "center" || align === "end" || align === "start" ? intrinsic : isContainer(child) ? intrinsic : rowH;
-      const y =
-        align === "center"
-          ? rowTop + (rowH - height) / 2
-          : align === "end"
-            ? rowTop + rowH - height
-            : rowTop;
-      if (isContainer(child)) {
-        out.push(...layoutContainer(child, { x, y, width: colW, height }, ctx));
-      } else {
-        // Stretch is the default: cards share the tallest intrinsic height in the row.
-        out.push(layoutVisualAt(child, { x, y, width: colW, height }, ctx));
-      }
+    const rowHeight = Math.max(1, ...heights);
+    for (let index = 0; index < rowChildren.length; index++) {
+      const child = rowChildren[index]!;
+      const intrinsic = heights[index] ?? 0;
+      const height = align === "stretch" ? rowHeight : intrinsic;
+      const x = inner.x + index * (colWidth + colGap);
+      const y = crossAlign(align, rowTop, rowHeight, height, rowHeight);
+      const childFrame = { x, y, width: colWidth, height };
+      if (isContainer(child)) out.push(...layoutContainer(child, childFrame, ctx));
+      else out.push(layoutVisualAt(child, childFrame, ctx));
     }
-    rowTop += rowH;
+    rowTop += rowHeight;
   }
   const needed = rowTop - frame.y + pad.bottom;
   if (needed > frame.height + 0.5) {
-    ctx.diagnostics.push(
-      diagnostic("error", "LAYOUT_OVERFLOW", `Grid ${node.id ?? ""} content height ${needed.toFixed(1)}px exceeds its ${frame.height}px container.`, {
-        pageId: ctx.pageId,
-        nodeId: node.id,
-      }),
-    );
+    ctx.diagnostics.push(diagnostic("error", "LAYOUT_OVERFLOW", `Container ${node.id ?? ""} content height ${needed.toFixed(1)}px exceeds its ${frame.height}px frame.`, { pageId: ctx.pageId, nodeId: node.id }));
   }
   return out;
 }
 
-export function layoutContainer(node: LayoutNode, frame: Rect, ctx: ComposeContext): FramedVisualNode[] {
+export function layoutContainer(node: ContainerNodeDef, frame: Rect, ctx: ComposeContext): FramedVisualNode[] {
   ctx = { ...ctx, nodeId: node.id };
-  if (node.kind === "stack") return layoutStack(node, frame, ctx);
-  if (node.kind === "row") return layoutRow(node, frame, ctx);
-  return layoutGrid(node, frame, ctx);
+  return node.display === "grid" ? layoutGrid(node, frame, ctx) : layoutFlex(node, frame, ctx);
 }
 
 function validRect(frame: Rect | undefined): frame is Rect {
   return !!frame && [frame.x, frame.y, frame.width, frame.height].every(Number.isFinite) && frame.width > 0 && frame.height > 0;
 }
 
-/** Resolve transparent layout containers into absolutely positioned visual nodes. */
 export function layoutNodes(nodes: DocNode[], ctx: ComposeContext): FramedVisualNode[] {
   const out: FramedVisualNode[] = [];
   for (const node of nodes) {
     if (isContainer(node)) {
       if (!validRect(node.frame)) {
-        missingFrame(ctx, `Layout container ${node.id ?? ""} needs finite x, y, width, and height with positive dimensions.`, node.id);
+        missingFrame(ctx, `Layout container ${node.id ?? ""} needs a valid frame.`, node.id);
         continue;
       }
       out.push(...layoutContainer(node, node.frame, ctx));
       continue;
     }
     if (!validRect(node.frame)) {
-      missingFrame(ctx, `Top-level node ${node.id ?? ""} needs a valid frame with finite x, y, width, and height.`, node.id);
+      missingFrame(ctx, `Top-level node ${node.id ?? ""} needs a valid frame.`, node.id);
       continue;
     }
     out.push(layoutVisualAt(node, node.frame, ctx));

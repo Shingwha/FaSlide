@@ -13,7 +13,7 @@ beforeAll(async () => {
 
 async function exportZip(theme: S.Theme, children: S.AuthorNode[]) {
   const result = await compileOk(theme, children, { fonts });
-  const bytes = await writePptx(result.scene, { fonts, images: new Map() }, { deterministic: true });
+  const bytes = await writePptx({ scene: result.scene, assets: new Map(), fonts }, { deterministic: true });
   return { result, bytes, zip: unzipSync(bytes) };
 }
 
@@ -33,16 +33,15 @@ describe("native chart authoring and export", () => {
   it("preserves theme and local palettes and honors an explicit series color", async () => {
     const palette = ["#2447FF", "#FF5C5C", "#00A878", "#F4B400"];
     const adapted = ["#AA2200", "#007755", "#2244CC"];
-    const theme = S.defineTheme({
+    const theme = S.Theme({
       colors: { ...COLORS },
-      chartStyles: { light: { palette, labelColor: "#1F2937", labelSize: 16 } },
+      chartStyles: { light: { palette, label: { color: "#1F2937", fontSize: 16 } } },
       chartPalettes: { categorical: adapted as any },
     });
     const local: S.ChartStyleInput = {
       palette: theme.chartPalettes.categorical,
-      font: theme.fonts.heading,
-      labelColor: theme.colors.text,
-      labelSize: 15,
+      fontFamily: theme.fonts.heading,
+      label: { color: theme.colors.text, fontSize: 15 },
     };
     const categories = ["Q1", "Q2", "Q3", "Q4"];
     const values = [0.38, 0.26, 0.2, 0.16];
@@ -69,24 +68,22 @@ describe("native chart authoring and export", () => {
   });
 
   it("resolves complete chart text roles, plain role patches, fonts, and legend colors consistently", async () => {
-    const styleTheme = S.defineTheme({
+    const styleTheme = S.Theme({
       colors: { ...COLORS, text: "#223344", accent: "#AA2200" },
       fonts: { heading: "Source Han Serif CN", body: "MiSans" },
       chartStyles: {
         brand: {
-          font: "heading",
-          title: { size: 28, color: "accent" },
-          titleSize: 30,
-          titleColor: "#123456",
-          label: { size: 15, color: "text", italic: true, underline: true, tracking: 1.5 },
-          legendColor: "primary",
+          fontFamily: "heading",
+          title: { fontSize: 30, color: "#123456" },
+          label: { fontSize: 15, color: "text", fontStyle: "italic", textDecoration: "underline", letterSpacing: 1.5 },
+          legend: { color: "primary" },
         },
       },
     });
     const local: S.ChartStyleInput = {
-      font: styleTheme.fonts.heading,
-      title: { size: 27, color: styleTheme.colors.accent, italic: true },
-      label: { size: 14 },
+      fontFamily: styleTheme.fonts.heading,
+      title: { fontSize: 27, color: styleTheme.colors.accent, fontStyle: "italic" },
+      label: { fontSize: 14 },
     };
     const chart = (id: string, style?: S.ChartStyleLike) => S.chart({
       id, box: [20, 20, 360, 220], type: "column", title: "Revenue", categories: ["A", "B"],
@@ -96,8 +93,8 @@ describe("native chart authoring and export", () => {
     const byId = new Map((result.scene.pages[0]!.nodes as any[]).map((node) => [node.id, node]));
     expect(byId.get("brand").chart.style).toMatchObject({
       fontStack: "heading",
-      titleFontFamily: "Tiny Sans",
-      labelFontFamily: "Tiny Sans",
+      titleFontFamily: "Tiny Display",
+      labelFontFamily: "Tiny Display",
       axisFontFamily: "Tiny Display",
       legendFontFamily: "Tiny Display",
       titleSize: 30,
@@ -126,7 +123,7 @@ describe("native chart authoring and export", () => {
       legendColor: "#17272b",
       gridColor: "#d5cdbd",
     });
-    expect(byId.get("brand").chart.style.roles.label).toMatchObject({ fontFamily: "Tiny Sans", size: 15, italic: true, underline: true, tracking: 1.5, color: "#223344" });
+    expect(byId.get("brand").chart.style.roles.label).toMatchObject({ fontFamily: "Tiny Display", size: 15, italic: true, underline: true, tracking: 1.5, color: "#223344" });
     expect(byId.get("local").chart.style.roles.title).toMatchObject({ fontFamily: "Tiny Display", size: 27, italic: true, underline: false, tracking: 0, color: "#aa2200" });
     expect(byId.get("local").chart.style.roles.label).toMatchObject({ italic: false, underline: false, tracking: 0 });
     expect(byId.get("neutral").chart.style.roles.title).toMatchObject({ italic: false, underline: false, tracking: 0 });
@@ -140,7 +137,7 @@ describe("native chart authoring and export", () => {
   });
 
   it("writes percentage labels for circular charts and formatted custom waterfall labels", async () => {
-    const theme = S.defineTheme({ colors: { ...COLORS } });
+    const theme = S.Theme({ colors: { ...COLORS } });
     const { zip } = await exportZip(theme, [
       S.chart({ id: "percent-donut", type: "doughnut", categories: ["One", "Two", "Three"], series: [{ name: "Share", values: [0.38, 0.42, 0.2] }], showDataLabels: true, yAxis: { numberFormat: "percent" }, box: [20, 20, 280, 220] }),
       S.chart({ id: "waterfall-percent", type: "waterfall", categories: ["Growth", "More", "Drop"], series: [{ name: "Net", values: [0.25, 0.1, -0.05] }], showDataLabels: true, yAxis: { numberFormat: "percent" }, box: [320, 20, 360, 240] }),
@@ -160,9 +157,9 @@ describe("native chart authoring and export", () => {
   });
 
   it("exports treemap and sunburst as deterministic native ChartEx with embedded hierarchy workbooks", async () => {
-    const theme = S.defineTheme({
+    const theme = S.Theme({
       colors: { ...COLORS },
-      chartStyles: { brand: { palette: ["#2563EB", "#F59E0B", "#10B981"], labelSize: 14 } },
+      chartStyles: { brand: { palette: ["#2563EB", "#F59E0B", "#10B981"], label: { fontSize: 14 } } },
     });
     const nodes = [{ name: "Company", children: [
       { name: "East", children: [{ name: "Shanghai", value: 20 }, { name: "Hangzhou", value: 25 }] },
@@ -220,7 +217,7 @@ describe("native chart authoring and export", () => {
   });
 
   it("rolls up hierarchy levels and rejects malformed trees", async () => {
-    const theme = S.defineTheme({ colors: { ...COLORS } });
+    const theme = S.Theme({ colors: { ...COLORS } });
     const nodes = [{ name: "Company", children: [
       { name: "East", children: [{ name: "Shanghai", value: 20 }, { name: "Hangzhou", value: 25 }] },
       { name: "North", value: 30 },

@@ -11,8 +11,8 @@ import {
   type SceneChartExNode,
   type SceneChartNode,
   type SceneGroupNode,
-  type SceneImageNode,
-  type SceneFormulaNode,
+  type ScenePictureNode,
+  type SceneEquationNode,
   type SceneNode,
   type ScenePage,
   type SceneShapeNode,
@@ -201,7 +201,7 @@ class SlideEmitter {
     return `<p:sp>${nv}${spPr}${tx}</p:sp>`;
   }
 
-  private imageNodeXml(node: SceneImageNode, opacityMultiplier = 1): string {
+  private pictureNodeXml(node: ScenePictureNode, opacityMultiplier = 1): string {
     const rel = this.imageRel(node.asset);
     const opacity = Math.max(0, Math.min(1, (node.opacity ?? 1) * opacityMultiplier));
     return pictureXml(this.eidFor(node.id), node.name ?? node.id, node.alt, node.frame, rel, node.crop, opacity, {
@@ -252,7 +252,7 @@ class SlideEmitter {
     return chartExFrameXml(node, { shapeId: this.eidFor(node.id), relId, fallbackRelId: this.fallbackImageRel() });
   }
 
-  private formulaNodeXml(node: SceneFormulaNode, opacityMultiplier = 1): string {
+  private equationNodeXml(node: SceneEquationNode, opacityMultiplier = 1): string {
     if (opacityMultiplier < 0.9995) throw new PptxUnsupportedError(`组合透明度无法应用到原生公式节点 ${node.id}`);
     const id = this.eidFor(node.id);
     const align = node.align === "start" ? "left" : node.align === "end" ? "right" : "center";
@@ -296,7 +296,7 @@ class SlideEmitter {
   }
 
   nodeXml(node: SceneNode, opacityMultiplier = 1): string {
-    if (opacityMultiplier < 0.9995 && (node.kind === "chart" || node.kind === "chartex" || node.kind === "formula")) {
+    if (opacityMultiplier < 0.9995 && (node.kind === "chart" || node.kind === "chartex" || node.kind === "equation")) {
       throw new PptxUnsupportedError(`组合透明度无法应用到原生${node.kind === "chart" || node.kind === "chartex" ? "图表" : "公式"}节点 ${node.id}`);
     }
     switch (node.kind) {
@@ -306,16 +306,16 @@ class SlideEmitter {
         }
         return this.shapeXml(node, opacityMultiplier);
       }
-      case "image":
-        return this.imageNodeXml(node, opacityMultiplier);
+      case "picture":
+        return this.pictureNodeXml(node, opacityMultiplier);
       case "table":
         return this.tableNodeXml(node, opacityMultiplier);
       case "chart":
         return this.chartNodeXml(node, opacityMultiplier);
       case "chartex":
         return this.chartExNodeXml(node, opacityMultiplier);
-      case "formula":
-        return this.formulaNodeXml(node, opacityMultiplier);
+      case "equation":
+        return this.equationNodeXml(node, opacityMultiplier);
       case "group":
         return this.groupXml(node, opacityMultiplier);
     }
