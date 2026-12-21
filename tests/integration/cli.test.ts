@@ -125,6 +125,8 @@ describe("CLI project pipeline", () => {
     expect(fields.name).toBe("faslide");
     expect(fields.description).toMatch(/PowerPoint/);
     expect(fields.description).toMatch(/Use when/);
+    const pkg = JSON.parse(readFileSync(resolve("package.json"), "utf8")) as { version: string };
+    expect(fields.version).toBe(pkg.version);
   });
 
   it("ships a self-contained four-file authoring guide with function authoring docs", () => {

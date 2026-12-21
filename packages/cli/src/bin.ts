@@ -1,18 +1,9 @@
-import { cpSync, existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
-import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { buildDeck, runFontsCli, runIconsCli, runShapesCli, type RunOutcome } from "./cli";
-
-/** Locate the repository/runtime root containing a known relative marker file. */
-function findInstallRoot(marker: string): string | undefined {
-  const here = dirname(fileURLToPath(import.meta.url));
-  for (let levels = 0; levels <= 4; levels++) {
-    const candidate = resolve(here, ...Array(levels).fill(".."));
-    if (existsSync(join(candidate, marker))) return candidate;
-  }
-  return undefined;
-}
+import { findInstallRoot, getCliVersion } from "./runtime";
+import { runSkillCli } from "./skill";
+import { runUpdateCheck } from "./update";
 
 declare const __FASLIDE_BUNDLE__: boolean;
 if (typeof __FASLIDE_BUNDLE__ !== "undefined" && __FASLIDE_BUNDLE__) {
@@ -43,15 +34,20 @@ if (typeof __FASLIDE_BUNDLE__ !== "undefined" && __FASLIDE_BUNDLE__) {
   register();
 }
 
-const HELP = `FaSlide 0.1 · Code-driven native editable PPTX
+const CLI_VERSION = getCliVersion();
+const HELP = `FaSlide ${CLI_VERSION} · Code-driven native editable PPTX
 
 Usage:
   faslide build <deck.ts> [-o <out.pptx>]        Validate and generate a PPTX (defaults to the entry directory)
+  faslide --version                             Show the CLI version
+  faslide update check [--dir <skills-dir>]     Check for CLI and Skill updates
   faslide fonts list                             List built-in font family names
   faslide fonts fetch <family...>                Fetch named fonts into the local cache
   faslide icons list                             List built-in icon names
   faslide shapes list                            List built-in preset shape names
-  faslide skill install [--dir <skills-dir>]     Install the bundled SKILL into an agent directory (default ~/.agents/skills)
+  faslide skill status [--dir <skills-dir>]      Show the installed Skill version and status
+  faslide skill install [--dir <skills-dir>]     Install or update the bundled Skill
+  faslide skill uninstall [--dir <skills-dir>]   Remove the installed Skill (requires --yes)
   faslide --help                                 Show this help
 
 Notes:
@@ -72,8 +68,9 @@ function parseBuildArgs(args: string[]): { entry?: string; output?: string } {
       if (!value) throw new Error(`${arg} requires an output path`);
       output = value;
     } else if (arg.startsWith("--output=")) {
-      output = arg.slice("--output=".length);
-      if (!output) throw new Error("--output= requires an output path");
+      const value = arg.slice("--output=".length);
+      if (!value) throw new Error("--output= requires an output path");
+      output = value;
     } else if (arg.startsWith("-")) throw new Error(`Unknown option: ${arg}`);
     else if (!entry) entry = arg;
     else throw new Error(`Unexpected argument: ${arg}`);
@@ -81,62 +78,14 @@ function parseBuildArgs(args: string[]): { entry?: string; output?: string } {
   return { entry, output };
 }
 
-function parseSkillArgs(args: string[]): { dir: string } {
-  const rest = [...args];
-  const action = rest.shift();
-  if (action !== "install") throw new Error("Usage: faslide skill install [--dir <skills-dir>]");
-  let dir: string | undefined;
-  for (let i = 0; i < rest.length; i++) {
-    const arg = rest[i]!;
-    if (arg === "--dir") {
-      const value = rest[++i];
-      if (!value) throw new Error("--dir requires a skills directory");
-      dir = value;
-    } else if (arg.startsWith("--dir=")) {
-      dir = arg.slice("--dir=".length);
-      if (!dir) throw new Error("--dir= requires a skills directory");
-    } else if (arg.startsWith("-")) throw new Error(`Unknown option: ${arg}`);
-    else throw new Error(`Unexpected argument: ${arg}`);
-  }
-  const home = homedir();
-  let target = dir ?? join(home, ".agents", "skills");
-  if (target === "~") target = home;
-  else if (target.startsWith("~/") || target.startsWith("~\\")) target = join(home, target.slice(2));
-  else if (dir !== undefined) target = resolve(target);
-  return { dir: target };
-}
-
-function runSkillInstall(options: { dir: string }): RunOutcome {
-  try {
-    const root = findInstallRoot(join("skill", "faslide", "SKILL.md"));
-    if (!root) throw new Error("Bundled skill/faslide was not found in this installation; reinstall the full FaSlide CLI");
-    const source = join(root, "skill", "faslide");
-    mkdirSync(options.dir, { recursive: true });
-    const destination = join(options.dir, "faslide");
-    const suffix = `${process.pid}-${Date.now()}`;
-    const staged = join(options.dir, `.faslide-install-${suffix}`);
-    const backup = join(options.dir, `.faslide-backup-${suffix}`);
-    cpSync(source, staged, { recursive: true });
-    if (existsSync(destination)) renameSync(destination, backup);
-    try {
-      renameSync(staged, destination);
-      if (existsSync(backup)) rmSync(backup, { recursive: true, force: true });
-    } catch (error) {
-      if (existsSync(destination)) rmSync(destination, { recursive: true, force: true });
-      if (existsSync(backup)) renameSync(backup, destination);
-      if (existsSync(staged)) rmSync(staged, { recursive: true, force: true });
-      throw error;
-    }
-    return { exitCode: 0, stdout: `✓ FaSlide skill installed: ${destination}\n`, stderr: "" };
-  } catch (error) {
-    return { exitCode: 1, stdout: "", stderr: `Skill installation failed: ${error instanceof Error ? error.message : String(error)}\n` };
-  }
-}
-
 async function run(): Promise<RunOutcome> {
   const argv = process.argv.slice(2);
   const command = argv.shift() ?? "help";
   if (command === "help" || command === "--help" || command === "-h") return { exitCode: 0, stdout: HELP, stderr: "" };
+  if (command === "--version" || command === "version") {
+    if (argv.length) return { exitCode: 1, stdout: "", stderr: `Usage: faslide ${command}\n` };
+    return { exitCode: 0, stdout: `FaSlide ${CLI_VERSION}\n`, stderr: "" };
+  }
   try {
     if (command === "build") {
       const parsed = parseBuildArgs(argv);
@@ -146,7 +95,8 @@ async function run(): Promise<RunOutcome> {
     if (command === "fonts") return await runFontsCli(argv);
     if (command === "icons") return await runIconsCli(argv);
     if (command === "shapes") return runShapesCli(argv);
-    if (command === "skill") return runSkillInstall(parseSkillArgs(argv));
+    if (command === "update") return await runUpdateCheck(argv);
+    if (command === "skill") return runSkillCli(argv);
   } catch (error) {
     return { exitCode: 1, stdout: "", stderr: `Argument error: ${error instanceof Error ? error.message : String(error)}\n\n${HELP}` };
   }

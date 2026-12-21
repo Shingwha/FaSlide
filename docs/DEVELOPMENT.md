@@ -12,7 +12,6 @@ npm test
 npm run test:watch
 npm run check
 npm run package:runtime
-npm run package:release
 ```
 
 `npm run check` runs strict typechecking, builds the CLI, and runs the full Vitest suite.
@@ -70,13 +69,20 @@ build ───────► cli
 - CLI surface:
   ```text
   faslide build <entry> [-o <out.pptx>]
+   faslide --version
+   faslide update check [--force] [--json]
   faslide fonts list
   faslide fonts fetch <family...>
   faslide icons list
   faslide shapes list
+   faslide skill status [--dir <skills-dir>]
   faslide skill install
+   faslide skill uninstall [--dir <skills-dir>] [--yes]
   ```
 - Builds never download fonts implicitly.
+- `package.json.version` is the release version. `SKILL.md` frontmatter must match it, and the runtime `VERSION.json` is generated from it.
+- Public Releases contain platform runtime ZIPs and `SHA256SUMS`; GitHub's automatic source archives are sufficient.
+- Every release bumps the version, including documentation-only Skill changes. Never reuse a published tag.
 
 ## 6. Tests
 
@@ -89,6 +95,7 @@ Tests are contract-oriented and compact:
 - `tests/integration/native-shapes.test.ts` — preset geometry, adjustments, custom paths, and text rectangles.
 - `tests/integration/font-api.test.ts` and `font-embedding.test.ts` — canonical fonts, local metadata, and embedding modes.
 - `tests/integration/cli.test.ts` — deterministic builds, invalid no-write behavior, packaged CLI, resources, and offline builds.
+- `tests/integration/cli-lifecycle.test.ts` — version metadata, Release checks, and Skill install/status/uninstall behavior.
 - `tests/unit/**` — fonts, formula conversion, and project assets.
 
 Avoid micro-tests for every field and large snapshots. Prefer behavior assertions and stable diagnostic codes.

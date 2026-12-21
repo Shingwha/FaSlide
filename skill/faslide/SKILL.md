@@ -1,6 +1,7 @@
 ---
 name: faslide
 description: Create or revise native editable PowerPoint (.pptx) decks from TypeScript projects with FaSlide. Use when the user requests a presentation, slide deck, slides, or changes to an existing FaSlide deck, including design, build, rendered inspection, and delivery.
+version: 0.1.0
 ---
 
 # FaSlide
@@ -25,14 +26,18 @@ Start with the lightest document that answers the task:
 
 Do not read implementation files under `packages/**` to author a deck. If the recipes and API reference do not answer a question, a single source read is allowed to unblock the work, but report the missing documentation in the final delivery.
 
-## Step 1 — Check the CLI
+## Step 1 — Check the CLI and Skill versions
 
 Run `faslide --help`. If usage prints, the CLI is available. Otherwise use the official installer, then run `faslide --help` again.
 
 - Windows PowerShell: `irm https://raw.githubusercontent.com/Shingwha/FaSlide/main/install.ps1 | iex`
 - Linux/macOS: `curl -fsSL https://raw.githubusercontent.com/Shingwha/FaSlide/main/install.sh | sh`
 
-`faslide skill install` installs this guide into the agent skills directory.
+Run `faslide update check`. If a newer CLI or Skill is available, tell the user and ask before updating. Never silently install, overwrite, or uninstall global files.
+
+- `faslide skill status` shows the installed Skill version and status.
+- `faslide skill install` installs or updates this guide.
+- `faslide skill uninstall` removes this guide after confirmation.
 
 ## Step 2 — One round of consultation
 

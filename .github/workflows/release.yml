@@ -1,0 +1,59 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run package:runtime
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runtime-${{ matrix.os }}
+          path: |
+            dist/release/faslide-runtime-*.zip
+            dist/release/SHA256SUMS
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Collect and verify runtime assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          node -e 'const pkg=require("./package.json"); if(pkg.version!==process.argv[1]) throw new Error(`tag ${process.argv[1]} does not match package ${pkg.version}`)' "$version"
+          mkdir -p dist/release
+          find artifacts -name 'faslide-runtime-*.zip' -exec cp {} dist/release/ \;
+          find artifacts -name SHA256SUMS -print0 | xargs -0 cat | sort -u > dist/release/SHA256SUMS
+          test "$(find dist/release -name 'faslide-runtime-*.zip' | wc -l)" -eq 3
+          cd dist/release
+          sha256sum -c SHA256SUMS
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$GITHUB_REF_NAME" dist/release/* --verify-tag --title "FaSlide $GITHUB_REF_NAME" --notes "FaSlide $GITHUB_REF_NAME"

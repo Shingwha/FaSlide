@@ -82,9 +82,14 @@ npm run package:runtime
 Then verify independently:
 
 - actual `faslide` on `PATH` prints the expected help;
+- `faslide --version` matches `package.json.version` and the Skill frontmatter;
+- `faslide update check --json` reports CLI and Skill status, with a cached/offline fallback;
 - `fonts list`, `icons list`, and `shapes list` print canonical one-per-line names;
 - an external self-contained project builds through the installed CLI;
 - `faslide skill install` atomically replaces the installed skill;
+- `faslide skill status` detects missing, current, outdated, newer, and locally modified Skills;
+- `faslide skill uninstall` previews by default and removes only the selected Skill after `--yes`;
+- `uninstall.ps1 -DryRun` and `uninstall.sh --dry-run` preserve files;
 - archive SHA-256 matches `SHA256SUMS`.
 
 ## Current capability notes

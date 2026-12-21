@@ -150,3 +150,5 @@ say "FaSlide CLI $VERSION installed."
 say "  runtime : $TARGET"
 say "  launcher: $LAUNCHER"
 if [ "$NO_PATH" -eq 0 ]; then say "Open a new terminal, then run: faslide skill install"; else say "Run this launcher directly: $LAUNCHER"; fi
+say "Later, check updates with: faslide update check"
+say "Uninstall with uninstall.sh; downloaded fonts are preserved by default."

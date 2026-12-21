@@ -144,6 +144,8 @@ try {
   Say "  launcher: $binDir\faslide.cmd"
   Say "  git bash: $binDir\faslide"
   if (-not $NoPath) { Say "Open a new terminal, then run: faslide skill install" } else { Say "Run a launcher directly: $binDir\faslide.cmd (Windows) or $binDir\faslide (Git Bash)" }
+  Say "Later, check updates with: faslide update check"
+  Say "Uninstall with uninstall.ps1; downloaded fonts are preserved by default."
 } finally {
   if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 }

@@ -26,6 +26,14 @@ Install the authoring skill:
 faslide skill install
 ```
 
+Check the installed CLI and Skill versions:
+
+```powershell
+faslide --version
+faslide update check
+faslide skill status
+```
+
 ## CLI
 
 ```powershell
@@ -35,10 +43,52 @@ faslide fonts list
 faslide fonts fetch "Source Han Serif CN" MiSans
 faslide icons list
 faslide shapes list
+faslide --version
+faslide update check
+faslide skill status
 faslide skill install
+faslide skill uninstall --yes
 ```
 
 `build` accepts a file or a directory containing `deck.ts`. Validation errors block writing and leave an existing output untouched. Builds are offline; fetch chosen library fonts explicitly first.
+
+## Update
+
+The CLI and Skill share one release version. The installer always downloads the
+latest GitHub Release runtime, so updating the CLI uses the same command as the
+first install. Then update the Skill from the newly installed runtime:
+
+```powershell
+irm https://raw.githubusercontent.com/Shingwha/FaSlide/main/install.ps1 | iex
+faslide skill install
+```
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Shingwha/FaSlide/main/install.sh | sh
+faslide skill install
+```
+
+`faslide update check` is explicit, cached for 24 hours, and never runs during
+`build`. It reports both CLI and Skill status without downloading or changing
+files.
+
+## Uninstall
+
+Remove the Skill first, then uninstall the CLI:
+
+```powershell
+faslide skill uninstall --yes
+powershell -ExecutionPolicy Bypass -File uninstall.ps1 -Yes
+```
+
+```bash
+faslide skill uninstall --yes
+sh uninstall.sh --yes
+```
+
+Both uninstallers preview their actions unless `--yes` / `-Yes` is supplied.
+Downloaded fonts are preserved by default; use `--purge-font-cache` /
+`-PurgeFontCache` to remove them too.
 
 ## Quick start
 

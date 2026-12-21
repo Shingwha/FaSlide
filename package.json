@@ -16,7 +16,6 @@
     "test:watch": "vitest",
     "check": "npm run typecheck && npm test",
     "faslide": "node dist/cli/faslide.mjs",
-    "package:release": "tsx scripts/package-release.ts",
     "build:cli": "node scripts/build-cli.mjs",
     "package:runtime": "tsx scripts/package-runtime.ts"
   },
