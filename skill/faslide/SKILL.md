@@ -114,7 +114,7 @@ Core rules:
 - Use `frame`/`box` on Slides and inside Groups. Use `size` only for direct `Container` children; the Container computes their positions.
 - `Group` children always use non-negative group-local `frame`/`box` coordinates.
 - Use ordinary synchronous TypeScript functions as the authoring layer: `lib/` for pure data transforms, `ui/` for reusable visuals, and `pages/` for slide factories. Returned arrays inline nodes; `false`, `null`, and `undefined` omit items.
-- Use functions for generative geometry and parametric patterns: loops, math, seeded randomness, generated paths, and repeated native shapes. Prefer `path()` for continuous curves and keep node counts intentional.
+- Use functions for complex, repetitive, or parametric shapes. Generate native editable nodes with loops and math; prefer `path()` for curves and keep node counts intentional.
 - Keep functions deterministic. Use a seeded PRNG for variation; do not use network requests, `Date.now()`, `Math.random()`, hidden global state, or async authoring functions. Generate IDs from stable data keys or indices.
 - Pass theme and data explicitly. Do not add function registries, hidden context, or a special function runtime.
 - Use `"none"` to clear paint, stroke, shadow, or borders.

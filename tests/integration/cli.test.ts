@@ -136,7 +136,7 @@ describe("CLI project pipeline", () => {
     const recipes = readFileSync(join(root, "references/recipes.md"), "utf8");
     expect(skill).toContain("references/recipes.md");
     expect(skill).toContain("references/recipes.md#6-layout--functions");
-    expect(skill).toContain("generative geometry");
+    expect(skill).toContain("complex, repetitive, or parametric shapes");
     expect(api).toContain("interface ThemeTextStyleInput");
     expect(api).toContain("Ordinary TypeScript functions are authoring functions");
     expect(api).toContain("generate geometry procedurally");
