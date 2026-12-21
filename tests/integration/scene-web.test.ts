@@ -1,0 +1,107 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from "vitest";
+import type { ResolvedChartStyle, ResolvedTextBody, Scene } from "@faslide/core";
+import { renderScenePage, SceneRenderer, findSceneNode } from "@faslide/scene-web";
+
+const chartStyle: ResolvedChartStyle = {
+  fontStack: "Test Sans",
+  fontFamily: "Test Sans",
+  titleFontFamily: "Test Sans",
+  labelFontFamily: "Test Sans",
+  axisFontFamily: "Test Sans",
+  legendFontFamily: "Test Sans",
+  titleSize: 18,
+  labelSize: 12,
+  axisSize: 11,
+  legendSize: 11,
+  titleColor: "#111111",
+  labelColor: "#333333",
+  axisColor: "#555555",
+  legendColor: "#444444",
+  gridColor: "#dddddd",
+  roles: {
+    title: { fontFamily: "Test Sans", size: 18, color: "#111111", italic: false, underline: false, strike: false, fontWeight: 600, tracking: 0 },
+    label: { fontFamily: "Test Sans", size: 12, color: "#333333", italic: false, underline: false, strike: false, fontWeight: 400, tracking: 0 },
+    axis: { fontFamily: "Test Sans", size: 11, color: "#555555", italic: false, underline: false, strike: false, fontWeight: 400, tracking: 0 },
+    legend: { fontFamily: "Test Sans", size: 11, color: "#444444", italic: false, underline: false, strike: false, fontWeight: 400, tracking: 0 },
+  },
+};
+
+const textBody: ResolvedTextBody = {
+  role: "body",
+  align: "start",
+  verticalAlign: "top",
+  inset: { top: 0, right: 0, bottom: 0, left: 0 },
+  fit: "fixed",
+  contentHeight: 24,
+  paragraphs: [{
+    role: "body",
+    align: "start",
+    spaceBefore: 0,
+    spaceAfter: 0,
+    logicalRuns: [],
+    lines: [{
+      x: 0,
+      top: 0,
+      width: 120,
+      height: 24,
+      baseline: 18,
+      spans: [
+        { text: "plain ", fontFaceId: "body", fontFamily: "Test Sans", fontSize: 16, fontWeight: 400, italic: false, underline: false, strike: false, color: "#111111", tracking: 0, x: 0, width: 50, glyphs: [] },
+        { text: "strike", fontFaceId: "body", fontFamily: "Test Sans", fontSize: 16, fontWeight: 400, italic: false, underline: false, strike: true, color: "#111111", tracking: 0, x: 50, width: 70, glyphs: [] },
+      ],
+    }],
+  }],
+};
+
+const scene: Scene = {
+  schema: 1,
+  name: "Renderer Test",
+  size: { width: 1280, height: 720 },
+  meta: { title: "Renderer Test" },
+  fontEmbedding: "subset",
+  assets: { fonts: {}, images: { orbit: { id: "orbit", mime: "image/png", width: 100, height: 100, hash: "test" } } },
+  pages: [{
+    id: "page",
+    index: 0,
+    name: "Original page",
+    background: [{ kind: "solid", color: "#ffffff" }],
+    nodes: [
+      { id: "heart", kind: "shape", frame: { x: 20, y: 20, width: 220, height: 200 }, layer: "content", opacity: 1, geometry: { kind: "preset", name: "heart" }, fill: { kind: "solid", color: "#e4572e" } },
+      { id: "formula", kind: "equation", frame: { x: 280, y: 20, width: 360, height: 120 }, layer: "content", opacity: 1, latex: "x^2 + y^2 = z^2", mathml: '<math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>x</mi><mn>2</mn></msup></math>', fontSize: 28, color: "#111111", align: "center" },
+      { id: "styled", kind: "shape", frame: { x: 20, y: 260, width: 620, height: 100 }, layer: "content", opacity: 1, geometry: { kind: "rect" }, text: textBody },
+      { id: "chart", kind: "chart", frame: { x: 280, y: 160, width: 360, height: 220 }, layer: "content", opacity: 1, chart: { type: "column", categories: ["A", "B"], series: [{ name: "Value", values: [2, 3], color: "#0d5c63" }], showLegend: false, legendPosition: "bottom", showDataLabels: false, style: chartStyle } },
+      { id: "table", kind: "table", frame: { x: 20, y: 400, width: 320, height: 100 }, layer: "content", opacity: 1, columnWidths: [160, 160], rowHeights: [50, 50], cells: [{ row: 0, col: 0, colSpan: 1, rowSpan: 1 }, { row: 0, col: 1, colSpan: 1, rowSpan: 1 }], borderColor: "#cccccc", borderWidth: 1 },
+      { id: "orbit", kind: "picture", frame: { x: 900, y: 300, width: 240, height: 200 }, layer: "content", opacity: 1, asset: "orbit", fit: "contain", alt: "Orbit" },
+    ],
+  }],
+};
+
+const resources = { images: { orbit: "/images/orbit.png" } };
+
+describe("Scene Web renderer", () => {
+  it("paints preset geometry, equations, styled text, charts, tables, and pictures", () => {
+    const page = renderScenePage(scene, 0, resources);
+    expect(page.dataset.pageId).toBe("page");
+    expect(page.querySelector('[data-node-id="heart"] path')).not.toBeNull();
+    expect(page.querySelector('[data-node-id="formula"] math')).not.toBeNull();
+    expect(page.querySelector('[data-node-id="styled"] .sf-span:last-child')?.textContent).toContain("strike");
+    expect((page.querySelector('[data-node-id="styled"] .sf-span:last-child') as HTMLElement).style.textDecoration).toContain("line-through");
+    expect(page.querySelector('[data-node-id="chart"] svg.sf-chart-svg')).not.toBeNull();
+    expect(page.querySelectorAll('[data-node-id="table"] .sf-table-cell')).toHaveLength(2);
+    expect((page.querySelector('[data-node-id="orbit"] img') as HTMLImageElement).style.objectFit).toBe("contain");
+    expect(findSceneNode(scene, "heart")?.node.kind).toBe("shape");
+  });
+
+  it("updates keyed pages without rebuilding unchanged node identities", () => {
+    const renderer = new SceneRenderer(scene, resources, { loadFonts: false });
+    const page = renderer.getPage("page");
+    const heart = page.querySelector('[data-node-id="heart"]');
+    const updated = structuredClone(scene);
+    updated.pages[0]!.name = "Updated page";
+    renderer.update(updated, resources);
+    expect(renderer.getPage("page")).toBe(page);
+    expect(page.querySelector('[data-node-id="heart"]')).toBe(heart);
+    expect(page.getAttribute("aria-label")).toContain("Updated page");
+  });
+});

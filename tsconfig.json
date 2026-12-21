@@ -3,5 +3,10 @@
   "compilerOptions": {
     "noEmit": true
   },
-  "include": ["packages/*/src/**/*.ts", "tests/**/*.ts"]
+  "include": [
+    "packages/*/src/**/*.ts",
+    "apps/gallery/src/**/*.ts",
+    "examples/gallery/**/*.ts",
+    "tests/**/*.ts"
+  ]
 }

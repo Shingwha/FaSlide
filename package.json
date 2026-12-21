@@ -17,7 +17,12 @@
     "check": "npm run typecheck && npm test",
     "faslide": "node dist/cli/faslide.mjs",
     "build:cli": "node scripts/build-cli.mjs",
-    "package:runtime": "tsx scripts/package-runtime.ts"
+    "package:runtime": "tsx scripts/package-runtime.ts",
+    "gallery:app": "node scripts/build-gallery-app.mjs",
+    "gallery:build": "npm run gallery:app && tsx scripts/gallery-build.mjs",
+    "gallery:dev": "npm run gallery:build && tsx scripts/gallery-dev.mjs",
+    "gallery:check": "tsx scripts/gallery-check.mjs",
+    "check:gallery": "npm run gallery:build && npm run gallery:check"
   },
   "dependencies": {
     "esbuild": "0.28.2",
@@ -27,6 +32,7 @@
   },
   "devDependencies": {
     "@types/node": "24.10.1",
+    "jsdom": "^31.3.0",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   },

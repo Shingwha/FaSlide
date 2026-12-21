@@ -52,6 +52,17 @@ faslide build deck.ts -o deck.pptx
 
 `build` accepts a file or a directory containing `deck.ts`. Validation errors block writing and leave an existing output untouched. Builds are offline; fetch chosen library fonts explicitly first.
 
+## Gallery
+
+The repository includes a static gallery with read-only previews and prebuilt PPTX downloads:
+
+```bash
+npm run gallery:build
+npm run gallery:dev
+```
+
+Build output is written to `dist/gallery`; the CLI is not involved.
+
 ## Documentation
 
 - [Getting Started](docs/GETTING_STARTED.md)

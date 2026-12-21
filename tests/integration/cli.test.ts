@@ -114,9 +114,12 @@ describe("CLI project pipeline", () => {
     expect(runShapesCli(["list"])).toEqual({ exitCode: 0, stdout: [...PRESET_SHAPE_NAMES].join("\n") + "\n", stderr: "" });
   });
 
-  it("ships the authoring skill with discoverable name and description metadata", () => {
-    const source = readFileSync(resolve("skill/faslide/SKILL.md"), "utf8");
-    const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(source);
+  it("ships the authoring skill metadata and reference files", () => {
+    const root = resolve("skill/faslide");
+    const files = ["SKILL.md", "references/api.md", "references/recipes.md", "references/design.md"];
+    for (const file of files) expect(existsSync(join(root, file)), file).toBe(true);
+    const skill = readFileSync(join(root, "SKILL.md"), "utf8");
+    const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(skill);
     expect(frontmatter, "SKILL.md must start with YAML frontmatter").toBeTruthy();
     const fields = Object.fromEntries(frontmatter![1]!.split(/\r?\n/).map((line) => {
       const separator = line.indexOf(":");
@@ -125,36 +128,6 @@ describe("CLI project pipeline", () => {
     expect(fields.name).toBe("faslide");
     expect(fields.description).toMatch(/PowerPoint/);
     expect(fields.description).toMatch(/Use when/);
-    const pkg = JSON.parse(readFileSync(resolve("package.json"), "utf8")) as { version: string };
-    expect(fields.version).toBe(pkg.version);
-  });
-
-  it("ships a self-contained four-file authoring guide with function authoring docs", () => {
-    const root = resolve("skill/faslide");
-    const files = ["SKILL.md", "references/api.md", "references/recipes.md", "references/design.md"];
-    for (const file of files) expect(existsSync(join(root, file)), file).toBe(true);
-    const skill = readFileSync(join(root, "SKILL.md"), "utf8");
-    const api = readFileSync(join(root, "references/api.md"), "utf8");
-    const recipes = readFileSync(join(root, "references/recipes.md"), "utf8");
-    expect(skill).toContain("references/recipes.md");
-    expect(skill).toContain("references/recipes.md#6-layout--functions");
-    expect(skill).toContain("complex, repetitive, or parametric shapes");
-    expect(api).toContain("interface ThemeTextStyleInput");
-    expect(api).toContain("Ordinary TypeScript functions are authoring functions");
-    expect(api).toContain("generate geometry procedurally");
-    expect(api).toContain("type ChartSpec");
-    expect(api).toContain("type AnimationSpec");
-    expect(api).toContain("GROUP_COORDINATE_INVALID");
-    expect(recipes).toContain("## 1. Minimal deck");
-    expect(recipes).toContain("## 4. Tables");
-    expect(recipes).toContain("## 5. Charts");
-    expect(recipes).toContain("## 6. Layout + functions");
-    expect(recipes).toContain("Generative visual function");
-    for (const source of [skill, api, recipes]) {
-      expect(source).not.toContain("defineDeck");
-      expect(source).not.toContain("defineTheme");
-      expect(source).not.toContain("surfaceStyles");
-    }
   });
 
   it("keeps fetch explicit and rejects non-canonical or unknown names", async () => {

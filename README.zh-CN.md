@@ -52,6 +52,17 @@ faslide build deck.ts -o deck.pptx
 
 `build` 接受 `deck.ts` 文件或包含 `deck.ts` 的目录。校验失败时会阻止写出，并保留已有输出。构建过程离线运行；需要的字体请提前显式下载。
 
+## 画廊
+
+仓库包含一个静态画廊，提供只读预览和预生成的 PPTX 下载：
+
+```bash
+npm run gallery:build
+npm run gallery:dev
+```
+
+构建结果输出到 `dist/gallery`，不经过 CLI。
+
 ## 文档
 
 - [快速开始](docs/GETTING_STARTED.md)

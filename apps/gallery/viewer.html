@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Read-only FaSlide presentation preview.">
+    <title>FaSlide Gallery · Viewer</title>
+    <base href="../../">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23f6f6f6'/><path d='M8 10h16v12H8z' fill='none' stroke='%23e4572e' stroke-width='2'/><path d='M12 15h8M12 18h5' stroke='%23171717' stroke-width='2'/></svg>">
+    <script>
+      (() => {
+        try {
+          const saved = localStorage.getItem("faslide-gallery-theme");
+          const theme = saved === "light" || saved === "dark" ? saved : (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.style.colorScheme = theme;
+        } catch {
+          document.documentElement.dataset.theme = "light";
+        }
+      })();
+    </script>
+    <link rel="stylesheet" href="assets/app.css?v={{ASSET_QUERY}}">
+  </head>
+  <body data-deck-id="{{DECK_ID}}">
+    <div id="app"></div>
+    <script type="module" src="assets/app.js?v={{ASSET_QUERY}}"></script>
+  </body>
+</html>

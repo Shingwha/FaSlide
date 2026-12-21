@@ -12,10 +12,13 @@ npm test
 npm run test:watch
 npm run check
 npm run package:runtime
+npm run gallery:build
+npm run check:gallery
 ```
 
 `npm run check` runs strict typechecking, builds the CLI, and runs the full Vitest
-suite.
+suite. `npm run check:gallery` builds the static gallery and validates its manifest,
+Scene Bundles, resources, Viewer pages, and PPTX ZIP files.
 
 ## 2. Package graph
 
@@ -80,6 +83,19 @@ pipeline.
 - Every release bumps the version, including documentation-only Skill changes. Never reuse a published tag.
 - `.github/workflows/release.yml` builds Windows, Linux, and macOS runtimes and publishes the Release when a `v*` tag is pushed.
 
+### Gallery
+
+- `packages/gallery` is an independent static-site builder; the CLI has no gallery commands.
+- `apps/gallery` contains the browser gallery and read-only Viewer.
+- `packages/scene-web` paints resolved Scene data without layout or editing behavior.
+- `examples/gallery/<id>/gallery.json` controls title, description, tags, kind, featured, and order.
+- `examples/gallery/code-canvas` is the current 16-page generative showcase.
+- `npm run gallery:build` writes `dist/gallery`, including a lightweight `cover.json`, full `scene.json`, subset fonts, resources, Viewer pages, and prebuilt PPTX downloads.
+- `npm run check:gallery` builds and validates the complete static gallery.
+- Browser behavior is checked manually with `npm run gallery:dev`; pass `-- --production` to exercise production cache headers. Automated browser E2E is not part of the default toolchain.
+- Development serving uses `Cache-Control: no-store`. Production serving uses `no-cache` for HTML/Manifest/Scene JSON and immutable long caching for content-hashed assets.
+- The browser caches Manifest-addressed Cover/Scene JSON and font bytes through the Cache API; cache keys include the Manifest content hash or font content hash, and dev `no-store` responses bypass persistent caching.
+
 ## 6. Tests
 
 Tests are contract-oriented and compact:
@@ -92,6 +108,8 @@ Tests are contract-oriented and compact:
 - `tests/integration/font-api.test.ts` and `font-embedding.test.ts` — canonical fonts, local metadata, and embedding modes.
 - `tests/integration/cli.test.ts` — deterministic builds, invalid no-write behavior, packaged CLI, resources, and offline builds.
 - `tests/integration/cli-lifecycle.test.ts` — version metadata, Release checks, and Skill install/status/uninstall behavior.
+- `tests/integration/scene-web.test.ts` — browser projection of preset shapes, text, equations, charts, tables, and pictures.
+- `tests/integration/gallery-build.test.ts` — Scene Bundle, resource, PPTX, manifest, and static-server contracts.
 - `tests/unit/**` — fonts, formula conversion, and project assets.
 
 Avoid micro-tests for every field and large snapshots. Prefer behavior assertions

@@ -1,0 +1,8 @@
+{
+  "title": "Code / Canvas",
+  "description": "Fourteen generative pattern systems built entirely from TypeScript and native PowerPoint shapes.",
+  "tags": ["Generative", "Code", "Native", "Patterns"],
+  "kind": "presentation",
+  "featured": true,
+  "order": 1
+}

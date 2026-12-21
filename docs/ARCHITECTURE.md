@@ -34,6 +34,8 @@ The public authoring contract is documented in the
 | `@faslide/compiler` | Project loading, normalization, theme/style resolution, chart/formula resolution, layout, diagnostics, and Scene. |
 | `@faslide/pptx` | Native OOXML writer. Consumes Scene and resources only. |
 | `@faslide/build` | Stable build facade: compile, validate, write PPTX, atomic output. |
+| `@faslide/scene-web` | Read-only browser projection of Scene into DOM and SVG. |
+| `@faslide/gallery` | Static gallery builder, source scanner, manifest/Scene Bundle output, and local server. |
 | `@faslide/fonts` | Font registry/cache, parsing, shaping, subsetting, and embedding. |
 | `@faslide/core` | Internal contracts, units, diagnostics, theme helpers, ZIP and MathML utilities. |
 | `@faslide/cli` | Build/resource commands, version checks, and Skill lifecycle management. |

@@ -24,6 +24,7 @@ export { loadFontRegistry } from "./registry";
 export { glyphSvgPath, shapeText } from "./shaper";
 export { checkEmbeddable } from "./eot";
 export { buildFntdata } from "./embed";
+export { subsetTrueType, type SubsetResult } from "./subset";
 export {
   DEFAULT_FONT_DOWNLOAD_TIMEOUT_MS,
   FontLibraryError,
