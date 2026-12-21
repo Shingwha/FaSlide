@@ -58,7 +58,7 @@ export async function mountViewer(root: HTMLElement, id: string): Promise<() => 
   root.innerHTML = `
     <div class="viewer-shell" data-viewer>
       <header class="viewer-top">
-        <a class="viewer-back" href="../">← Gallery</a>
+        <a class="viewer-back" href="./">← Gallery</a>
         <div class="viewer-title">
           <strong>${escapeHtml(entry.title)}</strong>
           <span>${entry.pages} pages · ${formatBytes(entry.pptxBytes)}</span>
