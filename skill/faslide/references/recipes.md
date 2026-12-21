@@ -271,7 +271,7 @@ chart({
 });
 ```
 
-## 6. Layout + components
+## 6. Layout + functions
 
 Flex row and Grid:
 
@@ -306,7 +306,7 @@ container({
 });
 ```
 
-Ordinary function component:
+Reusable visual function:
 
 ```ts
 import { container, roundRect, text, type AuthorNode } from "@faslide/sdk";
@@ -333,6 +333,85 @@ container({
   children: [Card({ label: "Margin", value: "42.6%" }), Card({ label: "Growth", value: "+18%" })],
 });
 ```
+
+Generative visual function:
+
+```ts
+import { path, type AuthorChildren, type PathCommand } from "@faslide/sdk";
+import theme from "./theme";
+
+export function radialPetals(count = 24, radius = 180): AuthorChildren {
+  return Array.from({ length: count }, (_, index) => {
+    const angle = (index / count) * Math.PI * 2;
+    const tip = { x: 640 + Math.cos(angle) * radius, y: 360 + Math.sin(angle) * radius };
+    const control = {
+      x: 640 + Math.cos(angle + 0.18) * radius * 0.45,
+      y: 360 + Math.sin(angle + 0.18) * radius * 0.45,
+    };
+    const commands: PathCommand[] = [
+      { type: "M", x: 640, y: 360 },
+      { type: "Q", cx: control.x, cy: control.y, x: tip.x, y: tip.y },
+      { type: "Q", cx: control.x, cy: control.y, x: 640, y: 360 },
+      { type: "Z" },
+    ];
+    return path({
+      id: `petal-${index}`,
+      box: [0, 0, 1280, 720],
+      viewBox: { width: 1280, height: 720 },
+      commands,
+      style: {
+        fill: { color: theme.colors.primary, opacity: 0.12 },
+        stroke: { color: theme.colors.primary, width: 1 },
+      },
+    });
+  });
+}
+```
+
+Use seeded pseudo-randomness for variation, prefer `path()` for continuous curves, and keep node counts intentional. Visual functions may call other visual functions; page functions may combine them without a component runtime.
+
+Data-driven page function:
+
+```ts
+import { Slide, cell, table, text, type AuthorNode } from "@faslide/sdk";
+import theme from "./theme";
+
+type Row = { name: string; value: string };
+
+function rowsToCells(rows: readonly Row[]): AuthorNode {
+  return table({
+    box: [88, 180, 1000, 320],
+    columns: [600, 400],
+    style: theme.tableStyles.report,
+    rows: rows.map((row) => [cell({ text: row.name }), cell({ text: row.value })]),
+  });
+}
+
+function resultsSlide(rows: readonly Row[]): Slide {
+  return Slide({
+    id: "results",
+    children: [
+      text({ box: [88, 80, 1000, 70], text: "Results", style: theme.textStyles.title }),
+      rowsToCells(rows),
+    ],
+  });
+}
+```
+
+Conditional content uses normal TypeScript. Falsy returned items are omitted:
+
+```ts
+Slide({
+  id: "review",
+  children: [
+    summarySlide(data),
+    data.showAppendix ? appendixSlide(data) : null,
+    data.rows.length > 0 ? resultsSlide(data.rows) : false,
+  ],
+});
+```
+
+Keep visual and page functions synchronous and deterministic. Do not use network requests, `Date.now()`, `Math.random()`, or hidden context inside them. Prepare asynchronous or remote data before authoring, then import the resulting local data.
 
 Native group with local coordinates:
 

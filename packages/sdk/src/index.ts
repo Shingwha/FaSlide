@@ -156,7 +156,6 @@ export type {
   AuthorNode,
   AuthorChild,
   AuthorChildren,
-  Component,
   DeckDefaults,
   Section as SectionType,
   SectionInput,

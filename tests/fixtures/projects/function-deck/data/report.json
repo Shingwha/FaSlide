@@ -1,0 +1,13 @@
+{
+  "title": "Function-driven review",
+  "showAppendix": true,
+  "metrics": [
+    { "id": "revenue", "label": "Revenue", "value": "22" },
+    { "id": "growth", "label": "Growth", "value": "+18%" }
+  ],
+  "rows": [
+    { "id": "q1", "name": "Q1", "value": 12 },
+    { "id": "q2", "name": "Q2", "value": 18 },
+    { "id": "q3", "name": "Q3", "value": 22 }
+  ]
+}

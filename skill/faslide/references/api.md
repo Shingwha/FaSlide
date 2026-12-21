@@ -444,7 +444,7 @@ interface Equation {
 
 Equations export as native OMML. They do not support object animation.
 
-## 9. Container, Group, and components
+## 9. Container, Group, and authoring functions
 
 `Container` is the only layout node.
 
@@ -478,10 +478,24 @@ gridTemplateColumns: "repeat(3, minmax(0, 1fr))"
 type AuthorNode = Shape | Picture | Equation | Table | Chart | Group | Container;
 type AuthorChild = AuthorNode | false | null | undefined | readonly AuthorChild[];
 type AuthorChildren = AuthorChild | readonly AuthorChildren[];
-type Component<Props = Record<string, never>> = (props: Props) => AuthorChildren;
 ```
 
-Ordinary functions are components. Returned arrays inline nodes. IDs are assigned deterministically after flattening.
+Ordinary TypeScript functions are authoring functions. Returned arrays inline nodes. IDs are assigned deterministically after flattening.
+
+Functions execute while the entry module graph is loaded, before normalization. They may return nodes, `Slide`/`Slide[]`, `Presentation`, or plain data, but the final presentation must contain only serializable schema objects. Functions are not stored in the presentation or Scene.
+
+Use ordinary synchronous functions directly. There is no special function type, `defineFunction`, registry, lifecycle, or hidden context. Keep functions deterministic, pass dependencies explicitly, and derive generated IDs from stable data keys. Do not use network requests, `Date.now()`, `Math.random()`, or async visual/page functions.
+
+Functions may also generate geometry procedurally. Use loops, math, seeded pseudo-randomness, and `path()` commands to return native nodes. Keep generators deterministic, derive IDs from stable indices or content keys, and control node count. Do not bake generated artwork into images unless required. Visual functions may call other visual functions, and page functions may combine them without a component runtime.
+
+Recommended project organization:
+
+```text
+data/   imported structured data
+lib/    pure transforms and generation helpers
+ui/     reusable visual functions
+pages/  slide factories
+```
 
 ## 10. Tables
 

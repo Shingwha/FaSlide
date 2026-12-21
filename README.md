@@ -152,7 +152,7 @@ export default Presentation({
   ```
 - `frame`/`box` is an absolute canvas rectangle on Slides and a local rectangle inside Groups. `size` is only a Container-child layout hint; Container computes the child position.
 - `textFrame` groups shape text content, typography, padding, alignment, anchoring, and auto-size behavior.
-- Ordinary TypeScript functions are components. Returned arrays inline nodes; `false`, `null`, and `undefined` omit items.
+- Ordinary TypeScript functions are the authoring layer. Use them for reusable visuals, data transforms, conditional content, and generated pages. Returned arrays inline nodes; `false`, `null`, and `undefined` omit items.
 
 The full deck can be serialized and restored:
 
@@ -162,20 +162,24 @@ const restored = JSON.parse(json);
 compileDeck(restored);
 ```
 
+Authoring functions run while the entry module graph is loaded, before normalization. They must be synchronous and deterministic, and must return plain schema objects, arrays, or data. Functions never enter the serialized presentation or Scene. Use stable IDs for generated nodes and pass theme/data explicitly instead of relying on hidden context.
+
 ## Project layout
 
 ```text
 project/
   deck.ts
   theme.ts
+  data/
+  lib/
+  ui/
   pages/
-  components/
   assets/
     images/
     fonts/
 ```
 
-Assets are project-root-relative. Each build evaluates the imported module graph fresh.
+Use `lib/` for pure data and automation functions, `ui/` for reusable visual functions, and `pages/` for slide factories. Assets are project-root-relative. Each build evaluates the imported module graph fresh.
 
 ## Native output
 

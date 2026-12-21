@@ -2,7 +2,7 @@
 
 This is design judgment, not a preset catalog. Technical behavior lives in [api.md](api.md).
 
-## 1. Choose a direction before choosing components
+## 1. Choose a direction before choosing reusable functions
 
 Propose complete directions: intended impression, light/dark tone, palette, density, typography, and font pairing. Use at most two families unless the material requires more.
 
@@ -50,6 +50,17 @@ Theme definitions are opt-in. Passing a theme to `Presentation` does not restyle
 - Use `frame`/`box` on Slides and inside Groups. Use `size` only for direct Container children; Container computes their positions.
 - `Group` is a native selectable unit, not a layout substitute. Its children always use non-negative group-local coordinates.
 - Align edges, baselines, and optical centers intentionally.
+
+### Functions and abstraction
+
+- Use functions to express repeatable design decisions, not to hide page content behind a generic renderer.
+- Keep pure data transforms in `lib/`, reusable visual structures in `ui/`, and slide factories in `pages/`.
+- Prefer small functions with explicit inputs such as `KpiCard`, `BrandFrame`, and `summarySlide`.
+- Use functions for parametric patterns and generative geometry when mathematical variation improves the visual.
+- Prefer `path()` for continuous curves and repeated native nodes for discrete elements; keep node counts intentional.
+- Visual functions may call other visual functions, and page functions may combine them without a component runtime.
+- Keep generated IDs stable and derive them from content keys rather than randomness.
+- Do not introduce function registries, hidden context, lifecycles, or asynchronous visual functions.
 
 ## 6. Data and evidence
 

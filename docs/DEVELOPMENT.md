@@ -48,6 +48,7 @@ build ───────► cli
 - Use CSS/SVG property names where they map cleanly.
 - Use PowerPoint object names for document and native object concepts.
 - `Container` is the only layout node.
+- Ordinary synchronous TypeScript functions are the only reuse and automation layer. Do not add function registries, hidden context, or a function runtime.
 - `undefined` inherits; `"none"` clears supported values.
 - Invalid or unsupported input produces structured diagnostics.
 
@@ -81,7 +82,8 @@ build ───────► cli
 
 Tests are contract-oriented and compact:
 
-- `tests/integration/authoring-contract.test.ts` — schema roundtrip, theme references, style patches, Container, components, IDs, animation, diagnostics, and fresh project evaluation.
+- `tests/integration/authoring-contract.test.ts` — schema roundtrip, theme references, style patches, Container, authoring functions, IDs, animation, diagnostics, and fresh project evaluation.
+- `tests/fixtures/projects/function-deck/**` — data-driven visual, page, and deck functions with conditional content and deterministic IDs.
 - `tests/integration/native-lists.test.ts` — logical paragraphs, native bullets/numbering, restarts, and OMML.
 - `tests/integration/native-charts.test.ts` — palettes, text roles, ChartML/ChartEx, workbooks, hierarchy, and determinism.
 - `tests/integration/native-shapes.test.ts` — preset geometry, adjustments, custom paths, and text rectangles.

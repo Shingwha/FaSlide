@@ -6,7 +6,7 @@ import { libraryIcon } from "@faslide/sdk/icons";
 import { compileDeck, compileProject } from "@faslide/compiler";
 import type { LoadedAsset } from "@faslide/core";
 import type { FontRegistry } from "@faslide/fonts";
-import { COLORS, createTestFonts, deckOf, FIXTURE } from "../support/compiler";
+import { COLORS, createTestFonts, deckOf, FIXTURE, FUNCTION_FIXTURE } from "../support/compiler";
 import { useTinyFontCache } from "../support/font-cache";
 
 let fonts: FontRegistry;
@@ -128,7 +128,7 @@ describe("v3 authoring schema and compilation", () => {
     expect(cell(1, 0).borders.top).toBeNull();
   });
 
-  it("flattens function components deterministically and supports one flex/grid Container plus animation", async () => {
+  it("flattens authoring functions deterministically and supports one flex/grid Container plus animation", async () => {
     function StatCard({ label, id }: { label: string; id?: string }): SDK.AuthorNode {
       return SDK.roundRect({ id, box: [50, 200, 160, 60], style: { fill: theme.colors.surface, stroke: theme.colors.border, borderRadius: theme.radii.card }, textFrame: { text: label } });
     }
@@ -142,7 +142,7 @@ describe("v3 authoring schema and compilation", () => {
         SDK.container({ id: "grid", frame: [50, 420, 300, 100], display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, children: [SDK.rect({ size: { width: 40, height: 40 }, style: { fill: theme.colors.accent } }), SDK.rect({ size: { width: 40, height: 40 }, style: { fill: theme.colors.primary } })] }),
       ],
     });
-    const deck = SDK.Presentation({ title: "Components", theme, sections: [SDK.Section({ slides: [slide] })] });
+    const deck = SDK.Presentation({ title: "Authoring functions", theme, sections: [SDK.Section({ slides: [slide] })] });
     const first = await compileDeck(deck, { fonts });
     const second = await compileDeck(JSON.parse(JSON.stringify(deck)), { fonts });
     expect(first.diagnostics).toEqual([]);
@@ -152,6 +152,56 @@ describe("v3 authoring schema and compilation", () => {
 
     const duplicate = await compileDeck(SDK.Presentation({ title: "Duplicate", theme, sections: [SDK.Section({ slides: [SDK.Slide({ id: "p", children: [StatCard({ id: "same", label: "A" }), StatCard({ id: "same", label: "B" })] })] })] }), { fonts });
     expect(duplicate.diagnostics.map((item) => item.code)).toContain("DOC_DUPLICATE_ID");
+  });
+
+  it("builds data-driven function projects with conditional pages and stable IDs", async () => {
+    const restoreFontCache = useTinyFontCache();
+    const dir = join(resolve("."), "tmp", `function-conditional-${process.pid}`);
+    rmSync(dir, { recursive: true, force: true });
+    try {
+      const first = await compileProject(FUNCTION_FIXTURE);
+      expect(first.diagnostics).toEqual([]);
+      expect(first.scene.pages.map((page) => page.id)).toEqual(["summary", "appendix"]);
+      expect(first.scene.pages[0]!.nodes.map((node) => node.id)).toEqual([
+        "summary-title",
+        "summary-total",
+        "metric-revenue",
+        "metric-growth",
+        "rows",
+      ]);
+      expect(JSON.stringify(first.scene)).toContain("Total: 52");
+
+      const second = await compileProject(FUNCTION_FIXTURE);
+      expect(JSON.stringify(second.scene)).toBe(JSON.stringify(first.scene));
+
+      cpSync(FUNCTION_FIXTURE, dir, { recursive: true });
+      const dataPath = join(dir, "data", "report.json");
+      const data = JSON.parse(readFileSync(dataPath, "utf8")) as { showAppendix: boolean };
+      data.showAppendix = false;
+      writeFileSync(dataPath, JSON.stringify(data), "utf8");
+      const withoutAppendix = await compileProject(dir);
+      expect(withoutAppendix.diagnostics).toEqual([]);
+      expect(withoutAppendix.scene.pages.map((page) => page.id)).toEqual(["summary"]);
+    } finally {
+      restoreFontCache();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("fails project loading when an authoring function throws", async () => {
+    const dir = join(resolve("."), "tmp", `function-error-${process.pid}`);
+    rmSync(dir, { recursive: true, force: true });
+    try {
+      cpSync(FUNCTION_FIXTURE, dir, { recursive: true });
+      writeFileSync(join(dir, "deck.ts"), [
+        'import theme from "./theme";',
+        "function brokenDeck() { throw new Error(\"broken authoring function\"); }",
+        "export default brokenDeck();",
+      ].join("\n"), "utf8");
+      await expect(compileProject(dir)).rejects.toThrow(/Entry execution failed/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("rejects unknown options, foreign references, invalid ranges, and unsupported modifiers with structured diagnostics", async () => {

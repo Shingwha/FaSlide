@@ -17,7 +17,7 @@ Start with the lightest document that answers the task:
 | Text inside shapes, mixed spans, lists | [recipes.md](references/recipes.md#2-text--shape) |
 | Tables, merged cells, cell patches | [recipes.md](references/recipes.md#4-tables) |
 | Charts and chart text roles | [recipes.md](references/recipes.md#5-charts) |
-| Flex/Grid layout and components | [recipes.md](references/recipes.md#6-layout--components) |
+| Layout, reusable functions, generative patterns | [recipes.md](references/recipes.md#6-layout--functions) |
 | Animation | [recipes.md](references/recipes.md#7-animation) |
 | Exact type, default, or semantic | [api.md](references/api.md) |
 | Build error | [api.md](references/api.md#14-diagnostics) |
@@ -69,8 +69,10 @@ Default layout:
   <deck-name>/
     deck.ts
     theme.ts
+    data/
+    lib/
+    ui/
     pages/
-    components/
     assets/
     <deck-name>.pptx
 ```
@@ -111,7 +113,10 @@ Core rules:
 - Use `Container` for all flow layout. It supports a deterministic Flex/Grid subset.
 - Use `frame`/`box` on Slides and inside Groups. Use `size` only for direct `Container` children; the Container computes their positions.
 - `Group` children always use non-negative group-local `frame`/`box` coordinates.
-- Use ordinary functions for reusable UI. Returned arrays inline nodes.
+- Use ordinary synchronous TypeScript functions as the authoring layer: `lib/` for pure data transforms, `ui/` for reusable visuals, and `pages/` for slide factories. Returned arrays inline nodes; `false`, `null`, and `undefined` omit items.
+- Use functions for generative geometry and parametric patterns: loops, math, seeded randomness, generated paths, and repeated native shapes. Prefer `path()` for continuous curves and keep node counts intentional.
+- Keep functions deterministic. Use a seeded PRNG for variation; do not use network requests, `Date.now()`, `Math.random()`, hidden global state, or async authoring functions. Generate IDs from stable data keys or indices.
+- Pass theme and data explicitly. Do not add function registries, hidden context, or a special function runtime.
 - Use `"none"` to clear paint, stroke, shadow, or borders.
 - Fix structured diagnostics; invalid options are never silently dropped.
 
@@ -133,5 +138,6 @@ Deliver absolute paths to the deck folder and PPTX. Revise the same named deck f
 - Design the material, not a template dump.
 - CLI resource names are canonical.
 - One entry, one self-contained deck, one PPTX.
+- Authoring functions must return plain data and must not perform network or write operations.
 - Automated compilation does not prove desktop PowerPoint rendering or playback.
 - Do not read `packages/**` implementation sources during normal authoring.

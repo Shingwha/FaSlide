@@ -18,6 +18,7 @@ The suite verifies:
 
 - serializable public schema and JSON roundtrip;
 - theme references and style patch composition;
+- authoring functions, nested returned arrays, conditional content, and deterministic generated IDs;
 - Container Flex/Grid layout and group coordinates;
 - native lists, logical paragraphs, and OMML;
 - native ChartML/ChartEx parts and workbooks;
@@ -89,6 +90,7 @@ Then verify independently:
 ## Current capability notes
 
 - Public authoring values are serializable plain schema objects.
+- Authoring functions execute before normalization and never enter the presentation schema or Scene.
 - `Container` is the only layout node.
 - Scene is renderer-agnostic and contains resolved data only.
 - Native lists use one logical paragraph per item.

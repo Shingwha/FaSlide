@@ -3,7 +3,7 @@
 ## 1. Pipeline
 
 ```text
-project/deck.ts (+ theme.ts, pages/*.ts, components/*.ts)
+project/deck.ts (+ theme.ts, data/*, lib/*, ui/*, pages/*)
   -> @faslide/sdk          serializable authoring schema + thin builders
   -> @faslide/compiler     load -> normalize -> resolve -> layout
   -> Scene                 resolved, renderer-agnostic document
@@ -13,6 +13,8 @@ project/deck.ts (+ theme.ts, pages/*.ts, components/*.ts)
 ```
 
 The SDK performs no layout, file I/O, or semantic validation. Builders create plain objects with explicit `kind` fields and structured theme references.
+
+Authoring functions are ordinary synchronous TypeScript functions evaluated while the project module graph loads. They generate plain authoring data before normalization; the compiler never executes or stores functions.
 
 The compiler normalizes once. Scene contains only resolved values: actual colors, concrete font faces, numeric geometry, complete text roles, table cells, chart data, and logical runs.
 
@@ -39,6 +41,7 @@ The compiler normalizes once. Scene contains only resolved values: actual colors
 - `style` objects are patches. `base` selects a named style; other fields override it.
 - `undefined` inherits. `"none"` clears supported values.
 - `Container` is the only layout node and supports a deterministic Flex/Grid subset.
+- Ordinary TypeScript functions are the sole reuse and automation layer. Returned arrays inline nodes; `false`, `null`, and `undefined` omit items.
 - `frame`/`box` is absolute canvas geometry on Slides and group-local geometry inside Groups; `size` is only a Container-child layout hint.
 - The full presentation can be JSON serialized and compiled after restoration.
 

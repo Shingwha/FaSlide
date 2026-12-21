@@ -7,7 +7,7 @@ import { loadFontLibraryRegistry } from "@faslide/fonts";
 import { LIBRARY_ICON_NAMES } from "../../packages/sdk/src/icon-library";
 import { PRESET_SHAPE_NAMES } from "../../packages/sdk/src/presets";
 import { buildDeck, runFontsCli, runIconsCli, runShapesCli } from "../../packages/cli/src/cli";
-import { BROKEN_FIXTURE, FIXTURE, INVALID_FIXTURE } from "../support/compiler";
+import { BROKEN_FIXTURE, FIXTURE, FUNCTION_FIXTURE, INVALID_FIXTURE } from "../support/compiler";
 import { useTinyFontCache } from "../support/font-cache";
 import { TINY_TTF } from "../support/fonts";
 
@@ -32,6 +32,19 @@ describe("CLI project pipeline", () => {
       expect(first.stdout).toContain("Generated");
       expect(readFileSync(fromDir).subarray(0, 2).toString("latin1")).toBe("PK");
       expect(readFileSync(fromDir).equals(readFileSync(fromEntry))).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("builds a data-driven function project through the CLI", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "faslide-cli-functions-"));
+    try {
+      const output = join(dir, "functions.pptx");
+      const result = await buildDeck(FUNCTION_FIXTURE, { output });
+      expect(result.exitCode, result.stderr).toBe(0);
+      expect(result.stdout).toContain("Generated");
+      expect(readFileSync(output).subarray(0, 2).toString("latin1")).toBe("PK");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -114,24 +127,27 @@ describe("CLI project pipeline", () => {
     expect(fields.description).toMatch(/Use when/);
   });
 
-  it("ships a self-contained four-file authoring guide without legacy routes", () => {
+  it("ships a self-contained four-file authoring guide with function authoring docs", () => {
     const root = resolve("skill/faslide");
     const files = ["SKILL.md", "references/api.md", "references/recipes.md", "references/design.md"];
     for (const file of files) expect(existsSync(join(root, file)), file).toBe(true);
-    expect(existsSync(join(root, "references/components.md"))).toBe(false);
-
     const skill = readFileSync(join(root, "SKILL.md"), "utf8");
     const api = readFileSync(join(root, "references/api.md"), "utf8");
     const recipes = readFileSync(join(root, "references/recipes.md"), "utf8");
     expect(skill).toContain("references/recipes.md");
-    expect(skill).not.toContain("references/components.md");
+    expect(skill).toContain("references/recipes.md#6-layout--functions");
+    expect(skill).toContain("generative geometry");
     expect(api).toContain("interface ThemeTextStyleInput");
+    expect(api).toContain("Ordinary TypeScript functions are authoring functions");
+    expect(api).toContain("generate geometry procedurally");
     expect(api).toContain("type ChartSpec");
     expect(api).toContain("type AnimationSpec");
     expect(api).toContain("GROUP_COORDINATE_INVALID");
     expect(recipes).toContain("## 1. Minimal deck");
     expect(recipes).toContain("## 4. Tables");
     expect(recipes).toContain("## 5. Charts");
+    expect(recipes).toContain("## 6. Layout + functions");
+    expect(recipes).toContain("Generative visual function");
     for (const source of [skill, api, recipes]) {
       expect(source).not.toContain("defineDeck");
       expect(source).not.toContain("defineTheme");

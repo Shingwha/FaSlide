@@ -31,7 +31,7 @@ function resolveCodeEntry(entry: string): string {
 
 /**
  * Load a code-project module graph into a fresh self-contained ESM bundle. Static imports of
- * pages/components are therefore re-evaluated on every compile.
+ * pages, ui, and lib modules are therefore re-evaluated on every compile.
  * Project-local assets are still resolved against the original entry directory, not this temp bundle.
  */
 export async function loadDeckEntry(entry: string): Promise<LoadedAuthorDeck> {

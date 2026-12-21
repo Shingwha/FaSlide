@@ -351,7 +351,6 @@ export type GroupInput = Omit<Group, "kind" | "frame"> & {
 export type AuthorNode = Shape | Picture | Equation | Table | Chart | Group | Container;
 export type AuthorChild = AuthorNode | false | null | undefined | readonly AuthorChild[];
 export type AuthorChildren = AuthorChild | readonly AuthorChildren[];
-export type Component<Props = Record<string, never>> = (props: Props) => AuthorChildren;
 
 export interface DeckDefaults {
   background?: BackgroundInput;
