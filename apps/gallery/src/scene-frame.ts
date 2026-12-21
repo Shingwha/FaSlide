@@ -1,4 +1,5 @@
 import { createSceneRenderer, loadSceneFonts, type SceneRenderer, type SceneResources } from "@faslide/scene-web";
+import { throwIfAborted } from "./lifecycle";
 import type { SceneBundle } from "./types";
 
 export interface SceneFrameInsets {
@@ -12,6 +13,7 @@ export interface SceneFrameOptions {
   padding?: number;
   insets?: Partial<SceneFrameInsets>;
   onScale?: (scale: number) => void;
+  signal?: AbortSignal;
 }
 
 export class SceneFrame {
@@ -23,6 +25,7 @@ export class SceneFrame {
   private readonly onScale?: (scale: number) => void;
   private pageId: string;
   private scale = 1;
+  private destroyed = false;
 
   private constructor(host: HTMLElement, bundle: SceneBundle, pageId: string, options: SceneFrameOptions) {
     this.host = host;
@@ -44,11 +47,13 @@ export class SceneFrame {
   }
 
   static async mount(host: HTMLElement, bundle: SceneBundle, pageId: string, options: SceneFrameOptions = {}): Promise<SceneFrame> {
-    await loadSceneFonts(bundle.scene, bundle.resources as SceneResources);
+    await loadSceneFonts(bundle.scene, bundle.resources as SceneResources, options.signal);
+    throwIfAborted(options.signal);
     return new SceneFrame(host, bundle, pageId, options);
   }
 
   setPage(pageId: string): void {
+    if (this.destroyed) return;
     this.pageId = pageId;
     const page = this.renderer.getPage(pageId);
     this.host.replaceChildren(page);
@@ -56,6 +61,7 @@ export class SceneFrame {
   }
 
   setInsets(insets: Partial<SceneFrameInsets>): void {
+    if (this.destroyed) return;
     this.insets = {
       top: Math.max(0, insets.top ?? this.insets.top),
       right: Math.max(0, insets.right ?? this.insets.right),
@@ -66,6 +72,7 @@ export class SceneFrame {
   }
 
   fit(): void {
+    if (this.destroyed) return;
     const width = this.host.clientWidth;
     const height = this.host.clientHeight;
     if (!width || !height) return;
@@ -76,11 +83,13 @@ export class SceneFrame {
   }
 
   setScale(scale: number): void {
+    if (this.destroyed) return;
     this.scale = Math.max(0.05, Math.min(4, scale));
     this.apply();
   }
 
   zoomBy(factor: number): void {
+    if (this.destroyed) return;
     this.setScale(this.scale * factor);
   }
 
@@ -89,6 +98,7 @@ export class SceneFrame {
   }
 
   private apply(): void {
+    if (this.destroyed) return;
     const page = this.renderer.getPage(this.pageId);
     const width = this.bundle.scene.size.width * this.scale;
     const height = this.bundle.scene.size.height * this.scale;
@@ -103,7 +113,22 @@ export class SceneFrame {
   }
 
   destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
     this.observer.disconnect();
+    this.renderer.destroy();
+    this.host.classList.remove("scene-frame");
     this.host.replaceChildren();
+  }
+
+  suspend(): void {
+    if (this.destroyed) return;
+    this.observer.disconnect();
+  }
+
+  resume(): void {
+    if (this.destroyed) return;
+    this.observer.observe(this.host);
+    this.fit();
   }
 }

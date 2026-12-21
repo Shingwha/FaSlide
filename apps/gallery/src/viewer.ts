@@ -1,6 +1,7 @@
 import { renderScenePage } from "@faslide/scene-web";
 import { findEntry, loadManifest, loadSceneBundle, siteUrl } from "./deck-source";
 import { escapeHtml } from "./html";
+import { createLifecycleScope, throwIfAborted, type AppHandle } from "./lifecycle";
 import { SceneFrame } from "./scene-frame";
 import { bindThemeControls } from "./theme";
 
@@ -14,13 +15,14 @@ const ICONS = {
   exit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
 };
 
+type SceneBundle = Awaited<ReturnType<typeof loadSceneBundle>>;
+
 function formatBytes(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-function thumbnail(bundle: Awaited<ReturnType<typeof loadSceneBundle>>, index: number): HTMLButtonElement {
-  const page = bundle.scene.pages[index]!;
+function thumbnailShell(bundle: SceneBundle, index: number): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "filmstrip-item";
@@ -30,18 +32,10 @@ function thumbnail(bundle: Awaited<ReturnType<typeof loadSceneBundle>>, index: n
   viewport.className = "filmstrip-viewport";
   const width = 104;
   const height = Math.max(1, width * bundle.scene.size.height / bundle.scene.size.width);
-  const scale = width / bundle.scene.size.width;
   button.style.width = `${width}px`;
   button.style.height = `${height}px`;
-  const pageElement = renderScenePage(bundle.scene, page, bundle.resources);
-  pageElement.style.position = "absolute";
-  pageElement.style.left = "0";
-  pageElement.style.top = "0";
-  pageElement.style.transform = `scale(${scale})`;
-  pageElement.style.transformOrigin = "top left";
-  viewport.style.width = `${bundle.scene.size.width * scale}px`;
+  viewport.style.width = `${width}px`;
   viewport.style.height = `${height}px`;
-  viewport.appendChild(pageElement);
   button.appendChild(viewport);
   const label = document.createElement("span");
   label.className = "filmstrip-label";
@@ -50,10 +44,32 @@ function thumbnail(bundle: Awaited<ReturnType<typeof loadSceneBundle>>, index: n
   return button;
 }
 
-export async function mountViewer(root: HTMLElement, id: string): Promise<() => void> {
-  const manifest = await loadManifest();
+function renderThumbnail(button: HTMLButtonElement, bundle: SceneBundle, index: number): void {
+  if (button.dataset.rendered === "true") return;
+  const page = bundle.scene.pages[index]!;
+  const viewport = button.querySelector<HTMLElement>(".filmstrip-viewport")!;
+  const scale = 104 / bundle.scene.size.width;
+  const pageElement = renderScenePage(bundle.scene, page, bundle.resources);
+  pageElement.style.position = "absolute";
+  pageElement.style.left = "0";
+  pageElement.style.top = "0";
+  pageElement.style.transform = `scale(${scale})`;
+  pageElement.style.transformOrigin = "top left";
+  viewport.replaceChildren(pageElement);
+  button.dataset.rendered = "true";
+}
+
+function isInteractiveTarget(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && Boolean(target.closest("button, a, input, textarea, select, [contenteditable='true']"));
+}
+
+export async function mountViewer(root: HTMLElement, id: string, signal: AbortSignal): Promise<AppHandle> {
+  const scope = createLifecycleScope(signal);
+  const manifest = await loadManifest(scope.signal);
+  throwIfAborted(scope.signal);
   const entry = findEntry(manifest, id);
-  const bundle = await loadSceneBundle(entry);
+  const bundle = await loadSceneBundle(entry, scope.signal);
+  throwIfAborted(scope.signal);
   document.title = `${entry.title} · FaSlide Gallery`;
   root.innerHTML = `
     <div class="viewer-shell" data-viewer>
@@ -66,7 +82,7 @@ export async function mountViewer(root: HTMLElement, id: string): Promise<() => 
         <div class="viewer-actions">
           <a class="export-button" href="${escapeHtml(siteUrl(entry.pptx))}" download="${escapeHtml(entry.id)}.pptx">Export PPTX ↓</a>
           <button type="button" class="icon-button theme-toggle" data-theme-toggle aria-label="Switch theme">
-            <svg class="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>
+            <svg class="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4-1.4"/></svg>
             <svg class="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
           </button>
           <button type="button" class="icon-button" data-present aria-label="Start presentation" title="Start presentation (F5)">${ICONS.play}</button>
@@ -105,7 +121,7 @@ export async function mountViewer(root: HTMLElement, id: string): Promise<() => 
       </div>
     </div>`;
 
-  const unbindTheme = bindThemeControls(root);
+  const unbindTheme = bindThemeControls(root, scope.signal);
   const shell = root.querySelector<HTMLElement>("[data-viewer]")!;
   const stage = root.querySelector<HTMLElement>("[data-stage]")!;
   const main = root.querySelector<HTMLElement>("[data-main]")!;
@@ -124,6 +140,7 @@ export async function mountViewer(root: HTMLElement, id: string): Promise<() => 
   let presenterIndex = 0;
   let presenterFrame: SceneFrame | null = null;
   let presenting = false;
+  let suspended = false;
   let presentationToken = 0;
   let idleTimer = 0;
   let wheelLock = 0;
@@ -137,32 +154,54 @@ export async function mountViewer(root: HTMLElement, id: string): Promise<() => 
   const frame = await SceneFrame.mount(main, bundle, bundle.scene.pages[0]!.id, {
     insets: viewerInsets(),
     onScale: (scale) => { zoom.textContent = `${Math.round(scale * 100)}%`; },
+    signal: scope.signal,
   });
+  throwIfAborted(scope.signal);
   loading.hidden = true;
-  for (let index = 0; index < bundle.scene.pages.length; index++) thumbs.appendChild(thumbnail(bundle, index));
+
+  const thumbButtons = bundle.scene.pages.map((_, index) => thumbnailShell(bundle, index));
+  thumbs.append(...thumbButtons);
+  const thumbObserver = new IntersectionObserver((entries) => {
+    if (scope.signal.aborted) return;
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      thumbObserver.unobserve(entry.target);
+      const button = entry.target as HTMLButtonElement;
+      renderThumbnail(button, bundle, Number(button.dataset.page));
+    }
+  }, { root: thumbs, rootMargin: "300px" });
+  const observeThumbs = (): void => {
+    for (const button of thumbButtons) {
+      if (button.dataset.rendered !== "true") thumbObserver.observe(button);
+    }
+  };
+  observeThumbs();
 
   function goTo(index: number): void {
+    if (scope.signal.aborted) return;
     current = Math.max(0, Math.min(bundle.scene.pages.length - 1, index));
     frame.setPage(bundle.scene.pages[current]!.id);
     count.textContent = `${String(current + 1).padStart(2, "0")} / ${String(entry.pages).padStart(2, "0")}`;
-    thumbs.querySelectorAll<HTMLButtonElement>("[data-page]").forEach((button) => {
-      const active = Number(button.dataset.page) === current;
+    thumbButtons.forEach((button, buttonIndex) => {
+      const active = buttonIndex === current;
       button.classList.toggle("is-active", active);
       button.setAttribute("aria-current", active ? "page" : "false");
     });
-    const activeThumb = thumbs.querySelector<HTMLButtonElement>(`[data-page="${current}"]`);
-    activeThumb?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+    const activeThumb = thumbButtons[current]!;
+    activeThumb.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
     history.replaceState(null, "", `${location.pathname}${location.search}#page=${current + 1}`);
     wake();
   }
 
   function wake(): void {
+    if (scope.signal.aborted) return;
     shell.classList.remove("is-idle");
     window.clearTimeout(idleTimer);
     idleTimer = window.setTimeout(() => shell.classList.add("is-idle"), 2600);
   }
 
   function wakePresenter(): void {
+    if (scope.signal.aborted) return;
     presenter.classList.remove("is-idle");
   }
 
@@ -179,7 +218,7 @@ export async function mountViewer(root: HTMLElement, id: string): Promise<() => 
   }
 
   async function startPresentation(): Promise<void> {
-    if (presenting) return;
+    if (presenting || scope.signal.aborted) return;
     presenting = true;
     presenterIndex = current;
     const token = ++presentationToken;
@@ -188,16 +227,27 @@ export async function mountViewer(root: HTMLElement, id: string): Promise<() => 
     presenterLoading.hidden = false;
     updatePresenterMeta();
     wakePresenter();
-    presenterFrame = await SceneFrame.mount(presenterMain, bundle, bundle.scene.pages[presenterIndex]!.id, {
-      insets: { top: 0, right: 0, bottom: 0, left: 0 },
-    });
-    if (!presenting || token !== presentationToken) {
-      presenterFrame.destroy();
-      presenterFrame = null;
-      return;
+    try {
+      const nextFrame = await SceneFrame.mount(presenterMain, bundle, bundle.scene.pages[presenterIndex]!.id, {
+        insets: { top: 0, right: 0, bottom: 0, left: 0 },
+        signal: scope.signal,
+      });
+      if (scope.signal.aborted || !presenting || token !== presentationToken) {
+        nextFrame.destroy();
+        return;
+      }
+      if (suspended) nextFrame.suspend();
+      presenterFrame = nextFrame;
+      presenterLoading.hidden = true;
+      presenterStage.focus();
+    } catch (error) {
+      if (scope.signal.aborted) return;
+      presenting = false;
+      presentationToken++;
+      presenter.hidden = true;
+      shell.classList.remove("is-presenting");
+      console.error("Failed to start presentation", error);
     }
-    presenterLoading.hidden = true;
-    presenterStage.focus();
   }
 
   async function stopPresentation(): Promise<void> {
@@ -209,10 +259,11 @@ export async function mountViewer(root: HTMLElement, id: string): Promise<() => 
     presenter.hidden = true;
     shell.classList.remove("is-presenting", "is-browser-fullscreen");
     if (document.fullscreenElement && typeof document.exitFullscreen === "function") await document.exitFullscreen().catch(() => {});
-    goTo(presenterIndex);
+    if (!scope.signal.aborted) goTo(presenterIndex);
   }
 
   async function toggleBrowserFullscreen(): Promise<void> {
+    if (scope.signal.aborted) return;
     if (document.fullscreenElement) {
       await document.exitFullscreen().catch(() => {});
       return;
@@ -242,34 +293,35 @@ export async function mountViewer(root: HTMLElement, id: string): Promise<() => 
     root.querySelector("[data-presenter-fullscreen]")?.setAttribute("aria-pressed", String(fullscreen));
   }
 
-  root.querySelector("[data-prev]")?.addEventListener("click", () => goTo(current - 1));
-  root.querySelector("[data-next]")?.addEventListener("click", () => goTo(current + 1));
-  root.querySelector("[data-zoom-in]")?.addEventListener("click", () => { frame.zoomBy(1.15); wake(); });
-  root.querySelector("[data-zoom-out]")?.addEventListener("click", () => { frame.zoomBy(1 / 1.15); wake(); });
-  root.querySelector("[data-fit]")?.addEventListener("click", () => { frame.fit(); wake(); });
-  root.querySelector("[data-present]")?.addEventListener("click", () => { void startPresentation(); });
-  root.querySelector("[data-presenter-prev]")?.addEventListener("click", () => presenterGoTo(presenterIndex - 1));
-  root.querySelector("[data-presenter-next]")?.addEventListener("click", () => presenterGoTo(presenterIndex + 1));
-  root.querySelector("[data-presenter-fullscreen]")?.addEventListener("click", () => { void toggleBrowserFullscreen(); });
-  root.querySelector("[data-presenter-exit]")?.addEventListener("click", () => { void stopPresentation(); });
+  root.querySelector("[data-prev]")?.addEventListener("click", () => goTo(current - 1), { signal: scope.signal });
+  root.querySelector("[data-next]")?.addEventListener("click", () => goTo(current + 1), { signal: scope.signal });
+  root.querySelector("[data-zoom-in]")?.addEventListener("click", () => { frame.zoomBy(1.15); wake(); }, { signal: scope.signal });
+  root.querySelector("[data-zoom-out]")?.addEventListener("click", () => { frame.zoomBy(1 / 1.15); wake(); }, { signal: scope.signal });
+  root.querySelector("[data-fit]")?.addEventListener("click", () => { frame.fit(); wake(); }, { signal: scope.signal });
+  root.querySelector("[data-present]")?.addEventListener("click", () => { void startPresentation(); }, { signal: scope.signal });
+  root.querySelector("[data-presenter-prev]")?.addEventListener("click", () => presenterGoTo(presenterIndex - 1), { signal: scope.signal });
+  root.querySelector("[data-presenter-next]")?.addEventListener("click", () => presenterGoTo(presenterIndex + 1), { signal: scope.signal });
+  root.querySelector("[data-presenter-fullscreen]")?.addEventListener("click", () => { void toggleBrowserFullscreen(); }, { signal: scope.signal });
+  root.querySelector("[data-presenter-exit]")?.addEventListener("click", () => { void stopPresentation(); }, { signal: scope.signal });
   thumbs.addEventListener("click", (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-page]");
     if (button) goTo(Number(button.dataset.page));
-  });
-  stage.addEventListener("pointermove", wake);
-  presenterStage.addEventListener("pointermove", wakePresenter);
-  presenterStage.addEventListener("pointerdown", onPresenterPointer);
-  presenterStage.addEventListener("wheel", onWheel, { passive: false });
-  window.addEventListener("resize", onResize);
-  document.addEventListener("keydown", onKeyDown);
-  document.addEventListener("fullscreenchange", onFullscreenChange);
+  }, { signal: scope.signal });
+  stage.addEventListener("pointermove", wake, { signal: scope.signal });
+  presenterStage.addEventListener("pointermove", wakePresenter, { signal: scope.signal });
+  presenterStage.addEventListener("pointerdown", onPresenterPointer, { signal: scope.signal });
+  presenterStage.addEventListener("wheel", onWheel, { passive: false, signal: scope.signal });
+  window.addEventListener("resize", onResize, { signal: scope.signal });
+  document.addEventListener("keydown", onKeyDown, { signal: scope.signal });
+  document.addEventListener("fullscreenchange", onFullscreenChange, { signal: scope.signal });
+  scope.onDispose(() => window.clearTimeout(idleTimer));
+
   wake();
   const initialPage = Number(new URLSearchParams(location.hash.slice(1)).get("page") ?? 1);
   goTo(Number.isFinite(initialPage) && initialPage > 0 ? initialPage - 1 : 0);
 
   function onKeyDown(event: KeyboardEvent): void {
-    const target = event.target;
-    if (target instanceof HTMLElement && (target.matches("input, textarea, select") || target.isContentEditable)) return;
+    if (isInteractiveTarget(event.target)) return;
     if (presenting) {
       if (event.key === "Escape") { event.preventDefault(); void stopPresentation(); }
       else if (event.key === "Tab") event.preventDefault();
@@ -307,17 +359,38 @@ export async function mountViewer(root: HTMLElement, id: string): Promise<() => 
   }
 
   function onResize(): void {
+    if (scope.signal.aborted) return;
     frame.setInsets(viewerInsets());
   }
 
-  return () => {
+  scope.onDispose(() => {
     presentationToken++;
-    unbindTheme();
-    window.clearTimeout(idleTimer);
-    document.removeEventListener("keydown", onKeyDown);
-    document.removeEventListener("fullscreenchange", onFullscreenChange);
-    window.removeEventListener("resize", onResize);
+    presenting = false;
+    thumbObserver.disconnect();
     presenterFrame?.destroy();
+    presenterFrame = null;
     frame.destroy();
+    unbindTheme();
+    root.replaceChildren();
+  });
+
+  return {
+    destroy: () => scope.destroy(),
+    suspend: () => {
+      suspended = true;
+      window.clearTimeout(idleTimer);
+      thumbObserver.disconnect();
+      frame.suspend();
+      presenterFrame?.suspend();
+    },
+    resume: () => {
+      if (scope.signal.aborted) return;
+      suspended = false;
+      frame.resume();
+      presenterFrame?.resume();
+      observeThumbs();
+      onResize();
+      wake();
+    },
   };
 }

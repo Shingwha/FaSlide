@@ -26,9 +26,10 @@ async function prune(cache: Cache, keepKey: string): Promise<void> {
   }
 }
 
-export async function fetchJsonCached<T>(url: string): Promise<T> {
+export async function fetchJsonCached<T>(url: string, signal?: AbortSignal): Promise<T> {
+  if (signal?.aborted) throw new DOMException("Operation aborted", "AbortError");
   if (!enabled || typeof caches === "undefined") {
-    const response = await fetch(url);
+    const response = await fetch(url, { signal });
     if (!response.ok) throw new Error(`Failed to load ${url}: HTTP ${response.status}`);
     return response.json() as Promise<T>;
   }
@@ -37,12 +38,15 @@ export async function fetchJsonCached<T>(url: string): Promise<T> {
   try {
     const cache = await caches.open(CACHE_NAME);
     const hit = await cache.match(key);
-    if (hit) return await hit.json() as T;
+    if (hit) {
+      if (signal?.aborted) throw new DOMException("Operation aborted", "AbortError");
+      return await hit.json() as T;
+    }
   } catch {
     // Cache API unavailable: continue with a normal fetch.
   }
 
-  const response = await fetch(url);
+  const response = await fetch(url, { signal });
   if (!response.ok) throw new Error(`Failed to load ${url}: HTTP ${response.status}`);
   const text = await response.text();
   const data = JSON.parse(text) as T;

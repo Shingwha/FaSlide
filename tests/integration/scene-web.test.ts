@@ -104,4 +104,16 @@ describe("Scene Web renderer", () => {
     expect(page.querySelector('[data-node-id="heart"]')).toBe(heart);
     expect(page.getAttribute("aria-label")).toContain("Updated page");
   });
+
+  it("removes deleted page views and releases renderer DOM", () => {
+    const renderer = new SceneRenderer(scene, resources, { loadFonts: false });
+    const page = renderer.getPage("page");
+    const updated = structuredClone(scene);
+    updated.pages = [];
+    renderer.update(updated, resources);
+    expect(renderer.view("page")).toBeUndefined();
+    expect(page.childElementCount).toBe(0);
+    renderer.destroy();
+    expect(() => renderer.getPage("page")).toThrow(/destroyed/);
+  });
 });

@@ -2,6 +2,8 @@
 
 [English](README.md) | [中文](README.zh-CN.md)
 
+**[线上画廊](https://shingwha.github.io/FaSlide/)**
+
 FaSlide 将一个自包含的 TypeScript 项目转换为原生、可编辑的 PowerPoint 演示稿。编写的文件是唯一事实来源，最终交付物是项目目录和生成的 `.pptx` 文件。
 
 ## 功能
@@ -51,19 +53,6 @@ faslide build deck.ts -o deck.pptx
 ```
 
 `build` 接受 `deck.ts` 文件或包含 `deck.ts` 的目录。校验失败时会阻止写出，并保留已有输出。构建过程离线运行；需要的字体请提前显式下载。
-
-## 画廊
-
-仓库包含一个静态画廊，提供只读预览和预生成的 PPTX 下载：
-
-线上画廊：https://shingwha.github.io/FaSlide/
-
-```bash
-npm run gallery:build
-npm run gallery:dev
-```
-
-构建结果输出到 `dist/gallery`，不经过 CLI。
 
 ## 文档
 

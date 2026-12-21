@@ -183,6 +183,11 @@ export class ScenePageView {
   get pageId(): string {
     return this.page.id;
   }
+
+  destroy(): void {
+    this.nodeEntries.clear();
+    this.element.replaceChildren();
+  }
 }
 
 export class SceneRenderer {
@@ -190,6 +195,7 @@ export class SceneRenderer {
   resources: SceneResources;
   private readonly views = new Map<string, ScenePageView>();
   private readonly options: SceneRendererOptions;
+  private destroyed = false;
 
   constructor(scene: Scene, resources: SceneResources = {}, options: SceneRendererOptions = {}) {
     this.scene = scene;
@@ -199,17 +205,26 @@ export class SceneRenderer {
   }
 
   update(scene: Scene, resources: SceneResources = this.resources): void {
+    if (this.destroyed) return;
     this.scene = scene;
     this.resources = resources;
     if (this.options.loadFonts !== false) void loadSceneFonts(scene, resources);
+    const seen = new Set<string>();
     for (const page of scene.pages) {
+      seen.add(page.id);
       const existing = this.views.get(page.id);
       if (existing) existing.update(scene, page, resources);
       else this.views.set(page.id, new ScenePageView(scene, page, resources));
     }
+    for (const [id, view] of this.views) {
+      if (seen.has(id)) continue;
+      view.destroy();
+      this.views.delete(id);
+    }
   }
 
   getPage(pageId: string): HTMLElement {
+    if (this.destroyed) throw new Error("SceneRenderer: renderer has been destroyed");
     let view = this.views.get(pageId);
     if (!view) {
       const page = this.scene.pages.find((p) => p.id === pageId);
@@ -222,6 +237,13 @@ export class SceneRenderer {
 
   view(pageId: string): ScenePageView | undefined {
     return this.views.get(pageId);
+  }
+
+  destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    for (const view of this.views.values()) view.destroy();
+    this.views.clear();
   }
 }
 

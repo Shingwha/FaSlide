@@ -33,21 +33,36 @@ function updateButton(button: HTMLButtonElement, theme: GalleryTheme): void {
   button.title = `Switch to ${next} mode`;
 }
 
-export function bindThemeControls(root: ParentNode): () => void {
+export function bindThemeControls(root: ParentNode, signal?: AbortSignal): () => void {
   const buttons = [...root.querySelectorAll<HTMLButtonElement>("[data-theme-toggle]")];
+  const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+  let disposed = false;
+  const onClick = (): void => {
+    const theme = toggleTheme();
+    buttons.forEach((item) => updateButton(item, theme));
+  };
   const sync = (): void => {
+    if (disposed) return;
     const theme = currentTheme();
     applyTheme(theme);
     buttons.forEach((button) => updateButton(button, theme));
   };
-  buttons.forEach((button) => button.addEventListener("click", () => {
-    const theme = toggleTheme();
-    buttons.forEach((item) => updateButton(item, theme));
-  }));
   const onStorage = (event: StorageEvent): void => {
     if (event.key === STORAGE_KEY) sync();
   };
+  const cleanup = (): void => {
+    if (disposed) return;
+    disposed = true;
+    buttons.forEach((button) => button.removeEventListener("click", onClick));
+    window.removeEventListener("storage", onStorage);
+    media?.removeEventListener("change", sync);
+    signal?.removeEventListener("abort", cleanup);
+  };
+  buttons.forEach((button) => button.addEventListener("click", onClick));
   window.addEventListener("storage", onStorage);
+  media?.addEventListener("change", sync);
+  signal?.addEventListener("abort", cleanup, { once: true });
+  if (signal?.aborted) cleanup();
   sync();
-  return () => window.removeEventListener("storage", onStorage);
+  return cleanup;
 }

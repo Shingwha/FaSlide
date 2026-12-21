@@ -10,7 +10,8 @@ async function prune(cache: Cache, keepUrl: string): Promise<void> {
   }
 }
 
-export async function fetchFontBytes(url: string): Promise<ArrayBuffer> {
+export async function fetchFontBytes(url: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+  if (signal?.aborted) throw new DOMException("Operation aborted", "AbortError");
   const key = new URL(url, globalThis.document?.baseURI ?? "http://localhost/").href;
   if (typeof caches !== "undefined") {
     try {
@@ -21,7 +22,7 @@ export async function fetchFontBytes(url: string): Promise<ArrayBuffer> {
       // Cache API unavailable: continue with a normal fetch.
     }
   }
-  const response = await fetch(url);
+  const response = await fetch(url, { signal });
   if (!response.ok) throw new Error(`Font request failed: HTTP ${response.status}`);
   const bytes = await response.arrayBuffer();
   if (typeof caches !== "undefined" && !(response.headers.get("cache-control") ?? "").includes("no-store")) {

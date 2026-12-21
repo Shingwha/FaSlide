@@ -5,9 +5,9 @@ export function siteUrl(relative: string): string {
   return new URL(relative, document.baseURI).href;
 }
 
-export async function loadManifest(): Promise<GalleryManifest> {
+export async function loadManifest(signal?: AbortSignal): Promise<GalleryManifest> {
   const url = siteUrl("data/manifest.json");
-  const response = await fetch(url, { cache: "no-cache" });
+  const response = await fetch(url, { cache: "no-cache", signal });
   if (!response.ok) throw new Error(`Failed to load ${url}: HTTP ${response.status}`);
   const manifest = await response.json() as GalleryManifest;
   configureGalleryCache({
@@ -17,12 +17,12 @@ export async function loadManifest(): Promise<GalleryManifest> {
   return manifest;
 }
 
-export async function loadCoverBundle(entry: GalleryEntry): Promise<SceneBundle> {
-  return fetchJsonCached<SceneBundle>(siteUrl(entry.cover));
+export async function loadCoverBundle(entry: GalleryEntry, signal?: AbortSignal): Promise<SceneBundle> {
+  return fetchJsonCached<SceneBundle>(siteUrl(entry.cover), signal);
 }
 
-export async function loadSceneBundle(entry: GalleryEntry): Promise<SceneBundle> {
-  return fetchJsonCached<SceneBundle>(siteUrl(entry.scene));
+export async function loadSceneBundle(entry: GalleryEntry, signal?: AbortSignal): Promise<SceneBundle> {
+  return fetchJsonCached<SceneBundle>(siteUrl(entry.scene), signal);
 }
 
 export function findEntry(manifest: GalleryManifest, id: string): GalleryEntry {

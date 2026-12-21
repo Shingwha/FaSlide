@@ -14,9 +14,50 @@ export interface SceneRendererOptions {
 }
 
 const loadedFontKeys = new Set<string>();
+const fontTasks = new Map<string, Promise<void>>();
+
+function abortable<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(new DOMException("Operation aborted", "AbortError"));
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = (): void => reject(new DOMException("Operation aborted", "AbortError"));
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (error) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
+function ensureFont(faceFamily: string, weight: number, style: string, url: string, key: string): Promise<void> {
+  const existing = fontTasks.get(key);
+  if (existing) return existing;
+  const task = (async () => {
+    const bytes = await fetchFontBytes(url);
+    const fontFace = new FontFace(faceFamily, bytes, {
+      weight: String(weight),
+      style,
+      display: "swap",
+    });
+    (document.fonts as unknown as { add(face: FontFace): void }).add(fontFace);
+    await fontFace.load();
+  })().catch((error) => {
+    fontTasks.delete(key);
+    loadedFontKeys.delete(key);
+    throw error;
+  });
+  fontTasks.set(key, task);
+  return task;
+}
 
 /** Register browser @font-face entries for every face in the scene. */
-export async function loadSceneFonts(scene: Scene, resources: SceneResources = {}): Promise<void> {
+export async function loadSceneFonts(scene: Scene, resources: SceneResources = {}, signal?: AbortSignal): Promise<void> {
   if (typeof document === "undefined" || typeof FontFace === "undefined") return;
   const tasks: Promise<unknown>[] = [];
   for (const face of Object.values(scene.assets.fonts)) {
@@ -25,24 +66,11 @@ export async function loadSceneFonts(scene: Scene, resources: SceneResources = {
     const key = `${face.family}|${face.weight}|${face.style}|${url}`;
     if (loadedFontKeys.has(key)) continue;
     loadedFontKeys.add(key);
-    tasks.push((async () => {
-      try {
-        const bytes = await fetchFontBytes(url);
-        const fontFace = new FontFace(face.family, bytes, {
-          weight: String(face.weight),
-          style: face.style,
-          display: "swap",
-        });
-        (document.fonts as unknown as { add(face: FontFace): void }).add(fontFace);
-        await fontFace.load();
-      } catch {
-        // Unsupported FontFace options or failed font loads keep the CSS fallback.
-      }
-    })());
+    tasks.push(ensureFont(face.family, face.weight, face.style, url, key).catch(() => undefined));
   }
-  await Promise.all(tasks);
+  await abortable(Promise.all(tasks), signal);
   try {
-    await document.fonts.ready;
+    await abortable(document.fonts.ready, signal);
   } catch {
     /* ignore */
   }
