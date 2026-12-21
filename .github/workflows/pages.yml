@@ -36,8 +36,15 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Cache FaSlide fonts
+        uses: actions/cache@v4
+        with:
+          path: ~/.faslide/assets/fonts
+          key: faslide-fonts-${{ hashFiles('assets/fonts/registry.json') }}
       - run: npm ci
       - run: npm run check
+      - name: Fetch gallery fonts
+        run: node dist/cli/faslide.mjs fonts fetch "Source Han Serif CN" MiSans
       - run: npm run check:gallery
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
