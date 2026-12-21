@@ -56,6 +56,8 @@ faslide build deck.ts -o deck.pptx
 
 仓库包含一个静态画廊，提供只读预览和预生成的 PPTX 下载：
 
+线上画廊：https://shingwha.github.io/FaSlide/
+
 ```bash
 npm run gallery:build
 npm run gallery:dev

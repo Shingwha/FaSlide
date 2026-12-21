@@ -56,6 +56,8 @@ faslide build deck.ts -o deck.pptx
 
 The repository includes a static gallery with read-only previews and prebuilt PPTX downloads:
 
+Live gallery: https://shingwha.github.io/FaSlide/
+
 ```bash
 npm run gallery:build
 npm run gallery:dev
