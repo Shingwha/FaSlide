@@ -1,0 +1,62 @@
+# FaSlide
+
+[English](README.md) | [中文](README.zh-CN.md)
+
+FaSlide 将一个自包含的 TypeScript 项目转换为原生、可编辑的 PowerPoint 演示稿。编写的文件是唯一事实来源，最终交付物是项目目录和生成的 `.pptx` 文件。
+
+## 功能
+
+- 原生可编辑文字、列表、形状、表格、图表和 OMML 公式。
+- 基于 TypeScript 函数的确定性 Flex/Grid 布局。
+- 字体嵌入、幻灯片切换和对象动画。
+- 跨平台 CLI，支持离线构建和显式字体下载。
+- 内置面向 AI Agent 的 authoring Skill。
+
+## 安装
+
+需要 **Node.js 22 或更高版本**，不需要 npm。
+
+### CLI
+
+Windows PowerShell：
+
+```powershell
+irm https://raw.githubusercontent.com/Shingwha/FaSlide/main/install.ps1 | iex
+```
+
+Linux 或 macOS：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Shingwha/FaSlide/main/install.sh | sh
+```
+
+### Skill
+
+```powershell
+faslide skill install
+```
+
+### 验证
+
+```powershell
+faslide --version
+faslide update check
+faslide skill status
+```
+
+## 基本使用
+
+```powershell
+faslide build deck.ts -o deck.pptx
+```
+
+`build` 接受 `deck.ts` 文件或包含 `deck.ts` 的目录。校验失败时会阻止写出，并保留已有输出。构建过程离线运行；需要的字体请提前显式下载。
+
+## 文档
+
+- [快速开始](docs/GETTING_STARTED.md)
+- [Authoring Skill](skill/faslide/SKILL.md)
+- [API 参考](skill/faslide/references/api.md)
+- [示例配方](skill/faslide/references/recipes.md)
+- [架构](docs/ARCHITECTURE.md)
+- [开发指南](docs/DEVELOPMENT.md)

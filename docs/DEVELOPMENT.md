@@ -14,28 +14,23 @@ npm run check
 npm run package:runtime
 ```
 
-`npm run check` runs strict typechecking, builds the CLI, and runs the full Vitest suite.
+`npm run check` runs strict typechecking, builds the CLI, and runs the full Vitest
+suite.
 
-## 2. Packages and dependency graph
+## 2. Package graph
 
 ```text
 compiler ───────► core ───────► sdk
  │                  ▲            │
- │                  │            │
  ├──────► fonts ────┘            │
  │                               │
-pptx ────────────────────────────┘
+ pptx ────────────────────────────┘
  │
-build ───────► cli
+ build ───────► cli
 ```
 
-- **`packages/sdk/src`** — public schema and builders. `theme.ts` owns theme types and `Theme`; `authoring.ts` owns document/node types and builders; `primitives.ts` owns shared public primitives.
-- **`packages/core/src`** — internal contracts, units, diagnostics, theme helpers, preset metadata, ZIP and MathML utilities.
-- **`packages/compiler/src`** — `compile.ts`, `authoring/normalize.ts`, `authoring/theme.ts`, `layout/*`, `charts/*`, `formula/*`, `motion.ts`, and project loading.
-- **`packages/pptx/src`** — native OOXML writer. Reads Scene and resources only.
-- **`packages/build/src`** — stable build facade and atomic output.
-- **`packages/fonts/src`** — font parsing/shaping, registry/cache/download, subsetting, and embedding.
-- **`packages/cli/src`** — thin executable and resource commands.
+See [Architecture](ARCHITECTURE.md) for package responsibilities and the compiler
+pipeline.
 
 ## 3. Public API rules
 
@@ -69,20 +64,21 @@ build ───────► cli
 - CLI surface:
   ```text
   faslide build <entry> [-o <out.pptx>]
-   faslide --version
-   faslide update check [--force] [--json]
+  faslide --version
+  faslide update check [--dir <skills-dir>] [--force] [--json]
   faslide fonts list
   faslide fonts fetch <family...>
   faslide icons list
   faslide shapes list
-   faslide skill status [--dir <skills-dir>]
-  faslide skill install
-   faslide skill uninstall [--dir <skills-dir>] [--yes]
+  faslide skill status [--dir <skills-dir>]
+  faslide skill install [--dir <skills-dir>] [--force] [--dry-run]
+  faslide skill uninstall [--dir <skills-dir>] [--yes] [--dry-run]
   ```
 - Builds never download fonts implicitly.
 - `package.json.version` is the release version. `SKILL.md` frontmatter must match it, and the runtime `VERSION.json` is generated from it.
 - Public Releases contain platform runtime ZIPs and `SHA256SUMS`; GitHub's automatic source archives are sufficient.
 - Every release bumps the version, including documentation-only Skill changes. Never reuse a published tag.
+- `.github/workflows/release.yml` builds Windows, Linux, and macOS runtimes and publishes the Release when a `v*` tag is pushed.
 
 ## 6. Tests
 
@@ -98,9 +94,99 @@ Tests are contract-oriented and compact:
 - `tests/integration/cli-lifecycle.test.ts` — version metadata, Release checks, and Skill install/status/uninstall behavior.
 - `tests/unit/**` — fonts, formula conversion, and project assets.
 
-Avoid micro-tests for every field and large snapshots. Prefer behavior assertions and stable diagnostic codes.
+Avoid micro-tests for every field and large snapshots. Prefer behavior assertions
+and stable diagnostic codes.
 
-## 7. Working conventions
+## 7. Verification
+
+### Automated gates
+
+`npm run check` verifies:
+
+- strict TypeScript checking across packages and tests;
+- CLI bundle build;
+- serializable schema and JSON roundtrip;
+- theme references, style patches, Container layout, and authoring functions;
+- native lists, OMML, ChartML/ChartEx parts, workbooks, shapes, and fonts;
+- deterministic CLI builds, atomic no-write behavior, resources, offline operation,
+  version metadata, and Skill lifecycle commands.
+
+Automated tests do not open desktop PowerPoint. XML assertions do not prove how a
+particular PowerPoint build lays out or rasterizes a file.
+
+### Native PPTX structure
+
+Integration tests generate real `.pptx` packages and inspect ZIP parts and XML:
+
+- one `<a:p>` per logical paragraph;
+- native `buAutoNum`, `buChar`, indentation, and `startAt`;
+- ChartML/ChartEx parts and embedded `.xlsx` workbooks;
+- OMML in display and mixed paragraphs;
+- preset `a:prstGeom` and custom `a:custGeom`;
+- font parts and embedding flags.
+
+### Manual PowerPoint checks
+
+Use desktop PowerPoint for behavior only the target application proves.
+
+Build a presentation with:
+
+- a numbered item wrapping across several native lines;
+- a nested bullet;
+- a numbered run restarted at a non-1 value;
+- a numbered run restarted at 1;
+- an ordinary paragraph between numbered runs.
+
+Inspect:
+
+- sequential numbers increment once per logical item;
+- continuation lines align under the hanging indent;
+- nested bullets use the intended glyph and indentation;
+- explicit starts and restarts display correctly;
+- OMML remains visible and editable.
+
+Also review:
+
+- text wrapping, font appearance, and embedded-font behavior;
+- native chart editing and target rendering, especially combo, waterfall, and ChartEx;
+- complex equations and object/slide animation playback;
+- tables with merged cells, wrapped rows, dark headers, and borders.
+
+On Windows, `scripts/verify-pptx.ps1` can open PowerPoint via COM and export slide
+PNGs. Confirm no user PowerPoint process is open first; never force-close user
+documents.
+
+### Known capability constraints
+
+- Waterfall is a stacked-column approximation.
+- Treemap and sunburst target modern desktop PowerPoint.
+- Whole-table/chart opacity and ineligible group opacity diagnose instead of silently degrading.
+- `fontEmbedding` is authored per presentation: `subset` by default, `full`, or explicit `none`.
+
+## 8. Release checklist
+
+For a release candidate:
+
+```powershell
+npm run check
+npm run package:runtime
+```
+
+Before publishing a `vX.Y.Z` tag, verify independently:
+
+- the tag version matches `package.json.version` and the Skill frontmatter;
+- the Release workflow builds all supported platform assets;
+- `SHA256SUMS` matches every uploaded runtime ZIP;
+- a clean install can run `faslide --version` and `faslide --help`;
+- `faslide update check --json` reports CLI and Skill status, with a cached/offline fallback;
+- `fonts list`, `icons list`, and `shapes list` print canonical one-per-line names;
+- an external self-contained project builds through the installed CLI;
+- `faslide skill install` atomically installs or updates the Skill;
+- `faslide skill status` detects missing, current, outdated, newer, and locally modified Skills;
+- `faslide skill uninstall` previews by default and removes only the selected Skill after `--yes`;
+- `uninstall.ps1 -DryRun` and `uninstall.sh --dry-run` preserve files.
+
+## 9. Working conventions
 
 - Public docs, SKILL references, and diagnostics are English.
 - Keep README, architecture docs, tests, and implementation consistent.
