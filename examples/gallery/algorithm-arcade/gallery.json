@@ -1,0 +1,8 @@
+{
+  "title": "Algorithm Arcade",
+  "description": "A playful twelve-page native PowerPoint arcade built from deterministic TypeScript algorithms, shapes, tables, and click animations.",
+  "tags": ["Algorithms", "Animation", "Native", "Playful"],
+  "kind": "presentation",
+  "featured": true,
+  "order": 2
+}

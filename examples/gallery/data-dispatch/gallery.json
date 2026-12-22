@@ -1,0 +1,8 @@
+{
+  "title": "Solar Dispatch",
+  "description": "A twelve-page editorial data story exploring the rhythms, orbits, climates, and scale of the eight planets using NASA planetary facts.",
+  "tags": ["Data", "Charts", "NASA", "Editorial"],
+  "kind": "presentation",
+  "featured": true,
+  "order": 3
+}

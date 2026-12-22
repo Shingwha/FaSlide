@@ -1,0 +1,10 @@
+[
+  { "id": "mercury", "name": "Mercury", "zh": "水星", "diameterKm": 4879, "rotationHours": 1407.6, "orbitalDays": 88.0, "distanceMillionKm": 57.9, "meanTempC": 167, "moons": 0, "ring": false, "color": "#8A6A4F" },
+  { "id": "venus", "name": "Venus", "zh": "金星", "diameterKm": 12104, "rotationHours": -5832.5, "orbitalDays": 224.7, "distanceMillionKm": 108.2, "meanTempC": 464, "moons": 0, "ring": false, "color": "#E0B33C" },
+  { "id": "earth", "name": "Earth", "zh": "地球", "diameterKm": 12756, "rotationHours": 23.9, "orbitalDays": 365.2, "distanceMillionKm": 149.6, "meanTempC": 15, "moons": 1, "ring": false, "color": "#2457A6" },
+  { "id": "mars", "name": "Mars", "zh": "火星", "diameterKm": 6792, "rotationHours": 24.6, "orbitalDays": 687.0, "distanceMillionKm": 228.0, "meanTempC": -65, "moons": 2, "ring": false, "color": "#C43D2B" },
+  { "id": "jupiter", "name": "Jupiter", "zh": "木星", "diameterKm": 142984, "rotationHours": 9.9, "orbitalDays": 4331, "distanceMillionKm": 778.5, "meanTempC": -110, "moons": 95, "ring": true, "color": "#D97732" },
+  { "id": "saturn", "name": "Saturn", "zh": "土星", "diameterKm": 120536, "rotationHours": 10.7, "orbitalDays": 10747, "distanceMillionKm": 1432.0, "meanTempC": -140, "moons": 274, "ring": true, "color": "#4C8D8B" },
+  { "id": "uranus", "name": "Uranus", "zh": "天王星", "diameterKm": 51118, "rotationHours": -17.2, "orbitalDays": 30589, "distanceMillionKm": 2867.0, "meanTempC": -195, "moons": 28, "ring": true, "color": "#7A5AA6" },
+  { "id": "neptune", "name": "Neptune", "zh": "海王星", "diameterKm": 49528, "rotationHours": 16.1, "orbitalDays": 59800, "distanceMillionKm": 4515.0, "meanTempC": -200, "moons": 16, "ring": true, "color": "#2F6B4F" }
+]

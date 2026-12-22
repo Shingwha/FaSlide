@@ -1,0 +1,41 @@
+import { chart, rect, roundRect, text } from "@faslide/sdk";
+import { formatNumber, planets, rotationDays } from "../lib/data";
+import theme from "../theme";
+import { dispatchSlide } from "../ui/frame";
+
+export function rotationSlide() {
+  return dispatchSlide({
+    id: "rotation-periods",
+    index: "03",
+    label: "CLOCKS / 自转周期",
+    notes: "自转周期柱状图使用绝对值；金星与天王星为逆行自转，单独标注。",
+    children: [
+      text({ id: "rotation-title", box: [48, 84, 1000, 54], text: "一天，可以短到 9.9 小时", style: theme.textStyles.title }),
+      text({ id: "rotation-subtitle", box: [48, 142, 1080, 28], text: "木星转得最快；金星的一次自转，比它的一年还长。", style: theme.textStyles.body }),
+      chart({
+        box: [48, 194, 760, 430],
+        type: "bar",
+        title: "自转周期 / 小时（绝对值）",
+        categories: planets.map((planet) => planet.name),
+        series: [{ name: "Rotation period (h)", values: planets.map((planet) => Math.abs(planet.rotationHours)) }],
+        style: theme.chartStyles.news,
+        showLegend: false,
+        showDataLabels: true,
+      }),
+      rect({ id: "rotation-side-panel", box: [840, 194, 360, 430], style: { fill: theme.colors.ink, stroke: { color: theme.colors.ink, width: 1.5 } } }),
+      text({ id: "rotation-side-label", box: [868, 218, 304, 22], text: "FASTEST / SLOWEST", style: { base: theme.textStyles.label, color: theme.colors.yellow } }),
+      text({ id: "rotation-fast-value", box: [868, 258, 304, 62], text: "9.9 h", style: { base: theme.textStyles.metric, color: theme.colors.surface, fontSize: 54 } }),
+      text({ id: "rotation-fast-copy", box: [868, 326, 304, 48], text: "木星：太阳系最短的一天", style: { base: theme.textStyles.body, color: theme.colors.surface } }),
+      text({ id: "rotation-slow-value", box: [868, 402, 304, 62], text: "243 d", style: { base: theme.textStyles.metric, color: theme.colors.yellow, fontSize: 48 } }),
+      text({ id: "rotation-slow-copy", box: [868, 470, 304, 48], text: "金星：约 243 个地球日，且逆向自转", style: { base: theme.textStyles.body, color: theme.colors.surface } }),
+      roundRect({
+        id: "rotation-retrograde",
+        box: [868, 548, 304, 48],
+        style: { fill: theme.colors.red, stroke: { color: theme.colors.surface, width: 1 }, borderRadius: 0, padding: 10 },
+        textFrame: { text: "逆行自转：金星 / 天王星", style: { base: theme.textStyles.small, color: theme.colors.white, fontWeight: "bold" }, textAlign: "center", verticalAnchor: "middle" },
+        animation: { effect: "fadeIn", start: "afterPrevious", duration: 300 },
+      }),
+      text({ id: "rotation-note", box: [48, 636, 1152, 20], text: `换算：地球日 = |自转小时| ÷ 24。水星约 ${formatNumber(rotationDays(1407.6), 1)} 个地球日。`, style: theme.textStyles.code }),
+    ],
+  });
+}
