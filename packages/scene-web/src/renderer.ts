@@ -110,8 +110,6 @@ function buildNode(node: SceneNode, resources: SceneResources): HTMLElement {
   el.style.width = `${node.frame.width}px`;
   el.style.height = `${node.frame.height}px`;
   if (node.opacity !== undefined && node.opacity < 1) el.style.opacity = String(node.opacity);
-  const name = node.name ? ` · ${node.name}` : "";
-  el.title = `${node.id}${name}`;
   el.dataset.nodeLayer = node.layer ?? "content";
   return el;
 }
