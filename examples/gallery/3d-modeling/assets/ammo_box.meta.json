@@ -1,0 +1,50 @@
+{
+  "units": "meter",
+  "parts": {
+    "ammo_box_handle_ring_b": {
+      "label": "Ammo Box Handle Ring B",
+      "color": "#94A3B8",
+      "explode": [
+        0,
+        0.22,
+        -0.12
+      ]
+    },
+    "ammo_box": {
+      "label": "Ammo Box",
+      "color": "#4B5D3A",
+      "explode": [
+        0,
+        0,
+        0
+      ]
+    },
+    "ammo_box_handle_ring_a": {
+      "label": "Ammo Box Handle Ring A",
+      "color": "#94A3B8",
+      "explode": [
+        0,
+        0.22,
+        0.12
+      ]
+    },
+    "ammo_box_latch": {
+      "label": "Ammo Box Latch",
+      "color": "#B7791F",
+      "explode": [
+        0,
+        0.12,
+        0.22
+      ]
+    },
+    "ammo_box_handle": {
+      "label": "Ammo Box Handle",
+      "color": "#334155",
+      "explode": [
+        0,
+        0.3,
+        0
+      ]
+    }
+  }
+}

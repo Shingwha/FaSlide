@@ -1,3 +1,4 @@
+import type { ResolvedModel3DStyle } from "@faslide/sdk";
 import type { Crop, Insets, Rect, Size } from "./units";
 import type { PresetShapeName } from "./preset-shapes.generated";
 
@@ -561,12 +562,29 @@ export interface GroupNodeDef extends NodeBase {
   children: GroupChildNode[];
 }
 
-export type GroupChildNode = ShapeNodeDef | PictureNodeDef | TableNodeDef | ChartNodeDef | EquationNodeDef | GroupNodeDef | ContainerNodeDef;
+export interface ResolvedModel3DView {
+  angle: { yaw: number; pitch: number; roll: number };
+  projection: "orthographic" | "perspective";
+  explode: number | Record<string, { x: number; y: number; z: number }>;
+  parts?: string[];
+}
 
-export type DocNode = ShapeNodeDef | PictureNodeDef | TableNodeDef | ChartNodeDef | EquationNodeDef | GroupNodeDef | ContainerNodeDef;
+export interface Model3DNodeDef extends NodeBase {
+  kind: "model3D";
+  frame?: Rect;
+  asset: string;
+  fit: "contain" | "cover";
+  view: ResolvedModel3DView;
+  style: ResolvedModel3DStyle;
+  alt?: string;
+}
+
+export type GroupChildNode = ShapeNodeDef | PictureNodeDef | Model3DNodeDef | TableNodeDef | ChartNodeDef | EquationNodeDef | GroupNodeDef | ContainerNodeDef;
+
+export type DocNode = ShapeNodeDef | PictureNodeDef | Model3DNodeDef | TableNodeDef | ChartNodeDef | EquationNodeDef | GroupNodeDef | ContainerNodeDef;
 
 export type LayoutNode = ContainerNodeDef;
-export type VisualNodeDef = ShapeNodeDef | PictureNodeDef | TableNodeDef | ChartNodeDef | EquationNodeDef | GroupNodeDef;
+export type VisualNodeDef = ShapeNodeDef | PictureNodeDef | Model3DNodeDef | TableNodeDef | ChartNodeDef | EquationNodeDef | GroupNodeDef;
 
 /** Native full-page transition effects supported by PPTX export. */
 export type SlideTransitionType = "fade" | "push" | "wipe" | "cover" | "dissolve" | "zoom";
@@ -628,9 +646,16 @@ export interface SceneImageInfo {
   hash: string;
 }
 
+export interface SceneModelInfo {
+  id: string;
+  format: "glb" | "obj" | "stl";
+  hash: string;
+}
+
 export interface SceneAssetManifest {
   fonts: Record<string, SceneFontFaceInfo>;
   images: Record<string, SceneImageInfo>;
+  models?: Record<string, SceneModelInfo>;
 }
 
 export interface ResolvedGlyph {
@@ -926,6 +951,15 @@ export interface SceneGroupNode extends SceneNodeBase {
   kind: "group";
   /** 子节点坐标为相对本组左上角的局部坐标。 */
   children: SceneNode[];
+  alt?: string;
+}
+
+/** Reserved for future native 3D export; vector mode expands models into ordinary groups. */
+export interface SceneModelNode extends SceneNodeBase {
+  kind: "model3D";
+  asset: string;
+  view: ResolvedModel3DView;
+  style: ResolvedModel3DStyle;
 }
 
 export type SceneNode = SceneShapeNode | ScenePictureNode | SceneTableNode | SceneChartNode | SceneChartExNode | SceneEquationNode | SceneGroupNode;
@@ -1073,12 +1107,15 @@ export interface CompileResult {
 
 export interface LoadedAsset {
   id: string;
-  kind: "image" | "font";
+  kind: "image" | "font" | "model";
   bytes: Uint8Array;
   mime?: string;
   width?: number;
   height?: number;
   hash: string;
+  format?: "glb" | "obj" | "stl";
+  metadata?: unknown;
+  metadataError?: string;
 }
 
 export type AssetTable = Map<string, LoadedAsset>;

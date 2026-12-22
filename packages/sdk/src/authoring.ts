@@ -3,6 +3,7 @@ import type {
   ColorValue,
   FillValue,
   FontRef,
+  Model3DStyleLike,
   Padding,
   RadiusValue,
   ShadowValue,
@@ -21,6 +22,7 @@ import type {
   BoxInput,
   PageSizeInput,
   PathCommand,
+  Point3D,
   PointInput,
   Rect,
   Size,
@@ -162,6 +164,36 @@ export interface Picture extends VisualProps {
 }
 
 export type PictureInput = Omit<Picture, "kind" | "frame"> & {
+  box?: BoxInput;
+  frame?: BoxInput;
+};
+
+export type Model3DAngle =
+  | "iso"
+  | "front"
+  | "top"
+  | "side"
+  | { yaw: number; pitch: number; roll?: number };
+
+export interface Model3DView {
+  angle?: Model3DAngle;
+  projection?: "orthographic" | "perspective";
+  explode?: number | Readonly<Record<string, Point3D>>;
+  parts?: readonly string[];
+}
+
+export interface Model3D extends VisualProps {
+  kind: "model3D";
+  src: string;
+  frame?: Rect;
+  size?: Size;
+  objectFit?: "contain" | "cover";
+  view?: Model3DView;
+  style?: Model3DStyleLike;
+  alt?: string;
+}
+
+export type Model3DInput = Omit<Model3D, "kind" | "frame"> & {
   box?: BoxInput;
   frame?: BoxInput;
 };
@@ -348,7 +380,7 @@ export type GroupInput = Omit<Group, "kind" | "frame"> & {
   frame?: BoxInput;
 };
 
-export type AuthorNode = Shape | Picture | Equation | Table | Chart | Group | Container;
+export type AuthorNode = Shape | Picture | Model3D | Equation | Table | Chart | Group | Container;
 export type AuthorChild = AuthorNode | false | null | undefined | readonly AuthorChild[];
 export type AuthorChildren = AuthorChild | readonly AuthorChildren[];
 
@@ -522,6 +554,11 @@ export function line(input: LineInput): Shape {
 export function picture(input: PictureInput): Picture {
   const { box, frame, ...rest } = input;
   return { ...rest, kind: "picture", ...frameFields({ box, frame, size: rest.size }) };
+}
+
+export function model3D(input: Model3DInput): Model3D {
+  const { box, frame, ...rest } = input;
+  return { ...rest, kind: "model3D", ...frameFields({ box, frame, size: rest.size }) };
 }
 
 export function equation(input: EquationInput): Equation {

@@ -1,0 +1,33 @@
+{
+  "units": "meter",
+  "parts": {
+    "cube": {
+      "label": "Cube",
+      "color": "#2563EB"
+    },
+    "sphere": {
+      "label": "Sphere",
+      "color": "#0D9488"
+    },
+    "cylinder": {
+      "label": "Cylinder",
+      "color": "#7C3AED"
+    },
+    "cone": {
+      "label": "Cone",
+      "color": "#D97706"
+    },
+    "torus": {
+      "label": "Torus",
+      "color": "#E11D48"
+    },
+    "wedge": {
+      "label": "Wedge",
+      "color": "#0891B2"
+    },
+    "pyramid": {
+      "label": "Pyramid",
+      "color": "#64748B"
+    }
+  }
+}
