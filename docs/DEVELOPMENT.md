@@ -89,10 +89,10 @@ pipeline.
 - `apps/gallery` contains the browser gallery and read-only Viewer.
 - `packages/scene-web` paints resolved Scene data without layout or editing behavior.
 - `examples/gallery/<id>/gallery.json` controls title, description, tags, kind, featured, and order.
-- `examples/gallery/code-canvas` is the current 16-page generative showcase.
+- `examples/gallery` contains the Code / Canvas, Algorithm Arcade, and Solar Dispatch showcases.
 - `npm run gallery:build` writes `dist/gallery`, including a lightweight `cover.json`, full `scene.json`, subset fonts, resources, Viewer pages, and prebuilt PPTX downloads.
 - `npm run check:gallery` builds and validates the complete static gallery.
-- The Pages workflow caches the font library and explicitly fetches the Gallery fonts before `check:gallery`; normal builds remain offline and never fetch fonts implicitly.
+- The Pages workflow caches the font library with a content key derived from the font registry and Gallery theme files. Gallery builds opt into automatic font downloads; normal CLI builds remain offline and never fetch fonts implicitly.
 - Browser behavior is checked manually with `npm run gallery:dev`; pass `-- --production` to exercise production cache headers. Automated browser E2E is not part of the default toolchain.
 - Development serving uses `Cache-Control: no-store`. Production serving uses `no-cache` for HTML/Manifest/Scene JSON and immutable long caching for content-hashed assets.
 - The browser caches Manifest-addressed Cover/Scene JSON and font bytes through the Cache API; cache keys include the Manifest content hash or font content hash, and dev `no-store` responses bypass persistent caching.

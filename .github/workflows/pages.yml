@@ -8,6 +8,7 @@ on:
       - "packages/gallery/**"
       - "packages/scene-web/**"
       - "examples/gallery/**"
+      - "assets/fonts/registry.json"
       - "scripts/build-gallery-app.mjs"
       - "scripts/gallery-*.mjs"
       - "package.json"
@@ -40,11 +41,11 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.faslide/assets/fonts
-          key: faslide-fonts-${{ hashFiles('assets/fonts/registry.json') }}
+          key: faslide-fonts-${{ hashFiles('assets/fonts/registry.json', 'examples/gallery/**/theme.ts') }}
+          restore-keys: |
+            faslide-fonts-
       - run: npm ci
       - run: npm run check
-      - name: Fetch gallery fonts
-        run: node dist/cli/faslide.mjs fonts fetch "Source Han Serif CN" MiSans
       - run: npm run check:gallery
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

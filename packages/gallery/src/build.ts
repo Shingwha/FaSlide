@@ -11,6 +11,7 @@ export interface BuildGalleryOptions {
   root: string;
   out: string;
   appDir: string;
+  allowFontDownload?: boolean;
 }
 
 interface BuiltApp {
@@ -76,8 +77,8 @@ function diagnosticsMessage(source: GallerySource, diagnostics: Awaited<ReturnTy
   ].join("\n");
 }
 
-async function buildDeck(source: GallerySource, out: string): Promise<GalleryEntry> {
-  const compilation = await compileProject(source.entry);
+async function buildDeck(source: GallerySource, out: string, allowFontDownload: boolean): Promise<GalleryEntry> {
+  const compilation = await compileProject(source.entry, { allowFontDownload });
   const errors = compilation.diagnostics.filter((item) => item.severity === "error");
   if (errors.length) throw new Error(diagnosticsMessage(source, compilation.diagnostics));
   if (!compilation.fonts) throw new Error(`Gallery build failed for ${source.id}: compiler did not produce fonts`);
@@ -190,7 +191,7 @@ export async function buildGallery(options: BuildGalleryOptions): Promise<Galler
   copyApp(appDir, out, app);
 
   const entries: GalleryEntry[] = [];
-  for (const source of sources) entries.push(await buildDeck(source, out));
+  for (const source of sources) entries.push(await buildDeck(source, out, options.allowFontDownload === true));
   entries.sort((left, right) => Number(right.featured) - Number(left.featured) || left.order - right.order || left.title.localeCompare(right.title));
   writeViewerPages(out, app, entries);
 
