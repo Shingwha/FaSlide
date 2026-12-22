@@ -21,8 +21,13 @@
   --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   --content: 1320px;
   --pad: clamp(20px, 4vw, 56px);
+  --header-height: 72px;
   --radius: 0px;
   color-scheme: light;
+}
+
+@media (max-width: 860px) {
+  :root { --header-height: 64px; }
 }
 
 :root[data-theme="dark"] {
