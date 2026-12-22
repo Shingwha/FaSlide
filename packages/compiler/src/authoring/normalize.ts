@@ -17,7 +17,6 @@ import {
   type GroupNodeDef,
   type PictureNodeDef,
   type MarkStyleDef,
-  type Model3DNodeDef,
   type MotionSpec,
   type ParagraphDef,
   type ParagraphListDef,
@@ -35,7 +34,6 @@ import {
 import type {
   Presentation,
 } from "@faslide/sdk";
-import { resolveModel3DView } from "@faslide/3d-vector";
 import { shortHash } from "../hash";
 import {
   applyRolePatch,
@@ -57,7 +55,7 @@ export interface NormalizeResult {
 
 type PlacementContext = "slide" | "container" | "group";
 
-const NODE_KINDS = new Set(["shape", "picture", "model3D", "equation", "table", "chart", "group", "container"]);
+const NODE_KINDS = new Set(["shape", "picture", "equation", "table", "chart", "group", "container"]);
 const ALIGN_VALUES = new Set(["start", "center", "end", "justify"]);
 const VERTICAL_VALUES = new Set(["top", "middle", "bottom"]);
 const FIT_VALUES = new Set(["none", "shapeToFitText", "textToFitShape"]);
@@ -554,52 +552,6 @@ function normalizePicture(ctx: AuthorThemeContext, input: Record<string, any>, w
   return out as PictureNodeDef;
 }
 
-function isProjectRelativeModelPath(value: string): boolean {
-  return !value.startsWith("/") && !value.startsWith("\\") && !/^[A-Za-z]:[\\/]/.test(value)
-    && !value.split(/[\\/]/).includes("..");
-}
-
-export function normalizeModel3D(ctx: AuthorThemeContext, input: Record<string, any>, where: string, at?: { pageId?: string; nodeId?: string }): Model3DNodeDef | undefined {
-  reportUnknown(ctx, input, ["kind", "src", "frame", "size", "objectFit", "view", "style", "alt", "id", "name", "animation", "opacity"], where, at);
-  if (typeof input.src !== "string" || !input.src.trim() || !isProjectRelativeModelPath(input.src.trim())) {
-    ctx.diag("MODEL_ASSET_MISSING", `${where}.src must be a non-empty project-relative model path.`, at);
-    return undefined;
-  }
-  const out: Record<string, any> = { kind: "model3D", asset: input.src.trim(), fit: "contain" };
-  const frame = frameFromNode(ctx, input, where, at);
-  if ((input.frame !== undefined || input.size !== undefined) && !frame) return undefined;
-  if (frame) out.frame = frame;
-  applyCommon(ctx, input, out, where, at);
-  if (input.objectFit !== undefined) {
-    const fit = enumValue(ctx, input.objectFit, new Set(["contain", "cover"]), `${where}.objectFit`, at);
-    if (!fit) return undefined;
-    out.fit = fit;
-  }
-  if (typeof input.alt === "string") out.alt = input.alt;
-  else if (input.alt !== undefined) {
-    ctx.diag("VALUE_INVALID", `${where}.alt must be a string.`, at);
-    return undefined;
-  }
-  if (input.view !== undefined) {
-    if (!isRecord(input.view)) {
-      ctx.diag("MODEL_VIEW_INVALID", `${where}.view must be an object.`, at);
-      return undefined;
-    }
-    reportUnknown(ctx, input.view, ["angle", "projection", "explode", "parts"], `${where}.view`, at);
-    if (isRecord(input.view.angle)) reportUnknown(ctx, input.view.angle, ["yaw", "pitch", "roll"], `${where}.view.angle`, at);
-  }
-  try {
-    out.view = resolveModel3DView(input.view ?? {});
-  } catch (error) {
-    ctx.diag("MODEL_VIEW_INVALID", `${where}.view is invalid: ${error instanceof Error ? error.message : String(error)}`, at);
-    return undefined;
-  }
-  const style = ctx.resolveModel3DStyle(input.style, `${where}.style`, at);
-  if (!style) return undefined;
-  out.style = style;
-  return out as Model3DNodeDef;
-}
-
 function normalizeEquation(ctx: AuthorThemeContext, input: Record<string, any>, where: string, at?: { pageId?: string; nodeId?: string }): EquationNodeDef | undefined {
   reportUnknown(ctx, input, ["kind", "latex", "frame", "size", "fontFamily", "fontSize", "color", "textAlign", "opacity", "id", "name", "animation"], where, at);
   if (input.animation !== undefined) ctx.diag("MOTION_TARGET_UNSUPPORTED", `${where}: equations cannot be animation targets.`, at);
@@ -972,7 +924,6 @@ function normalizeNode(ctx: AuthorThemeContext, input: unknown, where: string, a
   switch (kind) {
     case "shape": return normalizeShape(ctx, input, where, nodeAt);
     case "picture": return normalizePicture(ctx, input, where, nodeAt);
-    case "model3D": return normalizeModel3D(ctx, input, where, nodeAt);
     case "equation": return normalizeEquation(ctx, input, where, nodeAt);
     case "table": return normalizeTable(ctx, input, where, nodeAt);
     case "chart": return normalizeChart(ctx, input, where, nodeAt);

@@ -23,18 +23,6 @@ export function collectBackgroundImageRefs(background: BackgroundDef | undefined
 }
 
 /** Collect every image referenced by backgrounds or nodes across the document. */
-export function collectDocumentModelRefs(doc: DeckDoc): Set<string> {
-  const models = new Set<string>();
-  for (const section of doc.sections) {
-    for (const slide of section.slides) {
-      walkDocNodes(slide.nodes, (node) => {
-        if (node.kind === "model3D") models.add(node.asset);
-      });
-    }
-  }
-  return models;
-}
-
 export function collectDocumentImageRefs(doc: DeckDoc): Set<string> {
   const images = new Set<string>();
   collectBackgroundImageRefs(doc.defaults?.background, images);

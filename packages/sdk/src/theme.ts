@@ -1,4 +1,3 @@
-import type { Point3D } from "./primitives";
 import { DEFAULT_THEME_PARTS } from "./theme-defaults";
 export type HexColor = `#${string}`;
 
@@ -17,7 +16,6 @@ export type TextStyleRef = ThemeRef<`textStyles.${string}`>;
 export type ShapeStyleRef = ThemeRef<`shapeStyles.${string}`>;
 export type TableStyleRef = ThemeRef<`tableStyles.${string}`>;
 export type ChartStyleRef = ThemeRef<`chartStyles.${string}`>;
-export type Model3DStyleRef = ThemeRef<`modelStyles.${string}`>;
 
 export type ColorValue = HexColor | ThemeRef;
 export type FontValue = FontRef;
@@ -143,105 +141,6 @@ export interface ChartStyleInput {
 
 export type ChartStyleLike = ChartStyleInput | ChartStyleRef;
 
-export type Model3DColorMode = "source" | "theme" | "mono";
-export type Model3DSurfaceMode = "solid" | "clay" | "xray";
-export type Model3DEdgeMode = "none" | "feature" | "all";
-export type Model3DLightingPreset = "flat" | "studio" | "dramatic";
-export type Model3DShadowPreset = "none" | "soft" | "ground";
-export type Model3DAtmospherePreset = "none" | "mist";
-
-export interface ResolvedModel3DRenderSettings {
-  material: {
-    shadeSteps: number;
-    backfaceCull: boolean;
-    opacity: number;
-  };
-  lighting: {
-    key: Point3D;
-    fill: Point3D;
-    rim: Point3D;
-    ambient: number;
-    keyIntensity: number;
-    fillIntensity: number;
-    rimIntensity: number;
-    specular: number;
-    shininess: number;
-  };
-  edges: {
-    color: HexColor;
-    width: number;
-    opacity: number;
-    featureAngle: number;
-    hiddenLines: boolean;
-    silhouette: boolean;
-    depthWeight: number;
-  };
-  shadow: {
-    color: HexColor;
-    opacity: number;
-    offsetX: number;
-    offsetY: number;
-    layers: number;
-    spread: number;
-    ground: {
-      enabled: boolean;
-      opacity: number;
-      layers: number;
-      scale: number;
-    };
-  };
-  atmosphere: {
-    color: HexColor;
-    density: number;
-  };
-}
-
-export interface Model3DAdvancedSettings {
-  material?: Partial<ResolvedModel3DRenderSettings["material"]>;
-  lighting?: Partial<ResolvedModel3DRenderSettings["lighting"]>;
-  edges?: Partial<ResolvedModel3DRenderSettings["edges"]>;
-  shadow?: Omit<Partial<ResolvedModel3DRenderSettings["shadow"]>, "ground"> & {
-    ground?: Partial<ResolvedModel3DRenderSettings["shadow"]["ground"]>;
-  };
-  atmosphere?: Partial<ResolvedModel3DRenderSettings["atmosphere"]>;
-}
-
-export interface Model3DStyleInput {
-  base?: Model3DStyleRef;
-  color?: Model3DColorMode;
-  surface?: Model3DSurfaceMode;
-  edges?: Model3DEdgeMode;
-  lighting?: Model3DLightingPreset;
-  shadow?: Model3DShadowPreset;
-  atmosphere?: Model3DAtmospherePreset;
-  palette?: readonly ColorValue[];
-}
-
-export type Model3DStyleLike = Model3DStyleInput | Model3DStyleRef;
-
-export interface ResolvedModel3DStyle extends ResolvedModel3DRenderSettings {
-  color: { mode: Model3DColorMode; palette: string[] };
-  surface: { mode: Model3DSurfaceMode };
-  edges: ResolvedModel3DRenderSettings["edges"] & { mode: Model3DEdgeMode };
-  lighting: ResolvedModel3DRenderSettings["lighting"] & { preset: Model3DLightingPreset };
-  shadow: ResolvedModel3DRenderSettings["shadow"] & { preset: Model3DShadowPreset };
-  atmosphere: ResolvedModel3DRenderSettings["atmosphere"] & { preset: Model3DAtmospherePreset };
-}
-
-export interface ThemeModel3DStyleInput {
-  base?: string | Model3DStyleRef;
-  color?: Model3DColorMode;
-  surface?: Model3DSurfaceMode;
-  edges?: Model3DEdgeMode;
-  lighting?: Model3DLightingPreset;
-  shadow?: Model3DShadowPreset;
-  atmosphere?: Model3DAtmospherePreset;
-  palette?: readonly ThemeColorValue[];
-  advanced?: Model3DAdvancedSettings;
-}
-
-export type DefaultModel3DStyleName = "plain" | "technical" | "clay" | "xray" | "hero";
-
 export type ThemeColorValue = string;
 export type ThemeFontValue = string | { file: string };
 
@@ -364,7 +263,6 @@ export interface ThemeDefinition {
   shapeStyles?: Record<string, ThemeShapeStyleInput>;
   tableStyles?: Record<string, ThemeTableStyleInput>;
   chartStyles?: Record<string, ThemeChartStyleInput>;
-  modelStyles?: Record<string, ThemeModel3DStyleInput>;
 }
 
 export type ThemeInput = Omit<ThemeDefinition, "kind" | "id"> & { id?: string };
@@ -397,7 +295,6 @@ export interface Theme {
   readonly shapeStyles: Readonly<Record<string, ShapeStyleRef>> & Record<DefaultShapeStyleName, ShapeStyleRef>;
   readonly tableStyles: Readonly<Record<string, TableStyleRef>>;
   readonly chartStyles: Readonly<Record<string, ChartStyleRef>>;
-  readonly modelStyles: Readonly<Record<string, Model3DStyleRef>> & Record<DefaultModel3DStyleName, Model3DStyleRef>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -436,7 +333,6 @@ export function Theme(input: ThemeInput): Theme {
     ...(source.shapeStyles !== undefined ? { shapeStyles: source.shapeStyles as Record<string, ThemeShapeStyleInput> } : {}),
     ...(source.tableStyles !== undefined ? { tableStyles: source.tableStyles as Record<string, ThemeTableStyleInput> } : {}),
     ...(source.chartStyles !== undefined ? { chartStyles: source.chartStyles as Record<string, ThemeChartStyleInput> } : {}),
-    ...(source.modelStyles !== undefined ? { modelStyles: source.modelStyles as Record<string, ThemeModel3DStyleInput> } : {}),
   };
 
   const palette = definition.chartPalettes?.categorical ?? [];
@@ -457,7 +353,6 @@ export function Theme(input: ThemeInput): Theme {
     shapeStyles: makeRefs(id, "shapeStyles", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.shapeStyles), keysOf(definition.shapeStyles))) as Theme["shapeStyles"],
     tableStyles: makeRefs(id, "tableStyles", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.tableStyles), keysOf(definition.tableStyles))) as Theme["tableStyles"],
     chartStyles: makeRefs(id, "chartStyles", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.chartStyles), keysOf(definition.chartStyles))) as Theme["chartStyles"],
-    modelStyles: makeRefs(id, "modelStyles", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.modelStyles), keysOf(definition.modelStyles))) as Theme["modelStyles"],
   };
   return Object.freeze(handle);
 }

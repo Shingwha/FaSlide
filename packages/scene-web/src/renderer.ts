@@ -21,7 +21,6 @@ function renderGroup(node: SceneGroupNode, resources: SceneResources): HTMLEleme
   el.className = "sf-node sf-group";
   el.dataset.nodeId = node.id;
   el.dataset.nodeKind = "group";
-  if (node.alt) el.setAttribute("aria-label", node.alt);
   const layer = document.createElement("div");
   layer.className = "sf-group-children";
   layer.dataset.groupId = node.id;

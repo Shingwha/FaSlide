@@ -288,7 +288,7 @@ class SlideEmitter {
     const inherited = Math.max(0, Math.min(1, opacityMultiplier * (node.opacity ?? 1)));
     const children = node.children.map((child) => this.nodeXml(child, inherited)).join("");
     return (
-      `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="${id}" name="${escAttr(node.name ?? node.id)}"${node.alt ? ` descr="${escAttr(node.alt)}"` : ""}/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>` +
+      `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="${id}" name="${escAttr(node.name ?? node.id)}"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>` +
       `<p:grpSpPr><a:xfrm><a:off x="${emuFromPx(node.frame.x)}" y="${emuFromPx(node.frame.y)}"/>` +
       `<a:ext cx="${cx}" cy="${cy}"/><a:chOff x="0" y="0"/><a:chExt cx="${cx}" cy="${cy}"/></a:xfrm></p:grpSpPr>` +
       `${children}</p:grpSp>`

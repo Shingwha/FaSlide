@@ -1,9 +1,0 @@
-{
-  "units": "meter",
-  "parts": {
-    "stl": {
-      "label": "Terrain",
-      "color": "#0D9488"
-    }
-  }
-}

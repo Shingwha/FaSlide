@@ -19,12 +19,8 @@ import {
   type TypeStyleDef,
 } from "@faslide/core";
 import type {
-  HexColor,
-  Model3DAdvancedSettings,
-  ResolvedModel3DStyle,
   ThemeDefinition,
 } from "@faslide/sdk";
-import { resolveModel3DStyle, type Model3DStyleOptions } from "@faslide/3d-vector";
 import { DEFAULT_THEME_PARTS } from "@faslide/sdk/theme-defaults";
 import { shortHash } from "../hash";
 
@@ -80,8 +76,6 @@ export interface AuthorThemeContext {
   shapeStyles: Map<string, NormalizedShapeStyle>;
   tableStyles: Map<string, NormalizedTableStyle>;
   chartStyles: Map<string, NormalizedChartStyle>;
-  modelStyles: Map<string, ResolvedModel3DStyle>;
-  modelStyleInputs: Map<string, Model3DStyleOptions>;
   diag(code: string, message: string, where?: StyleLocation & { details?: Record<string, unknown> }): void;
   resolveColor(value: unknown, where: string, mode: ValueMode, at?: StyleLocation): string | undefined;
   resolveFontStack(value: unknown, where: string, mode: ValueMode, at?: StyleLocation): string | undefined;
@@ -95,29 +89,18 @@ export interface AuthorThemeContext {
   resolveShapeStyle(value: unknown, where: string, at?: StyleLocation, mode?: ValueMode): NormalizedShapeStyle | undefined;
   resolveTableStyle(value: unknown, where: string, at?: StyleLocation, mode?: ValueMode): NormalizedTableStyle | undefined;
   resolveChartStyle(value: unknown, where: string, at?: StyleLocation, mode?: ValueMode): NormalizedChartStyle | undefined;
-  resolveModel3DStyle(value: unknown, where: string, at?: StyleLocation, mode?: ValueMode): ResolvedModel3DStyle | undefined;
 }
 
 const IDENTIFIER_RE = /^[A-Za-z][A-Za-z0-9_-]*$/;
 const THEME_ROOT_KEYS = new Set([
   "kind", "id", "name", "colors", "fonts", "spacing", "radii", "strokeWidths", "shadows",
-  "chartPalettes", "textStyles", "shapeStyles", "tableStyles", "chartStyles", "modelStyles",
+  "chartPalettes", "textStyles", "shapeStyles", "tableStyles", "chartStyles",
 ]);
 const TEXT_KEYS = ["base", "fontFamily", "fontSize", "fontWeight", "fontStyle", "lineHeight", "letterSpacing", "color", "textDecoration"] as const;
 const SHADOW_KEYS = ["color", "blur", "offsetX", "offsetY", "opacity"] as const;
 const SHAPE_KEYS = ["base", "fill", "stroke", "boxShadow", "borderRadius", "padding"] as const;
 const TABLE_KEYS = ["base", "header", "body", "border", "padding"] as const;
 const CHART_KEYS = ["base", "palette", "fontFamily", "title", "label", "axis", "legend", "grid"] as const;
-const MODEL_STYLE_KEYS = ["base", "color", "surface", "edges", "lighting", "shadow", "atmosphere", "palette", "advanced"] as const;
-const MODEL_ADVANCED_KEYS = ["material", "lighting", "edges", "shadow", "atmosphere"] as const;
-const MODEL_ENUMS = {
-  color: ["source", "theme", "mono"],
-  surface: ["solid", "clay", "xray"],
-  edges: ["none", "feature", "all"],
-  lighting: ["flat", "studio", "dramatic"],
-  shadow: ["none", "soft", "ground"],
-  atmosphere: ["none", "mist"],
-} as const;
 const INSET_SIDES = ["top", "right", "bottom", "left"] as const;
 const NEUTRAL_CHART_DATA: ThemeDataColors = {
   categorical: ["#2456d6", "#b4532a", "#1f6b4f", "#5b6d9e", "#8a5d8c", "#3f7e8c"],
@@ -917,237 +900,6 @@ function resolveChartStyleIn(ctx: AuthorThemeContext, value: unknown, where: str
   return out;
 }
 
-function cloneModel3DStyle(style: ResolvedModel3DStyle): ResolvedModel3DStyle {
-  return JSON.parse(JSON.stringify(style)) as ResolvedModel3DStyle;
-}
-
-function mergeDeep(base: unknown, patch: unknown): unknown {
-  if (Array.isArray(base) || Array.isArray(patch) || !isRecord(base) || !isRecord(patch)) {
-    return patch === undefined ? base : patch;
-  }
-  const out: Record<string, unknown> = { ...base };
-  for (const [key, value] of Object.entries(patch)) {
-    if (value === undefined) continue;
-    out[key] = key in base ? mergeDeep(base[key], value) : value;
-  }
-  return out;
-}
-
-function mergeModelStyleInputs(base: Model3DStyleOptions, patch: Model3DStyleOptions): Model3DStyleOptions {
-  const { base: _base, ...rest } = patch;
-  void _base;
-  return mergeDeep(base, rest) as Model3DStyleOptions;
-}
-
-function parseModelAdvanced(ctx: AuthorThemeContext, value: unknown, where: string, mode: ValueMode, at?: StyleLocation): Model3DAdvancedSettings {
-  if (!isRecord(value)) {
-    ctx.diag("MODEL_STYLE_INVALID", `${where} must be an object.`, at);
-    return {};
-  }
-  reportUnknownKeys(ctx, value, MODEL_ADVANCED_KEYS, where, at);
-  const out: Record<string, Record<string, unknown>> = {};
-  const allowed: Record<string, readonly string[]> = {
-    material: ["shadeSteps", "backfaceCull", "opacity"],
-    lighting: ["key", "fill", "rim", "ambient", "keyIntensity", "fillIntensity", "rimIntensity", "specular", "shininess"],
-    edges: ["color", "width", "opacity", "featureAngle", "hiddenLines", "silhouette", "depthWeight"],
-    shadow: ["color", "opacity", "offsetX", "offsetY", "layers", "spread", "ground"],
-    atmosphere: ["color", "density"],
-  };
-  for (const group of MODEL_ADVANCED_KEYS) {
-    const rawGroup = value[group];
-    if (rawGroup === undefined) continue;
-    if (!isRecord(rawGroup)) {
-      ctx.diag("MODEL_STYLE_INVALID", `${where}.${group} must be an object.`, at);
-      continue;
-    }
-    reportUnknownKeys(ctx, rawGroup, allowed[group]!, `${where}.${group}`, at);
-    const target: Record<string, unknown> = {};
-    for (const [key, raw] of Object.entries(rawGroup)) {
-      const label = `${where}.${group}.${key}`;
-      if (key === "color") {
-        const color = resolveColorIn(ctx, raw, label, mode, at);
-        if (color) target.color = color;
-      } else if (key === "key" || key === "fill" || key === "rim") {
-        if (!isRecord(raw)) {
-          ctx.diag("MODEL_STYLE_INVALID", `${label} must be a point.`, at);
-          continue;
-        }
-        reportUnknownKeys(ctx, raw, ["x", "y", "z"], label, at);
-        if (![raw.x, raw.y, raw.z].every(isFiniteNumber)) ctx.diag("MODEL_STYLE_INVALID", `${label} requires finite x, y, and z.`, at);
-        else target[key] = { x: raw.x, y: raw.y, z: raw.z };
-      } else if (key === "ground") {
-        if (!isRecord(raw)) {
-          ctx.diag("MODEL_STYLE_INVALID", `${label} must be an object.`, at);
-          continue;
-        }
-        reportUnknownKeys(ctx, raw, ["enabled", "opacity", "layers", "scale"], label, at);
-        const ground: Record<string, unknown> = {};
-        for (const [groundKey, groundValue] of Object.entries(raw)) {
-          if (groundKey === "enabled") {
-            if (typeof groundValue !== "boolean") ctx.diag("MODEL_STYLE_INVALID", `${label}.enabled must be boolean.`, at);
-            else ground.enabled = groundValue;
-          } else {
-            if (!isFiniteNumber(groundValue)) ctx.diag("MODEL_STYLE_INVALID", `${label}.${groundKey} must be finite.`, at);
-            else ground[groundKey] = groundValue;
-          }
-        }
-        target.ground = ground;
-      } else if (key === "backfaceCull" || key === "hiddenLines" || key === "silhouette") {
-        if (typeof raw !== "boolean") ctx.diag("MODEL_STYLE_INVALID", `${label} must be boolean.`, at);
-        else target[key] = raw;
-      } else if (!isFiniteNumber(raw)) {
-        ctx.diag("MODEL_STYLE_INVALID", `${label} must be finite.`, at);
-      } else {
-        target[key] = raw;
-      }
-    }
-    out[group] = target;
-  }
-  return out as Model3DAdvancedSettings;
-}
-
-function parseModelStylePatch(
-  ctx: AuthorThemeContext,
-  input: Record<string, unknown>,
-  where: string,
-  mode: ValueMode,
-  at: StyleLocation | undefined,
-  allowAdvanced: boolean,
-): Model3DStyleOptions {
-  const allowed = allowAdvanced ? MODEL_STYLE_KEYS : MODEL_STYLE_KEYS.filter((key) => key !== "advanced");
-  reportUnknownKeys(ctx, input, allowed, where, at);
-  const out: Model3DStyleOptions = {};
-  if (input.base !== undefined) out.base = input.base as Model3DStyleOptions["base"];
-  for (const key of Object.keys(MODEL_ENUMS) as Array<keyof typeof MODEL_ENUMS>) {
-    const value = input[key];
-    if (value === undefined) continue;
-    if (typeof value !== "string" || !(MODEL_ENUMS[key] as readonly string[]).includes(value)) {
-      ctx.diag("MODEL_STYLE_INVALID", `${where}.${key} must be one of ${MODEL_ENUMS[key].join(", ")}.`, at);
-    } else {
-      (out as Record<string, unknown>)[key] = value;
-    }
-  }
-  if (input.palette !== undefined) {
-    if (!Array.isArray(input.palette) || input.palette.length === 0) {
-      ctx.diag("MODEL_STYLE_INVALID", `${where}.palette must be a non-empty color array.`, at);
-    } else {
-      const palette: HexColor[] = [];
-      let valid = true;
-      input.palette.forEach((color, index) => {
-        const resolved = resolveColorIn(ctx, color, `${where}.palette[${index}]`, mode, at);
-        if (resolved) palette.push(resolved as HexColor);
-        else valid = false;
-      });
-      if (valid) out.palette = palette;
-    }
-  }
-  if (input.advanced !== undefined && allowAdvanced) out.advanced = parseModelAdvanced(ctx, input.advanced, `${where}.advanced`, mode, at);
-  return out;
-}
-
-function modelStyleRefName(ctx: AuthorThemeContext, value: unknown, where: string, at?: StyleLocation): string | undefined {
-  const ref = refInfo(value);
-  if (ref) {
-    if (ref.themeId !== ctx.definition.id) {
-      ctx.diag("THEME_REFERENCE_FOREIGN", `${where} references a model style from another theme.`, at);
-      return undefined;
-    }
-    if (ref.group !== "modelStyles") {
-      ctx.diag("MODEL_STYLE_INVALID", `${where} requires a model style reference.`, at);
-      return undefined;
-    }
-    return ref.key;
-  }
-  if (typeof value === "string") return value;
-  ctx.diag("MODEL_STYLE_INVALID", `${where} requires a same-theme model style reference.`, at);
-  return undefined;
-}
-
-function namedModelStyleInput(ctx: AuthorThemeContext, value: unknown, where: string, at?: StyleLocation): Model3DStyleOptions | undefined {
-  const name = modelStyleRefName(ctx, value, where, at);
-  if (!name) return undefined;
-  const style = ctx.modelStyleInputs.get(name);
-  if (!style) {
-    ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown model style ${JSON.stringify(name)}.`, at);
-    return undefined;
-  }
-  return JSON.parse(JSON.stringify(style)) as Model3DStyleOptions;
-}
-
-function resolveModel3DStyleIn(ctx: AuthorThemeContext, value: unknown, where: string, at?: StyleLocation, mode: ValueMode = "local"): ResolvedModel3DStyle | undefined {
-  if (value === undefined) return cloneModel3DStyle(ctx.modelStyles.get("plain") ?? resolveModel3DStyle());
-  const ref = refInfo(value);
-  if (ref) {
-    const name = modelStyleRefName(ctx, value, where, at);
-    const style = name ? ctx.modelStyles.get(name) : undefined;
-    if (!style) {
-      if (name) ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown model style ${JSON.stringify(name)}.`, at);
-      return undefined;
-    }
-    return cloneModel3DStyle(style);
-  }
-  if (!isRecord(value)) {
-    ctx.diag("MODEL_STYLE_INVALID", `${where} must be a model style patch or reference.`, at);
-    return undefined;
-  }
-  const patch = parseModelStylePatch(ctx, value, where, mode, at, false);
-  let merged: Model3DStyleOptions = {};
-  if (value.base !== undefined) merged = namedModelStyleInput(ctx, value.base, `${where}.base`, at) ?? {};
-  merged = mergeModelStyleInputs(merged, patch);
-  try {
-    return resolveModel3DStyle(merged);
-  } catch (error) {
-    ctx.diag("MODEL_STYLE_INVALID", `${where} is invalid: ${error instanceof Error ? error.message : String(error)}`, at);
-    return undefined;
-  }
-}
-
-function materializeModelStyles(ctx: AuthorThemeContext, raw: Record<string, unknown>): void {
-  if (raw.modelStyles !== undefined && !isRecord(raw.modelStyles)) ctx.diag("MODEL_STYLE_INVALID", "theme.modelStyles must be an object.");
-  const config: Record<string, unknown> = {
-    ...DEFAULT_THEME_PARTS.modelStyles,
-    ...(isRecord(raw.modelStyles) ? raw.modelStyles : {}),
-  };
-  const resolveNamed = (name: string, stack: string[]): Model3DStyleOptions => {
-    const cached = ctx.modelStyleInputs.get(name);
-    if (cached) return JSON.parse(JSON.stringify(cached)) as Model3DStyleOptions;
-    if (stack.includes(name)) {
-      ctx.diag("MODEL_STYLE_INVALID", `theme.modelStyles.${name} contains a cyclic base reference.`);
-      return {};
-    }
-    const value = config[name];
-    if (!isRecord(value)) {
-      ctx.diag("MODEL_STYLE_INVALID", `theme.modelStyles.${name} must be an object.`);
-      return {};
-    }
-    const patch = parseModelStylePatch(ctx, value, `theme.modelStyles.${name}`, "theme", undefined, true);
-    let merged: Model3DStyleOptions = {};
-    if (value.base !== undefined) {
-      const baseName = modelStyleRefName(ctx, value.base, `theme.modelStyles.${name}.base`);
-      if (baseName) {
-        if (!(baseName in config)) ctx.diag("THEME_UNKNOWN_ROLE", `theme.modelStyles.${name} references unknown model style ${JSON.stringify(baseName)}.`);
-        else merged = resolveNamed(baseName, [...stack, name]);
-      }
-    }
-    merged = mergeModelStyleInputs(merged, patch);
-    ctx.modelStyleInputs.set(name, JSON.parse(JSON.stringify(merged)) as Model3DStyleOptions);
-    return merged;
-  };
-  for (const name of Object.keys(config)) {
-    if (!IDENTIFIER_RE.test(name)) {
-      ctx.diag("MODEL_STYLE_INVALID", `theme.modelStyles.${name} is not a valid style name.`);
-      continue;
-    }
-    const input = resolveNamed(name, []);
-    try {
-      ctx.modelStyles.set(name, resolveModel3DStyle(input));
-    } catch (error) {
-      ctx.diag("MODEL_STYLE_INVALID", `theme.modelStyles.${name} is invalid: ${error instanceof Error ? error.message : String(error)}`);
-      ctx.modelStyles.set(name, resolveModel3DStyle());
-    }
-  }
-}
-
 function themeMaterializationBaseline(ctx: AuthorThemeContext): CompleteTypeStyle {
   return {
     font: ctx.theme.fontStacks.body ? "body" : "__baseline",
@@ -1332,8 +1084,6 @@ export function materializeTheme(definition: ThemeDefinition, bag: Diagnostic[])
     shapeStyles: new Map(),
     tableStyles: new Map(),
     chartStyles: new Map(),
-    modelStyles: new Map(),
-    modelStyleInputs: new Map(),
     diag,
     resolveColor: (value, where, mode, at) => resolveColorIn(ctx, value, where, mode, at),
     resolveFontStack: (value, where, mode, at) => resolveFontStackIn(ctx, value, where, mode, at),
@@ -1347,7 +1097,6 @@ export function materializeTheme(definition: ThemeDefinition, bag: Diagnostic[])
     resolveShapeStyle: (value, where, at, mode) => resolveShapeStyleIn(ctx, value, where, at, mode),
     resolveTableStyle: (value, where, at, mode) => resolveTableStyleIn(ctx, value, where, at, mode),
     resolveChartStyle: (value, where, at, mode) => resolveChartStyleIn(ctx, value, where, at, mode),
-    resolveModel3DStyle: (value, where, at, mode) => resolveModel3DStyleIn(ctx, value, where, at, mode),
   };
 
   if (raw.shadows !== undefined) {
@@ -1408,6 +1157,5 @@ export function materializeTheme(definition: ThemeDefinition, bag: Diagnostic[])
     ctx.chartStyles.set(name, resolveChartStyleIn(ctx, value, `theme.chartStyles.${name}`, undefined, "theme") ?? { fontStack: "__baseline", roles: chartBaselineRoles(), gridColor: "#d5cdbd" });
   }
 
-  materializeModelStyles(ctx, raw);
   return ctx;
 }

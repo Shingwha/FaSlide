@@ -19,12 +19,6 @@ export interface Point {
   y: number;
 }
 
-export interface Point3D {
-  x: number;
-  y: number;
-  z: number;
-}
-
 export type PointInput = readonly [number, number] | Point;
 
 export type PathCommand =

@@ -18,7 +18,6 @@ import {
   type HexColor,
   type PictureNodeDef,
   type LoadedAsset,
-  type Model3DNodeDef,
   type PaintDef,
   type Rect,
   type ResolvedBackgroundLayer,
@@ -31,7 +30,6 @@ import {
   type SceneEquationNode,
   type SceneGroupNode,
   type SceneNode,
-  type SceneModelInfo,
   type ScenePage,
   type SceneShapeNode,
   type SceneTableNode,
@@ -49,9 +47,7 @@ import { resolveChartExSpec } from "./charts/chartex";
 import { latexToMathml } from "./formula/index";
 import { resolveSlideMotion } from "./motion";
 import { normalizeAuthorDeck } from "./authoring/normalize";
-import type { AuthorChildren, AuthorNode, Group as AuthorGroup, Presentation, Shape as AuthorShape, ShapeStyleInput } from "@faslide/sdk";
-import { applyMetadata, detectModelFormat, Model3DError, optimizeScene, parseModelAsset, type Scene3D } from "@faslide/3d-core";
-import { vectorizeModel3D } from "@faslide/3d-vector";
+import type { Presentation } from "@faslide/sdk";
 import {
   layoutNodes,
   layoutTable,
@@ -61,7 +57,7 @@ import {
   type ComposeContext,
   type FramedVisualNode,
 } from "./layout/index";
-import { collectDocumentImageRefs, collectDocumentModelRefs, isLayoutKind, walkDocNodes } from "./walk";
+import { collectDocumentImageRefs, isLayoutKind, walkDocNodes } from "./walk";
 
 export interface CompileOptions {
   assets?: AssetTable;
@@ -191,9 +187,6 @@ class DiagnosticsBag {
   error(code: string, message: string, where: { pageId?: string; nodeId?: string; details?: Record<string, unknown> } = {}): void {
     this.items.push(diagnostic("error", code, message, where));
   }
-  warning(code: string, message: string, where: { pageId?: string; nodeId?: string; details?: Record<string, unknown> } = {}): void {
-    this.items.push(diagnostic("warning", code, message, where));
-  }
   uniqueSorted(): Diagnostic[] {
     const seen = new Set<string>();
     const out: Diagnostic[] = [];
@@ -217,71 +210,6 @@ function hashString(value: string, length = 16): string {
 
 function cloneJson<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
-}
-
-function flattenAuthorNodes(value: AuthorChildren): AuthorNode[] {
-  if (Array.isArray(value)) return value.flatMap((item) => flattenAuthorNodes(item));
-  return value ? [value as AuthorNode] : [];
-}
-
-function generatedFill(value: unknown): PaintDef | null | undefined {
-  if (value === undefined) return undefined;
-  if (value === "none") return null;
-  if (typeof value === "string") return { kind: "solid", color: value };
-  if (value && typeof value === "object" && "color" in value) {
-    const fill = value as { color: string; opacity?: number };
-    return { kind: "solid", color: fill.color, ...(fill.opacity !== undefined ? { opacity: fill.opacity } : {}) };
-  }
-  return undefined;
-}
-
-function generatedStroke(value: unknown): StrokeDef | null | undefined {
-  if (value === undefined) return undefined;
-  if (value === "none") return null;
-  if (typeof value === "string") return { color: value, width: 1, dash: "solid" };
-  if (value && typeof value === "object" && "color" in value) {
-    const stroke = value as { color: string; width?: unknown; dasharray?: string; opacity?: number };
-    return {
-      color: stroke.color,
-      width: typeof stroke.width === "number" ? stroke.width : 1,
-      dash: stroke.dasharray ? "dash" : "solid",
-      ...(stroke.opacity !== undefined ? { opacity: stroke.opacity } : {}),
-    };
-  }
-  return undefined;
-}
-
-function toCoreRect(frame: { left: number; top: number; width: number; height: number }): Rect {
-  return { x: frame.left, y: frame.top, width: frame.width, height: frame.height };
-}
-
-function generatedGroupToDoc(node: AuthorGroup): GroupNodeDef {
-  if (!node.frame) throw new Error("Generated model group has no frame.");
-  const children = flattenAuthorNodes(node.children).map((child): GroupNodeDef["children"][number] => {
-    if (child.kind === "group") return generatedGroupToDoc(child);
-    if (child.kind !== "shape" || !child.frame) throw new Error(`Generated model child ${child.kind} is not supported.`);
-    const shape: AuthorShape = child;
-    const style = shape.style as ShapeStyleInput | undefined;
-    const out: ShapeNodeDef = {
-      kind: "shape",
-      id: shape.id,
-      name: shape.name,
-      frame: toCoreRect(shape.frame!),
-      opacity: shape.opacity,
-      geometry: cloneJson(shape.geometry) as ShapeNodeDef["geometry"],
-      fill: generatedFill(style?.fill),
-      stroke: generatedStroke(style?.stroke),
-    };
-    return out;
-  });
-  return {
-    kind: "group",
-    id: node.id,
-    name: node.name,
-    opacity: node.opacity,
-    frame: toCoreRect(node.frame),
-    children,
-  };
 }
 
 function guessMime(asset: LoadedAsset): string {
@@ -321,7 +249,6 @@ interface ResolveCtx {
   schemeName: string;
   bag: DiagnosticsBag;
   assets: AssetTable;
-  modelCache: Map<string, Scene3D>;
   pageId: string;
   nodeId?: string;
 }
@@ -632,86 +559,13 @@ function resolveGroup(node: GroupNodeDef & { frame: Rect }, ctx: ComposeContext,
   return buildGroup(node, { ...node.frame });
 }
 
-function resolveModel3D(node: Model3DNodeDef & { frame: Rect }, ctx: ComposeContext, resolve: ResolveCtx): SceneGroupNode | null {
-  const at = { pageId: resolve.pageId, nodeId: node.id };
-  const asset = resolve.assets.get(node.asset);
-  if (!asset) {
-    resolve.bag.error("MODEL_ASSET_MISSING", `Missing model asset: ${node.asset}.`, at);
-    return null;
-  }
-  if (asset.kind !== "model") {
-    resolve.bag.error("MODEL_FORMAT_UNSUPPORTED", `Asset ${node.asset} is not a supported model.`, at);
-    return null;
-  }
-  if (asset.metadataError) {
-    resolve.bag.error("MODEL_INVALID_GEOMETRY", `Invalid metadata sidecar for ${node.asset}: ${asset.metadataError}`, at);
-    return null;
-  }
-  const cacheKey = `${node.asset}:${asset.hash}`;
-  let scene = resolve.modelCache.get(cacheKey);
-  if (!scene) {
-    try {
-      let parsed = parseModelAsset(node.asset, asset.bytes);
-      if (asset.metadata !== undefined) {
-        if (!asset.metadata || typeof asset.metadata !== "object" || Array.isArray(asset.metadata)) {
-          throw new Model3DError("MODEL_INVALID_GEOMETRY", `Metadata sidecar for ${node.asset} must be an object.`);
-        }
-        const metadata = applyMetadata(parsed, asset.metadata as Parameters<typeof applyMetadata>[1]);
-        for (const partId of metadata.unknownParts) {
-          resolve.bag.warning("MODEL_PART_UNKNOWN", `Metadata references unknown model part ${JSON.stringify(partId)}.`, { ...at, details: { partId } });
-        }
-        parsed = metadata.scene;
-      }
-      const preserveTriangles = asset.metadata !== undefined
-        && typeof asset.metadata === "object"
-        && asset.metadata !== null
-        && !Array.isArray(asset.metadata)
-        && (asset.metadata as { preserveTriangles?: unknown }).preserveTriangles === true;
-      scene = optimizeScene(parsed, { mergeCoplanar: !preserveTriangles, maxFaces: 5000, maxParts: 256 });
-      resolve.modelCache.set(cacheKey, scene);
-    } catch (error) {
-      const code = error instanceof Model3DError ? error.code : "MODEL_INVALID_GEOMETRY";
-      resolve.bag.error(code, `Could not resolve model ${node.asset}: ${error instanceof Error ? error.message : String(error)}`, at);
-      return null;
-    }
-  }
-  for (const partId of node.view.parts ?? []) {
-    if (!scene.parts.some((part) => part.id === partId)) {
-      resolve.bag.warning("MODEL_PART_UNKNOWN", `View references unknown model part ${JSON.stringify(partId)}.`, { ...at, details: { partId } });
-    }
-  }
-  try {
-    const generated = vectorizeModel3D({
-      id: node.id ?? "model",
-      scene,
-      box: { width: node.frame.width, height: node.frame.height },
-      objectFit: node.fit,
-      view: node.view,
-      style: node.style,
-      opacity: node.opacity,
-      name: node.name,
-    });
-    const groupNode = generatedGroupToDoc(generated);
-    groupNode.frame = { ...node.frame };
-    const resolved = resolveGroup(groupNode, ctx, resolve);
-    if (resolved && node.alt) resolved.alt = node.alt;
-    return resolved;
-  } catch (error) {
-    const code = error instanceof Model3DError ? error.code : "MODEL_INVALID_GEOMETRY";
-    resolve.bag.error(code, `Could not render model ${node.asset}: ${error instanceof Error ? error.message : String(error)}`, at);
-    return null;
-  }
-}
-
 function resolveVisualNode(node: FramedVisualNode, ctx: ComposeContext, resolve: ResolveCtx): SceneNode | null {
-  resolve.nodeId = node.id;
+  resolve.nodeId = node.kind === "shape" || node.kind === "picture" || node.kind === "table" || node.kind === "equation" ? node.id : undefined;
   switch (node.kind) {
     case "shape":
       return resolveShape(node as ShapeNodeDef & { frame: Rect }, { ...ctx, nodeId: node.id }, resolve);
     case "picture":
       return resolvePicture(node as PictureNodeDef & { frame: Rect }, resolve);
-    case "model3D":
-      return resolveModel3D(node as Model3DNodeDef & { frame: Rect }, ctx, resolve);
     case "table":
       return resolveTable(node as TableNodeDef & { frame: Rect }, ctx, resolve);
     case "chart": {
@@ -734,10 +588,6 @@ function resolveVisualNode(node: FramedVisualNode, ctx: ComposeContext, resolve:
   }
 }
 
-function countSceneShapes(nodes: readonly SceneNode[]): number {
-  return nodes.reduce((sum, node) => sum + 1 + (node.kind === "group" ? countSceneShapes(node.children) : 0), 0);
-}
-
 function buildEmptyScene(doc: DeckDoc): Scene {
   return {
     schema: 1,
@@ -746,7 +596,7 @@ function buildEmptyScene(doc: DeckDoc): Scene {
     meta: { ...doc.meta, title: doc.meta?.title ?? "Untitled" },
     fontEmbedding: doc.fontEmbedding ?? "subset",
     pages: [],
-    assets: { fonts: {}, images: {}, models: {} },
+    assets: { fonts: {}, images: {} },
   };
 }
 
@@ -834,25 +684,8 @@ export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOption
     }
   }
 
-  const neededModels = collectDocumentModelRefs(doc);
-  const modelManifest: Record<string, SceneModelInfo> = {};
-  for (const assetId of neededModels) {
-    const asset = assets.get(assetId);
-    if (!asset || asset.kind !== "model") continue;
-    const extension = assetId.toLowerCase().match(/\.([^.]+)$/)?.[1];
-    const format = asset.format ?? (extension === "glb" || extension === "obj" || extension === "stl" ? extension : undefined);
-    if (!format) continue;
-    try {
-      detectModelFormat(assetId, asset.bytes);
-      modelManifest[assetId] = { id: assetId, format, hash: asset.hash };
-    } catch {
-      // resolveModel3D reports the structured format diagnostic with page and node context.
-    }
-  }
-
   const pages: ScenePage[] = [];
   const pageHashes: Record<string, string> = {};
-  const modelCache = new Map<string, Scene3D>();
   const ids = new Set<string>();
   let pageIndex = 0;
   for (const section of doc.sections ?? []) {
@@ -893,7 +726,6 @@ export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOption
         schemeName,
         bag,
         assets,
-        modelCache,
         pageId: slide.id,
       });
       const framed = layoutNodes(slide.nodes, ctx);
@@ -905,14 +737,10 @@ export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOption
           schemeName,
           bag,
           assets,
-          modelCache,
           pageId: slide.id,
           nodeId: node.id,
         });
         if (sceneNode) resolved.push(sceneNode);
-      }
-      if (countSceneShapes(resolved) > 20000) {
-        bag.error("MODEL_FACE_BUDGET_EXCEEDED", `Slide ${slide.id} exceeds the vector shape budget of 20000.`, { pageId: slide.id, details: { shapes: countSceneShapes(resolved), budget: 20000 } });
       }
       // chrome layer is painted beneath ordinary content; preserve relative order inside each layer.
       const ordered = [
@@ -957,7 +785,7 @@ export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOption
     meta: { ...doc.meta },
     fontEmbedding: doc.fontEmbedding ?? "subset",
     pages,
-    assets: { fonts: fontManifest, images: imageManifest, models: modelManifest },
+    assets: { fonts: fontManifest, images: imageManifest },
   };
   return { result: { scene, diagnostics: bag.uniqueSorted(), pageHashes }, fonts };
 }
