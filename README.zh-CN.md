@@ -61,4 +61,5 @@ faslide build deck.ts -o deck.pptx
 - [API 参考](skill/faslide/references/api.md)
 - [示例配方](skill/faslide/references/recipes.md)
 - [架构](docs/ARCHITECTURE.md)
+- [内核契约](docs/kernel-contract.md)
 - [开发指南](docs/DEVELOPMENT.md)

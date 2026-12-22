@@ -4,7 +4,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import * as SDK from "@faslide/sdk";
 import { libraryIcon } from "@faslide/sdk/icons";
 import { compileDeck, compileProject } from "@faslide/compiler";
-import type { LoadedAsset } from "@faslide/core";
+import type { LoadedAsset } from "@faslide/ir";
+
 import type { FontRegistry } from "@faslide/fonts";
 import { COLORS, createTestFonts, deckOf, FIXTURE, FUNCTION_FIXTURE } from "../support/compiler";
 import { useTinyFontCache } from "../support/font-cache";
@@ -67,15 +68,15 @@ describe("v3 authoring schema and compilation", () => {
     const assetId = "assets/pixel.png";
     const image: LoadedAsset = { id: assetId, kind: "image", bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47]), mime: "image/png", width: 100, height: 50, hash: "pixel" };
     const deck = deckOf(theme, [
-      SDK.roundRect({ id: "themed", box: [20, 20, 240, 100], style: theme.shapeStyles.card, textFrame: { text: "Card" } }),
-      SDK.roundRect({ id: "local", box: [20, 140, 240, 100], style: { fill: theme.colors.surface, stroke: { color: theme.colors.border, width: theme.strokeWidths.hairline }, boxShadow: theme.shadows.soft, borderRadius: theme.radii.card, padding: theme.spacing.md }, textFrame: { text: "Card" } }),
-      SDK.roundRect({ id: "direct", box: [20, 260, 240, 100], style: { base: theme.shapeStyles.card, fill: theme.colors.surface }, textFrame: { text: "Card" } }),
-      SDK.roundRect({ id: "clear", box: [300, 20, 240, 100], style: { base: theme.shapeStyles.card, fill: "none", boxShadow: "none", stroke: { color: theme.colors.primary, width: 2, dasharray: "2 2" } }, textFrame: { text: "Card" } }),
-      SDK.roundRect({ id: "custom-color", box: [300, 260, 240, 100], style: theme.shapeStyles.inkCard }),
-      SDK.ellipse({ id: "gradient", box: [300, 140, 120, 100], style: { fill: { kind: "linearGradient", angle: 45, stops: [{ position: 0, color: "#000000", opacity: 0.5 }, { position: 1, color: theme.colors.primary }] }, stroke: theme.colors.accent, boxShadow: theme.shadows.soft } }),
+      SDK.roundRect({ id: "themed", frame: [20, 20, 240, 100], style: theme.shapeStyles.card, textFrame: { text: "Card" } }),
+      SDK.roundRect({ id: "local", frame: [20, 140, 240, 100], style: { fill: theme.colors.surface, stroke: { color: theme.colors.border, width: theme.strokeWidths.hairline }, boxShadow: theme.shadows.soft, borderRadius: theme.radii.card, padding: theme.spacing.md }, textFrame: { text: "Card" } }),
+      SDK.roundRect({ id: "direct", frame: [20, 260, 240, 100], style: { base: theme.shapeStyles.card, fill: theme.colors.surface }, textFrame: { text: "Card" } }),
+      SDK.roundRect({ id: "clear", frame: [300, 20, 240, 100], style: { base: theme.shapeStyles.card, fill: "none", boxShadow: "none", stroke: { color: theme.colors.primary, width: 2, dasharray: "2 2" } }, textFrame: { text: "Card" } }),
+      SDK.roundRect({ id: "custom-color", frame: [300, 260, 240, 100], style: theme.shapeStyles.inkCard }),
+      SDK.ellipse({ id: "gradient", frame: [300, 140, 120, 100], style: { fill: { kind: "linearGradient", angle: 45, stops: [{ position: 0, color: "#000000", opacity: 0.5 }, { position: 1, color: theme.colors.primary }] }, stroke: theme.colors.accent, boxShadow: theme.shadows.soft } }),
       SDK.line({ id: "line", from: [10, 420], to: [100, 420], endArrow: "triangle" }),
       libraryIcon({ id: "icon", icon: "house", frame: [300, 260, 32, 32], style: { stroke: { color: theme.colors.primary, width: 3 } } }),
-      SDK.picture({ id: "picture", src: assetId, box: [450, 20, 100, 50], style: { stroke: { color: theme.colors.accent, width: 2, opacity: 0.5 }, boxShadow: { color: "#000000", blur: 4, offsetX: 1, offsetY: 2, opacity: 0.3 }, borderRadius: 8 } }),
+      SDK.picture({ id: "picture", src: assetId, frame: [450, 20, 100, 50], style: { stroke: { color: theme.colors.accent, width: 2, opacity: 0.5 }, boxShadow: { color: "#000000", blur: 4, offsetX: 1, offsetY: 2, opacity: 0.3 }, borderRadius: 8 } }),
     ]);
     const restored = JSON.parse(JSON.stringify(deck));
     expect(restored.kind).toBe("presentation");
@@ -98,16 +99,16 @@ describe("v3 authoring schema and compilation", () => {
 
   it("applies base and patch styles property by property across nodes, paragraphs, spans, and cells", async () => {
     const result = await ok([
-      SDK.text({ id: "override", box: [10, 10, 900, 100], text: "Direct override", style: { base: theme.textStyles.title, fontSize: 40, fontStyle: "normal" } }),
-      SDK.text({ id: "partial", box: [10, 110, 900, 100], text: "Partial", style: { fontStyle: "italic" } }),
-      SDK.text({ id: "paragraphs", box: [10, 210, 1000, 380], style: theme.textStyles.title, text: [
+      SDK.text({ id: "override", frame: [10, 10, 900, 100], text: "Direct override", style: { base: theme.textStyles.title, fontSize: 40, fontStyle: "normal" } }),
+      SDK.text({ id: "partial", frame: [10, 110, 900, 100], text: "Partial", style: { fontStyle: "italic" } }),
+      SDK.text({ id: "paragraphs", frame: [10, 210, 1000, 380], style: theme.textStyles.title, text: [
         SDK.paragraph({ parts: ["inherit"] }),
         SDK.paragraph({ parts: ["plain patch"], style: { textDecoration: "underline" } }),
         SDK.paragraph({ parts: ["complete replacement"], style: theme.textStyles.body }),
         SDK.paragraph({ parts: [SDK.span("span overrides", { fontStyle: "normal", textDecoration: "none", color: theme.colors.accent }), " tail"], style: theme.textStyles.title }),
       ] }),
       SDK.table({
-        id: "cells", box: [480, 20, 500, 120], columns: [250, 250], style: theme.tableStyles.report, border: "none",
+        id: "cells", frame: [480, 20, 500, 120], columns: [250, 250], style: theme.tableStyles.report, border: "none",
         rows: [
           [SDK.cell({ text: "H", style: { fontStyle: "italic" }, fill: { color: "#102A43" } }), SDK.cell({ text: "H2", style: theme.textStyles.title })],
           [SDK.cell({ text: "B", style: { fontStyle: "italic" }, borders: { top: "none" }, padding: { left: 3 } }), SDK.cell({ text: "plain", borders: "none" })],
@@ -130,14 +131,14 @@ describe("v3 authoring schema and compilation", () => {
 
   it("flattens authoring functions deterministically and supports one flex/grid Container plus animation", async () => {
     function StatCard({ label, id }: { label: string; id?: string }): SDK.AuthorNode {
-      return SDK.roundRect({ id, box: [50, 200, 160, 60], style: { fill: theme.colors.surface, stroke: theme.colors.border, borderRadius: theme.radii.card }, textFrame: { text: label } });
+      return SDK.roundRect({ id, frame: [50, 200, 160, 60], style: { fill: theme.colors.surface, stroke: theme.colors.border, borderRadius: theme.radii.card }, textFrame: { text: label } });
     }
     const slide = SDK.Slide({
       id: "p",
       children: [
         StatCard({ label: "A" }),
         StatCard({ label: "B" }),
-        SDK.group({ id: "g", box: [300, 200, 100, 80], animation: { effect: "fadeIn" }, children: [SDK.rect({ box: [0, 0, 20, 20], style: { fill: theme.colors.primary } })] }),
+        SDK.group({ id: "g", frame: [300, 200, 100, 80], animation: { effect: "fadeIn" }, children: [SDK.rect({ frame: [0, 0, 20, 20], style: { fill: theme.colors.primary } })] }),
         SDK.container({ id: "row", frame: [50, 320, 300, 80], display: "flex", flexDirection: "row", gap: 16, children: [SDK.rect({ size: { width: 40, height: 40 }, style: { fill: theme.colors.accent } }), SDK.rect({ size: { width: 40, height: 40 }, style: { fill: theme.colors.primary } })] }),
         SDK.container({ id: "grid", frame: [50, 420, 300, 100], display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, children: [SDK.rect({ size: { width: 40, height: 40 }, style: { fill: theme.colors.accent } }), SDK.rect({ size: { width: 40, height: 40 }, style: { fill: theme.colors.primary } })] }),
       ],
@@ -207,16 +208,16 @@ describe("v3 authoring schema and compilation", () => {
   it("rejects unknown options, foreign references, invalid ranges, and unsupported modifiers with structured diagnostics", async () => {
     const foreign = SDK.Theme({ id: "foreign", colors: { ...COLORS } });
     const cases: Array<[string, () => SDK.AuthorChildren, string]> = [
-      ["bare fill token", () => [SDK.rect({ box: [0, 0, 10, 10], style: { fill: "primary" as any } })], "VALUE_INVALID"],
-      ["foreign handle", () => [SDK.rect({ box: [0, 0, 10, 10], style: { fill: foreign.colors.primary } })], "THEME_REFERENCE_FOREIGN"],
-      ["unknown fill key", () => [SDK.rect({ box: [0, 0, 10, 10], style: { fill: { color: "#000000", border: 1 } as any } })], "UNKNOWN_OPTION"],
-      ["bad opacity", () => [SDK.rect({ box: [0, 0, 10, 10], opacity: 1.2, style: { fill: "#000000" } })], "VALUE_INVALID"],
-      ["negative radius", () => [SDK.roundRect({ box: [0, 0, 100, 60], style: { borderRadius: -1 } })], "VALUE_INVALID"],
-      ["table opacity", () => [SDK.table({ box: [0, 0, 100, 80], columns: [100], rows: [[SDK.cell({ text: "x" })]], opacity: 0.5 } as any)], "OPACITY_UNSUPPORTED"],
-      ["chart opacity", () => [SDK.chart({ box: [0, 0, 200, 120], type: "column", categories: ["A"], series: [{ name: "s", values: [1] }], opacity: 0.5 } as any)], "OPACITY_UNSUPPORTED"],
-      ["equation animation", () => [SDK.equation({ box: [0, 0, 160, 60], latex: "x^2", animation: { effect: "fadeIn" } } as any)], "MOTION_TARGET_UNSUPPORTED"],
+      ["bare fill token", () => [SDK.rect({ frame: [0, 0, 10, 10], style: { fill: "primary" as any } })], "VALUE_INVALID"],
+      ["foreign handle", () => [SDK.rect({ frame: [0, 0, 10, 10], style: { fill: foreign.colors.primary } })], "THEME_REFERENCE_FOREIGN"],
+      ["unknown fill key", () => [SDK.rect({ frame: [0, 0, 10, 10], style: { fill: { color: "#000000", border: 1 } as any } })], "UNKNOWN_OPTION"],
+      ["bad opacity", () => [SDK.rect({ frame: [0, 0, 10, 10], opacity: 1.2, style: { fill: "#000000" } })], "VALUE_INVALID"],
+      ["negative radius", () => [SDK.roundRect({ frame: [0, 0, 100, 60], style: { borderRadius: -1 } })], "VALUE_INVALID"],
+      ["table opacity", () => [SDK.table({ frame: [0, 0, 100, 80], columns: [100], rows: [[SDK.cell({ text: "x" })]], opacity: 0.5 } as any)], "OPACITY_UNSUPPORTED"],
+      ["chart opacity", () => [SDK.chart({ frame: [0, 0, 200, 120], type: "column", categories: ["A"], series: [{ name: "s", values: [1] }], opacity: 0.5 } as any)], "OPACITY_UNSUPPORTED"],
+      ["equation animation", () => [SDK.equation({ frame: [0, 0, 160, 60], latex: "x^2", animation: { effect: "fadeIn" } } as any)], "MOTION_TARGET_UNSUPPORTED"],
       ["container animation", () => [SDK.container({ frame: [0, 0, 100, 80], display: "flex", animation: { effect: "fadeIn" }, children: [] } as any)], "MOTION_TARGET_UNSUPPORTED"],
-      ["group opacity with equation", () => [SDK.group({ opacity: 0.5, children: [SDK.rect({ box: [0, 0, 10, 10], style: { fill: "#000000" } }), SDK.equation({ box: [20, 0, 50, 30], latex: "x" })] })], "OPACITY_UNSUPPORTED"],
+      ["group opacity with equation", () => [SDK.group({ opacity: 0.5, children: [SDK.rect({ frame: [0, 0, 10, 10], style: { fill: "#000000" } }), SDK.equation({ frame: [20, 0, 50, 30], latex: "x" })] })], "OPACITY_UNSUPPORTED"],
     ];
     for (const [name, children, code] of cases) {
       const result = await run(children());

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import type { ResolvedChartStyle, ResolvedTextBody, Scene } from "@faslide/core";
+import type { ResolvedChartStyle, ResolvedTextBody, Scene } from "@faslide/ir";
+
 import { renderScenePage, SceneRenderer, findSceneNode } from "@faslide/scene-web";
 
 const chartStyle: ResolvedChartStyle = {
@@ -19,6 +20,16 @@ const chartStyle: ResolvedChartStyle = {
   axisColor: "#555555",
   legendColor: "#444444",
   gridColor: "#dddddd",
+  gridWidth: 0.75,
+  gridVisible: true,
+  chartArea: { fill: null, stroke: null, shadow: null },
+  plotArea: { fill: null, stroke: null, shadow: null },
+  axes: {
+    category: { visible: true, line: { color: "#555555", width: 1, dash: "solid" }, ticks: "outside" },
+    value: { visible: true, line: { color: "#555555", width: 1, dash: "solid" }, ticks: "outside" },
+  },
+  series: { fill: null, stroke: null, lineWidth: 2, gapWidth: 150, overlap: 0, markerSymbol: "circle", markerSize: 6 },
+  dataLabels: { showValue: true, showCategoryName: false, showSeriesName: false, showPercent: false, showBubbleSize: false },
   roles: {
     title: { fontFamily: "Test Sans", size: 18, color: "#111111", italic: false, underline: false, strike: false, fontWeight: 600, tracking: 0 },
     label: { fontFamily: "Test Sans", size: 12, color: "#333333", italic: false, underline: false, strike: false, fontWeight: 400, tracking: 0 },

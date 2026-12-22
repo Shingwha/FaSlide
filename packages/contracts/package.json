@@ -1,0 +1,12 @@
+{
+  "name": "@faslide/contracts",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./preset-shapes.generated": "./src/preset-shapes.generated.ts",
+    "./preset-shapes": "./src/preset-shapes.ts"
+  },
+  "dependencies": {}
+}

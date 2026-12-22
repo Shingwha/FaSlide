@@ -22,7 +22,7 @@ describe("native list and logical paragraph contract", () => {
   it("keeps logical content in Scene and exports native bullets, numbering, and run restarts in one paragraph per item", async () => {
     const firstText = "First long item that should wrap across multiple native visual lines while keeping one logical native paragraph for numbering and continuation";
     const result = await compileOk(theme, [
-      SDK.text({ id: "list", box: [50, 50, 600, 620], style: { fontSize: 20, lineHeight: 1.5 }, text: [
+      SDK.text({ id: "list", frame: [50, 50, 600, 620], style: { fontSize: 20, lineHeight: 1.5 }, text: [
         SDK.paragraph({ parts: [firstText], list: { type: "number" } }),
         SDK.paragraph({ parts: ["Second"], list: { type: "number" } }),
         SDK.paragraph({ parts: ["Sub bullet"], list: { type: "bullet", level: 1 } }),
@@ -33,8 +33,8 @@ describe("native list and logical paragraph contract", () => {
         SDK.paragraph({ parts: ["New run"], list: { type: "number" } }),
         SDK.paragraph({ parts: ["Deep bullet"], list: { type: "bullet", level: 2 } }),
       ] }),
-      SDK.text({ id: "formula-only", box: [700, 50, 320, 100], text: [SDK.paragraph({ parts: [SDK.inlineMath("a^2+b^2=c^2")] })] }),
-      SDK.text({ id: "formula-inline", box: [700, 180, 320, 100], text: [SDK.paragraph({ parts: ["E = ", SDK.inlineMath("mc^2"), " ok"] })] }),
+      SDK.text({ id: "formula-only", frame: [700, 50, 320, 100], text: [SDK.paragraph({ parts: [SDK.inlineMath("a^2+b^2=c^2")] })] }),
+      SDK.text({ id: "formula-inline", frame: [700, 180, 320, 100], text: [SDK.paragraph({ parts: ["E = ", SDK.inlineMath("mc^2"), " ok"] })] }),
     ], { fonts });
     const nodes = result.scene.pages[0]!.nodes as any[];
     const listNode = nodes.find((node) => node.id === "list");
@@ -60,7 +60,7 @@ describe("native list and logical paragraph contract", () => {
     expect(paragraphs[7].list).toEqual({ kind: "number", level: 0, start: 1, hanging: 30, indent: 30, startsRun: true });
     expect(paragraphs[8].list).toEqual({ kind: "bullet", level: 2, start: 1, hanging: 30, indent: 90 });
 
-    const bytes = await writePptx({ scene: result.scene, assets: new Map(), fonts }, { deterministic: true });
+    const { bytes } = await writePptx({ scene: result.scene, assets: new Map(), fonts }, { deterministic: true });
     const xml = strFromU8(unzipSync(bytes)["ppt/slides/slide1.xml"]!);
     const nativeParagraphs = [...xml.matchAll(/<a:p>(.*?)<\/a:p>/gs)].map((match) => match[1]!);
     const item = (text: string) => {
@@ -94,7 +94,7 @@ describe("native list and logical paragraph contract", () => {
 
   it("isolates adjacent restarted runs that reuse a native start value while keeping authored geometry", async () => {
     const result = await compileOk(theme, [SDK.text({
-      id: "restarts", box: [50, 50, 760, 560], style: { fontSize: 20, lineHeight: 1.5 },
+      id: "restarts", frame: [50, 50, 760, 560], style: { fontSize: 20, lineHeight: 1.5 },
       text: [
         SDK.paragraph({ parts: ["First run one"], list: { type: "number" } }),
         SDK.paragraph({ parts: ["First run two"], list: { type: "number" } }),
@@ -115,7 +115,7 @@ describe("native list and logical paragraph contract", () => {
       { kind: "number", level: 0, start: 2, nativeLevel: 8, hanging: 30, indent: 30, startsRun: true, startAt: 2 },
       { kind: "number", level: 0, start: 2, nativeLevel: 8, hanging: 30, indent: 30, startAt: 2 },
     ]);
-    const bytes = await writePptx({ scene: result.scene, assets: new Map(), fonts }, { deterministic: true });
+    const { bytes } = await writePptx({ scene: result.scene, assets: new Map(), fonts }, { deterministic: true });
     const xml = strFromU8(unzipSync(bytes)["ppt/slides/slide1.xml"]!);
     const paragraphsXml = [...xml.matchAll(/<a:p>(.*?)<\/a:p>/gs)].map((match) => match[1]!);
     const item = (text: string) => paragraphsXml.find((paragraph) => paragraph.includes(text))!;
@@ -149,7 +149,7 @@ describe("native list and logical paragraph contract", () => {
       const paragraph = SDK.paragraph({ parts: ["item"], list: list as any, ...(spaceBefore !== undefined ? { spaceBefore } : {}) });
       const result = await compileDeck(SDK.Presentation({
         title: "List diagnostics", theme,
-        sections: [SDK.Section({ slides: [SDK.Slide({ children: [SDK.text({ box: [20, 20, 600, 100], text: [paragraph] })] })] })],
+        sections: [SDK.Section({ slides: [SDK.Slide({ children: [SDK.text({ frame: [20, 20, 600, 100], text: [paragraph] })] })] })],
       }), { fonts });
       expect(result.diagnostics.map((item) => item.code), name).toContain(code);
       for (const item of result.diagnostics) expect(item.message, name).not.toMatch(/[\u4e00-\u9fff]/);

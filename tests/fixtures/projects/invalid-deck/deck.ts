@@ -17,7 +17,7 @@ export default Presentation({
   theme,
   sections: [Section({
     slides: [Slide({
-      children: [text({ box: [80, 80, 160, -20], text: "Invalid" })],
+      children: [text({ frame: [80, 80, 160, -20], text: "Invalid" })],
     })],
   })],
 });

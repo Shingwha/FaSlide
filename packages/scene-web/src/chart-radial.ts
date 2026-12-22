@@ -1,4 +1,5 @@
-import type { ResolvedChartSpec } from "@faslide/core";
+import type { ResolvedChartSpec } from "@faslide/ir";
+
 import { drawLegend, fmtData, layoutChrome, legendItems, niceDomainOf, svg } from "./chart-shared";
 
 export function renderRadar(chart: ResolvedChartSpec, dim: { w: number; h: number }, root: SVGSVGElement): void {

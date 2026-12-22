@@ -1,6 +1,6 @@
 {
   "name": "@faslide/sdk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "exports": {
@@ -10,5 +10,7 @@
     "./preset-shapes.generated": "./src/preset-shapes.generated.ts",
     "./preset-shapes": "./src/preset-shapes.ts"
   },
-  "dependencies": {}
+  "dependencies": {
+    "@faslide/contracts": "0.1.1"
+  }
 }

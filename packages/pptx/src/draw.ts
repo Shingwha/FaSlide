@@ -1,13 +1,6 @@
-import {
-  emuFromPx,
-  type Crop,
-  type GeometryDef,
-  type ImageMaskDef,
-  type Rect,
-  type ResolvedPaint,
-  type ResolvedShadow,
-  type ResolvedStroke,
-} from "@faslide/core";
+import { emuFromPx, isValidDasharray, OOXML_DASH_PRESETS, type Crop, type Rect } from "@faslide/contracts";
+import { type GeometryDef, type ImageMaskDef, type ResolvedPaint, type ResolvedShadow, type ResolvedStroke } from "@faslide/ir";
+
 import { PptxUnsupportedError } from "./errors";
 import { el, solidFill, srgbXml } from "./xml";
 
@@ -129,16 +122,44 @@ const DASH_VALUES: Record<ResolvedStroke["dash"], string> = {
   dot: "sysDot",
 };
 
+const DASH_PRESET_SET: ReadonlySet<string> = new Set(OOXML_DASH_PRESETS);
+
+function dashXml(dasharray: string | undefined, fallback: ResolvedStroke["dash"]): string {
+  const value = dasharray?.trim();
+  if (!value || value === "none") return `<a:prstDash val="${DASH_VALUES[fallback]}"/>`;
+  if (DASH_PRESET_SET.has(value)) return `<a:prstDash val="${value}"/>`;
+  if (!isValidDasharray(value)) throw new PptxUnsupportedError(`Invalid stroke dasharray: ${value}`);
+  const parts = value.split(/[\s,]+/).filter(Boolean).map(Number);
+  const children: string[] = [];
+  for (let index = 0; index < parts.length; index += 2) {
+    const dash = Math.max(0, Math.round(parts[index]! * 9525));
+    const space = Math.max(0, Math.round(parts[index + 1]! * 9525));
+    children.push(`<a:ds d="${dash}" sp="${space}"/>`);
+  }
+  const body = children.join("");
+  return `<a:custDash>${body}</a:custDash>`;
+}
+
+function lineCapXml(linecap: ResolvedStroke["linecap"]): string {
+  return linecap === "round" ? "rnd" : linecap === "square" ? "sq" : "flat";
+}
+
+function lineJoinXml(linejoin: ResolvedStroke["linejoin"]): string {
+  if (linejoin === "miter") return "<a:miter/>";
+  if (linejoin === "bevel") return "<a:bevel/>";
+  return "<a:round/>";
+}
+
 export function lineXml(stroke: ResolvedStroke | undefined, opacityMultiplier = 1): string {
   if (!stroke) return "<a:ln><a:noFill/></a:ln>";
   const width = Math.max(1, Math.round(stroke.width * 9525));
   const startArrow = stroke.startArrow && stroke.startArrow !== "none" ? `<a:headEnd type="${stroke.startArrow}" w="med" len="med"/>` : "";
   const endArrow = stroke.endArrow && stroke.endArrow !== "none" ? `<a:tailEnd type="${stroke.endArrow}" w="med" len="med"/>` : "";
   return (
-    `<a:ln w="${width}" cap="flat">` +
+    `<a:ln w="${width}" cap="${lineCapXml(stroke.linecap)}">` +
     solidFill(stroke.color, opacityMultiplier * (stroke.opacity ?? 1)) +
-    `<a:prstDash val="${DASH_VALUES[stroke.dash] ?? "solid"}"/>` +
-    `<a:round/>` +
+    dashXml(stroke.dasharray, stroke.dash) +
+    lineJoinXml(stroke.linejoin) +
     startArrow +
     endArrow +
     `</a:ln>`

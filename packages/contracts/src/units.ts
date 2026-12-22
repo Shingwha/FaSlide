@@ -1,5 +1,9 @@
 /** Canonical unit helpers. All layout values are logical CSS pixels at 96 DPI. */
 
+export type Px = number;
+export type Ms = number;
+export type Opacity = number;
+
 export const EMU_PER_PX = 9525;
 
 export interface Size {

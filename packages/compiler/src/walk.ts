@@ -1,4 +1,5 @@
-import type { BackgroundDef, DeckDoc, DocNode, GroupNodeDef, LayoutNode } from "@faslide/core";
+import type { BackgroundDef, DeckDoc, DocNode, GroupNodeDef, LayoutNode } from "@faslide/ir";
+
 
 export function isLayoutKind(kind: string): boolean {
   return kind === "container";

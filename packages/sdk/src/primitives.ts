@@ -5,7 +5,7 @@ export interface Rect {
   height: number;
 }
 
-export type BoxInput = readonly [number, number, number, number] | Rect;
+export type FrameInput = readonly [number, number, number, number] | Rect;
 
 export interface Size {
   width: number;
@@ -39,6 +39,7 @@ export type AnimationEdge = "top" | "right" | "bottom" | "left";
 export type AnimationDirection = "up" | "right" | "down" | "left";
 
 export interface AnimationPoint {
+  /** Logical pixel offset from the node's layout position. */
   x: number;
   y: number;
 }
@@ -52,8 +53,15 @@ export interface AnimationPath {
   segments: readonly AnimationPathSegment[];
 }
 
-export type AnimationSpec =
-  | { effect: "appear" | "fadeIn" | "fadeOut" | "disappear" | "zoom" | "zoomOut"; start?: AnimationStart; duration?: number; delay?: number }
+export type InstantAnimationSpec = {
+  effect: "appear" | "disappear";
+  start?: AnimationStart;
+  delay?: number;
+  duration?: never;
+};
+
+export type TimedAnimationSpec =
+  | { effect: "fadeIn" | "fadeOut" | "zoom" | "zoomOut"; start?: AnimationStart; duration?: number; delay?: number }
   | { effect: "flyIn"; from?: AnimationEdge; start?: AnimationStart; duration?: number; delay?: number }
   | { effect: "flyOut"; to?: AnimationEdge; start?: AnimationStart; duration?: number; delay?: number }
   | { effect: "wipe" | "wipeOut"; direction?: AnimationDirection; start?: AnimationStart; duration?: number; delay?: number }
@@ -61,3 +69,5 @@ export type AnimationSpec =
   | { effect: "grow"; scale?: number; start?: AnimationStart; duration?: number; delay?: number }
   | { effect: "spin"; degrees?: number; start?: AnimationStart; duration?: number; delay?: number }
   | { effect: "motionPath"; path: AnimationPath; start?: AnimationStart; duration?: number; delay?: number };
+
+export type AnimationSpec = InstantAnimationSpec | TimedAnimationSpec;

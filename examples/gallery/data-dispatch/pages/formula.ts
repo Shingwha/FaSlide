@@ -15,24 +15,24 @@ export function formulaSlide() {
     label: "METHOD / 换算公式",
     notes: "三个简单公式把不同单位的原始数据转成可比较指标。",
     children: [
-      text({ id: "formula-title", box: [48, 84, 1000, 54], text: "把事实变成可比较的指标", style: theme.textStyles.title }),
-      text({ id: "formula-subtitle", box: [48, 142, 1080, 28], text: "公式不是装饰：它们让“年、天、直径”拥有共同语言。", style: theme.textStyles.body }),
+      text({ id: "formula-title", frame: [48, 84, 1000, 54], text: "把事实变成可比较的指标", style: theme.textStyles.title }),
+      text({ id: "formula-subtitle", frame: [48, 142, 1080, 28], text: "公式不是装饰：它们让“年、天、直径”拥有共同语言。", style: theme.textStyles.body }),
       ...cards.flatMap((card, index) => {
         const x = 48 + index * 392;
         return [
-          rect({ id: `formula-shadow-${card.id}`, box: [x + 7, 202, 368, 400], style: { fill: theme.colors.ink, stroke: "none" } }),
+          rect({ id: `formula-shadow-${card.id}`, frame: [x + 7, 202, 368, 400], style: { fill: theme.colors.ink, stroke: "none" } }),
           roundRect({
             id: `formula-card-${card.id}`,
-            box: [x, 194, 368, 400],
+            frame: [x, 194, 368, 400],
             style: { fill: card.fill, stroke: { color: theme.colors.ink, width: 1.5 }, borderRadius: 0, padding: 22 },
             animation: { effect: "fadeIn", duration: 260, delay: index * 100 },
           }),
-          text({ id: `formula-label-${card.id}`, box: [x + 24, 218, 320, 22], text: card.label, style: { base: theme.textStyles.label, color: card.accent } }),
-          equation({ id: `formula-equation-${card.id}`, box: [x + 24, 270, 320, 84], latex: card.formula, fontSize: 36, color: card.ink }),
-          text({ id: `formula-example-${card.id}`, box: [x + 24, 386, 320, 28], text: card.example, style: { base: theme.textStyles.body, color: card.ink } }),
-          rect({ id: `formula-rule-${card.id}`, box: [x + 24, 432, 320, 1], style: { fill: card.accent, stroke: "none" } }),
-          text({ id: `formula-result-${card.id}`, box: [x + 24, 458, 320, 62], text: card.result, style: { base: theme.textStyles.metric, color: card.accent, fontSize: card.id === "size" ? 34 : 40 } }),
-          text({ id: `formula-note-${card.id}`, box: [x + 24, 540, 320, 36], text: card.id === "day" ? "绝对值用于比较时长；方向另行标注。" : "基于事实表数值进行确定性换算。", style: { base: theme.textStyles.small, color: card.ink } }),
+          text({ id: `formula-label-${card.id}`, frame: [x + 24, 218, 320, 22], text: card.label, style: { base: theme.textStyles.label, color: card.accent } }),
+          equation({ id: `formula-equation-${card.id}`, frame: [x + 24, 270, 320, 84], latex: card.formula, fontSize: 36, color: card.ink }),
+          text({ id: `formula-example-${card.id}`, frame: [x + 24, 386, 320, 28], text: card.example, style: { base: theme.textStyles.body, color: card.ink } }),
+          rect({ id: `formula-rule-${card.id}`, frame: [x + 24, 432, 320, 1], style: { fill: card.accent, stroke: "none" } }),
+          text({ id: `formula-result-${card.id}`, frame: [x + 24, 458, 320, 62], text: card.result, style: { base: theme.textStyles.metric, color: card.accent, fontSize: card.id === "size" ? 34 : 40 } }),
+          text({ id: `formula-note-${card.id}`, frame: [x + 24, 540, 320, 36], text: card.id === "day" ? "绝对值用于比较时长；方向另行标注。" : "基于事实表数值进行确定性换算。", style: { base: theme.textStyles.small, color: card.ink } }),
         ];
       }),
     ],

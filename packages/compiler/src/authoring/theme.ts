@@ -1,23 +1,6 @@
-import {
-  builtinFontFormat,
-  defaultStateColors,
-  deriveOnAccent,
-  diagnostic,
-  findBuiltinFontMeta,
-  isStrictHex6,
-  type ColorScheme,
-  type Diagnostic,
-  type FontFaceDef,
-  type Insets,
-  type PaintDef,
-  type ResolvedStroke,
-  type ShadowTokenDef,
-  type TableBorderDef,
-  type Theme,
-  type ThemeDataColors,
-  type ThemePalette,
-  type TypeStyleDef,
-} from "@faslide/core";
+import { diagnostic, isValidDasharray, type Diagnostic, type Insets } from "@faslide/contracts";
+import { builtinFontFormat, defaultStateColors, deriveOnAccent, findBuiltinFontMeta, isStrictHex6, type ColorScheme, type FontFaceDef, type PaintDef, type ResolvedStroke, type ShadowTokenDef, type TableBorderDef, type Theme, type ThemeDataColors, type ThemePalette, type TypeStyleDef } from "@faslide/ir";
+
 import type {
   ThemeDefinition,
 } from "@faslide/sdk";
@@ -67,6 +50,50 @@ export interface NormalizedChartStyle {
   palette?: string[];
   roles: Record<ChartRoleName, CompleteTypeStyle>;
   gridColor: string;
+  gridWidth: number;
+  gridDasharray?: string;
+  gridVisible: boolean;
+  chartArea: NormalizedChartSurface;
+  plotArea: NormalizedChartSurface;
+  axes: {
+    category: NormalizedChartAxis;
+    value: NormalizedChartAxis;
+  };
+  series: NormalizedChartSeries;
+  dataLabels: NormalizedChartDataLabels;
+}
+
+export interface NormalizedChartSurface {
+  fill?: PaintDef | null;
+  stroke?: ResolvedStroke | null;
+  boxShadow?: ShadowTokenDef | null;
+}
+
+export interface NormalizedChartAxis {
+  visible: boolean;
+  line?: ResolvedStroke | null;
+  ticks: "none" | "outside" | "inside";
+}
+
+export interface NormalizedChartSeries {
+  fill?: PaintDef | null;
+  stroke?: ResolvedStroke | null;
+  lineWidth: number;
+  dasharray?: string;
+  gapWidth: number;
+  overlap: number;
+  markerSymbol: "circle" | "square" | "diamond" | "triangle" | "none";
+  markerSize: number;
+}
+
+export interface NormalizedChartDataLabels {
+  position?: "outEnd" | "inEnd" | "center" | "insideBase" | "t";
+  showValue: boolean;
+  showCategoryName: boolean;
+  showSeriesName: boolean;
+  showPercent: boolean;
+  showBubbleSize: boolean;
+  numberFormat?: "number" | "percent" | "integer";
 }
 
 export interface AuthorThemeContext {
@@ -100,7 +127,7 @@ const TEXT_KEYS = ["base", "fontFamily", "fontSize", "fontWeight", "fontStyle", 
 const SHADOW_KEYS = ["color", "blur", "offsetX", "offsetY", "opacity"] as const;
 const SHAPE_KEYS = ["base", "fill", "stroke", "boxShadow", "borderRadius", "padding"] as const;
 const TABLE_KEYS = ["base", "header", "body", "border", "padding"] as const;
-const CHART_KEYS = ["base", "palette", "fontFamily", "title", "label", "axis", "legend", "grid"] as const;
+const CHART_KEYS = ["base", "palette", "fontFamily", "title", "label", "axis", "legend", "chartArea", "plotArea", "grid", "axes", "series", "dataLabels"] as const;
 const INSET_SIDES = ["top", "right", "bottom", "left"] as const;
 const NEUTRAL_CHART_DATA: ThemeDataColors = {
   categorical: ["#2456d6", "#b4532a", "#1f6b4f", "#5b6d9e", "#8a5d8c", "#3f7e8c"],
@@ -395,18 +422,27 @@ function normalizeStrokeIn(ctx: AuthorThemeContext, value: unknown, where: strin
     ctx.diag("VALUE_INVALID", `${where}.opacity must be between 0 and 1.`, at);
     return undefined;
   }
-  if (value.dasharray !== undefined && typeof value.dasharray !== "string") {
-    ctx.diag("VALUE_INVALID", `${where}.dasharray must be a string.`, at);
+  if (value.dasharray !== undefined && (typeof value.dasharray !== "string" || !isValidDasharray(value.dasharray))) {
+    ctx.diag("VALUE_INVALID", `${where}.dasharray must be an OOXML preset or numeric dash/gap lengths such as "8 5".`, at);
+    return undefined;
+  }
+  if (value.linecap !== undefined && value.linecap !== "butt" && value.linecap !== "round" && value.linecap !== "square") {
+    ctx.diag("VALUE_INVALID", `${where}.linecap must be butt, round, or square.`, at);
+    return undefined;
+  }
+  if (value.linejoin !== undefined && value.linejoin !== "miter" && value.linejoin !== "round" && value.linejoin !== "bevel") {
+    ctx.diag("VALUE_INVALID", `${where}.linejoin must be miter, round, or bevel.`, at);
     return undefined;
   }
   return {
     color,
     width,
-    dash: value.dasharray ? "dash" : "solid",
+    dash: value.dasharray && value.dasharray.trim() !== "none" ? "dash" : "solid",
+    ...(value.dasharray !== undefined ? { dasharray: value.dasharray } : {}),
     ...(value.opacity !== undefined ? { opacity: value.opacity } : {}),
     ...(value.linecap !== undefined ? { linecap: value.linecap } : {}),
     ...(value.linejoin !== undefined ? { linejoin: value.linejoin } : {}),
-  } as ResolvedStroke;
+  };
 }
 
 function normalizeShadowIn(ctx: AuthorThemeContext, value: unknown, where: string, mode: ValueMode, at?: StyleLocation): ShadowTokenDef | null | undefined {
@@ -492,9 +528,7 @@ function cloneTableStyle(style: NormalizedTableStyle): NormalizedTableStyle {
 }
 
 function cloneChartStyle(style: NormalizedChartStyle): NormalizedChartStyle {
-  const roles = {} as Record<ChartRoleName, CompleteTypeStyle>;
-  for (const role of CHART_ROLE_NAMES) roles[role] = completeRole(style.roles[role]);
-  return { fontStack: style.fontStack, ...(style.palette ? { palette: [...style.palette] } : {}), roles, gridColor: style.gridColor };
+  return structuredClone(style);
 }
 
 function rolePatch(role: CompleteTypeStyle): TextStylePatch {
@@ -826,6 +860,24 @@ function chartBaselineRoles(): Record<ChartRoleName, CompleteTypeStyle> {
   };
 }
 
+function defaultChartStyle(): NormalizedChartStyle {
+  return {
+    fontStack: "__baseline",
+    roles: chartBaselineRoles(),
+    gridColor: "#d5cdbd",
+    gridWidth: 0.75,
+    gridVisible: true,
+    chartArea: {},
+    plotArea: {},
+    axes: {
+      category: { visible: true, ticks: "outside" },
+      value: { visible: true, ticks: "outside" },
+    },
+    series: { lineWidth: 2, gapWidth: 150, overlap: 0, markerSymbol: "circle", markerSize: 6 },
+    dataLabels: { showValue: true, showCategoryName: false, showSeriesName: false, showPercent: false, showBubbleSize: false },
+  };
+}
+
 function namedChartStyle(ctx: AuthorThemeContext, value: unknown, where: string, mode: ValueMode, at?: StyleLocation): NormalizedChartStyle | undefined {
   const ref = refInfo(value);
   if (ref) {
@@ -861,8 +913,8 @@ function resolveChartStyleIn(ctx: AuthorThemeContext, value: unknown, where: str
     return undefined;
   }
   const out: NormalizedChartStyle = value.base !== undefined
-    ? namedChartStyle(ctx, value.base, `${where}.base`, mode, at) ?? { fontStack: "__baseline", roles: chartBaselineRoles(), gridColor: "#d5cdbd" }
-    : { fontStack: "__baseline", roles: chartBaselineRoles(), gridColor: "#d5cdbd" };
+    ? namedChartStyle(ctx, value.base, `${where}.base`, mode, at) ?? defaultChartStyle()
+    : defaultChartStyle();
   if (value.palette !== undefined) {
     if (!Array.isArray(value.palette) || value.palette.length === 0) ctx.diag("VALUE_INVALID", `${where}.palette must be a non-empty color array.`, at);
     else {
@@ -886,13 +938,149 @@ function resolveChartStyleIn(ctx: AuthorThemeContext, value: unknown, where: str
     const patch = resolveTextStyleIn(ctx, value[role], `${where}.${role}`, at, mode);
     if (patch) out.roles[role] = applyRolePatch(out.roles[role], patch);
   }
+  const parseSurface = (raw: unknown, label: string): NormalizedChartSurface | undefined => {
+    if (!isRecord(raw)) {
+      ctx.diag("VALUE_INVALID", `${where}.${label} must be an object.`, at);
+      return undefined;
+    }
+    reportUnknownKeys(ctx, raw, ["fill", "stroke", "boxShadow"], `${where}.${label}`, at);
+    const surface: NormalizedChartSurface = {};
+    if (raw.fill !== undefined) {
+      const fill = normalizeFillIn(ctx, raw.fill, `${where}.${label}.fill`, mode, at);
+      if (fill !== undefined) surface.fill = fill;
+    }
+    if (raw.stroke !== undefined) {
+      const stroke = normalizeStrokeIn(ctx, raw.stroke, `${where}.${label}.stroke`, mode, at);
+      if (stroke !== undefined) surface.stroke = stroke;
+    }
+    if (raw.boxShadow !== undefined) {
+      const shadow = normalizeShadowIn(ctx, raw.boxShadow, `${where}.${label}.boxShadow`, mode, at);
+      if (shadow !== undefined) surface.boxShadow = shadow;
+    }
+    return surface;
+  };
+  if (value.chartArea !== undefined) {
+    const surface = parseSurface(value.chartArea, "chartArea");
+    if (surface) out.chartArea = surface;
+  }
+  if (value.plotArea !== undefined) {
+    const surface = parseSurface(value.plotArea, "plotArea");
+    if (surface) out.plotArea = surface;
+  }
   if (value.grid !== undefined) {
     if (!isRecord(value.grid)) ctx.diag("VALUE_INVALID", `${where}.grid must be an object.`, at);
     else {
-      reportUnknownKeys(ctx, value.grid, ["color"], `${where}.grid`, at);
+      reportUnknownKeys(ctx, value.grid, ["color", "width", "dasharray", "visible"], `${where}.grid`, at);
       if (value.grid.color !== undefined) {
         const color = resolveColorIn(ctx, value.grid.color, `${where}.grid.color`, mode, at);
         if (color) out.gridColor = color;
+      }
+      if (value.grid.width !== undefined) {
+        const width = resolveNumberIn(ctx, value.grid.width, "strokeWidths", `${where}.grid.width`, mode, at);
+        if (width !== undefined) out.gridWidth = width;
+      }
+      if (value.grid.dasharray !== undefined) {
+        if (typeof value.grid.dasharray !== "string" || !isValidDasharray(value.grid.dasharray)) ctx.diag("VALUE_INVALID", `${where}.grid.dasharray must be an OOXML preset or numeric dash/gap lengths such as "8 5".`, at);
+        else out.gridDasharray = value.grid.dasharray;
+      }
+      if (value.grid.visible !== undefined) {
+        if (typeof value.grid.visible !== "boolean") ctx.diag("VALUE_INVALID", `${where}.grid.visible must be a boolean.`, at);
+        else out.gridVisible = value.grid.visible;
+      }
+    }
+  }
+  if (value.axes !== undefined) {
+    if (!isRecord(value.axes)) ctx.diag("VALUE_INVALID", `${where}.axes must be an object.`, at);
+    else {
+      reportUnknownKeys(ctx, value.axes, ["category", "value"], `${where}.axes`, at);
+      for (const axisName of ["category", "value"] as const) {
+        const raw = value.axes[axisName];
+        if (raw === undefined) continue;
+        if (!isRecord(raw)) {
+          ctx.diag("VALUE_INVALID", `${where}.axes.${axisName} must be an object.`, at);
+          continue;
+        }
+        reportUnknownKeys(ctx, raw, ["visible", "line", "ticks"], `${where}.axes.${axisName}`, at);
+        const axis = out.axes[axisName];
+        if (raw.visible !== undefined) {
+          if (typeof raw.visible !== "boolean") ctx.diag("VALUE_INVALID", `${where}.axes.${axisName}.visible must be a boolean.`, at);
+          else axis.visible = raw.visible;
+        }
+        if (raw.line !== undefined) {
+          const line = normalizeStrokeIn(ctx, raw.line, `${where}.axes.${axisName}.line`, mode, at);
+          if (line !== undefined) axis.line = line;
+        }
+        if (raw.ticks !== undefined) {
+          if (raw.ticks !== "none" && raw.ticks !== "outside" && raw.ticks !== "inside") ctx.diag("VALUE_INVALID", `${where}.axes.${axisName}.ticks must be none, outside, or inside.`, at);
+          else axis.ticks = raw.ticks;
+        }
+      }
+    }
+  }
+  if (value.series !== undefined) {
+    if (!isRecord(value.series)) ctx.diag("VALUE_INVALID", `${where}.series must be an object.`, at);
+    else {
+      reportUnknownKeys(ctx, value.series, ["fill", "stroke", "lineWidth", "dasharray", "gapWidth", "overlap", "marker"], `${where}.series`, at);
+      if (value.series.fill !== undefined) {
+        const fill = normalizeFillIn(ctx, value.series.fill, `${where}.series.fill`, mode, at);
+        if (fill !== undefined) out.series.fill = fill;
+      }
+      if (value.series.stroke !== undefined) {
+        const stroke = normalizeStrokeIn(ctx, value.series.stroke, `${where}.series.stroke`, mode, at);
+        if (stroke !== undefined) out.series.stroke = stroke;
+      }
+      if (value.series.lineWidth !== undefined) {
+        const width = resolveNumberIn(ctx, value.series.lineWidth, "strokeWidths", `${where}.series.lineWidth`, mode, at);
+        if (width !== undefined) out.series.lineWidth = width;
+      }
+      if (value.series.dasharray !== undefined) {
+        if (typeof value.series.dasharray !== "string" || !isValidDasharray(value.series.dasharray)) ctx.diag("VALUE_INVALID", `${where}.series.dasharray must be an OOXML preset or numeric dash/gap lengths such as "8 5".`, at);
+        else out.series.dasharray = value.series.dasharray;
+      }
+      if (value.series.gapWidth !== undefined) {
+        if (!isFiniteNumber(value.series.gapWidth) || value.series.gapWidth < 0 || value.series.gapWidth > 500) ctx.diag("VALUE_INVALID", `${where}.series.gapWidth must be between 0 and 500.`, at);
+        else out.series.gapWidth = value.series.gapWidth;
+      }
+      if (value.series.overlap !== undefined) {
+        if (!isFiniteNumber(value.series.overlap) || value.series.overlap < -100 || value.series.overlap > 100) ctx.diag("VALUE_INVALID", `${where}.series.overlap must be between -100 and 100.`, at);
+        else out.series.overlap = value.series.overlap;
+      }
+      if (value.series.marker !== undefined) {
+        if (!isRecord(value.series.marker)) ctx.diag("VALUE_INVALID", `${where}.series.marker must be an object.`, at);
+        else {
+          reportUnknownKeys(ctx, value.series.marker, ["symbol", "size"], `${where}.series.marker`, at);
+          if (value.series.marker.symbol !== undefined) {
+            const symbol = value.series.marker.symbol;
+            if (symbol !== "circle" && symbol !== "square" && symbol !== "diamond" && symbol !== "triangle" && symbol !== "none") ctx.diag("VALUE_INVALID", `${where}.series.marker.symbol is invalid.`, at);
+            else out.series.markerSymbol = symbol;
+          }
+          if (value.series.marker.size !== undefined) {
+            if (!isFiniteNumber(value.series.marker.size) || value.series.marker.size < 2 || value.series.marker.size > 72) ctx.diag("VALUE_INVALID", `${where}.series.marker.size must be between 2 and 72.`, at);
+            else out.series.markerSize = value.series.marker.size;
+          }
+        }
+      }
+    }
+  }
+  if (value.dataLabels !== undefined) {
+    if (!isRecord(value.dataLabels)) ctx.diag("VALUE_INVALID", `${where}.dataLabels must be an object.`, at);
+    else {
+      reportUnknownKeys(ctx, value.dataLabels, ["position", "showValue", "showCategoryName", "showSeriesName", "showPercent", "showBubbleSize", "numberFormat"], `${where}.dataLabels`, at);
+      if (value.dataLabels.position !== undefined) {
+        const position = value.dataLabels.position;
+        if (position !== "outEnd" && position !== "inEnd" && position !== "center" && position !== "insideBase" && position !== "t") ctx.diag("VALUE_INVALID", `${where}.dataLabels.position is invalid.`, at);
+        else out.dataLabels.position = position;
+      }
+      for (const key of ["showValue", "showCategoryName", "showSeriesName", "showPercent", "showBubbleSize"] as const) {
+        if (value.dataLabels[key] !== undefined) {
+          if (typeof value.dataLabels[key] !== "boolean") ctx.diag("VALUE_INVALID", `${where}.dataLabels.${key} must be a boolean.`, at);
+          else out.dataLabels[key] = value.dataLabels[key];
+        }
+      }
+      if (value.dataLabels.numberFormat !== undefined) {
+        const format = value.dataLabels.numberFormat;
+        if (format !== "number" && format !== "percent" && format !== "integer") ctx.diag("VALUE_INVALID", `${where}.dataLabels.numberFormat is invalid.`, at);
+        else out.dataLabels.numberFormat = format;
       }
     }
   }
@@ -1154,7 +1342,7 @@ export function materializeTheme(definition: ThemeDefinition, bag: Diagnostic[])
       diag("THEME_INVALID", `theme.chartStyles.${name} is not a valid style name.`);
       continue;
     }
-    ctx.chartStyles.set(name, resolveChartStyleIn(ctx, value, `theme.chartStyles.${name}`, undefined, "theme") ?? { fontStack: "__baseline", roles: chartBaselineRoles(), gridColor: "#d5cdbd" });
+    ctx.chartStyles.set(name, resolveChartStyleIn(ctx, value, `theme.chartStyles.${name}`, undefined, "theme") ?? defaultChartStyle());
   }
 
   return ctx;

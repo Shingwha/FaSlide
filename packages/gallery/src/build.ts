@@ -134,12 +134,13 @@ async function buildDeck(source: GallerySource, out: string, allowFontDownload: 
   const coverPath = `data/decks/${source.id}/cover.json`;
   writeJson(join(out, coverPath), coverBundle, false);
 
-  const pptxBytes = await writePptx({
+  const pptxWrite = await writePptx({
     scene: compilation.scene,
     assets: compilation.assets,
     fonts: compilation.fonts,
     meta: compilation.meta,
   }, { deterministic: true });
+  const pptxBytes = pptxWrite.bytes;
   const pptxName = `${source.id}.pptx`;
   writeFileSync(join(deckDir, pptxName), pptxBytes);
   const pptxPath = `data/decks/${source.id}/${pptxName}`;

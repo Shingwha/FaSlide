@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { FontFaceDef } from "@faslide/core";
+import type { FontFaceDef } from "@faslide/ir";
+
 import { buildTinyTtf } from "./tiny-font";
 
 export const FONT_TEST_FIXTURES_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "fixtures");

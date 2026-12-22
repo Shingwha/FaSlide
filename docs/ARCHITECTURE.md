@@ -5,8 +5,8 @@
 ```text
 project/deck.ts (+ theme.ts, data/*, lib/*, ui/*, pages/*)
   -> @faslide/sdk          serializable authoring schema + thin builders
-  -> @faslide/compiler     load -> normalize -> resolve -> layout
-  -> Scene                 resolved, renderer-agnostic document
+  -> @faslide/compiler     load -> validate -> resolve -> lower -> layout -> capability check
+  -> @faslide/ir           resolved, renderer-agnostic Scene
   -> @faslide/pptx         native OOXML package
   -> @faslide/build        compile + write + atomic output
   -> @faslide/cli          argument parsing and human-readable output
@@ -19,7 +19,7 @@ Authoring functions are ordinary synchronous TypeScript functions evaluated whil
 the project module graph loads. They generate plain authoring data before
 normalization; the compiler never executes or stores functions.
 
-The compiler normalizes once. Scene contains only resolved values: actual colors,
+The compiler normalizes once and lowers authoring semantics into IR. Scene contains only resolved values: actual colors,
 concrete font faces, numeric geometry, complete text roles, table cells, chart data,
 and logical runs.
 
@@ -30,14 +30,16 @@ The public authoring contract is documented in the
 
 | Package | Responsibility |
 |---|---|
-| `@faslide/sdk` | Public schema, types, and builders. No compiler or Scene types. |
-| `@faslide/compiler` | Project loading, normalization, theme/style resolution, chart/formula resolution, layout, diagnostics, and Scene. |
-| `@faslide/pptx` | Native OOXML writer. Consumes Scene and resources only. |
-| `@faslide/build` | Stable build facade: compile, validate, write PPTX, atomic output. |
+| `@faslide/contracts` | Pure semantic primitives, units, diagnostics, capabilities, font reports, preset-shape metadata. |
+| `@faslide/sdk` | Public authoring schema, types, and builders. Depends only on contracts. |
+| `@faslide/ir` | Resolved Scene and theme/chart contracts. No SDK or exporter dependencies. |
+| `@faslide/compiler` | Project loading, validation, theme/style resolution, semantic lowering, layout, diagnostics, capability reports. |
+| `@faslide/pptx` | Pure OOXML serializer. Consumes IR and resources; returns bytes plus font embedding report. |
+| `@faslide/build` | Stable build facade: compile, write, atomic output, capability/font reports. |
 | `@faslide/scene-web` | Read-only browser projection of Scene into DOM and SVG. |
 | `@faslide/gallery` | Static gallery builder, source scanner, manifest/Scene Bundle output, and local server. |
 | `@faslide/fonts` | Font registry/cache, parsing, shaping, subsetting, and embedding. |
-| `@faslide/core` | Internal contracts, units, diagnostics, theme helpers, ZIP and MathML utilities. |
+| `@faslide/core` | Low-level ZIP and MathML utilities only. |
 | `@faslide/cli` | Build/resource commands, version checks, and Skill lifecycle management. |
 
 ## 3. Compiler stages
@@ -80,6 +82,8 @@ Scene is versioned and renderer-agnostic. It contains:
 - numeric geometry and resolved paints.
 
 Scene is an internal/export contract, not a presentation deliverable.
+
+Scene must not contain exporter-specific serialized data. For example, motion paths remain pixel offsets in IR; the PPTX writer converts them to OOXML slide fractions.
 
 ## 5. Extensibility
 

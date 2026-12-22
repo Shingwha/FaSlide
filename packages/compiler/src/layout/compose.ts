@@ -1,13 +1,6 @@
-import {
-  diagnostic,
-  normalizeInsets,
-  type AssetTable,
-  type ContainerNodeDef,
-  type DocNode,
-  type Rect,
-  type ShapeNodeDef,
-  type VisualNodeDef,
-} from "@faslide/core";
+import { diagnostic, normalizeInsets, type Rect } from "@faslide/contracts";
+import { type AssetTable, type ContainerNodeDef, type DocNode, type ShapeNodeDef, type VisualNodeDef } from "@faslide/ir";
+
 import { layoutTable } from "./table";
 import { growShapeFrame, shapeTextFrame } from "./shape";
 import { layoutTextBody, type TextLayoutContext } from "./text";

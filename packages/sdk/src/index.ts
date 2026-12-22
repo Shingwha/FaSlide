@@ -58,7 +58,7 @@ export type {
 
 export type {
   Rect,
-  BoxInput,
+  FrameInput,
   Size,
   PageSizeInput,
   Point,
@@ -72,6 +72,8 @@ export type {
   AnimationStart,
   AnimationEdge,
   AnimationDirection,
+  InstantAnimationSpec,
+  TimedAnimationSpec,
   AnimationPoint,
   AnimationPathSegment,
   AnimationPath,

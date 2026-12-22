@@ -1,23 +1,6 @@
-import {
-  centipointsFromPx,
-  emuFromPx,
-  type Crop,
-  type ImageMaskDef,
-  type LoadedAsset,
-  type ResolvedBackgroundLayer,
-  type ResolvedShadow,
-  type ResolvedStroke,
-  type Scene,
-  type SceneChartExNode,
-  type SceneChartNode,
-  type SceneGroupNode,
-  type ScenePictureNode,
-  type SceneEquationNode,
-  type SceneNode,
-  type ScenePage,
-  type SceneShapeNode,
-  type SceneTableNode,
-} from "@faslide/core";
+import { centipointsFromPx, emuFromPx, type Crop } from "@faslide/contracts";
+import { type ImageMaskDef, type LoadedAsset, type ResolvedBackgroundLayer, type ResolvedShadow, type ResolvedStroke, type Scene, type SceneChartExNode, type SceneChartNode, type SceneGroupNode, type ScenePictureNode, type SceneEquationNode, type SceneNode, type ScenePage, type SceneShapeNode, type SceneTableNode } from "@faslide/ir";
+
 import { chartExFrameXml, chartFrameXml, CHARTEX_FALLBACK_MEDIA_NAME } from "./charts/index";
 import { mathmlToOmml } from "./formula/index";
 import { PptxUnsupportedError } from "./errors";
@@ -86,15 +69,15 @@ function cropForCover(assetW: number, assetH: number, boxW: number, boxH: number
   return { left: 0, top: total / 2, right: 0, bottom: total / 2 };
 }
 
-function containFrame(box: { x: number; y: number; width: number; height: number }, assetW: number, assetH: number) {
+function containFrame(frame: { x: number; y: number; width: number; height: number }, assetW: number, assetH: number) {
   const a = assetW / assetH;
-  const b = box.width / box.height;
+  const b = frame.width / frame.height;
   if (a > b) {
-    const h = box.width / a;
-    return { x: box.x, y: box.y + (box.height - h) / 2, width: box.width, height: h };
+    const h = frame.width / a;
+    return { x: frame.x, y: frame.y + (frame.height - h) / 2, width: frame.width, height: h };
   }
-  const w = box.height * a;
-  return { x: box.x + (box.width - w) / 2, y: box.y, width: w, height: box.height };
+  const w = frame.height * a;
+  return { x: frame.x + (frame.width - w) / 2, y: frame.y, width: w, height: frame.height };
 }
 
 function pictureXml(
@@ -384,7 +367,7 @@ class SlideEmitter {
       for (const [nodeId, shapeId] of this.nodeShapeIds) {
         targets.set(nodeId, { shapeId, buildable: this.buildableShapes.has(nodeId) });
       }
-      motionXml = timingXml(animations, targets);
+      motionXml = timingXml(animations, targets, this.ctx.scene.size);
     }
     const xml =
       xmlHeader() +

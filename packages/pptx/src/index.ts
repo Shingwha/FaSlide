@@ -1,14 +1,7 @@
 import { zipSync } from "@faslide/core/zip";
-import type {
-  AssetTable,
-  DeckMeta,
-  Scene,
-  SceneChartExNode,
-  SceneNode,
-  SceneShapeNode,
-  SceneTableNode,
-  SceneChartNode,
-} from "@faslide/core";
+import type { AssetTable, DeckMeta, Scene, SceneChartExNode, SceneNode, SceneShapeNode, SceneTableNode, SceneChartNode } from "@faslide/ir";
+import type { FontEmbeddingFaceReport, FontEmbeddingReport } from "@faslide/contracts";
+
 import { buildFntdata, type FontRegistry } from "@faslide/fonts";
 import { buildChartExParts, buildChartParts, CHARTEX_FALLBACK_MEDIA_NAME, CHARTEX_FALLBACK_PNG_BASE64 } from "./charts/index";
 import { PptxUnsupportedError } from "./errors";
@@ -39,6 +32,11 @@ export interface PptxCompilation {
 
 export interface PptxOptions {
   deterministic?: boolean;
+}
+
+export interface PptxWriteResult {
+  bytes: Uint8Array;
+  fontEmbedding: FontEmbeddingReport;
 }
 
 export { PptxUnsupportedError } from "./errors";
@@ -135,7 +133,7 @@ interface MediaPart {
  * Project a resolved Scene into a native, editable PPTX package.
  * Pure in-memory write: no filesystem access, no re-layout, no theme resolution.
  */
-export async function writePptx(compilation: PptxCompilation, options: PptxOptions = {}): Promise<Uint8Array> {
+export async function writePptx(compilation: PptxCompilation, options: PptxOptions = {}): Promise<PptxWriteResult> {
   const scene = compilation.scene;
   const resources = { fonts: compilation.fonts, images: compilation.assets };
   if (!scene || scene.schema !== 1) throw new PptxUnsupportedError("writePptx 只接受 schema=1 的 Scene");
@@ -156,15 +154,20 @@ export async function writePptx(compilation: PptxCompilation, options: PptxOptio
   const fontParts: Array<{ path: string; bytes: Uint8Array }> = [];
   const fontRels: Array<{ id: string; target: string }> = [];
   const embeddedEntries: EmbeddedFontEntry[] = [];
+  const fontReport: FontEmbeddingFaceReport[] = [];
   let anySubset = false;
   const fontEmbedding = scene.fontEmbedding ?? "subset";
   if (fontEmbedding !== "none") {
     const strings = collectStrings(scene);
     const used = collectUsedFaces(scene);
-    const faces = Object.values(scene.assets.fonts).filter((face) => face.embed && (used.ids.has(face.id) || used.families.has(face.family)));
+    const usedFaces = Object.values(scene.assets.fonts).filter((face) => used.ids.has(face.id) || used.families.has(face.family));
+    const faces = usedFaces.filter((face) => face.embed);
     const familyCounts = new Map<string, number>();
     for (const face of faces) familyCounts.set(face.family, (familyCounts.get(face.family) ?? 0) + 1);
     const familyEntries = new Map<string, EmbeddedFontEntry>();
+    for (const face of usedFaces) {
+      if (!face.embed) fontReport.push({ faceId: face.id, family: face.family, used: true, embedded: false, reason: "Font face is not marked embeddable." });
+    }
     for (const face of faces) {
       if (!resources.fonts.has(face.id)) throw new PptxUnsupportedError(`主题字体 face 未加载：${face.id}`);
       const runtime = resources.fonts.get(face.id);
@@ -175,6 +178,7 @@ export async function writePptx(compilation: PptxCompilation, options: PptxOptio
         throw new PptxUnsupportedError(`字体 ${face.family} 嵌入失败：${(error as Error).message}`);
       }
       if (result.subset) anySubset = true;
+      fontReport.push({ faceId: face.id, family: face.family, used: true, embedded: true, bytes: result.bytes.byteLength, subset: result.subset });
       const n = fontParts.length + 1;
       const partPath = `ppt/fonts/font${n}.fntdata`;
       fontParts.push({ path: partPath, bytes: result.bytes });
@@ -192,6 +196,13 @@ export async function writePptx(compilation: PptxCompilation, options: PptxOptio
       familyEntries.set(family, entry);
     }
     embeddedEntries.push(...familyEntries.values());
+  } else {
+    const used = collectUsedFaces(scene);
+    for (const face of Object.values(scene.assets.fonts)) {
+      if (used.ids.has(face.id) || used.families.has(face.family)) {
+        fontReport.push({ faceId: face.id, family: face.family, used: true, embedded: false, reason: "Font embedding is disabled." });
+      }
+    }
   }
 
   /* ----------------------------- media ---------------------------------- */
@@ -324,5 +335,5 @@ export async function writePptx(compilation: PptxCompilation, options: PptxOptio
   for (const key of [...parts.keys()].sort()) ordered[key] = parts.get(key)!;
   const fixedMtime = new Date(1980, 0, 1, 0, 0, 0);
   const bytes = zipSync(ordered, { level: 6, mtime: deterministic ? fixedMtime : new Date() });
-  return bytes;
+  return { bytes, fontEmbedding: { mode: fontEmbedding, faces: fontReport } };
 }

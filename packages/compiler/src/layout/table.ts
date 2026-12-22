@@ -1,20 +1,8 @@
-import {
-  diagnostic,
-  normalizeInsets,
-  type Insets,
-  type PaintDef,
-  type Rect,
-  type ResolvedPaint,
-  type ResolvedTableCellBorder,
-  type ResolvedTableCellBorders,
-  type ResolvedTextBody,
-  type SceneTableCell,
-  type TableBorderDef,
-  type TableCellDef,
-  type TableNodeDef,
-  type TextBodyDef,
-} from "@faslide/core";
-import { resolveColor } from "@faslide/core";
+import { diagnostic, normalizeInsets, type Insets, type Rect } from "@faslide/contracts";
+import { type PaintDef, type ResolvedPaint, type ResolvedTableCellBorder, type ResolvedTableCellBorders, type ResolvedTextBody, type SceneTableCell, type TableBorderDef, type TableCellDef, type TableNodeDef, type TextBodyDef } from "@faslide/ir";
+
+import { resolveColor } from "@faslide/ir";
+
 import { layoutTextBody, type TextLayoutContext, type TextLayoutResult } from "./text";
 
 export interface TableLayoutResult {

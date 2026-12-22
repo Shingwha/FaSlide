@@ -1,13 +1,5 @@
-import type {
-  ResolvedBackgroundLayer,
-  Scene,
-  SceneChartExNode,
-  SceneChartNode,
-  SceneEquationNode,
-  SceneGroupNode,
-  SceneNode,
-  ScenePage,
-} from "@faslide/core";
+import type { ResolvedBackgroundLayer, Scene, SceneChartExNode, SceneChartNode, SceneEquationNode, SceneGroupNode, SceneNode, ScenePage } from "@faslide/ir";
+
 import { renderChartSvg } from "./chart";
 import { renderChartExSvg } from "./chartex";
 import { loadSceneFonts, type SceneResources, type SceneRendererOptions } from "./fonts";

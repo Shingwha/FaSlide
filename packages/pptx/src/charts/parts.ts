@@ -1,6 +1,8 @@
-import type { ResolvedChartSpec } from "@faslide/core";
+import type { ResolvedChartSpec } from "@faslide/ir";
+
 import { buildChartXml } from "./chartml";
-import { bubbleAreaSizes, extendedColumnLayout } from "@faslide/core";
+import { bubbleAreaSizes, extendedColumnLayout } from "@faslide/ir";
+
 import { buildWorkbookBytes, type WorkbookColumn } from "./workbook";
 import { CHART_CONTENT_TYPE, escAttr, NS, PACKAGE_REL_TYPE, XML_DECL } from "../xml";
 
@@ -38,7 +40,7 @@ function extendedWorkbookColumns(chart: ResolvedChartSpec): WorkbookColumn[] | u
   }
   if (chart.type === "scatter" || chart.type === "bubble") {
     const layout = extendedColumnLayout(chart)!;
-    const columns: WorkbookColumn[] = [{ header: "Category", kind: "string", values: chart.categories }];
+    const columns: WorkbookColumn[] = [];
     const areas = chart.type === "bubble" ? bubbleAreaSizes(chart.series.map((series) => series.sizeValues)) : [];
     chart.series.forEach((series, index) => {
       const { x, y, size } = layout[index]!;

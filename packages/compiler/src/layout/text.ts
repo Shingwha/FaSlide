@@ -1,25 +1,8 @@
-import {
-  diagnostic,
-  normalizeInsets,
-  type Diagnostic,
-  type FontStackDef,
-  type HexColor,
-  type Insets,
-  type MarkStyleDef,
-  type ParagraphDef,
-  type Rect,
-  type ResolvedGlyph,
-  type ResolvedLine,
-  type ResolvedParagraph,
-  type ResolvedTextBody,
-  type ResolvedTextSpan,
-  type RunDef,
-  type TextAlign,
-  type TextBodyDef,
-  type Theme,
-  type TypeStyleDef,
-} from "@faslide/core";
-import { getColorRole } from "@faslide/core";
+import { diagnostic, normalizeInsets, type Diagnostic, type Insets, type Rect } from "@faslide/contracts";
+import { type FontStackDef, type HexColor, type MarkStyleDef, type ParagraphDef, type ResolvedGlyph, type ResolvedLine, type ResolvedParagraph, type ResolvedTextBody, type ResolvedTextSpan, type RunDef, type TextAlign, type TextBodyDef, type Theme, type TypeStyleDef } from "@faslide/ir";
+
+import { getColorRole } from "@faslide/ir";
+
 import type { FontFaceRuntime, FontRegistry, ShapedRun } from "@faslide/fonts";
 import { shapeText } from "@faslide/fonts";
 import { compileInlineFormula } from "../formula/index";

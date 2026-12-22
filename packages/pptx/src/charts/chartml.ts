@@ -1,7 +1,12 @@
-import type { ChartYAxisDef, ResolvedChartRole, ResolvedChartRoleStyle, ResolvedChartSeries, ResolvedChartSpec, ResolvedChartStyle } from "@faslide/core";
-import { centipointsFromPx, contrastRatio } from "@faslide/core";
-import { PIE_PALETTE_META, bubbleAreaSizes, extendedColumnLayout, type ChartWithPieMeta } from "@faslide/core";
+import type { ChartDataLabelPosition, ChartYAxisDef, ResolvedChartRole, ResolvedChartRoleStyle, ResolvedChartSeries, ResolvedChartSpec, ResolvedChartStyle, ResolvedChartSurface, ResolvedStroke } from "@faslide/ir";
+
+import { centipointsFromPx } from "@faslide/contracts";
+import { contrastRatio } from "@faslide/ir";
+
+import { isChartDataLabelPositionAllowed, ooxmlChartDataLabelPosition, PIE_PALETTE_META, bubbleAreaSizes, extendedColumnLayout, type ChartWithPieMeta } from "@faslide/ir";
+
 import { colLetter, esc, escAttr, NS, parseHexColor, solidFill, XML_DECL } from "../xml";
+import { effectXml, fillXml, lineXml } from "../draw";
 
 /**
  * DrawingML Chart 2006（c: / a: / r:）经典图表写出。
@@ -24,6 +29,27 @@ function cpFromPx(value: number): number {
 function charStyleXml(color: string, fontFamily: string): string {
   const family = escAttr(fontFamily);
   return `${solidFill(color)}<a:latin typeface="${family}"/><a:ea typeface="${family}"/><a:cs typeface="${family}"/>`;
+}
+
+function chartLineXml(stroke: ResolvedStroke | undefined, dasharray?: string): string {
+  if (!stroke) return "<a:ln><a:noFill/></a:ln>";
+  return lineXml(dasharray !== undefined ? { ...stroke, dasharray } : stroke);
+}
+
+function surfaceSpPr(surface: ResolvedChartSurface): string {
+  if (!surface.fill && !surface.stroke && !surface.shadow) return "";
+  return `<c:spPr>${fillXml(surface.fill ?? undefined)}${chartLineXml(surface.stroke ?? undefined)}${effectXml(surface.shadow ?? undefined)}</c:spPr>`;
+}
+
+function gridlinesXml(style: ResolvedChartStyle): string {
+  if (!style.gridVisible) return "";
+  const stroke: ResolvedStroke = { color: style.gridColor, width: style.gridWidth, dash: "solid" };
+  return `<c:majorGridlines><c:spPr>${chartLineXml(stroke, style.gridDasharray)}</c:spPr></c:majorGridlines>`;
+}
+
+function markerXml(style: ResolvedChartStyle, color: string): string {
+  if (style.series.markerSymbol === "none") return '<c:marker><c:symbol val="none"/></c:marker>';
+  return `<c:marker><c:symbol val="${style.series.markerSymbol}"/><c:size val="${Math.max(2, Math.round(style.series.markerSize))}"/><c:spPr>${solidFill(color)}<a:ln w="9525" cap="flat">${solidFill("#FFFFFF")}</a:ln></c:spPr></c:marker>`;
 }
 
 /** c:txPr：图表内非 rich 文本（图例、坐标轴刻度、数据标签、chartSpace 默认）的字体/字号/颜色。 */
@@ -123,22 +149,37 @@ function numberRefXml(values: readonly number[], columnIndex: number, formatCode
 
 /**
  * c:dLbls：显示数值。元素顺序 numFmt → spPr → txPr → dLblPos? → show*。
- * 列/条形/折线不写 dLblPos 交给 PowerPoint 默认位置；饼图写 outEnd（扇区外侧）。
+ * 位置按图表类型校验；非法组合回退到该图表的安全默认位置。
  */
-function dataLabelsXml(style: ResolvedChartStyle, formatCode: string, position?: "outEnd" | "t"): string {
+function dataLabelsXml(
+  chart: ResolvedChartSpec,
+  formatCode: string,
+  fallbackPosition?: ChartDataLabelPosition,
+  labelType: ResolvedChartSpec["type"] = chart.type,
+): string {
+  const style = chart.style;
+  const labels = style.dataLabels;
+  const effectiveFormat = labels.numberFormat ? valueFormatOf({ numberFormat: labels.numberFormat }) : formatCode;
+  const requestedPosition = labels.position ?? fallbackPosition;
+  let position: ChartDataLabelPosition | undefined;
+  if (requestedPosition && isChartDataLabelPositionAllowed({ type: labelType, series: chart.series }, requestedPosition)) {
+    position = requestedPosition;
+  } else if (fallbackPosition && isChartDataLabelPositionAllowed({ type: labelType, series: chart.series }, fallbackPosition)) {
+    position = fallbackPosition;
+  }
   const kids: string[] = [
-    `<c:numFmt formatCode="${escAttr(formatCode)}" sourceLinked="0"/>`,
+    `<c:numFmt formatCode="${escAttr(effectiveFormat)}" sourceLinked="0"/>`,
     `<c:spPr><a:noFill/></c:spPr>`,
     txPrXml(style, style.labelSize, style.labelColor, "label"),
   ];
-  if (position) kids.push(`<c:dLblPos val="${position}"/>`);
+  if (position) kids.push(`<c:dLblPos val="${ooxmlChartDataLabelPosition(position)}"/>`);
   kids.push(
     `<c:showLegendKey val="0"/>`,
-    `<c:showVal val="1"/>`,
-    `<c:showCatName val="0"/>`,
-    `<c:showSerName val="0"/>`,
-    `<c:showPercent val="0"/>`,
-    `<c:showBubbleSize val="0"/>`,
+    `<c:showVal val="${labels.showValue ? 1 : 0}"/>`,
+    `<c:showCatName val="${labels.showCategoryName ? 1 : 0}"/>`,
+    `<c:showSerName val="${labels.showSeriesName ? 1 : 0}"/>`,
+    `<c:showPercent val="${labels.showPercent ? 1 : 0}"/>`,
+    `<c:showBubbleSize val="${labels.showBubbleSize ? 1 : 0}"/>`,
   );
   return `<c:dLbls>${kids.join("")}</c:dLbls>`;
 }
@@ -163,9 +204,10 @@ function customPointLabelsXml(
   lang: string,
 ): string {
   return (
-    `<c:dLbls><c:numFmt formatCode="${escAttr(formatCode)}" sourceLinked="0"/><c:spPr><a:noFill/></c:spPr>` +
-    txPrXml(style, style.labelSize, style.labelColor, "label") +
+    `<c:dLbls>` +
     texts.map((text, index) => customLabelXml(index, text, style, lang, colors[index] ?? style.labelColor)).join("") +
+    `<c:numFmt formatCode="${escAttr(formatCode)}" sourceLinked="0"/><c:spPr><a:noFill/></c:spPr>` +
+    txPrXml(style, style.labelSize, style.labelColor, "label") +
     `<c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/>` +
     `<c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>`
   );
@@ -173,20 +215,23 @@ function customPointLabelsXml(
 
 /* --------------------------------- 系列片段 -------------------------------- */
 
-function barSeriesXml(chart: ResolvedChartSpec, series: ResolvedChartSeries, index: number, formatCode: string): string {
+function barSeriesXml(
+  chart: ResolvedChartSpec,
+  series: ResolvedChartSeries,
+  index: number,
+  formatCode: string,
+  labelType: "column" | "bar" = chart.type === "bar" ? "bar" : "column",
+): string {
+  const fill = chart.style.series.fill ?? { kind: "solid" as const, color: series.color };
   const kids: string[] = [
     `<c:idx val="${index}"/>`,
     `<c:order val="${index}"/>`,
     seriesNameXml(series, index + 1),
-    `<c:spPr>${solidFill(series.color)}</c:spPr>`,
+    `<c:spPr>${fillXml(fill)}${chart.style.series.stroke ? chartLineXml(chart.style.series.stroke) : ""}</c:spPr>`,
   ];
-  if (chart.showDataLabels) kids.push(dataLabelsXml(chart.style, formatCode));
+  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, undefined, labelType));
   kids.push(categoriesXml(chart.categories), valuesXml(series.values, index + 1));
   return `<c:ser>${kids.join("")}</c:ser>`;
-}
-
-function lineMarkerXml(color: string): string {
-  return `<c:marker><c:symbol val="circle"/><c:size val="6"/><c:spPr>${solidFill(color)}</c:spPr></c:marker>`;
 }
 
 function lineSeriesXml(
@@ -196,15 +241,15 @@ function lineSeriesXml(
   formatCode: string,
   labelPosition?: "t",
 ): string {
+  const stroke = chart.style.series.stroke ?? { color: series.color, width: chart.style.series.lineWidth, dash: "solid" as const };
   const kids: string[] = [
     `<c:idx val="${index}"/>`,
     `<c:order val="${index}"/>`,
     seriesNameXml(series, index + 1),
-    // 折线：2pt 实线，颜色取系列主题色；a:ln 内先填充后可选 prstDash。
-    `<c:spPr><a:ln w="25400" cap="flat" cmpd="sng" algn="ctr">${solidFill(series.color)}</a:ln></c:spPr>`,
-    lineMarkerXml(series.color),
+    `<c:spPr>${chartLineXml(stroke, chart.style.series.dasharray)}</c:spPr>`,
+    markerXml(chart.style, series.color),
   ];
-  if (chart.showDataLabels) kids.push(dataLabelsXml(chart.style, formatCode, labelPosition));
+  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, labelPosition, "line"));
   kids.push(categoriesXml(chart.categories), valuesXml(series.values, index + 1), `<c:smooth val="0"/>`);
   return `<c:ser>${kids.join("")}</c:ser>`;
 }
@@ -260,19 +305,19 @@ function pieSeriesXml(chart: ResolvedChartSpec, formatCode: string): string {
       `<c:dPt><c:idx val="${index}"/><c:bubble3D val="0"/><c:spPr>${solidFill(pointColors[index]!)}</c:spPr></c:dPt>`,
     );
   }
-  if (chart.showDataLabels) kids.push(dataLabelsXml(chart.style, formatCode, chart.type === "doughnut" ? undefined : "outEnd"));
+  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, chart.type === "doughnut" ? undefined : "outEnd", chart.type));
   kids.push(categoriesXml(chart.categories), valuesXml(series.values, 1));
   return `<c:ser>${kids.join("")}</c:ser>`;
 }
 
 /* ---------------------------------- 坐标轴 --------------------------------- */
 
-function axisLineXml(color: string, widthEmu: number): string {
-  return `<a:ln w="${widthEmu}" cap="flat" cmpd="sng" algn="ctr">${solidFill(color)}</a:ln>`;
-}
-
 function valueAxisTitleXml(text: string, style: ResolvedChartStyle, lang: string): string {
   return richTitleXml(text, style.axisSize, style.axisColor, style.axisFontFamily, lang, style.roles.axis);
+}
+
+function tickMarkXml(ticks: "none" | "outside" | "inside"): string {
+  return ticks === "outside" ? "out" : ticks === "inside" ? "in" : "none";
 }
 
 /**
@@ -282,16 +327,17 @@ function valueAxisTitleXml(text: string, style: ResolvedChartStyle, lang: string
  * 之后才是 catAx 专属 auto → lblAlgn → lblOffset → noMultiLvlLbl。
  */
 function categoryAxisXml(style: ResolvedChartStyle, position: "b" | "l"): string {
+  const axis = style.axes.category;
   const kids: string[] = [
     `<c:axId val="${CAT_AXIS_ID}"/>`,
     `<c:scaling><c:orientation val="minMax"/></c:scaling>`,
-    `<c:delete val="0"/>`,
+    `<c:delete val="${axis.visible ? 0 : 1}"/>`,
     `<c:axPos val="${position}"/>`,
     `<c:numFmt formatCode="General" sourceLinked="0"/>`,
-    `<c:majorTickMark val="none"/>`,
-    `<c:minorTickMark val="none"/>`,
-    `<c:tickLblPos val="nextTo"/>`,
-    `<c:spPr>${axisLineXml(style.axisColor, 9525)}</c:spPr>`,
+    `<c:majorTickMark val="${tickMarkXml(axis.ticks)}"/>`,
+    `<c:minorTickMark val="${tickMarkXml(axis.ticks)}"/>`,
+    `<c:tickLblPos val="${axis.visible ? "nextTo" : "none"}"/>`,
+    `<c:spPr>${chartLineXml(axis.line ?? undefined)}</c:spPr>`,
     txPrXml(style, style.axisSize, style.axisColor, "axis"),
     `<c:crossAx val="${VAL_AXIS_ID}"/>`,
     `<c:crosses val="autoZero"/>`,
@@ -310,6 +356,7 @@ function categoryAxisXml(style: ResolvedChartStyle, position: "b" | "l"): string
 function valueAxisXml(chart: ResolvedChartSpec, position: "l" | "b", formatCode: string, lang: string): string {
   const style = chart.style;
   const yAxis = chart.yAxis;
+  const axis = style.axes.value;
   const scaling: string[] = [`<c:orientation val="minMax"/>`];
   if (yAxis?.max !== undefined && Number.isFinite(yAxis.max)) scaling.push(`<c:max val="${numText(yAxis.max)}"/>`);
   if (yAxis?.min !== undefined && Number.isFinite(yAxis.min)) scaling.push(`<c:min val="${numText(yAxis.min)}"/>`);
@@ -317,19 +364,19 @@ function valueAxisXml(chart: ResolvedChartSpec, position: "l" | "b", formatCode:
   const kids: string[] = [
     `<c:axId val="${VAL_AXIS_ID}"/>`,
     `<c:scaling>${scaling.join("")}</c:scaling>`,
-    `<c:delete val="0"/>`,
+    `<c:delete val="${axis.visible ? 0 : 1}"/>`,
     `<c:axPos val="${position}"/>`,
-    `<c:majorGridlines><c:spPr>${axisLineXml(style.gridColor, 6350)}</c:spPr></c:majorGridlines>`,
+    gridlinesXml(style),
   ];
   if (typeof yAxis?.title === "string" && yAxis.title.length > 0) {
     kids.push(valueAxisTitleXml(yAxis.title, style, lang));
   }
   kids.push(
     `<c:numFmt formatCode="${escAttr(formatCode)}" sourceLinked="0"/>`,
-    `<c:majorTickMark val="none"/>`,
-    `<c:minorTickMark val="none"/>`,
-    `<c:tickLblPos val="nextTo"/>`,
-    `<c:spPr>${axisLineXml(style.axisColor, 9525)}</c:spPr>`,
+    `<c:majorTickMark val="${tickMarkXml(axis.ticks)}"/>`,
+    `<c:minorTickMark val="${tickMarkXml(axis.ticks)}"/>`,
+    `<c:tickLblPos val="${axis.visible ? "nextTo" : "none"}"/>`,
+    `<c:spPr>${chartLineXml(axis.line ?? undefined)}</c:spPr>`,
     txPrXml(style, style.axisSize, style.axisColor, "axis"),
     `<c:crossAx val="${CAT_AXIS_ID}"/>`,
     `<c:crosses val="autoZero"/>`,
@@ -340,17 +387,18 @@ function valueAxisXml(chart: ResolvedChartSpec, position: "l" | "b", formatCode:
 
 /** 散点/气泡图的数值 X 轴（id=1，axPos=b，与数值 Y 轴 id=2 配对）。 */
 function xValueAxisXml(style: ResolvedChartStyle): string {
+  const axis = style.axes.category;
   const kids: string[] = [
     `<c:axId val="${CAT_AXIS_ID}"/>`,
     `<c:scaling><c:orientation val="minMax"/></c:scaling>`,
-    `<c:delete val="0"/>`,
+    `<c:delete val="${axis.visible ? 0 : 1}"/>`,
     `<c:axPos val="b"/>`,
-    `<c:majorGridlines><c:spPr>${axisLineXml(style.gridColor, 6350)}</c:spPr></c:majorGridlines>`,
+    gridlinesXml(style),
     `<c:numFmt formatCode="General" sourceLinked="0"/>`,
-    `<c:majorTickMark val="none"/>`,
-    `<c:minorTickMark val="none"/>`,
-    `<c:tickLblPos val="nextTo"/>`,
-    `<c:spPr>${axisLineXml(style.axisColor, 9525)}</c:spPr>`,
+    `<c:majorTickMark val="${tickMarkXml(axis.ticks)}"/>`,
+    `<c:minorTickMark val="${tickMarkXml(axis.ticks)}"/>`,
+    `<c:tickLblPos val="${axis.visible ? "nextTo" : "none"}"/>`,
+    `<c:spPr>${chartLineXml(axis.line ?? undefined)}</c:spPr>`,
     txPrXml(style, style.axisSize, style.axisColor, "axis"),
     `<c:crossAx val="${VAL_AXIS_ID}"/>`,
     `<c:crosses val="autoZero"/>`,
@@ -366,7 +414,7 @@ function barChartXml(chart: ResolvedChartSpec, formatCode: string): string {
   const series = chart.series.map((item, index) => barSeriesXml(chart, item, index, formatCode)).join("");
   return (
     `<c:barChart><c:barDir val="${barDir}"/><c:grouping val="clustered"/><c:varyColors val="0"/>` +
-    `${series}<c:axId val="${CAT_AXIS_ID}"/><c:axId val="${VAL_AXIS_ID}"/></c:barChart>`
+    `${series}<c:gapWidth val="${Math.round(chart.style.series.gapWidth)}"/><c:overlap val="${Math.round(chart.style.series.overlap)}"/><c:axId val="${CAT_AXIS_ID}"/><c:axId val="${VAL_AXIS_ID}"/></c:barChart>`
   );
 }
 
@@ -461,23 +509,17 @@ function lineChartXml(chart: ResolvedChartSpec, formatCode: string): string {
 }
 
 function areaSeriesXml(chart: ResolvedChartSpec, series: ResolvedChartSeries, index: number, formatCode: string): string {
+  const fill = chart.style.series.fill ?? { kind: "solid" as const, color: `${series.color}38` };
+  const stroke = chart.style.series.stroke ?? { color: series.color, width: chart.style.series.lineWidth, dash: "solid" as const };
   const kids: string[] = [
     `<c:idx val="${index}"/>`,
     `<c:order val="${index}"/>`,
     seriesNameXml(series, index + 1),
-    `<c:spPr>${solidFill(`${series.color}38`)}<a:ln w="25400" cap="flat" cmpd="sng" algn="ctr">${solidFill(series.color)}</a:ln></c:spPr>`,
+    `<c:spPr>${fillXml(fill)}${chartLineXml(stroke, chart.style.series.dasharray)}</c:spPr>`,
   ];
-  if (chart.showDataLabels) kids.push(dataLabelsXml(chart.style, formatCode));
+  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, undefined, "area"));
   kids.push(categoriesXml(chart.categories), valuesXml(series.values, index + 1));
   return `<c:ser>${kids.join("")}</c:ser>`;
-}
-
-/** 散点/气泡/雷达共用的圆点标记（白色细描边，保证深色背景上仍可辨认）。 */
-function pointMarkerXml(color: string): string {
-  return (
-    `<c:marker><c:symbol val="circle"/><c:size val="7"/>` +
-    `<c:spPr>${solidFill(color)}<a:ln w="9525" cap="flat">${solidFill("#FFFFFF")}</a:ln></c:spPr></c:marker>`
-  );
 }
 
 function scatterSeriesXml(
@@ -494,9 +536,9 @@ function scatterSeriesXml(
     seriesNameRefXml(series.name, yColumn),
     // 纯散点仅保留标记：scatterStyle=lineMarker 时用系列级 noFill 线关闭连线。
     `<c:spPr>${solidFill(series.color)}<a:ln><a:noFill/></a:ln></c:spPr>`,
-    pointMarkerXml(series.color),
+    markerXml(chart.style, series.color),
   ];
-  if (chart.showDataLabels) kids.push(dataLabelsXml(chart.style, formatCode));
+  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, undefined, "scatter"));
   kids.push(
     `<c:xVal>${numberRefXml(series.xValues ?? [], xColumn)}</c:xVal>`,
     `<c:yVal>${numberRefXml(series.values, yColumn)}</c:yVal>`,
@@ -520,7 +562,7 @@ function bubbleSeriesXml(
     seriesNameRefXml(series.name, yColumn),
     `<c:spPr>${solidFill(series.color)}</c:spPr>`,
   ];
-  if (chart.showDataLabels) kids.push(dataLabelsXml(chart.style, formatCode));
+  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, undefined, "bubble"));
   kids.push(
     `<c:xVal>${numberRefXml(series.xValues ?? [], xColumn)}</c:xVal>`,
     `<c:yVal>${numberRefXml(series.values, yColumn)}</c:yVal>`,
@@ -566,7 +608,7 @@ function bubbleChartXml(chart: ResolvedChartSpec, formatCode: string): string {
 
 function radarSeriesXml(chart: ResolvedChartSpec, series: ResolvedChartSeries, index: number, formatCode: string): string {
   const radarStyle = chart.radarStyle ?? "marker";
-  const line = `<a:ln w="25400" cap="flat" cmpd="sng" algn="ctr">${solidFill(series.color)}</a:ln>`;
+  const line = chartLineXml(chart.style.series.stroke ?? { color: series.color, width: chart.style.series.lineWidth, dash: "solid" }, chart.style.series.dasharray);
   const spPr = radarStyle === "filled" ? `${solidFill(`${series.color}38`)}${line}` : `<a:noFill/>${line}`;
   const kids: string[] = [
     `<c:idx val="${index}"/>`,
@@ -574,9 +616,9 @@ function radarSeriesXml(chart: ResolvedChartSpec, series: ResolvedChartSeries, i
     seriesNameXml(series, index + 1),
     `<c:spPr>${spPr}</c:spPr>`,
   ];
-  if (radarStyle !== "standard") kids.push(pointMarkerXml(series.color));
-  if (chart.showDataLabels) kids.push(dataLabelsXml(chart.style, formatCode));
-  kids.push(categoriesXml(chart.categories), valuesXml(series.values, index + 1), `<c:smooth val="0"/>`);
+  if (radarStyle !== "standard") kids.push(markerXml(chart.style, series.color));
+  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, undefined, "radar"));
+  kids.push(categoriesXml(chart.categories), valuesXml(series.values, index + 1));
   return `<c:ser>${kids.join("")}</c:ser>`;
 }
 
@@ -605,7 +647,7 @@ function stockChannelSeriesXml(
     `<c:spPr><a:ln w="38100" cap="rnd"><a:noFill/><a:round/></a:ln></c:spPr>`,
     `<c:marker><c:symbol val="none"/></c:marker>`,
   ];
-  if (chart.showDataLabels) kids.push(dataLabelsXml(chart.style, formatCode));
+  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, undefined, "line"));
   kids.push(categoriesXml(chart.categories), `<c:val>${numberRefXml(values, valueColumn)}</c:val>`, `<c:smooth val="0"/>`);
   return `<c:ser>${kids.join("")}</c:ser>`;
 }
@@ -682,7 +724,8 @@ export function buildChartXml(chart: ResolvedChartSpec, language: string): strin
   if (!chart || typeof chart !== "object" || !nativeTypes.includes(chart.type)) {
     throw new Error(`[charts] buildChartParts 收到不支持的图表类型：${String((chart as { type?: unknown })?.type)}`);
   }
-  if (!Array.isArray(chart.categories) || chart.categories.length === 0) {
+  const isXY = chart.type === "scatter" || chart.type === "bubble";
+  if (!isXY && (!Array.isArray(chart.categories) || chart.categories.length === 0)) {
     throw new Error("[charts] buildChartParts 需要非空 categories");
   }
   if (!Array.isArray(chart.series) || chart.series.length === 0) {
@@ -707,16 +750,17 @@ export function buildChartXml(chart: ResolvedChartSpec, language: string): strin
   };
   for (let i = 0; i < chart.series.length; i++) {
     const series = chart.series[i]!;
-    if (!Array.isArray(series.values) || series.values.length !== chart.categories.length) {
-      throw new Error(`[charts] 系列 ${i} 的数值长度与 categories 不一致`);
+    const expectedLength = isXY ? series.xValues?.length ?? 0 : chart.categories.length;
+    if (!Array.isArray(series.values) || series.values.length !== expectedLength) {
+      throw new Error(`[charts] 系列 ${i} 的数值长度与 ${isXY ? "xValues" : "categories"} 不一致`);
     }
     if (!series.values.every((value) => typeof value === "number" && Number.isFinite(value))) {
       throw new Error(`[charts] 系列 ${i} 含非有限数值，无法写出 ChartML`);
     }
     if (chart.type === "scatter" || chart.type === "bubble") {
-      checkNumericChannel(series.xValues, `系列 ${i} 的 xValues`, chart.categories.length);
+      checkNumericChannel(series.xValues, `系列 ${i} 的 xValues`, expectedLength);
       if (chart.type === "bubble") {
-        checkNumericChannel(series.sizeValues, `系列 ${i} 的 sizeValues`, chart.categories.length, false);
+        checkNumericChannel(series.sizeValues, `系列 ${i} 的 sizeValues`, expectedLength, false);
       }
     }
     if (chart.type === "candlestick") {
@@ -791,6 +835,8 @@ export function buildChartXml(chart: ResolvedChartSpec, language: string): strin
       `<c:overlay val="0"/>` +
       `${txPrXml(style, style.legendSize, style.legendColor, "legend")}</c:legend>`;
   }
+  const chartAreaSpPr = surfaceSpPr(style.chartArea);
+  const plotAreaSpPr = surfaceSpPr(style.plotArea);
 
   return (
     XML_DECL +
@@ -798,10 +844,10 @@ export function buildChartXml(chart: ResolvedChartSpec, language: string): strin
     `<c:date1904 val="0"/><c:lang val="${escAttr(lang)}"/><c:roundedCorners val="0"/>` +
     `<c:chart>` +
     titleXml +
-    `<c:plotArea><c:layout/>${groupXml}${axesXml}</c:plotArea>` +
+    `<c:plotArea><c:layout/>${groupXml}${axesXml}${plotAreaSpPr}</c:plotArea>` +
     legendXml +
     `<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/>` +
-    `</c:chart>` +
+    `</c:chart>${chartAreaSpPr}` +
     // chartSpace 级默认文本属性（位于 chart 之后、externalData 之前）；各文本节点仍带独立 txPr/rPr。
     txPrXml(style, style.labelSize, style.labelColor, "label") +
     `<c:externalData r:id="rId1"><c:autoUpdate val="0"/></c:externalData>` +

@@ -32,7 +32,7 @@ export function fractalTree({ id, cx, baseY, palette, seed = 17, depth = 8, leng
       const radius = 2.4 + random() * 1.8;
       out.push(ellipse({
         id: `${id}-tip-${counter++}`,
-        box: [end.x - radius, end.y - radius, radius * 2, radius * 2],
+        frame: [end.x - radius, end.y - radius, radius * 2, radius * 2],
         style: { fill: palette[level % palette.length]!, stroke: "none" },
         opacity: 0.9,
       }));
@@ -86,7 +86,7 @@ export function dragonCurve({ id, x, y, width, height, palette, iterations = 11 
     const commands: PathCommand[] = slice.map((point, index) => index === 0 ? { type: "M", x: point.x, y: point.y } : { type: "L", x: point.x, y: point.y });
     out.push(path({
       id: `${id}-chunk-${chunk}`,
-      box: [0, 0, 1280, 720],
+      frame: [0, 0, 1280, 720],
       viewBox: { width: 1280, height: 720 },
       commands,
       style: { fill: "none", stroke: { color: palette[chunk % palette.length]!, width: 3.2, opacity: 0.92 } },
@@ -112,7 +112,7 @@ export function moire({ id, cx, cy, palette, seed = 41, rings = 64 }: MoireOptio
     const offsetY = Math.cos(index * 0.17 - seed) * 12;
     out.push(ellipse({
       id: `${id}-ring-${index}`,
-      box: [cx + offsetX - radius, cy + offsetY - radius, radius * 2, radius * 2],
+      frame: [cx + offsetX - radius, cy + offsetY - radius, radius * 2, radius * 2],
       style: { fill: "none", stroke: { color: palette[index % palette.length]!, width: index % 8 === 0 ? 1.4 : 0.7, opacity: 0.58 } },
     }));
   }
@@ -154,7 +154,7 @@ export function particleNetwork({ id, x, y, width, height, palette, seed = 53, c
     const radius = 2 + random() * 4;
     out.push(ellipse({
       id: `${id}-point-${index}`,
-      box: [point.x - radius, point.y - radius, radius * 2, radius * 2],
+      frame: [point.x - radius, point.y - radius, radius * 2, radius * 2],
       style: { fill: palette[index % palette.length]!, stroke: "none" },
       opacity: 0.95,
     }));
@@ -186,7 +186,7 @@ export function spirograph({ id, cx, cy, palette, layers = 7, points = 720 }: Sp
     }
     out.push(path({
       id: `${id}-layer-${layer}`,
-      box: [0, 0, 1280, 720],
+      frame: [0, 0, 1280, 720],
       viewBox: { width: 1280, height: 720 },
       commands,
       style: { fill: "none", stroke: { color: palette[layer % palette.length]!, width: 1.1, opacity: 0.62 } },

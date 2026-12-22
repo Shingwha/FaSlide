@@ -18,8 +18,8 @@ export default Presentation({
   sections: [Section({
     slides: [Slide({
       children: [
-        text({ id: "clipped", box: [80, 80, 160, 20], text: "This content cannot fit in one line of the available height." }),
-        rect({ id: "rule", box: [80, 180, 120, 4] }),
+        text({ id: "clipped", frame: [80, 80, 160, 20], text: "This content cannot fit in one line of the available height." }),
+        rect({ id: "rule", frame: [80, 180, 120, 4] }),
       ],
     })],
   })],

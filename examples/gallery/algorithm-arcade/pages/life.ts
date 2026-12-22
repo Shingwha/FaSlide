@@ -11,7 +11,7 @@ function GenerationGrid({ id, grid, previous, delay, originX, originY }: { id: s
     const newborn = alive && previous !== undefined && !previous[y]?.[x];
     return rect({
       id: `${id}-cell-${x}-${y}`,
-        box: [originX + 20 + x * 16, originY + 58 + y * 16, 13, 13],
+        frame: [originX + 20 + x * 16, originY + 58 + y * 16, 13, 13],
       style: {
         fill: !alive ? theme.colors.soft : newborn ? theme.colors.red : palette[Math.min(delay / 300, 3)]!,
         stroke: { color: theme.colors.surface, width: 1 },
@@ -29,15 +29,15 @@ export function lifeSlide() {
     code: "life({ rule: 'B3/S23', generations: 4 })",
     notes: "康威生命游戏：活细胞周围有 2 或 3 个活邻居时存活，死细胞周围恰好有 3 个活邻居时诞生。",
     children: [
-      text({ id: "life-title", box: [48, 88, 980, 54], text: "生命游戏：简单规则，复杂剧情", style: theme.textStyles.title }),
-      text({ id: "life-subtitle", box: [48, 146, 1000, 28], text: "没有玩家操作，只有下一代对上一代的响应。", style: theme.textStyles.body }),
+      text({ id: "life-title", frame: [48, 88, 980, 54], text: "生命游戏：简单规则，复杂剧情", style: theme.textStyles.title }),
+      text({ id: "life-subtitle", frame: [48, 146, 1000, 28], text: "没有玩家操作，只有下一代对上一代的响应。", style: theme.textStyles.body }),
       ...frames.map((grid, index) => logicalGroup({
         id: `life-generation-group-${index}`,
         frame: [64 + index * 296, 196, 272, 268],
         animation: stagger(index, 180, 380),
         children: [
-          rect({ id: `life-panel-${index}`, box: [64 + index * 296, 196, 272, 268], style: { fill: theme.colors.surface, stroke: { color: theme.colors.ink, width: 2 } } }),
-          text({ id: `life-label-${index}`, box: [84 + index * 296, 210, 232, 22], text: index === 0 ? "GEN 00 / SEED" : `GEN 0${index}`, style: theme.textStyles.code }),
+          rect({ id: `life-panel-${index}`, frame: [64 + index * 296, 196, 272, 268], style: { fill: theme.colors.surface, stroke: { color: theme.colors.ink, width: 2 } } }),
+          text({ id: `life-label-${index}`, frame: [84 + index * 296, 210, 232, 22], text: index === 0 ? "GEN 00 / SEED" : `GEN 0${index}`, style: theme.textStyles.code }),
           ...GenerationGrid({ id: `life-grid-${index}`, grid, previous: frames[index - 1], delay: index * 300, originX: 64 + index * 296, originY: 196 }),
         ],
       })),
@@ -47,7 +47,7 @@ export function lifeSlide() {
         animation: stagger(4, 180, 320),
         children: roundRect({
           id: "life-rule",
-          box: [64, 500, 1152, 116],
+          frame: [64, 500, 1152, 116],
           style: { fill: theme.colors.ink, stroke: { color: theme.colors.ink, width: 2 }, borderRadius: 4, padding: 18 },
           textFrame: {
             text: [

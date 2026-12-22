@@ -1,5 +1,7 @@
-import type { SceneChartNode } from "@faslide/core";
-import { emuFromPx } from "@faslide/core";
+import type { SceneChartNode } from "@faslide/ir";
+
+import { emuFromPx } from "@faslide/contracts";
+
 import { CHART_URI, escAttr, NS } from "../xml";
 
 /** chartFrameXml 的调用方参数：幻灯片内唯一的形状 id 与图表关系 id（slide rels 中指向 chartN.xml）。 */

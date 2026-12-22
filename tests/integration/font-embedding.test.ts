@@ -27,12 +27,12 @@ async function exportDeck(mode?: "none" | "subset" | "full") {
     theme,
     ...(mode ? { fontEmbedding: mode } : {}),
     sections: [S.Section({ id: "s", slides: [S.Slide({ id: "p", children: [
-      S.text({ id: "title", box: [80, 80, 900, 100], text: "Embedded fonts", style: theme.textStyles.title }),
+      S.text({ id: "title", frame: [80, 80, 900, 100], text: "Embedded fonts", style: theme.textStyles.title }),
     ] })] })],
   });
   const result = await compileDeck(spec, { fonts, assets: new Map() });
   expect(result.diagnostics).toEqual([]);
-  const bytes = await writePptx({ scene: result.scene, assets: result.assets, fonts }, { deterministic: true });
+  const { bytes } = await writePptx({ scene: result.scene, assets: result.assets, fonts }, { deterministic: true });
   return { scene: result.scene, zip: unzipSync(bytes) };
 }
 

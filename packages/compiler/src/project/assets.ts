@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { resolve, sep } from "node:path";
-import type { DeckDoc, LoadedAsset } from "@faslide/core";
+import type { DeckDoc, LoadedAsset } from "@faslide/ir";
+
 import { collectDocumentImageRefs } from "../walk";
 
 function pngSize(bytes: Uint8Array): { width: number; height: number } | null {

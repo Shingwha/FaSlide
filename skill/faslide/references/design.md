@@ -47,7 +47,7 @@ Theme definitions are opt-in. Passing a theme to `Presentation` does not restyle
 - Use a consistent grid and generous margins.
 - Prefer proximity and whitespace to unnecessary cards.
 - `Container` is the only flow layout node. Use Flex for rows/columns and Grid for equal-column structures.
-- Use `frame`/`box` on Slides and inside Groups. Use `size` only for direct Container children; Container computes their positions.
+- Use `frame` on Slides and inside Groups. Use `size` only for direct Container children; Container computes their positions.
 - `Group` is a native selectable unit, not a layout substitute. Its children always use non-negative group-local coordinates.
 - Align edges, baselines, and optical centers intentionally.
 
@@ -70,6 +70,9 @@ Theme definitions are opt-in. Passing a theme to `Presentation` does not restyle
 - Label units, periods, sources, forecasts, and estimates.
 - Waterfall is a stacked-column approximation; make subtotal construction clear.
 - Treemap and sunburst use ChartEx and target modern desktop PowerPoint.
+- Use `chartArea` and `plotArea` to separate the chart frame from the plotting region; avoid styling both when a flat chart is clearer.
+- Keep grid and axis lines quiet. Use series stroke, marker, gap, and overlap choices to explain structure rather than decorate it.
+- Choose data-label positions by chart family. Do not force `outEnd` onto line or doughnut charts; invalid combinations are diagnosed and fall back to defaults.
 - Use native tables for structured comparison. Right-align numeric values and state units once.
 
 ## 7. Pictures, icons, shapes, equations
@@ -100,5 +103,6 @@ Theme definitions are opt-in. Passing a theme to `Presentation` does not restyle
 - Charts use honest axes and label units.
 - Pictures have alt text; fonts and assets live in the deck folder.
 - Lists, equations, and animation are intentional.
+- Capability and font embedding reports were reviewed; approximations and version requirements are disclosed.
 - `faslide build` exits 0 and the PPTX exists.
 - State exactly whether desktop PowerPoint inspection occurred.

@@ -1,16 +1,10 @@
-import type {
-  ChartExSpecDef,
-  Diagnostic,
-  HexColor,
-  HierarchyNodeDef,
-  ResolvedChartExSpec,
-  ResolvedChartStyle,
-  ResolvedHierarchyNode,
-  ResolvedHierarchyRow,
-  ResolvedLegendPosition,
-  Theme,
-} from "@faslide/core";
-import { diagnostic, getColorRole, isHexColor, mixColors, normalizeHex } from "@faslide/core";
+import type { Diagnostic } from "@faslide/contracts";
+import type { ChartExSpecDef, HexColor, HierarchyNodeDef, ResolvedChartExSpec, ResolvedHierarchyNode, ResolvedHierarchyRow, ResolvedLegendPosition, Theme } from "@faslide/ir";
+
+import { diagnostic } from "@faslide/contracts";
+import { getColorRole, isHexColor, mixColors, normalizeHex } from "@faslide/ir";
+import { resolveChartStyle } from "./style";
+
 
 export interface ChartExResolveResult {
   chart: ResolvedChartExSpec | null;
@@ -57,10 +51,10 @@ export function resolveChartExSpec(spec: ChartExSpecDef, theme: Theme, schemeNam
   if (spec.showDataLabels !== undefined && typeof spec.showDataLabels !== "boolean") invalid("showDataLabels must be a boolean.", { field: "showDataLabels" });
   if (spec.legendPosition !== undefined && !["top", "bottom", "right"].includes(spec.legendPosition)) invalid("legendPosition supports only top, bottom, or right.", { field: "legendPosition" });
   if (spec.labelContent !== undefined && spec.labelContent !== "category" && spec.labelContent !== "value") invalid("labelContent supports only category or value.", { field: "labelContent" });
-  let levels: number | undefined;
-  if (spec.levels !== undefined) {
-    if (typeof spec.levels !== "number" || !Number.isInteger(spec.levels) || spec.levels < 1) invalid("levels must be a positive integer.", { field: "levels" });
-    else levels = spec.levels;
+  let requestedMaxDepth: number | undefined;
+  if (spec.maxDepth !== undefined) {
+    if (typeof spec.maxDepth !== "number" || !Number.isInteger(spec.maxDepth) || spec.maxDepth < 1) invalid("maxDepth must be a positive integer.", { field: "maxDepth" });
+    else requestedMaxDepth = spec.maxDepth;
   }
 
   const categoricalRaw: unknown = (scheme as { data?: { categorical?: unknown } }).data?.categorical;
@@ -151,90 +145,13 @@ export function resolveChartExSpec(spec: ChartExSpecDef, theme: Theme, schemeNam
   }
 
   /* ------------------------------- style ------------------------------- */
-  const chartTheme = theme.data.chart;
-  let styleFailed = false;
-  const colors: Partial<Record<"titleColor" | "labelColor" | "axisColor" | "legendColor" | "gridColor", HexColor>> = {};
-  for (const [key, role] of Object.entries({
-    titleColor: chartTheme.titleColor,
-    labelColor: chartTheme.labelColor,
-    axisColor: chartTheme.axisColor,
-    legendColor: chartTheme.legendColor,
-    gridColor: chartTheme.gridColor,
-  }) as Array<[keyof typeof colors, string]>) {
-    const value = getColorRole(theme, schemeName, role);
-    if (!value || !isHexColor(value)) {
-      diagnostics.push(error("THEME_UNKNOWN_ROLE", `Theme ${theme.name}: data.chart.${key} references unknown color role ${String(role)}.`));
-      styleFailed = true;
-    } else colors[key] = normalizeHex(value);
-  }
-  const stack = theme.fontStacks?.[chartTheme.fontStack];
-  const preferredFace = stack?.latin !== undefined ? theme.fontFaces?.[stack.latin] : undefined;
-  let fontFamily = preferredFace?.family;
-  if (!fontFamily) {
-    const fallback = Object.values(theme.fontFaces ?? {}).find((face) => face && typeof face.family === "string" && face.family.length > 0);
-    fontFamily = fallback?.family;
-    diagnostics.push(
-      error(
-        "THEME_UNKNOWN_FONT",
-        fontFamily
-          ? `Theme ${theme.name}: chart font stack ${String(chartTheme.fontStack)} did not resolve to a registered font face; using fallback font ${fontFamily}.`
-          : `Theme ${theme.name}: no registered font face is available for chart text.`,
-        { fontStack: chartTheme.fontStack },
-      ),
-    );
-  }
-  if (diagnostics.length > 0 || styleFailed || !fontFamily) return { chart: null, diagnostics };
-  const registeredFamily = (stackId: string | undefined): string | undefined => {
-    if (!stackId) return undefined;
-    const candidate = theme.fontStacks?.[stackId];
-    const candidateFace = candidate?.latin !== undefined ? theme.fontFaces?.[candidate.latin] : undefined;
-    return typeof candidateFace?.family === "string" && candidateFace.family.length > 0 ? candidateFace.family : undefined;
-  };
-  const roleFamily = {
-    title: registeredFamily(chartTheme.titleFontStack) ?? fontFamily,
-    label: registeredFamily(chartTheme.labelFontStack) ?? fontFamily,
-    axis: registeredFamily(chartTheme.axisFontStack) ?? fontFamily,
-    legend: registeredFamily(chartTheme.legendFontStack) ?? fontFamily,
-  };
-  const roleDecoration = chartTheme.roleDecorations;
-  const roleStyle = (role: keyof typeof roleFamily, size: number, color: string) => ({
-    fontFamily: roleFamily[role],
-    size,
-    color,
-    italic: roleDecoration?.[role]?.italic ?? false,
-    underline: roleDecoration?.[role]?.underline ?? false,
-    strike: roleDecoration?.[role]?.strike ?? false,
-    fontWeight: roleDecoration?.[role]?.fontWeight ?? 400,
-    tracking: roleDecoration?.[role]?.tracking ?? 0,
-  });
-  const style: ResolvedChartStyle = {
-    fontStack: chartTheme.fontStack,
-    fontFamily,
-    titleFontFamily: roleFamily.title,
-    labelFontFamily: roleFamily.label,
-    axisFontFamily: roleFamily.axis,
-    legendFontFamily: roleFamily.legend,
-    titleSize: chartTheme.titleSize,
-    labelSize: chartTheme.labelSize,
-    axisSize: chartTheme.axisSize,
-    legendSize: chartTheme.legendSize,
-    titleColor: colors.titleColor!,
-    labelColor: colors.labelColor!,
-    axisColor: colors.axisColor!,
-    legendColor: colors.legendColor!,
-    gridColor: colors.gridColor!,
-    roles: {
-      title: roleStyle("title", chartTheme.titleSize, colors.titleColor!),
-      label: roleStyle("label", chartTheme.labelSize, colors.labelColor!),
-      axis: roleStyle("axis", chartTheme.axisSize, colors.axisColor!),
-      legend: roleStyle("legend", chartTheme.legendSize, colors.legendColor!),
-    },
-  };
+  const style = resolveChartStyle(theme, schemeName, theme.data.chart, diagnostics);
+  if (!style) return { chart: null, diagnostics };
 
   /* ------------------------- truncate + resolve tree ------------------------ */
   const rawDepth = (node: ValidatedNode): number => 1 + Math.max(0, ...(node.children ?? []).map(rawDepth));
-  const maxDepth = Math.max(...rootsValid.map(rawDepth));
-  const displayDepth = levels !== undefined ? Math.min(levels, maxDepth) : maxDepth;
+  const treeDepth = Math.max(...rootsValid.map(rawDepth));
+  const displayDepth = requestedMaxDepth !== undefined ? Math.min(requestedMaxDepth, treeDepth) : treeDepth;
   let preorder = 0;
   const leafRows: ResolvedHierarchyRow[] = [];
   const build = (node: ValidatedNode, level: number, rootIndex: number, siblingIndex: number, parentColor: HexColor | undefined, ancestorPath: string[]): ResolvedHierarchyNode => {

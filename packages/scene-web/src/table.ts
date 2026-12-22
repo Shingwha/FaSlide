@@ -1,4 +1,5 @@
-import type { ResolvedPaint, ResolvedTableCellBorder, SceneTableNode } from "@faslide/core";
+import type { ResolvedPaint, ResolvedTableCellBorder, SceneTableNode } from "@faslide/ir";
+
 import { cssGradient, rgbaCss } from "./paint";
 import { renderTextBody } from "./text";
 

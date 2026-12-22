@@ -1,7 +1,7 @@
 ---
 name: faslide
 description: Create or revise native editable PowerPoint (.pptx) decks from TypeScript projects with FaSlide. Use when the user requests a presentation, slide deck, slides, or changes to an existing FaSlide deck, including design, build, rendered inspection, and delivery.
-version: 0.1.0
+version: 0.1.1
 ---
 
 # FaSlide
@@ -17,7 +17,7 @@ Start with the lightest document that answers the task:
 | First Deck or minimal skeleton | [recipes.md](references/recipes.md#1-minimal-deck) |
 | Text inside shapes, mixed spans, lists | [recipes.md](references/recipes.md#2-text--shape) |
 | Tables, merged cells, cell patches | [recipes.md](references/recipes.md#4-tables) |
-| Charts and chart text roles | [recipes.md](references/recipes.md#5-charts) |
+| Charts, chart styles, and reusable chart cards | [recipes.md](references/recipes.md#5-charts) |
 | Layout, reusable functions, generative patterns | [recipes.md](references/recipes.md#6-layout--functions) |
 | Animation | [recipes.md](references/recipes.md#7-animation) |
 | Exact type, default, or semantic | [api.md](references/api.md) |
@@ -116,8 +116,10 @@ Core rules:
 - Use `style` for shape/table/chart styling and `textFrame.style` for text.
 - Use `padding` for content insets.
 - Use `Container` for all flow layout. It supports a deterministic Flex/Grid subset.
-- Use `frame`/`box` on Slides and inside Groups. Use `size` only for direct `Container` children; the Container computes their positions.
-- `Group` children always use non-negative group-local `frame`/`box` coordinates.
+- Use `frame` on Slides and inside Groups. Use `size` only for direct `Container` children; the Container computes their positions.
+- `Group` children always use non-negative group-local `frame` coordinates.
+- Build nodes with SDK builders. Reusable UI helpers should compose built nodes such as `Chart` or `Shape`, not re-declare authoring input unions.
+- Use chart-type-safe data label positions. Invalid combinations produce capability diagnostics and fall back to the chart default.
 - Use ordinary synchronous TypeScript functions as the authoring layer: `lib/` for pure data transforms, `ui/` for reusable visuals, and `pages/` for slide factories. Returned arrays inline nodes; `false`, `null`, and `undefined` omit items.
 - Use functions for complex, repetitive, or parametric shapes. Generate native editable nodes with loops and math; prefer `path()` for curves and keep node counts intentional.
 - Keep functions deterministic. Use a seeded PRNG for variation; do not use network requests, `Date.now()`, `Math.random()`, hidden global state, or async authoring functions. Generate IDs from stable data keys or indices.
@@ -131,7 +133,7 @@ Core rules:
 faslide build <deck-folder>/deck.ts -o <deck-folder>/<deck-name>.pptx
 ```
 
-Errors block output and leave an existing file untouched. Warnings such as `LAYOUT_OVERFLOW` do not block generation; review them before delivery. A successful export can be delivered immediately.
+Errors block output and leave an existing file untouched. Warnings such as `LAYOUT_OVERFLOW` do not block generation; review them before delivery. The CLI also prints font embedding and capability summaries.
 
 Open the generated PPTX in local PowerPoint only when the user asks for rendered inspection or a concrete risk requires it, such as wrapping, native lists, equations, charts, embedded fonts, or animation. Report exactly what software and effects were observed. If no visual inspection was performed, say so.
 

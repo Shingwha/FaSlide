@@ -8,7 +8,8 @@
 import { createHash } from "node:crypto";
 import * as fontkit from "fontkit";
 import type { Font } from "fontkit";
-import type { FontFaceDef } from "@faslide/core";
+import type { FontFaceDef } from "@faslide/ir";
+
 import { checkEmbeddable } from "./eot";
 import { dataView, parseFontInfo, readSfntTables } from "./sfnt";
 import type { FontFaceRuntime, FontRegistry } from "./types";

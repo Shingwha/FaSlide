@@ -19,15 +19,15 @@ export function introSlide() {
     code: "select(level)",
     notes: "关卡地图：五个算法小游戏，覆盖排序、细胞自动机、图搜索、二分搜索和递归。",
     children: [
-      text({ id: "intro-title", box: [48, 88, 1000, 54], text: "选择你的关卡", style: theme.textStyles.title }),
-      text({ id: "intro-subtitle", box: [48, 146, 1000, 28], text: "每个关卡都由 TypeScript 生成，所有元素都是原生可编辑对象。", style: theme.textStyles.body }),
+      text({ id: "intro-title", frame: [48, 88, 1000, 54], text: "选择你的关卡", style: theme.textStyles.title }),
+      text({ id: "intro-subtitle", frame: [48, 146, 1000, 28], text: "每个关卡都由 TypeScript 生成，所有元素都是原生可编辑对象。", style: theme.textStyles.body }),
       logicalGroup({
         id: "intro-card-bases-group",
         frame: [48, 196, 1192, 402],
         animation: stagger(0, 0, 300),
         children: GAMES.map((game, index) => rect({
           id: `intro-base-${game.id}`,
-          box: [56 + index * 240, 204, 224, 386],
+          frame: [56 + index * 240, 204, 224, 386],
           style: { fill: theme.colors.ink, stroke: "none" },
         })),
       }),
@@ -40,22 +40,22 @@ export function introSlide() {
           children: [
             roundRect({
               id: `intro-card-${game.id}`,
-              box: [x, 196, 224, 386],
+              frame: [x, 196, 224, 386],
               style: { fill: index === 0 ? game.color : theme.colors.surface, stroke: { color: theme.colors.ink, width: 2 }, borderRadius: 6, padding: 18 },
             }),
-            text({ id: `intro-number-${game.id}`, box: [x + 18, 214, 188, 44], text: `0${index + 1}`, style: { base: theme.textStyles.metric, color: index === 0 ? theme.colors.surface : game.color, fontSize: 40 } }),
+            text({ id: `intro-number-${game.id}`, frame: [x + 18, 214, 188, 44], text: `0${index + 1}`, style: { base: theme.textStyles.metric, color: index === 0 ? theme.colors.surface : game.color, fontSize: 40 } }),
             libraryIcon({
               icon: game.icon,
-              box: [x + 64, 286, 96, 96],
+              frame: [x + 64, 286, 96, 96],
               style: { stroke: { color: index === 0 ? theme.colors.surface : theme.colors.ink, width: 1.6 } },
             }),
-            text({ id: `intro-en-${game.id}`, box: [x + 18, 414, 188, 30], text: game.title, style: { base: theme.textStyles.digital, fontSize: 20, color: index === 0 ? theme.colors.surface : theme.colors.ink }, textAlign: "center" }),
-            text({ id: `intro-zh-${game.id}`, box: [x + 18, 452, 188, 32], text: game.zh, style: { base: theme.textStyles.body, fontSize: 19, fontWeight: "bold", color: index === 0 ? theme.colors.surface : theme.colors.ink }, textAlign: "center" }),
-            text({ id: `intro-desc-${game.id}`, box: [x + 18, 506, 188, 48], text: game.desc, style: { base: theme.textStyles.small, color: index === 0 ? theme.colors.surface : theme.colors.muted }, textAlign: "center" }),
+            text({ id: `intro-en-${game.id}`, frame: [x + 18, 414, 188, 30], text: game.title, style: { base: theme.textStyles.digital, fontSize: 20, color: index === 0 ? theme.colors.surface : theme.colors.ink }, textAlign: "center" }),
+            text({ id: `intro-zh-${game.id}`, frame: [x + 18, 452, 188, 32], text: game.zh, style: { base: theme.textStyles.body, fontSize: 19, fontWeight: "bold", color: index === 0 ? theme.colors.surface : theme.colors.ink }, textAlign: "center" }),
+            text({ id: `intro-desc-${game.id}`, frame: [x + 18, 506, 188, 48], text: game.desc, style: { base: theme.textStyles.small, color: index === 0 ? theme.colors.surface : theme.colors.muted }, textAlign: "center" }),
           ],
         });
       }),
-      text({ id: "intro-hint", box: [48, 616, 1128, 26], text: "PRESS START  /  从排序赛跑开始，一路打到递归分支。", style: { base: theme.textStyles.digital, fontSize: 19, color: theme.colors.red } }),
+      text({ id: "intro-hint", frame: [48, 616, 1128, 26], text: "PRESS START  /  从排序赛跑开始，一路打到递归分支。", style: { base: theme.textStyles.digital, fontSize: 19, color: theme.colors.red } }),
     ],
   });
 }

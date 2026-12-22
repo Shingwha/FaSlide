@@ -1,6 +1,6 @@
 import { path, type Animated, type Shape } from "./authoring";
 import { tupleCommands, type LibraryIconName } from "./icon-library";
-import type { BoxInput, PathCommand, Size } from "./primitives";
+import type { FrameInput, PathCommand, Size } from "./primitives";
 import type { ColorValue, StrokeValue } from "./theme";
 
 export type { LibraryIconName };
@@ -9,8 +9,7 @@ export type IconStroke = ColorValue | { color: ColorValue; width?: number };
 
 export interface IconOptions extends Animated {
   icon: LibraryIconName;
-  box?: BoxInput;
-  frame?: BoxInput;
+  frame?: FrameInput;
   size?: Size;
   style?: { stroke?: IconStroke };
   opacity?: number;
@@ -21,7 +20,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function libraryIcon(options: IconOptions): Shape {
-  const { icon, box, frame, size, style, ...rest } = options;
+  const { icon, frame, size, style, ...rest } = options;
   const commands = tupleCommands(icon);
   if (!commands) throw new TypeError(`Unknown library icon: ${String(icon)}`);
 
@@ -37,7 +36,6 @@ export function libraryIcon(options: IconOptions): Shape {
   return path({
     ...rest,
     ...(frame !== undefined ? { frame } : {}),
-    ...(box !== undefined ? { box } : {}),
     ...(size !== undefined ? { size } : {}),
     viewBox: { width: 24, height: 24 },
     commands: commands as PathCommand[],

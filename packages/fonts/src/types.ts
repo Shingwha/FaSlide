@@ -1,4 +1,5 @@
-import type { FontFaceDef } from "@faslide/core";
+import type { FontFaceDef } from "@faslide/ir";
+
 
 /** Loaded, ready-to-use font face (see ref/interfaces.md §2). */
 export interface FontFaceRuntime {

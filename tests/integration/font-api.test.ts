@@ -19,7 +19,7 @@ afterAll(() => restoreFontCache());
 describe("public font contract", () => {
   it("accepts canonical library families and same-theme font references", async () => {
     const theme = S.Theme({ colors: { ...COLORS }, fonts: { heading: "Source Han Serif CN", body: "MiSans" } });
-    const compiled = await compileDeck(deckOf(theme, [S.text({ id: "title", box: [60, 60, 700, 100], text: "Canonical", style: { fontFamily: theme.fonts.heading } })]), { fonts });
+    const compiled = await compileDeck(deckOf(theme, [S.text({ id: "title", frame: [60, 60, 700, 100], text: "Canonical", style: { fontFamily: theme.fonts.heading } })]), { fonts });
     expect(compiled.diagnostics).toEqual([]);
 
     for (const value of ["得意黑", "SmileySans-Oblique.ttf", "Smiley Sans ", { family: "Source Han Serif CN" }, { file: "assets/fonts/Custom.ttf", family: "Custom" }]) {
@@ -31,7 +31,7 @@ describe("public font contract", () => {
 
   it("rejects raw font role strings outside the theme", async () => {
     const theme = S.Theme({ colors: { ...COLORS } });
-    const result = await compileDeck(deckOf(theme, [S.text({ id: "raw", box: [60, 60, 700, 100], text: "Raw", style: { fontFamily: "body" as any } })]), { fonts });
+    const result = await compileDeck(deckOf(theme, [S.text({ id: "raw", frame: [60, 60, 700, 100], text: "Raw", style: { fontFamily: "body" as any } })]), { fonts });
     expect(result.diagnostics.map((item) => item.code)).toContain("VALUE_INVALID");
   });
 

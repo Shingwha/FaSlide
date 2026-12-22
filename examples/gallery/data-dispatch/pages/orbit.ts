@@ -10,10 +10,10 @@ export function orbitSlide() {
     label: "ORBITS / 公转周期",
     notes: "公转周期分为内侧与外侧行星两组，避免不同数量级挤在同一坐标轴。",
     children: [
-      text({ id: "orbit-title", box: [48, 84, 1000, 54], text: "一年，也有不同的长度", style: theme.textStyles.title }),
-      text({ id: "orbit-subtitle", box: [48, 142, 1080, 28], text: "内侧用“地球日”，外侧用“地球年”，让两组数据各自说清。", style: theme.textStyles.body }),
+      text({ id: "orbit-title", frame: [48, 84, 1000, 54], text: "一年，也有不同的长度", style: theme.textStyles.title }),
+      text({ id: "orbit-subtitle", frame: [48, 142, 1080, 28], text: "内侧用“地球日”，外侧用“地球年”，让两组数据各自说清。", style: theme.textStyles.body }),
       chart({
-        box: [48, 198, 552, 356],
+        frame: [48, 198, 552, 356],
         type: "column",
         title: "内侧行星 / 地球日",
         categories: innerPlanets.map((planet) => planet.name),
@@ -23,7 +23,7 @@ export function orbitSlide() {
         showDataLabels: true,
       }),
       chart({
-        box: [632, 198, 568, 356],
+        frame: [632, 198, 568, 356],
         type: "column",
         title: "外侧行星 / 地球年",
         categories: outerPlanets.map((planet) => planet.name),
@@ -32,8 +32,8 @@ export function orbitSlide() {
         showLegend: false,
         showDataLabels: true,
       }),
-      rect({ id: "orbit-callout", box: [48, 582, 1152, 62], style: { fill: theme.colors.soft, stroke: { color: theme.colors.ink, width: 1.5 } } }),
-      text({ id: "orbit-callout-copy", box: [72, 596, 1104, 34], text: `海王星的一年约 ${formatNumber(orbitalYears(59800), 1)} 个地球年；自 1846 年发现至今，它还没走完一圈。`, style: { base: theme.textStyles.body, fontWeight: "bold" }, verticalAnchor: "middle" }),
+      rect({ id: "orbit-callout", frame: [48, 582, 1152, 62], style: { fill: theme.colors.soft, stroke: { color: theme.colors.ink, width: 1.5 } } }),
+      text({ id: "orbit-callout-copy", frame: [72, 596, 1104, 34], text: `海王星的一年约 ${formatNumber(orbitalYears(59800), 1)} 个地球年；自 1846 年发现至今，它还没走完一圈。`, style: { base: theme.textStyles.body, fontWeight: "bold" }, verticalAnchor: "middle" }),
     ],
   });
 }

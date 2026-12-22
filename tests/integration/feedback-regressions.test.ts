@@ -29,8 +29,8 @@ describe("upstream feedback regressions", () => {
     const card = (label: string) => SDK.group({
       size: { width: 360, height: 180 },
       children: [
-        SDK.roundRect({ box: [0, 0, 360, 180], style: theme.shapeStyles.panel }),
-        SDK.text({ box: [24, 24, 312, 60], text: label, style: theme.textStyles.body }),
+        SDK.roundRect({ frame: [0, 0, 360, 180], style: theme.shapeStyles.panel }),
+        SDK.text({ frame: [24, 24, 312, 60], text: label, style: theme.textStyles.body }),
       ],
     });
     const result = await compileOk(theme, [SDK.container({
@@ -60,13 +60,13 @@ describe("upstream feedback regressions", () => {
       },
     });
     const result = await compileOk(boldTheme, [SDK.text({
-      box: [40, 40, 600, 80],
+      frame: [40, 40, 600, 80],
       text: "Bold heading",
       style: boldTheme.textStyles.heading,
     })], { fonts });
     const span = (result.scene.pages[0]!.nodes[0] as any).text.paragraphs[0].lines[0].spans[0];
     expect(span.fontWeight).toBe(700);
-    const bytes = await writePptx({ scene: result.scene, assets: result.assets, fonts }, { deterministic: true });
+    const { bytes } = await writePptx({ scene: result.scene, assets: result.assets, fonts }, { deterministic: true });
     const xml = strFromU8(unzipSync(bytes)["ppt/slides/slide1.xml"]!);
     expect(xml).toContain('b="1"');
   });
@@ -90,7 +90,7 @@ describe("upstream feedback regressions", () => {
 
   it("exports inline line-through as native strike", async () => {
     const result = await compileOk(theme, [SDK.text({
-      box: [40, 40, 600, 100],
+      frame: [40, 40, 600, 100],
       text: [SDK.paragraph({
         parts: ["plain text ", SDK.span("strike", { textDecoration: "line-through" })],
         style: theme.textStyles.body,
@@ -98,15 +98,15 @@ describe("upstream feedback regressions", () => {
     })], { fonts });
     const spans = (result.scene.pages[0]!.nodes[0] as any).text.paragraphs[0].logicalRuns;
     expect(spans[1].strike).toBe(true);
-    const bytes = await writePptx({ scene: result.scene, assets: result.assets, fonts }, { deterministic: true });
+    const { bytes } = await writePptx({ scene: result.scene, assets: result.assets, fonts }, { deterministic: true });
     const xml = strFromU8(unzipSync(bytes)["ppt/slides/slide1.xml"]!);
     expect(xml).toContain('strike="sngStrike"');
   });
 
-  it("accepts box for libraryIcon like other builders", async () => {
+  it("accepts frame for libraryIcon like other builders", async () => {
     const result = await compileOk(theme, [libraryIcon({
       icon: "type",
-      box: [104, 220, 80, 80],
+      frame: [104, 220, 80, 80],
       style: { stroke: { color: theme.colors.primary, width: 2 } },
     })], { fonts });
     expect(result.scene.pages[0]!.nodes[0]!.frame).toMatchObject({ x: 104, y: 220, width: 80, height: 80 });
@@ -124,7 +124,7 @@ describe("upstream feedback regressions", () => {
 
   it("exports inline size, weight, and tracking as native run properties", async () => {
     const result = await compileOk(theme, [SDK.text({
-      box: [40, 40, 700, 120],
+      frame: [40, 40, 700, 120],
       text: [SDK.paragraph({
         parts: ["plain ", SDK.span("emphasis", { fontSize: 30, fontWeight: "bold", letterSpacing: 1 })],
         style: theme.textStyles.body,
@@ -132,7 +132,7 @@ describe("upstream feedback regressions", () => {
     })], { fonts });
     const spans = (result.scene.pages[0]!.nodes[0] as any).text.paragraphs[0].logicalRuns;
     expect(spans[1]).toMatchObject({ fontSize: 30, fontWeight: 700, tracking: 1 });
-    const bytes = await writePptx({ scene: result.scene, assets: result.assets, fonts }, { deterministic: true });
+    const { bytes } = await writePptx({ scene: result.scene, assets: result.assets, fonts }, { deterministic: true });
     const xml = strFromU8(unzipSync(bytes)["ppt/slides/slide1.xml"]!);
     expect(xml).toContain('b="1"');
     expect(xml).toContain('sz="2250"');
@@ -156,7 +156,7 @@ describe("upstream feedback regressions", () => {
     })]), { fonts });
     expect(groupSize.diagnostics.map((item) => item.code)).toContain("DOC_INVALID");
 
-    const negative = await compileDeck(deckOf(theme, [SDK.text({ box: [0, 0, 100, -40], text: "x" })]), { fonts });
+    const negative = await compileDeck(deckOf(theme, [SDK.text({ frame: [0, 0, 100, -40], text: "x" })]), { fonts });
     expect(negative.diagnostics.map((item) => item.code)).toContain("VALUE_INVALID");
     expect(negative.diagnostics.some((item) => item.code === "DOC_MISSING_FRAME")).toBe(false);
 
@@ -168,14 +168,13 @@ describe("upstream feedback regressions", () => {
     expect(partial.diagnostics.map((item) => item.code)).toContain("VALUE_INVALID");
   });
 
-  it("rejects conflicting geometry aliases in builders", () => {
-    expect(() => SDK.text({ frame: [0, 0, 100, 40], size: { width: 100, height: 40 }, text: "x" } as any)).toThrow(/either frame\/box or size/);
-    expect(() => SDK.rect({ frame: [0, 0, 100, 40], box: [0, 0, 100, 40] } as any)).toThrow(/either box or frame/);
+  it("rejects conflicting geometry in builders", () => {
+    expect(() => SDK.text({ frame: [0, 0, 100, 40], size: { width: 100, height: 40 }, text: "x" } as any)).toThrow(/either frame or size/);
   });
 
   it("reports overflow as a warning and still produces a Scene", async () => {
     const result = await compileDeck(deckOf(theme, [SDK.text({
-      box: [40, 40, 160, 20],
+      frame: [40, 40, 160, 20],
       text: "This content cannot fit in one line of the available height.",
     })]), { fonts });
     expect(result.diagnostics.find((item) => item.code === "LAYOUT_OVERFLOW")).toMatchObject({ severity: "warning" });
@@ -184,13 +183,13 @@ describe("upstream feedback regressions", () => {
 
   it("provides actionable shadow and unknown-option diagnostics", async () => {
     const shadow = await compileDeck(deckOf(theme, [SDK.roundRect({
-      box: [0, 0, 100, 40],
+      frame: [0, 0, 100, 40],
       style: { boxShadow: "soft" as any },
     })]), { fonts });
     expect(shadow.diagnostics.find((item) => item.code === "VALUE_INVALID")?.message).toContain("theme.shadows.soft");
 
     const unknown = await compileDeck(deckOf(theme, [SDK.text({
-      box: [0, 0, 300, 80],
+      frame: [0, 0, 300, 80],
       text: [SDK.paragraph({ parts: [SDK.span("x", { unknown: true } as any)] })],
     })]), { fonts });
     expect(unknown.diagnostics.find((item) => item.code === "UNKNOWN_OPTION")?.message).toContain("Supported options:");
@@ -199,7 +198,7 @@ describe("upstream feedback regressions", () => {
   it("diagnoses negative group-local coordinates", async () => {
     const result = await compileDeck(deckOf(theme, [SDK.group({
       frame: [0, 0, 100, 100],
-      children: [SDK.rect({ box: [-1, 0, 10, 10], style: { fill: theme.colors.primary } })],
+      children: [SDK.rect({ frame: [-1, 0, 10, 10], style: { fill: theme.colors.primary } })],
     })]), { fonts });
     expect(result.diagnostics.map((item) => item.code)).toContain("GROUP_COORDINATE_INVALID");
   });

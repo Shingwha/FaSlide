@@ -1,5 +1,4 @@
-import type { Crop, Insets, Rect, Size } from "./units";
-import type { PresetShapeName } from "./preset-shapes.generated";
+import type { Crop, Diagnostic, Insets, Px, PresetShapeName, Rect, Size } from "@faslide/contracts";
 
 /* -------------------------------------------------------------------------- */
 /* Colour and paint                                                            */
@@ -27,6 +26,9 @@ export interface StrokeDef {
   color: ColorRole;
   width: number;
   dash?: "solid" | "dash" | "dot";
+  dasharray?: string;
+  linecap?: "butt" | "round" | "square";
+  linejoin?: "miter" | "round" | "bevel";
   opacity?: number;
   /** 仅对 line 几何生效：起点箭头。 */
   startArrow?: ArrowType;
@@ -56,6 +58,9 @@ export interface ResolvedStroke {
   color: HexColor;
   width: number;
   dash: "solid" | "dash" | "dot";
+  dasharray?: string;
+  linecap?: "butt" | "round" | "square";
+  linejoin?: "miter" | "round" | "bevel";
   opacity?: number;
   startArrow?: ArrowType;
   endArrow?: ArrowType;
@@ -178,6 +183,34 @@ export interface ChartThemeDef {
   axisColor: ColorRole;
   legendColor: ColorRole;
   gridColor: ColorRole;
+  gridWidth?: number;
+  gridDasharray?: string;
+  gridVisible?: boolean;
+  chartArea?: ChartSurfaceStyleDef;
+  plotArea?: ChartSurfaceStyleDef;
+  axes?: {
+    category?: { visible?: boolean; line?: ResolvedStroke | null; ticks?: "none" | "outside" | "inside" };
+    value?: { visible?: boolean; line?: ResolvedStroke | null; ticks?: "none" | "outside" | "inside" };
+  };
+  series?: {
+    fill?: PaintDef | null;
+    stroke?: ResolvedStroke | null;
+    lineWidth?: number;
+    dasharray?: string;
+    gapWidth?: number;
+    overlap?: number;
+    markerSymbol?: "circle" | "square" | "diamond" | "triangle" | "none";
+    markerSize?: number;
+  };
+  dataLabels?: {
+    position?: "outEnd" | "inEnd" | "center" | "insideBase" | "t";
+    showValue?: boolean;
+    showCategoryName?: boolean;
+    showSeriesName?: boolean;
+    showPercent?: boolean;
+    showBubbleSize?: boolean;
+    numberFormat?: "number" | "percent" | "integer";
+  };
   roleDecorations?: Partial<Record<"title" | "label" | "axis" | "legend", ChartRoleDecoration>>;
 }
 
@@ -474,18 +507,39 @@ export type ClassicChartType =
   | "waterfall"
   | "combo";
 
-export interface ChartSpecDef {
-  type: ClassicChartType;
-  categories: string[];
-  series: ChartSeriesDef[];
+export interface ChartCommonDef {
   title?: string;
   showLegend?: boolean;
   legendPosition?: "top" | "bottom" | "right";
   showDataLabels?: boolean;
   yAxis?: ChartYAxisDef;
+}
+
+export type CategoryChartType = "column" | "bar" | "line" | "area" | "radar" | "candlestick" | "waterfall" | "combo";
+
+export type CategoryChartSpecDef = ChartCommonDef & {
+  type: CategoryChartType;
+  categories: string[];
+  series: ChartSeriesDef[];
   /** 雷达图样式；默认 marker（折线+圆点）。 */
   radarStyle?: "standard" | "marker" | "filled";
-}
+};
+
+export type CircularChartSpecDef = ChartCommonDef & {
+  type: "pie" | "doughnut";
+  categories: string[];
+  series: [ChartSeriesDef];
+  pointColors?: ColorRole[];
+};
+
+export type XYChartSpecDef = ChartCommonDef & {
+  type: "scatter" | "bubble";
+  series: ChartSeriesDef[];
+};
+
+export type ClassicChartSpecDef = CategoryChartSpecDef | CircularChartSpecDef | XYChartSpecDef;
+
+export type ChartSpecDef = ClassicChartSpecDef;
 
 export interface HierarchyNodeDef {
   id: string;
@@ -505,18 +559,54 @@ export interface ChartExSpecDef {
   legendPosition?: "top" | "bottom" | "right";
   showDataLabels?: boolean;
   labelContent?: "category" | "value";
-  levels?: number;
+  maxDepth?: number;
 }
 
 export interface ChartNodeDef extends NodeBase {
   kind: "chart";
   frame?: Rect;
   spec: ChartSpecDef | ChartExSpecDef;
-  chartStyle?: {
-    fontStack: string;
-    palette?: string[];
-    roles: Record<"title" | "label" | "axis" | "legend", TypeStyleDef>;
-    gridColor: string;
+  chartStyle?: ChartStyleOverrideDef;
+}
+
+export interface ChartSurfaceStyleDef {
+  fill?: PaintDef | null;
+  stroke?: ResolvedStroke | null;
+  boxShadow?: ShadowTokenDef | null;
+}
+
+export interface ChartStyleOverrideDef {
+  fontStack: string;
+  palette?: string[];
+  roles: Record<"title" | "label" | "axis" | "legend", TypeStyleDef>;
+  gridColor: string;
+  gridWidth?: number;
+  gridDasharray?: string;
+  gridVisible?: boolean;
+  chartArea?: ChartSurfaceStyleDef;
+  plotArea?: ChartSurfaceStyleDef;
+  axes?: {
+    category?: { visible?: boolean; line?: ResolvedStroke | null; ticks?: "none" | "outside" | "inside" };
+    value?: { visible?: boolean; line?: ResolvedStroke | null; ticks?: "none" | "outside" | "inside" };
+  };
+  series?: {
+    fill?: PaintDef | null;
+    stroke?: ResolvedStroke | null;
+    lineWidth?: number;
+    dasharray?: string;
+    gapWidth?: number;
+    overlap?: number;
+    markerSymbol?: "circle" | "square" | "diamond" | "triangle" | "none";
+    markerSize?: number;
+  };
+  dataLabels?: {
+    position?: "outEnd" | "inEnd" | "center" | "insideBase" | "t";
+    showValue?: boolean;
+    showCategoryName?: boolean;
+    showSeriesName?: boolean;
+    showPercent?: boolean;
+    showBubbleSize?: boolean;
+    numberFormat?: "number" | "percent" | "integer";
   };
 }
 
@@ -828,6 +918,39 @@ export interface ResolvedChartRoleStyle {
   tracking: number;
 }
 
+export interface ResolvedChartSurface {
+  fill: ResolvedPaint | null;
+  stroke: ResolvedStroke | null;
+  shadow: ResolvedShadow | null;
+}
+
+export interface ResolvedChartAxisStyle {
+  visible: boolean;
+  line: ResolvedStroke | null;
+  ticks: "none" | "outside" | "inside";
+}
+
+export interface ResolvedChartSeriesStyle {
+  fill: ResolvedPaint | null;
+  stroke: ResolvedStroke | null;
+  lineWidth: number;
+  dasharray?: string;
+  gapWidth: number;
+  overlap: number;
+  markerSymbol: "circle" | "square" | "diamond" | "triangle" | "none";
+  markerSize: number;
+}
+
+export interface ResolvedChartDataLabels {
+  position?: "outEnd" | "inEnd" | "center" | "insideBase" | "t";
+  showValue: boolean;
+  showCategoryName: boolean;
+  showSeriesName: boolean;
+  showPercent: boolean;
+  showBubbleSize: boolean;
+  numberFormat?: "number" | "percent" | "integer";
+}
+
 export interface ResolvedChartStyle {
   fontStack: string;
   /** Concrete registered font family for native chart text (from Theme.fontFaces). */
@@ -845,6 +968,17 @@ export interface ResolvedChartStyle {
   axisColor: HexColor;
   legendColor: HexColor;
   gridColor: HexColor;
+  gridWidth: number;
+  gridDasharray?: string;
+  gridVisible: boolean;
+  chartArea: ResolvedChartSurface;
+  plotArea: ResolvedChartSurface;
+  axes: {
+    category: ResolvedChartAxisStyle;
+    value: ResolvedChartAxisStyle;
+  };
+  series: ResolvedChartSeriesStyle;
+  dataLabels: ResolvedChartDataLabels;
   roles: Record<ResolvedChartRole, ResolvedChartRoleStyle>;
 }
 
@@ -874,9 +1008,9 @@ export interface SceneChartNode extends SceneNodeBase {
 export interface ResolvedHierarchyNode {
   id: string;
   name: string;
-  /** Displayed level after levels truncation (root = 0). */
+  /** Displayed level after maxDepth truncation (root = 0). */
   level: number;
-  /** Leaf value, or aggregated subtree sum when truncated at levels. */
+  /** Leaf value, or aggregated subtree sum when truncated at maxDepth. */
   value: number;
   /** True when this node is emitted as a leaf row to ChartEx. */
   leaf: boolean;
@@ -960,19 +1094,19 @@ export type MotionEdge = "top" | "right" | "bottom" | "left";
 /** Travel direction of a wipe boundary; matches the native animEffect filter names. */
 export type MotionDirection = "up" | "right" | "down" | "left";
 
-/** Relative point on the slide: x is a fraction of slide width, y of slide height. */
+/** Relative point in logical pixels from the node's layout position. */
 export interface MotionPoint {
-  x: number;
-  y: number;
+  x: Px;
+  y: Px;
 }
 
 export type MotionPathSegment =
-  | { type: "L"; x: number; y: number }
-  | { type: "C"; c1x: number; c1y: number; c2x: number; c2y: number; x: number; y: number };
+  | { type: "L"; x: Px; y: Px }
+  | { type: "C"; c1x: Px; c1y: Px; c2x: Px; c2y: Px; x: Px; y: Px };
 
 /**
- * Custom motion path relative to the node's layout position. Coordinates are offsets in slide
- * fractions (0.25 x = a quarter of the slide width), matching native animMotion relative paths.
+ * Custom motion path relative to the node's layout position. Coordinates are logical pixel
+ * offsets; the PPTX writer converts them to native OOXML slide fractions.
  */
 export interface MotionPathDef {
   /** Starting offset; defaults to (0, 0) = the node's layout position. */
@@ -1007,21 +1141,27 @@ export interface MotionSpecBase {
   target: string;
   /** Start condition; defaults to "onClick". */
   start?: MotionStart;
-  /** Play duration in milliseconds. Defaults depend on the effect; appear/disappear are instant. */
-  duration?: number;
   /** Delay in milliseconds before the effect starts within its beat. Defaults to 0. */
   delay?: number;
 }
 
-export type MotionSpec =
-  | (MotionSpecBase & { effect: "appear" | "fadeIn" | "fadeOut" | "disappear" | "zoom" | "zoomOut" })
-  | (MotionSpecBase & { effect: "flyIn"; from?: MotionEdge })
-  | (MotionSpecBase & { effect: "flyOut"; to?: MotionEdge })
-  | (MotionSpecBase & { effect: "wipe" | "wipeOut"; direction?: MotionDirection })
-  | (MotionSpecBase & { effect: "pulse"; scale?: number })
-  | (MotionSpecBase & { effect: "grow"; scale?: number })
-  | (MotionSpecBase & { effect: "spin"; degrees?: number })
-  | (MotionSpecBase & { effect: "motionPath"; path: MotionPathDef });
+export type InstantMotionSpec = MotionSpecBase & {
+  effect: "appear" | "disappear";
+  duration?: never;
+};
+
+export type TimedMotionSpec = MotionSpecBase & (
+  | { effect: "fadeIn" | "fadeOut" | "zoom" | "zoomOut"; duration?: number }
+  | { effect: "flyIn"; from?: MotionEdge; duration?: number }
+  | { effect: "flyOut"; to?: MotionEdge; duration?: number }
+  | { effect: "wipe" | "wipeOut"; direction?: MotionDirection; duration?: number }
+  | { effect: "pulse"; scale?: number; duration?: number }
+  | { effect: "grow"; scale?: number; duration?: number }
+  | { effect: "spin"; degrees?: number; duration?: number }
+  | { effect: "motionPath"; path: MotionPathDef; duration?: number }
+);
+
+export type MotionSpec = InstantMotionSpec | TimedMotionSpec;
 
 export type MotionCategory = "entrance" | "emphasis" | "exit" | "path";
 
@@ -1042,8 +1182,6 @@ export interface ResolvedMotion {
   scale?: number;
   degrees?: number;
   path?: MotionPathDef;
-  /** Serialized relative OOXML animMotion path ("M x y L x y ... E") for motionPath. */
-  pathData?: string;
 }
 
 export interface SceneMotion {
@@ -1067,7 +1205,7 @@ export interface Scene {
 
 export interface CompileResult {
   scene: Scene;
-  diagnostics: import("./diagnostics").Diagnostic[];
+  diagnostics: Diagnostic[];
   pageHashes: Record<string, string>;
 }
 

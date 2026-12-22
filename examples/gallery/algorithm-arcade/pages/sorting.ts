@@ -20,12 +20,12 @@ function Bars({ id, values, pivot = -1, sortedFrom = -1, delay = 0, originX }: {
     return [
       rect({
         id: `${id}-bar-${index}`,
-        box: [originX + 24 + index * 25, baseline - height, 18, height],
+        frame: [originX + 24 + index * 25, baseline - height, 18, height],
         style: { fill: color, stroke: { color: theme.colors.ink, width: 1 } },
       }),
       text({
         id: `${id}-value-${index}`,
-        box: [originX + 20 + index * 25, baseline + 8, 26, 20],
+        frame: [originX + 20 + index * 25, baseline + 8, 26, 20],
         text: String(value),
         style: { base: theme.textStyles.digital, fontSize: 15 },
         textAlign: "center",
@@ -36,8 +36,8 @@ function Bars({ id, values, pivot = -1, sortedFrom = -1, delay = 0, originX }: {
 
 function FramePanel({ id, x, label, values, pivot, sortedFrom, delay }: { id: string; x: number; label: string; values: readonly number[]; pivot?: number; sortedFrom?: number; delay: number }): AuthorChildren {
   return [
-    rect({ id: `${id}-panel`, box: [x, 196, 272, 330], style: { fill: theme.colors.surface, stroke: { color: theme.colors.ink, width: 2 } } }),
-    text({ id: `${id}-label`, box: [x + 18, 212, 236, 22], text: label, style: theme.textStyles.code }),
+    rect({ id: `${id}-panel`, frame: [x, 196, 272, 330], style: { fill: theme.colors.surface, stroke: { color: theme.colors.ink, width: 2 } } }),
+    text({ id: `${id}-label`, frame: [x + 18, 212, 236, 22], text: label, style: theme.textStyles.code }),
     ...Bars({ id, values, pivot, sortedFrom, delay, originX: x }),
   ];
 }
@@ -52,8 +52,8 @@ export function bubbleSlide() {
     code: "bubbleSort([7,2,9,4,1,8,3,6,5])",
     notes: "冒泡排序：每轮把当前最大值推向右侧。绿色表示已经排好的尾部。",
     children: [
-      text({ id: "bubble-title", box: [48, 88, 900, 54], text: "冒泡排序：把大的推到右边", style: theme.textStyles.title }),
-      text({ id: "bubble-subtitle", box: [48, 146, 980, 28], text: "每一轮只做一件事：比较相邻元素，顺序不对就交换。", style: theme.textStyles.body }),
+      text({ id: "bubble-title", frame: [48, 88, 900, 54], text: "冒泡排序：把大的推到右边", style: theme.textStyles.title }),
+      text({ id: "bubble-subtitle", frame: [48, 146, 980, 28], text: "每一轮只做一件事：比较相邻元素，顺序不对就交换。", style: theme.textStyles.body }),
       ...picks.map((values, index) => logicalGroup({
         id: `bubble-frame-group-${index}`,
         frame: [64 + index * 296, 196, 272, 330],
@@ -73,7 +73,7 @@ export function bubbleSlide() {
         animation: stagger(4, 140, 320),
         children: roundRect({
           id: "bubble-rule",
-          box: [64, 552, 1152, 72],
+          frame: [64, 552, 1152, 72],
           style: { fill: theme.colors.yellow, stroke: { color: theme.colors.ink, width: 2 }, borderRadius: 4, padding: 14 },
           textFrame: {
             text: "RULE 01  /  相邻比较 → 交换 → 本轮最大值归位",
@@ -97,8 +97,8 @@ export function quickSlide() {
     code: "quickSort([7,2,9,4,1,8,3,6,5])",
     notes: "快速排序：选择基准值，把较小元素放到左侧，再递归处理两侧。黄色是当前基准值。",
     children: [
-      text({ id: "quick-title", box: [48, 88, 900, 54], text: "快速排序：选一个裁判", style: theme.textStyles.title }),
-      text({ id: "quick-subtitle", box: [48, 146, 980, 28], text: "基准值归位后，左边都比它小，右边都比它大。", style: theme.textStyles.body }),
+      text({ id: "quick-title", frame: [48, 88, 900, 54], text: "快速排序：选一个裁判", style: theme.textStyles.title }),
+      text({ id: "quick-subtitle", frame: [48, 146, 980, 28], text: "基准值归位后，左边都比它小，右边都比它大。", style: theme.textStyles.body }),
       ...picks.map((frame, index) => logicalGroup({
         id: `quick-frame-group-${index}`,
         frame: [64 + index * 296, 196, 272, 330],
@@ -119,7 +119,7 @@ export function quickSlide() {
         animation: stagger(4, 140, 320),
         children: roundRect({
           id: "quick-rule",
-          box: [64, 552, 1152, 72],
+          frame: [64, 552, 1152, 72],
           style: { fill: theme.colors.blue, stroke: { color: theme.colors.ink, width: 2 }, borderRadius: 4, padding: 14 },
           textFrame: {
             text: "RULE 02  /  选基准 → 分区 → 递归左右两边",

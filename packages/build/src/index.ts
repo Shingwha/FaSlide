@@ -1,7 +1,8 @@
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, resolve } from "node:path";
 import { compileProject } from "@faslide/compiler";
-import { diagnostic, type Diagnostic } from "@faslide/core";
+import { diagnostic, type CapabilityReport, type Diagnostic, type FontEmbeddingReport } from "@faslide/contracts";
+
 import { writePptx } from "@faslide/pptx";
 
 export interface BuildOptions {
@@ -16,10 +17,13 @@ export type BuildResult =
       outputPath: string;
       bytes: Uint8Array;
       diagnostics: Diagnostic[];
+      capabilities: CapabilityReport;
+      fontEmbedding: FontEmbeddingReport;
     }
   | {
       ok: false;
       diagnostics: Diagnostic[];
+      capabilities?: CapabilityReport;
     };
 
 function defaultOutput(entry: string, entryPath: string): string {
@@ -43,17 +47,18 @@ export async function buildProject(entry: string, options: BuildOptions = {}): P
   try {
     const compilation = await compileProject(entry, { allowFontDownload: options.allowFontDownload === true });
     const errors = compilation.diagnostics.filter((item) => item.severity === "error");
-    if (errors.length) return { ok: false, diagnostics: compilation.diagnostics };
+    if (errors.length) return { ok: false, diagnostics: compilation.diagnostics, capabilities: compilation.capabilities };
     if (!compilation.fonts) {
       return {
         ok: false,
         diagnostics: [diagnostic("error", "BUILD_FAILED", "Compilation did not produce loaded fonts.")],
       };
     }
-    const bytes = await writePptx(
+    const written = await writePptx(
       { scene: compilation.scene, assets: compilation.assets, fonts: compilation.fonts, meta: compilation.meta },
       { deterministic: options.deterministic ?? true },
     );
+    const bytes = written.bytes;
     const outputPath = options.output
       ? resolve(options.output)
       : defaultOutput(entry, compilation.source?.entryPath ?? resolve(entry, "deck.ts"));
@@ -72,7 +77,7 @@ export async function buildProject(entry: string, options: BuildOptions = {}): P
         })],
       };
     }
-    return { ok: true, outputPath, bytes, diagnostics: compilation.diagnostics };
+    return { ok: true, outputPath, bytes, diagnostics: compilation.diagnostics, capabilities: compilation.capabilities, fontEmbedding: written.fontEmbedding };
   } catch (error) {
     return {
       ok: false,

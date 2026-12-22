@@ -17,13 +17,13 @@ export function SlideFrame({ id, index, title, caption, inverse = false }: Slide
   return [
     text({
       id: `${id}-label`,
-      box: [56, 36, 760, 22],
+      frame: [56, 36, 760, 22],
       text: `${index} / ${title.toUpperCase()}`,
       style: { base: theme.textStyles.label, color: muted },
     }),
     text({
       id: `${id}-index`,
-      box: [1116, 24, 108, 64],
+      frame: [1116, 24, 108, 64],
       text: index,
       style: { base: theme.textStyles.index, color: foreground },
       textAlign: "end",
@@ -38,7 +38,7 @@ export function SlideFrame({ id, index, title, caption, inverse = false }: Slide
     caption
       ? text({
           id: `${id}-caption`,
-          box: [56, 666, 1120, 22],
+          frame: [56, 666, 1120, 22],
           text: caption,
           style: { base: theme.textStyles.small, color: muted },
         })

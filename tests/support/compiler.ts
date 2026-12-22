@@ -2,7 +2,8 @@ import { resolve } from "node:path";
 import * as SDK from "@faslide/sdk";
 import { compileDeck, type Compilation } from "@faslide/compiler";
 import { loadFontRegistry, type FontFaceDef, type FontRegistry } from "@faslide/fonts";
-import type { AssetTable } from "@faslide/core";
+import type { AssetTable } from "@faslide/ir";
+
 import { TINY_DISPLAY_TTF, TINY_TTF } from "./fonts";
 
 export const FIXTURE = resolve("tests/fixtures/projects/multifile-deck");
@@ -71,8 +72,9 @@ export async function compileOk(
   dependencies: { fonts: FontRegistry; assets?: AssetTable },
 ): Promise<Compilation> {
   const result = await compileDeck(deckOf(theme, children), dependencies);
-  if (result.diagnostics.length) {
-    throw new Error(result.diagnostics.map((item) => `${item.code}: ${item.message}`).join("\n"));
+  const blocking = result.diagnostics.filter((item) => item.severity === "error" || !item.code.startsWith("CAPABILITY_"));
+  if (blocking.length) {
+    throw new Error(blocking.map((item) => `${item.code}: ${item.message}`).join("\n"));
   }
   return result;
 }

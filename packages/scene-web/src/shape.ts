@@ -1,4 +1,5 @@
-import type { ArrowType, GeometryDef, SceneShapeNode } from "@faslide/core";
+import type { ArrowType, GeometryDef, SceneShapeNode } from "@faslide/ir";
+
 import { paintToSvg, parseColor, rgbaCss, setAttrs, shadowFilterDef, SVG_NS, strokeAttributes } from "./paint";
 import { shapePaths } from "./preset-geometry.js";
 import { renderTextBody } from "./text";

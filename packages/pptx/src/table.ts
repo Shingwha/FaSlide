@@ -1,4 +1,6 @@
-import { emuFromPx, type ResolvedTableCellBorder, type SceneTableNode } from "@faslide/core";
+import { emuFromPx } from "@faslide/contracts";
+import { type ResolvedTableCellBorder, type SceneTableNode } from "@faslide/ir";
+
 import { PptxUnsupportedError } from "./errors";
 import { cellAnchor, cellTxBodyXml, textHasFormula } from "./text";
 import { fillXml } from "./draw";

@@ -17,9 +17,9 @@ export function coverSlide(): Slide {
     },
     children: [
       orbitDots({ id: "cover-orbit", cx: 940, cy: 350, palette, seed: config.seed, rings: 5 }),
-      text({ id: "cover-kicker", box: [72, 64, 700, 28], text: "GENERATIVE SYSTEM / 2026", style: theme.textStyles.label }),
-      text({ id: "cover-title", box: [72, 178, 780, 190], text: "CODE /\nCANVAS", style: theme.textStyles.display }),
-      text({ id: "cover-subtitle", box: [72, 396, 720, 54], text: config.subtitle, style: theme.textStyles.body }),
+      text({ id: "cover-kicker", frame: [72, 64, 700, 28], text: "GENERATIVE SYSTEM / 2026", style: theme.textStyles.label }),
+      text({ id: "cover-title", frame: [72, 178, 780, 190], text: "CODE /\nCANVAS", style: theme.textStyles.display }),
+      text({ id: "cover-subtitle", frame: [72, 396, 720, 54], text: config.subtitle, style: theme.textStyles.body }),
       container({
         id: "cover-meta",
         frame: [72, 500, 720, 52],
@@ -39,7 +39,7 @@ export function coverSlide(): Slide {
           },
         })),
       }),
-      text({ id: "cover-code", box: [72, 664, 900, 20], text: `orbitDots({ seed: ${config.seed}, rings: 5 })`, style: theme.textStyles.code }),
+      text({ id: "cover-code", frame: [72, 664, 900, 20], text: `orbitDots({ seed: ${config.seed}, rings: 5 })`, style: theme.textStyles.code }),
     ],
   });
 }

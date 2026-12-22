@@ -2,7 +2,6 @@ import type {
   ChartStyleLike,
   ColorValue,
   FillValue,
-  FontRef,
   Padding,
   RadiusValue,
   ShadowValue,
@@ -18,7 +17,7 @@ import type {
 import type {
   AnimationSpec,
   ArrowType,
-  BoxInput,
+  FrameInput,
   PageSizeInput,
   PathCommand,
   PointInput,
@@ -129,13 +128,11 @@ export interface Shape extends VisualProps {
 }
 
 export type ShapeInput = Omit<Shape, "kind" | "frame"> & {
-  box?: BoxInput;
-  frame?: BoxInput;
+  frame?: FrameInput;
 };
 
 export type TextInput = Omit<Shape, "kind" | "geometry" | "style" | "textFrame" | "frame"> & {
-  box?: BoxInput;
-  frame?: BoxInput;
+  frame?: FrameInput;
   text: TextContent;
   style?: TextStyleLike;
   padding?: Padding;
@@ -162,8 +159,7 @@ export interface Picture extends VisualProps {
 }
 
 export type PictureInput = Omit<Picture, "kind" | "frame"> & {
-  box?: BoxInput;
-  frame?: BoxInput;
+  frame?: FrameInput;
 };
 
 export interface Equation extends Identified {
@@ -171,7 +167,6 @@ export interface Equation extends Identified {
   latex: string;
   frame?: Rect;
   size?: Size;
-  fontFamily?: FontRef;
   fontSize?: number;
   color?: ColorValue;
   textAlign?: TextAlign;
@@ -179,8 +174,7 @@ export interface Equation extends Identified {
 }
 
 export type EquationInput = Omit<Equation, "kind" | "frame"> & {
-  box?: BoxInput;
-  frame?: BoxInput;
+  frame?: FrameInput;
 };
 
 export interface TableColumn {
@@ -223,8 +217,7 @@ export interface Table extends Animated {
 }
 
 export type TableInput = Omit<Table, "kind" | "frame"> & {
-  box?: BoxInput;
-  frame?: BoxInput;
+  frame?: FrameInput;
 };
 
 export interface Series {
@@ -273,7 +266,7 @@ export type ClassicChartType =
 
 export type ClassicChartSpec = ChartCommon & (
   | { type: "column" | "bar" | "line" | "area" | "waterfall"; categories: readonly string[]; series: readonly Series[] }
-  | { type: "pie" | "doughnut"; categories: readonly string[]; series: readonly [Series] }
+  | { type: "pie" | "doughnut"; categories: readonly string[]; series: readonly [Series]; pointColors?: readonly ColorValue[] }
   | { type: "scatter"; series: readonly XYSeries[] }
   | { type: "bubble"; series: readonly BubbleSeries[] }
   | { type: "radar"; categories: readonly string[]; series: readonly Series[]; radarStyle?: "standard" | "marker" | "filled" }
@@ -294,7 +287,7 @@ export interface HierarchyChartSpec extends ChartCommon {
   nodes: readonly HierarchyNode[];
   name?: string;
   labelContent?: "category" | "value";
-  levels?: number;
+  maxDepth?: number;
 }
 
 export type ChartSpec = ClassicChartSpec | HierarchyChartSpec;
@@ -307,8 +300,7 @@ export interface Chart extends Animated {
 }
 
 export type ChartInput = Omit<Chart, "kind" | "frame" | "spec"> & ChartSpec & {
-  box?: BoxInput;
-  frame?: BoxInput;
+  frame?: FrameInput;
 };
 
 export type ContainerAlign = "flex-start" | "flex-end" | "center" | "stretch" | "start" | "end";
@@ -331,8 +323,7 @@ export interface Container extends Identified {
 }
 
 export type ContainerInput = Omit<Container, "kind" | "frame" | "children"> & {
-  box?: BoxInput;
-  frame?: BoxInput;
+  frame?: FrameInput;
   children: AuthorChildren;
 };
 
@@ -344,8 +335,7 @@ export interface Group extends VisualProps {
 }
 
 export type GroupInput = Omit<Group, "kind" | "frame"> & {
-  box?: BoxInput;
-  frame?: BoxInput;
+  frame?: FrameInput;
 };
 
 export type AuthorNode = Shape | Picture | Equation | Table | Chart | Group | Container;
@@ -398,14 +388,14 @@ export type PresentationInput = Omit<Presentation, "kind" | "schemaVersion" | "t
 };
 
 export type ShapeProps = Omit<ShapeInput, "geometry">;
-export type LineInput = Omit<ShapeInput, "geometry" | "textFrame" | "size" | "box" | "frame"> & {
+export type LineInput = Omit<ShapeInput, "geometry" | "textFrame" | "size" | "frame"> & {
   from: PointInput;
   to: PointInput;
   startArrow?: ArrowType;
   endArrow?: ArrowType;
 };
 
-function toRect(input: BoxInput): Rect {
+function toRect(input: FrameInput): Rect {
   if (Array.isArray(input)) {
     const tuple = input as readonly [number, number, number, number];
     return { left: tuple[0], top: tuple[1], width: tuple[2], height: tuple[3] };
@@ -413,16 +403,12 @@ function toRect(input: BoxInput): Rect {
   return { ...(input as Rect) };
 }
 
-function frameFields(input: { box?: BoxInput; frame?: BoxInput; size?: Size }): { frame?: Rect; size?: Size } {
-  if (input.frame !== undefined && input.box !== undefined) {
-    throw new TypeError("Provide either box or frame, not both.");
-  }
-  if ((input.frame !== undefined || input.box !== undefined) && input.size !== undefined) {
-    throw new TypeError("Provide either frame/box or size, not both.");
+function frameFields(input: { frame?: FrameInput; size?: Size }): { frame?: Rect; size?: Size } {
+  if (input.frame !== undefined && input.size !== undefined) {
+    throw new TypeError("Provide either frame or size, not both.");
   }
   const out: { frame?: Rect; size?: Size } = {};
-  const frame = input.frame ?? input.box;
-  if (frame !== undefined) out.frame = toRect(frame);
+  if (input.frame !== undefined) out.frame = toRect(input.frame);
   if (input.size !== undefined) out.size = { ...input.size };
   return out;
 }
@@ -452,11 +438,11 @@ export function inlineMath(latex: string): InlineMath {
 }
 
 export function text(input: TextInput): Shape {
-  const { box, frame, size, text: content, style, padding, textAlign, verticalAnchor, autoSize, ...rest } = input;
+  const { frame, size, text: content, style, padding, textAlign, verticalAnchor, autoSize, ...rest } = input;
   return {
     ...rest,
     kind: "shape",
-    ...frameFields({ box, frame, size }),
+    ...frameFields({ frame, size }),
     geometry: { kind: "rect" },
     textFrame: {
       text: content,
@@ -470,8 +456,8 @@ export function text(input: TextInput): Shape {
 }
 
 export function shape(input: ShapeInput): Shape {
-  const { box, frame, ...rest } = input;
-  return { ...rest, kind: "shape", ...frameFields({ box, frame, size: rest.size }) };
+  const { frame, ...rest } = input;
+  return { ...rest, kind: "shape", ...frameFields({ frame, size: rest.size }) };
 }
 
 export function rect(input: ShapeProps = {}): Shape {
@@ -520,13 +506,13 @@ export function line(input: LineInput): Shape {
 }
 
 export function picture(input: PictureInput): Picture {
-  const { box, frame, ...rest } = input;
-  return { ...rest, kind: "picture", ...frameFields({ box, frame, size: rest.size }) };
+  const { frame, ...rest } = input;
+  return { ...rest, kind: "picture", ...frameFields({ frame, size: rest.size }) };
 }
 
 export function equation(input: EquationInput): Equation {
-  const { box, frame, ...rest } = input;
-  return { ...rest, kind: "equation", ...frameFields({ box, frame, size: rest.size }) };
+  const { frame, ...rest } = input;
+  return { ...rest, kind: "equation", ...frameFields({ frame, size: rest.size }) };
 }
 
 export function cell(input: CellInput): Cell {
@@ -534,31 +520,31 @@ export function cell(input: CellInput): Cell {
 }
 
 export function table(input: TableInput): Table {
-  const { box, frame, ...rest } = input;
-  return { ...rest, kind: "table", ...frameFields({ box, frame, size: rest.size }) };
+  const { frame, ...rest } = input;
+  return { ...rest, kind: "table", ...frameFields({ frame, size: rest.size }) };
 }
 
 export function chart(input: ChartInput): Chart {
-  const { box, frame, size, id, name, animation, ...spec } = input;
+  const { frame, size, id, name, animation, ...spec } = input;
   const hierarchy = spec.type === "treemap" || spec.type === "sunburst";
   return {
     kind: "chart",
     ...(id !== undefined ? { id } : {}),
     ...(!hierarchy && name !== undefined ? { name } : {}),
     ...(animation !== undefined ? { animation } : {}),
-    ...frameFields({ box, frame, size }),
+    ...frameFields({ frame, size }),
     spec: hierarchy && name !== undefined ? { ...spec, name } : spec,
   };
 }
 
 export function group(input: GroupInput): Group {
-  const { box, frame, children, ...rest } = input;
-  return { ...rest, kind: "group", ...frameFields({ box, frame, size: rest.size }), children: children ?? [] };
+  const { frame, children, ...rest } = input;
+  return { ...rest, kind: "group", ...frameFields({ frame, size: rest.size }), children: children ?? [] };
 }
 
 export function container(input: ContainerInput): Container {
-  const { box, frame, size, children, ...rest } = input;
-  return { ...rest, kind: "container", ...frameFields({ box, frame, size }), children: children ?? [] };
+  const { frame, size, children, ...rest } = input;
+  return { ...rest, kind: "container", ...frameFields({ frame, size }), children: children ?? [] };
 }
 
 export function Section(input: SectionInput): Section {

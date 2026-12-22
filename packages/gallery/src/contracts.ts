@@ -1,4 +1,5 @@
-import type { Scene } from "@faslide/core";
+import type { Scene } from "@faslide/ir";
+
 
 export const GALLERY_SCHEMA_VERSION = 1 as const;
 

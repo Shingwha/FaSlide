@@ -1,4 +1,6 @@
-import { centipointsFromPx, emuFromPx, type ResolvedParagraph, type ResolvedTextBody, type ResolvedTextSpan } from "@faslide/core";
+import { centipointsFromPx, emuFromPx } from "@faslide/contracts";
+import { type ResolvedParagraph, type ResolvedTextBody, type ResolvedTextSpan } from "@faslide/ir";
+
 import { mathmlToOmml } from "./formula/index";
 import { esc } from "./xml";
 import { solidFill } from "./xml";

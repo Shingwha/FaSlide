@@ -58,7 +58,7 @@ export function renderFaces({ id, faces, camera, light = { x: -0.4, y: 0.8, z: 0
     const stroke = face.stroke ?? (outline ? outlineColor : "none");
     return path({
       id: `${id}-face-${index}`,
-      box: [0, 0, 1280, 720],
+      frame: [0, 0, 1280, 720],
       viewBox: { width: 1280, height: 720 },
       commands: commandsFor(projected, true),
       style: {
@@ -84,7 +84,7 @@ export function renderPolyline({ id, points, camera, color, width = 1, opacity =
   const projected = points.map((point) => projectPoint(point, camera));
   return path({
     id,
-    box: [0, 0, 1280, 720],
+    frame: [0, 0, 1280, 720],
     viewBox: { width: 1280, height: 720 },
     commands: commandsFor(projected, closed),
     style: {
@@ -110,7 +110,7 @@ export function renderDots({ id, dots, camera, color = "#0B0B0B", opacity = 1 }:
       const radius = dot.radius * depthScale;
       return ellipse({
         id: `${id}-dot-${index}`,
-        box: [projected.x - radius, projected.y - radius, radius * 2, radius * 2],
+        frame: [projected.x - radius, projected.y - radius, radius * 2, radius * 2],
         style: { fill: { color: dot.tone === undefined ? color : grayscale(dot.tone), opacity: dot.opacity ?? opacity }, stroke: "none" },
       });
     });
@@ -119,7 +119,7 @@ export function renderDots({ id, dots, camera, color = "#0B0B0B", opacity = 1 }:
 export function groundShadow({ id, cx, cy, rx, ry, opacity = 0.08, color = "#000000" }: { id: string; cx: number; cy: number; rx: number; ry: number; opacity?: number; color?: ColorValue }): AuthorChild {
   return ellipse({
     id,
-    box: [cx - rx, cy - ry, rx * 2, ry * 2],
+    frame: [cx - rx, cy - ry, rx * 2, ry * 2],
     style: { fill: { color, opacity }, stroke: "none" },
   });
 }

@@ -29,7 +29,7 @@ export function voxelCity({ id, originX, originY, grid, tileWidth, tileHeight, c
     commands.push({ type: "Z" });
     return path({
       id: `${id}-${faceId}`,
-      box: [0, 0, 1280, 720],
+      frame: [0, 0, 1280, 720],
       viewBox: { width: 1280, height: 720 },
       commands,
       style: { fill: { color, opacity }, stroke: "none" },

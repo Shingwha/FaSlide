@@ -128,6 +128,50 @@ export interface TableStyleInput {
 
 export type TableStyleLike = TableStyleInput | TableStyleRef;
 
+export interface ChartSurfaceStyle {
+  fill?: FillValue;
+  stroke?: StrokeValue;
+  boxShadow?: ShadowValue;
+}
+
+export interface ChartGridStyle {
+  color?: ColorValue;
+  width?: StrokeWidthValue;
+  dasharray?: string;
+  visible?: boolean;
+}
+
+export interface ChartMarkerStyle {
+  symbol?: "circle" | "square" | "diamond" | "triangle" | "none";
+  size?: number;
+}
+
+export interface ChartSeriesStyle {
+  fill?: FillValue;
+  stroke?: StrokeValue;
+  lineWidth?: StrokeWidthValue;
+  dasharray?: string;
+  gapWidth?: number;
+  overlap?: number;
+  marker?: ChartMarkerStyle;
+}
+
+export interface ChartDataLabelStyle {
+  position?: "outEnd" | "inEnd" | "center" | "insideBase" | "t";
+  showValue?: boolean;
+  showCategoryName?: boolean;
+  showSeriesName?: boolean;
+  showPercent?: boolean;
+  showBubbleSize?: boolean;
+  numberFormat?: "number" | "percent" | "integer";
+}
+
+export interface ChartAxisStyle {
+  visible?: boolean;
+  line?: StrokeValue;
+  ticks?: "none" | "outside" | "inside";
+}
+
 export interface ChartStyleInput {
   base?: ChartStyleRef;
   palette?: readonly ColorValue[];
@@ -136,7 +180,12 @@ export interface ChartStyleInput {
   label?: TextStyleLike;
   axis?: TextStyleLike;
   legend?: TextStyleLike;
-  grid?: { color?: ColorValue };
+  chartArea?: ChartSurfaceStyle;
+  plotArea?: ChartSurfaceStyle;
+  grid?: ChartGridStyle;
+  axes?: { category?: ChartAxisStyle; value?: ChartAxisStyle };
+  series?: ChartSeriesStyle;
+  dataLabels?: ChartDataLabelStyle;
 }
 
 export type ChartStyleLike = ChartStyleInput | ChartStyleRef;
@@ -231,7 +280,31 @@ export interface ThemeChartStyleInput {
   label?: ThemeTextStyleLike;
   axis?: ThemeTextStyleLike;
   legend?: ThemeTextStyleLike;
-  grid?: { color?: ThemeColorValue };
+  chartArea?: { fill?: ThemeFillValue; stroke?: ThemeStrokeValue; boxShadow?: ThemeShadowValue };
+  plotArea?: { fill?: ThemeFillValue; stroke?: ThemeStrokeValue; boxShadow?: ThemeShadowValue };
+  grid?: { color?: ThemeColorValue; width?: StrokeWidthValue | string; dasharray?: string; visible?: boolean };
+  axes?: {
+    category?: { visible?: boolean; line?: ThemeStrokeValue; ticks?: "none" | "outside" | "inside" };
+    value?: { visible?: boolean; line?: ThemeStrokeValue; ticks?: "none" | "outside" | "inside" };
+  };
+  series?: {
+    fill?: ThemeFillValue;
+    stroke?: ThemeStrokeValue;
+    lineWidth?: StrokeWidthValue | string;
+    dasharray?: string;
+    gapWidth?: number;
+    overlap?: number;
+    marker?: { symbol?: "circle" | "square" | "diamond" | "triangle" | "none"; size?: number };
+  };
+  dataLabels?: {
+    position?: "outEnd" | "inEnd" | "center" | "insideBase" | "t";
+    showValue?: boolean;
+    showCategoryName?: boolean;
+    showSeriesName?: boolean;
+    showPercent?: boolean;
+    showBubbleSize?: boolean;
+    numberFormat?: "number" | "percent" | "integer";
+  };
 }
 
 export type FontDefinitionInput = ThemeFontValue;

@@ -1,16 +1,6 @@
-import {
-  diagnostic,
-  type Diagnostic,
-  type MotionCategory,
-  type MotionDirection,
-  type MotionEdge,
-  type MotionEffectName,
-  type MotionPathDef,
-  type MotionPathSegment,
-  type MotionPoint,
-  type MotionStart,
-  type ResolvedMotion,
-} from "@faslide/core";
+import { diagnostic, type Diagnostic, type Size } from "@faslide/contracts";
+import { type MotionCategory, type MotionDirection, type MotionEdge, type MotionEffectName, type MotionPathDef, type MotionPathSegment, type MotionPoint, type MotionStart, type ResolvedMotion } from "@faslide/ir";
+
 
 /** Static description of every supported native object animation. */
 export interface MotionEffectInfo {
@@ -50,8 +40,8 @@ export const MOTION_DIRECTIONS: readonly MotionDirection[] = ["up", "right", "do
 /** Accepted duration/delay window per effect (milliseconds). */
 export const MOTION_MAX_TIME_MS = 600_000;
 export const MOTION_MAX_PATH_SEGMENTS = 32;
-/** Path coordinates are slide fractions; allow off-slide travel up to 4 slide widths/heights. */
-export const MOTION_PATH_LIMIT = 4;
+/** Path coordinates are pixel offsets; allow off-slide travel up to 4 slide widths/heights. */
+export const MOTION_PATH_SLIDE_LIMIT = 4;
 
 const BASE_KEYS = ["target", "effect", "start", "duration", "delay"] as const;
 const EFFECT_PARAM_KEYS: Record<MotionEffectName, readonly string[]> = {
@@ -73,6 +63,7 @@ const EFFECT_PARAM_KEYS: Record<MotionEffectName, readonly string[]> = {
 
 export interface MotionResolveContext {
   pageId: string;
+  slideSize: Size;
   /** Ids of visual nodes that survived resolution into ScenePage.nodes. */
   nodeIds: ReadonlySet<string>;
   /** Ids of layout containers (stack/row/grid) that do not map to one native shape. */
@@ -98,44 +89,13 @@ function isOneOf<T extends string>(value: unknown, allowed: readonly T[]): value
   return typeof value === "string" && (allowed as readonly string[]).includes(value);
 }
 
-function formatNumber(value: number): string {
-  const rounded = Math.round(value * 100000) / 100000;
-  if (Object.is(rounded, -0) || rounded === 0) return "0";
-  return rounded.toFixed(5).replace(/\.?0+$/, "");
-}
-
-/**
- * Serialize a relative motion path into OOXML animMotion@path syntax.
- * Example: origin (0,0) + one L (0.25, 0) -> "M 0 0 L 0.25 0 E".
- */
-export function serializeMotionPath(origin: MotionPoint, segments: readonly MotionPathSegment[]): string {
-  const parts: string[] = ["M", formatNumber(origin.x), formatNumber(origin.y)];
-  for (const segment of segments) {
-    if (segment.type === "L") {
-      parts.push("L", formatNumber(segment.x), formatNumber(segment.y));
-    } else {
-      parts.push(
-        "C",
-        formatNumber(segment.c1x),
-        formatNumber(segment.c1y),
-        formatNumber(segment.c2x),
-        formatNumber(segment.c2y),
-        formatNumber(segment.x),
-        formatNumber(segment.y),
-      );
-    }
-  }
-  parts.push("E");
-  return parts.join(" ");
-}
-
 type Bad = (code: string, message: string) => void;
 
-function coordinate(value: unknown): value is number {
-  return isFiniteNumber(value) && Math.abs(value) <= MOTION_PATH_LIMIT;
+function coordinate(value: unknown, limit: number): value is number {
+  return isFiniteNumber(value) && Math.abs(value) <= limit;
 }
 
-function parsePoint(raw: unknown, label: string, bad: Bad): MotionPoint | null {
+function parsePoint(raw: unknown, label: string, bad: Bad, limitX: number, limitY: number): MotionPoint | null {
   if (!isPlainObject(raw)) {
     bad("MOTION_PARAM_INVALID", `${label} must be a coordinate object { x, y }.`);
     return null;
@@ -147,19 +107,21 @@ function parsePoint(raw: unknown, label: string, bad: Bad): MotionPoint | null {
       bad("MOTION_PARAM_INVALID", `${label} contains unknown field ${key}.`);
     }
   }
-  if (!coordinate(raw.x) || !coordinate(raw.y)) {
+  if (!coordinate(raw.x, limitX) || !coordinate(raw.y, limitY)) {
     ok = false;
-    bad("MOTION_PARAM_INVALID", `${label}.x and ${label}.y must be finite numbers with absolute value at most ${MOTION_PATH_LIMIT} (fractions of the slide width and height).`);
+    bad("MOTION_PARAM_INVALID", `${label}.x and ${label}.y must be finite pixel offsets within ±${limitX}px horizontally and ±${limitY}px vertically.`);
   }
   return ok ? { x: raw.x as number, y: raw.y as number } : null;
 }
 
-function parseMotionPath(raw: unknown, bad: Bad): { path: MotionPathDef; pathData: string } | null {
+function parseMotionPath(raw: unknown, bad: Bad, slideSize: Size): MotionPathDef | null {
   if (!isPlainObject(raw)) {
     bad("MOTION_PARAM_INVALID", "motionPath requires path: { origin?, segments: [...] }.");
     return null;
   }
   let ok = true;
+  const limitX = slideSize.width * MOTION_PATH_SLIDE_LIMIT;
+  const limitY = slideSize.height * MOTION_PATH_SLIDE_LIMIT;
   for (const key of Object.keys(raw)) {
     if (key !== "origin" && key !== "segments") {
       ok = false;
@@ -168,7 +130,7 @@ function parseMotionPath(raw: unknown, bad: Bad): { path: MotionPathDef; pathDat
   }
   let origin: MotionPoint = { x: 0, y: 0 };
   if (raw.origin !== undefined) {
-    const parsed = parsePoint(raw.origin, "path.origin", bad);
+    const parsed = parsePoint(raw.origin, "path.origin", bad, limitX, limitY);
     if (parsed) origin = parsed;
     else ok = false;
   }
@@ -196,9 +158,9 @@ function parseMotionPath(raw: unknown, bad: Bad): { path: MotionPathDef; pathDat
             bad("MOTION_PARAM_INVALID", `${label} (L) contains field ${key}, which does not apply to a line segment.`);
           }
         }
-        if (!coordinate(seg.x) || !coordinate(seg.y)) {
+        if (!coordinate(seg.x, limitX) || !coordinate(seg.y, limitY)) {
           segOk = false;
-          bad("MOTION_PARAM_INVALID", `${label}.x and ${label}.y must be finite numbers with absolute value at most ${MOTION_PATH_LIMIT}.`);
+          bad("MOTION_PARAM_INVALID", `${label}.x and ${label}.y must be finite pixel offsets within ±${limitX}px horizontally and ±${limitY}px vertically.`);
         }
         if (segOk) segments.push({ type: "L", x: seg.x as number, y: seg.y as number });
         else ok = false;
@@ -212,9 +174,10 @@ function parseMotionPath(raw: unknown, bad: Bad): { path: MotionPathDef; pathDat
           }
         }
         for (const key of ["c1x", "c1y", "c2x", "c2y", "x", "y"] as const) {
-          if (!coordinate(seg[key])) {
+          const limit = key.endsWith("x") ? limitX : limitY;
+          if (!coordinate(seg[key], limit)) {
             segOk = false;
-            bad("MOTION_PARAM_INVALID", `${label}.${key} must be a finite number with absolute value at most ${MOTION_PATH_LIMIT}.`);
+            bad("MOTION_PARAM_INVALID", `${label}.${key} must be a finite pixel offset within ±${limit}px.`);
           }
         }
         if (segOk) {
@@ -236,7 +199,7 @@ function parseMotionPath(raw: unknown, bad: Bad): { path: MotionPathDef; pathDat
   }
   if (!ok) return null;
   const path: MotionPathDef = { origin: { ...origin }, segments };
-  return { path, pathData: serializeMotionPath(origin, segments) };
+  return path;
 }
 
 /**
@@ -395,8 +358,8 @@ export function resolveSlideMotion(input: unknown, ctx: MotionResolveContext): M
         if (raw.path === undefined) {
           bad("MOTION_PARAM_INVALID", "motionPath requires path: { origin?, segments: [...] }.");
         } else {
-          const parsed = parseMotionPath(raw.path, bad);
-          if (parsed) extra = { path: parsed.path, pathData: parsed.pathData };
+          const parsed = parseMotionPath(raw.path, bad, ctx.slideSize);
+          if (parsed) extra = { path: parsed };
         }
         break;
       }

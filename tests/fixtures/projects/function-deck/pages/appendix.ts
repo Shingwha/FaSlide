@@ -7,8 +7,8 @@ export function appendixSlide(data: ReportData): Slide {
     id: "appendix",
     notes: "Generated conditionally from report data.",
     children: [
-      text({ id: "appendix-title", box: [80, 80, 1000, 80], text: "Appendix", style: theme.textStyles.title }),
-      text({ id: "appendix-count", box: [80, 180, 1000, 60], text: `${data.rows.length} periods`, style: theme.textStyles.body }),
+      text({ id: "appendix-title", frame: [80, 80, 1000, 80], text: "Appendix", style: theme.textStyles.title }),
+      text({ id: "appendix-count", frame: [80, 180, 1000, 60], text: `${data.rows.length} periods`, style: theme.textStyles.body }),
     ],
   });
 }

@@ -12,7 +12,7 @@ function miniMotif(id: string, type: number, frame: Size, palette: readonly Colo
       const size = 14 + ring * 10;
       out.push(ellipse({
         id: `${id}-ring-${ring}`,
-        box: [cx - size, cy - size, size * 2, size * 2],
+        frame: [cx - size, cy - size, size * 2, size * 2],
         style: { fill: "none", stroke: { color: palette[ring % palette.length]!, width: 1.2, opacity: 0.8 } },
       }));
     }
@@ -34,7 +34,7 @@ function miniMotif(id: string, type: number, frame: Size, palette: readonly Colo
         const y = 22 + row * 28;
         out.push(ellipse({
           id: `${id}-dot-${row}-${column}`,
-          box: [x - radius, y - radius, radius * 2, radius * 2],
+          frame: [x - radius, y - radius, radius * 2, radius * 2],
           style: { fill: palette[(row + column) % palette.length]!, stroke: "none" },
           opacity: 0.9,
         }));
@@ -53,7 +53,7 @@ function miniMotif(id: string, type: number, frame: Size, palette: readonly Colo
       ];
       out.push(path({
         id: `${id}-petal-${index}`,
-        box: [0, 0, frame.width, frame.height],
+        frame: [0, 0, frame.width, frame.height],
         viewBox: { width: frame.width, height: frame.height },
         commands,
         style: { fill: { color: palette[index % palette.length]!, opacity: 0.22 }, stroke: { color: palette[index % palette.length]!, width: 0.8, opacity: 0.8 } },
@@ -85,11 +85,11 @@ export function modularGrid({ id, x, y, columns, rows, tileWidth, tileHeight, ga
       const type = (index + seed) % 4;
       out.push(group({
         id: `${id}-tile-${index}`,
-        box: [frame.x, frame.y, frame.width, frame.height],
+        frame: [frame.x, frame.y, frame.width, frame.height],
         children: [
           roundRect({
             id: `${id}-tile-${index}-bg`,
-            box: [0, 0, tileWidth, tileHeight],
+            frame: [0, 0, tileWidth, tileHeight],
             style: { fill: theme.colors.surface, stroke: { color: theme.colors.border, width: 1 }, borderRadius: 14 },
           }),
           ...miniMotif(`${id}-tile-${index}-motif`, type, { width: tileWidth, height: tileHeight }, palette, seed + index * 7),
@@ -139,16 +139,16 @@ export function truchetTiles({ id, x, y, columns, rows, size, gap, palette, seed
       const color = palette[Math.floor(random() * palette.length)]!;
       out.push(group({
         id: `${id}-tile-${index}`,
-        box: [x + column * (size + gap), y + row * (size + gap), size, size],
+        frame: [x + column * (size + gap), y + row * (size + gap), size, size],
         children: [
           roundRect({
             id: `${id}-tile-${index}-bg`,
-            box: [0, 0, size, size],
+            frame: [0, 0, size, size],
             style: { fill: theme.colors.surface, stroke: { color: theme.colors.border, width: 1 }, borderRadius: 12 },
           }),
           path({
             id: `${id}-tile-${index}-arc`,
-            box: [0, 0, size, size],
+            frame: [0, 0, size, size],
             viewBox: { width: size, height: size },
             commands: truchetCommands(size, orientation),
             style: { fill: "none", stroke: { color, width: 3.4, opacity: 0.92 } },
@@ -182,7 +182,7 @@ export function cellularAutomaton({ id, x, y, columns, rows, cell, gap, palette,
       if (!current[column]) continue;
       out.push(roundRect({
         id: `${id}-cell-${row}-${column}`,
-        box: [x + column * (cell + gap), y + row * (cell + gap), cell, cell],
+        frame: [x + column * (cell + gap), y + row * (cell + gap), cell, cell],
         style: { fill: palette[(row + column) % palette.length]!, borderRadius: 4 },
         opacity: 0.72 + (row / rows) * 0.28,
       }));

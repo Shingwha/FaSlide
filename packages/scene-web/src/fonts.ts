@@ -1,4 +1,5 @@
-import type { Scene } from "@faslide/core";
+import type { Scene } from "@faslide/ir";
+
 import { fetchFontBytes } from "./resource-cache";
 
 export interface SceneResources {

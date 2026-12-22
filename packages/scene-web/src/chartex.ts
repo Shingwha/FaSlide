@@ -1,4 +1,5 @@
-import type { ResolvedChartExSpec, ResolvedHierarchyNode } from "@faslide/core";
+import type { ResolvedChartExSpec, ResolvedHierarchyNode } from "@faslide/ir";
+
 import { rgbaCss, SVG_NS } from "./paint";
 import { svg } from "./chart-shared";
 

@@ -1,4 +1,6 @@
-import type { MotionEffectName, ResolvedMotion } from "@faslide/core";
+import type { Size } from "@faslide/contracts";
+import type { MotionEffectName, MotionPathDef, ResolvedMotion } from "@faslide/ir";
+
 import { PptxUnsupportedError } from "./errors";
 import { escAttr } from "./xml";
 
@@ -46,6 +48,34 @@ const EFFECT_NAMES: readonly MotionEffectName[] = [
 ];
 
 const INSTANT = new Set<MotionEffectName>(["appear", "disappear"]);
+
+function formatFraction(value: number): string {
+  const rounded = Math.round(value * 100000) / 100000;
+  if (Object.is(rounded, -0) || rounded === 0) return "0";
+  return rounded.toFixed(5).replace(/\.?0+$/, "");
+}
+
+function serializeMotionPath(path: MotionPathDef, slideSize: Size): string {
+  const origin = path.origin ?? { x: 0, y: 0 };
+  const parts = ["M", formatFraction(origin.x / slideSize.width), formatFraction(origin.y / slideSize.height)];
+  for (const segment of path.segments) {
+    if (segment.type === "L") {
+      parts.push("L", formatFraction(segment.x / slideSize.width), formatFraction(segment.y / slideSize.height));
+    } else {
+      parts.push(
+        "C",
+        formatFraction(segment.c1x / slideSize.width),
+        formatFraction(segment.c1y / slideSize.height),
+        formatFraction(segment.c2x / slideSize.width),
+        formatFraction(segment.c2y / slideSize.height),
+        formatFraction(segment.x / slideSize.width),
+        formatFraction(segment.y / slideSize.height),
+      );
+    }
+  }
+  parts.push("E");
+  return parts.join(" ");
+}
 
 function fail(index: number, message: string): never {
   throw new PptxUnsupportedError(`动画[${index}] 无法写出 p:timing：${message}`);
@@ -137,7 +167,7 @@ function schedule(animations: readonly ResolvedMotion[], durations: readonly num
  * Emit a native <p:timing> subtree for one slide, or "" when there are no animations.
  * `targets` maps Scene node ids to the shape ids emitted in the same slide spTree.
  */
-export function timingXml(animations: readonly ResolvedMotion[], targets: ReadonlyMap<string, MotionTargetInfo>): string {
+export function timingXml(animations: readonly ResolvedMotion[], targets: ReadonlyMap<string, MotionTargetInfo>, slideSize: Size): string {
   if (!animations.length) return "";
 
   let nextId = 2;
@@ -375,11 +405,10 @@ export function timingXml(animations: readonly ResolvedMotion[], targets: Readon
         return animRotXml(spid, dur, by);
       }
       case "motionPath": {
-        const data = motion.pathData;
-        if (typeof data !== "string" || !/^M[0-9eE.+\-\sLCm]+E$/.test(data)) {
-          fail(index, "motionPath 缺少合法的相对路径 pathData（形如 M 0 0 L 0.25 0 E）");
+        if (!motion.path) {
+          fail(index, "motionPath 缺少路径数据");
         }
-        return animMotionXml(spid, dur, data);
+        return animMotionXml(spid, dur, serializeMotionPath(motion.path!, slideSize));
       }
       default:
         return fail(index, `不支持的效果 ${JSON.stringify(effect)}`);

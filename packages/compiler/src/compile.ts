@@ -1,46 +1,9 @@
 import { createHash } from "node:crypto";
-import {
-  diagnostic,
-  sortDiagnostics,
-  type AssetTable,
-  type BackgroundDef,
-  type ChartSpecDef,
-  type ChartExSpecDef,
-  type ChartNodeDef,
-  type CompileResult,
-  type Crop,
-  type DeckDoc,
-  type DeckMeta,
-  type Diagnostic,
-  type DocNode,
-  type EquationNodeDef,
-  type GroupNodeDef,
-  type HexColor,
-  type PictureNodeDef,
-  type LoadedAsset,
-  type PaintDef,
-  type Rect,
-  type ResolvedBackgroundLayer,
-  type ResolvedPaint,
-  type ResolvedShadow,
-  type ResolvedStroke,
-  type Scene,
-  type SceneAssetManifest,
-  type ScenePictureNode,
-  type SceneEquationNode,
-  type SceneGroupNode,
-  type SceneNode,
-  type ScenePage,
-  type SceneShapeNode,
-  type SceneTableNode,
-  type ShadowDef,
-  type ShapeNodeDef,
-  type StrokeDef,
-  type SlideTransitionType,
-  type TableNodeDef,
-  type Theme,
-} from "@faslide/core";
-import { resolveColor, getColorRole } from "@faslide/core";
+import { CAPABILITIES, diagnostic, sortDiagnostics, type Capability, type CapabilityReport, type CapabilityUsage, type Crop, type Diagnostic, type Rect } from "@faslide/contracts";
+import { type AssetTable, type BackgroundDef, type ChartSpecDef, type ChartExSpecDef, type ChartNodeDef, type CompileResult, type DeckDoc, type DeckMeta, type DocNode, type EquationNodeDef, type GroupNodeDef, type HexColor, type PictureNodeDef, type LoadedAsset, type PaintDef, type ResolvedBackgroundLayer, type ResolvedPaint, type ResolvedShadow, type ResolvedStroke, type Scene, type SceneAssetManifest, type ScenePictureNode, type SceneEquationNode, type SceneGroupNode, type SceneNode, type ScenePage, type SceneShapeNode, type SceneTableNode, type ShadowDef, type ShapeNodeDef, type StrokeDef, type SlideTransitionType, type TableNodeDef, type Theme } from "@faslide/ir";
+
+import { resolveColor, getColorRole } from "@faslide/ir";
+
 import { loadFontRegistry, resolveLibraryFontBytes, type FontRegistry } from "@faslide/fonts";
 import { resolveChartSpec } from "./charts/index";
 import { resolveChartExSpec } from "./charts/chartex";
@@ -71,6 +34,7 @@ export interface Compilation {
   assets: AssetTable;
   fonts?: FontRegistry;
   diagnostics: Diagnostic[];
+  capabilities: CapabilityReport;
   pageHashes: Record<string, string>;
   meta: DeckMeta;
   source?: {
@@ -123,6 +87,14 @@ function resolveChartNode(
     effective.legendSize = override.roles.legend.size;
     effective.legendColor = override.roles.legend.color;
     effective.gridColor = override.gridColor;
+    effective.gridWidth = override.gridWidth;
+    effective.gridDasharray = override.gridDasharray;
+    effective.gridVisible = override.gridVisible;
+    effective.chartArea = override.chartArea;
+    effective.plotArea = override.plotArea;
+    effective.axes = override.axes;
+    effective.series = override.series;
+    effective.dataLabels = override.dataLabels;
     effective.roleDecorations = Object.fromEntries(
       (["title", "label", "axis", "legend"] as const).map((role) => [role, {
         italic: override.roles[role].italic,
@@ -148,7 +120,12 @@ function resolveChartNode(
     for (const item of resolved.diagnostics) {
       ctx.diagnostics.push({ ...item, pageId: ctx.pageId, nodeId: ctx.nodeId });
     }
-    if (!resolved.chart) return null;
+    if (!resolved.chart || resolved.diagnostics.some((item) => item.severity === "error")) return null;
+    ctx.diagnostics.push(diagnostic("info", "CAPABILITY_VERSION", `${node.spec.type} uses ChartEx and requires modern desktop PowerPoint.`, {
+      pageId: ctx.pageId,
+      nodeId: ctx.nodeId,
+      details: { minimumPowerPoint: "2016", fallback: "image" },
+    }));
     return {
       kind: "chartex",
       id: node.id ?? "chart",
@@ -165,7 +142,13 @@ function resolveChartNode(
   for (const item of resolved.diagnostics) {
     ctx.diagnostics.push({ ...item, pageId: ctx.pageId, nodeId: ctx.nodeId });
   }
-  if (!resolved.chart) return null;
+  if (!resolved.chart || resolved.diagnostics.some((item) => item.severity === "error")) return null;
+  if (resolved.chart.type === "waterfall") {
+    ctx.diagnostics.push(diagnostic("warning", "CAPABILITY_APPROXIMATION", "Waterfall is exported as a stacked-column approximation.", {
+      pageId: ctx.pageId,
+      nodeId: ctx.nodeId,
+    }));
+  }
   return {
     kind: "chart",
     id: node.id ?? "chart",
@@ -208,6 +191,41 @@ function hashString(value: string, length = 16): string {
   return createHash("sha256").update(value).digest("hex").slice(0, length);
 }
 
+export function collectCapabilityReport(scene: Scene): CapabilityReport {
+  const items: CapabilityUsage[] = [];
+  const add = (capability: Capability, pageId?: string, nodeId?: string) => {
+    items.push({
+      id: capability.id,
+      level: capability.level,
+      ...(pageId ? { pageId } : {}),
+      ...(nodeId ? { nodeId } : {}),
+      ...(capability.minimumPowerPoint ? { minimumPowerPoint: capability.minimumPowerPoint } : {}),
+      ...(capability.fallback ? { fallback: capability.fallback } : {}),
+      ...(capability.note ? { note: capability.note } : {}),
+    });
+  };
+  const visit = (node: SceneNode, pageId: string) => {
+    if (node.kind === "group") {
+      node.children.forEach((child) => visit(child, pageId));
+      return;
+    }
+    if (node.kind === "equation") add(CAPABILITIES.equation, pageId, node.id);
+    if (node.kind === "chart") {
+      add(node.chart.type === "waterfall" ? CAPABILITIES.waterfall : CAPABILITIES.chart, pageId, node.id);
+    }
+    if (node.kind === "chartex") {
+      add(node.chart.type === "treemap" ? CAPABILITIES.treemap : CAPABILITIES.sunburst, pageId, node.id);
+    }
+  };
+  for (const page of scene.pages) {
+    page.nodes.forEach((node) => visit(node, page.id));
+    if (page.motion) add(CAPABILITIES.objectAnimation, page.id);
+    if (page.transition) add(CAPABILITIES.slideTransition, page.id);
+  }
+  add(CAPABILITIES.fontEmbedding);
+  return { items };
+}
+
 function cloneJson<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
@@ -216,32 +234,32 @@ function guessMime(asset: LoadedAsset): string {
   return asset.mime || "application/octet-stream";
 }
 
-function computeCoverCrop(asset: { width: number; height: number }, box: { width: number; height: number }): Crop {
+function computeCoverCrop(asset: { width: number; height: number }, frame: { width: number; height: number }): Crop {
   const assetAspect = asset.width / asset.height;
-  const boxAspect = box.width / box.height;
-  if (!Number.isFinite(assetAspect) || !Number.isFinite(boxAspect) || assetAspect <= 0 || boxAspect <= 0) {
+  const frameAspect = frame.width / frame.height;
+  if (!Number.isFinite(assetAspect) || !Number.isFinite(frameAspect) || assetAspect <= 0 || frameAspect <= 0) {
     return { left: 0, top: 0, right: 0, bottom: 0 };
   }
-  if (assetAspect > boxAspect) {
-    const total = 1 - boxAspect / assetAspect;
+  if (assetAspect > frameAspect) {
+    const total = 1 - frameAspect / assetAspect;
     return { left: total / 2, top: 0, right: total / 2, bottom: 0 };
   }
-  const total = 1 - assetAspect / boxAspect;
+  const total = 1 - assetAspect / frameAspect;
   return { left: 0, top: total / 2, right: 0, bottom: total / 2 };
 }
 
-function fitContainFrame(box: { x: number; y: number; width: number; height: number }, asset: { width: number; height: number }): Rect {
+function fitContainFrame(frame: { x: number; y: number; width: number; height: number }, asset: { width: number; height: number }): Rect {
   const assetAspect = asset.width / asset.height;
-  const boxAspect = box.width / box.height;
-  if (!Number.isFinite(assetAspect) || assetAspect <= 0 || !Number.isFinite(boxAspect) || boxAspect <= 0) {
-    return { ...box };
+  const frameAspect = frame.width / frame.height;
+  if (!Number.isFinite(assetAspect) || assetAspect <= 0 || !Number.isFinite(frameAspect) || frameAspect <= 0) {
+    return { ...frame };
   }
-  if (assetAspect > boxAspect) {
-    const h = box.width / assetAspect;
-    return { x: box.x, y: box.y + (box.height - h) / 2, width: box.width, height: h };
+  if (assetAspect > frameAspect) {
+    const h = frame.width / assetAspect;
+    return { x: frame.x, y: frame.y + (frame.height - h) / 2, width: frame.width, height: h };
   }
-  const w = box.height * assetAspect;
-  return { x: box.x + (box.width - w) / 2, y: box.y, width: w, height: box.height };
+  const w = frame.height * assetAspect;
+  return { x: frame.x + (frame.width - w) / 2, y: frame.y, width: w, height: frame.height };
 }
 
 interface ResolveCtx {
@@ -294,6 +312,9 @@ function resolveStroke(stroke: ShapeNodeDef["stroke"], ctx: ResolveCtx, keepArro
     color: colorRoleOrDiag(ctx, stroke.color),
     width: stroke.width,
     dash: stroke.dash ?? "solid",
+    ...(stroke.dasharray !== undefined ? { dasharray: stroke.dasharray } : {}),
+    ...(stroke.linecap !== undefined ? { linecap: stroke.linecap } : {}),
+    ...(stroke.linejoin !== undefined ? { linejoin: stroke.linejoin } : {}),
     ...(stroke.opacity !== undefined ? { opacity: stroke.opacity } : {}),
     ...(startArrow ? { startArrow } : {}),
     ...(endArrow ? { endArrow } : {}),
@@ -769,7 +790,7 @@ export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOption
       // Normalization already rejects unsupported motion targets with structured diagnostics.
       const authorAnimations: unknown[] = slide.animations ?? [];
       if (authorAnimations.length > 0) {
-        const motionResult = resolveSlideMotion(authorAnimations, { pageId: slide.id, nodeIds: new Set(ordered.map((node) => node.id)), containerIds });
+        const motionResult = resolveSlideMotion(authorAnimations, { pageId: slide.id, slideSize: doc.size, nodeIds: new Set(ordered.map((node) => node.id)), containerIds });
         for (const item of motionResult.diagnostics) bag.add(item);
         if (motionResult.animations.length > 0) page.motion = { animations: motionResult.animations };
       }
@@ -803,6 +824,7 @@ export async function compileDeck(source: Presentation, options: CompileOptions 
     assets,
     ...(fonts ? { fonts } : {}),
     diagnostics: sortDiagnostics([...normalized.diagnostics, ...result.diagnostics]),
+    capabilities: collectCapabilityReport(result.scene),
     meta: normalized.doc.meta,
   };
 }

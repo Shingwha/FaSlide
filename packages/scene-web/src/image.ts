@@ -1,4 +1,5 @@
-import type { ImageMaskDef, ScenePictureNode } from "@faslide/core";
+import type { ImageMaskDef, ScenePictureNode } from "@faslide/ir";
+
 import { parseColor, rgbaCss, setAttrs, SVG_NS, strokeAttributes } from "./paint";
 import { scaledPathCommandsToD } from "./shape";
 import type { SceneResources } from "./fonts";

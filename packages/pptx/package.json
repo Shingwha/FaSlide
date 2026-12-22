@@ -1,13 +1,15 @@
 {
   "name": "@faslide/pptx",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@faslide/core": "0.1.0",
-    "@faslide/fonts": "0.1.0"
+    "@faslide/contracts": "0.1.1",
+    "@faslide/ir": "0.1.1",
+    "@faslide/fonts": "0.1.1",
+    "@faslide/core": "0.1.1"
   }
 }

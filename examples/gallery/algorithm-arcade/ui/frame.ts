@@ -53,7 +53,6 @@ function localizeNode(value: unknown, dx: number, dy: number): unknown {
   if (!value || typeof value !== "object") return value;
   const node = { ...(value as Record<string, unknown>) };
   if ("frame" in node) node.frame = translateFrame(node.frame, dx, dy);
-  if ("box" in node) node.box = translateFrame(node.box, dx, dy);
   if ("from" in node) node.from = translatePoint(node.from, dx, dy);
   if ("to" in node) node.to = translatePoint(node.to, dx, dy);
   if (node.kind !== "group" && "children" in node) node.children = localizeNode(node.children, dx, dy);
@@ -86,8 +85,8 @@ export function stagger(_index: number, _step = 120, duration = 350) {
 
 export function ArcadeHeader({ index, label }: { index: string; label: string }): AuthorChildren {
   return [
-    text({ id: `header-${index}-label`, box: [48, 30, 940, 24], text: label, style: theme.textStyles.label }),
-    text({ id: `header-${index}-number`, box: [1100, 22, 132, 44], text: index, style: theme.textStyles.digital, textAlign: "end" }),
+    text({ id: `header-${index}-label`, frame: [48, 30, 940, 24], text: label, style: theme.textStyles.label }),
+    text({ id: `header-${index}-number`, frame: [1100, 22, 132, 44], text: index, style: theme.textStyles.digital, textAlign: "end" }),
     line({ id: `header-${index}-rule`, from: [48, 66], to: [1232, 66], style: { stroke: { color: theme.colors.ink, width: 2 } } }),
   ];
 }
@@ -95,8 +94,8 @@ export function ArcadeHeader({ index, label }: { index: string; label: string })
 export function ArcadeFooter({ index, code }: { index: string; code: string }): AuthorChildren {
   return [
     line({ id: `footer-${index}-rule`, from: [48, 672], to: [1232, 672], style: { stroke: { color: theme.colors.ink, width: 2 } } }),
-    text({ id: `footer-${index}-code`, box: [48, 684, 980, 20], text: code, style: theme.textStyles.code }),
-    text({ id: `footer-${index}-page`, box: [1120, 682, 112, 20], text: `${index} / 12`, style: theme.textStyles.code, textAlign: "end" }),
+    text({ id: `footer-${index}-code`, frame: [48, 684, 980, 20], text: code, style: theme.textStyles.code }),
+    text({ id: `footer-${index}-page`, frame: [1120, 682, 112, 20], text: `${index} / 12`, style: theme.textStyles.code, textAlign: "end" }),
   ];
 }
 
@@ -132,26 +131,26 @@ export function arcadeSlide({
 
 export function PixelButton({
   id,
-  box,
+  frame,
   label,
   fill = "red",
   textColor = "white",
   animation,
 }: {
   id: string;
-  box: [number, number, number, number];
+  frame: [number, number, number, number];
   label: string;
   fill?: "red" | "blue" | "yellow" | "ink";
   textColor?: "white" | "ink";
   animation?: { effect: "fadeIn" | "pulse" | "zoom"; start?: "onClick" | "withPrevious" | "afterPrevious"; duration?: number; delay?: number };
 }): AuthorChildren {
-  const [x, y, width, height] = box;
+  const [x, y, width, height] = frame;
   const color = theme.colors[fill];
   return [
-    rect({ id: `${id}-shadow`, box: [x + 8, y + 8, width, height], style: { fill: theme.colors.ink, stroke: "none" } }),
+    rect({ id: `${id}-shadow`, frame: [x + 8, y + 8, width, height], style: { fill: theme.colors.ink, stroke: "none" } }),
     roundRect({
       id,
-      box,
+      frame,
       style: { fill: color, stroke: { color: theme.colors.ink, width: 3 }, borderRadius: 8, padding: 12 },
       textFrame: {
         text: label,
@@ -164,10 +163,10 @@ export function PixelButton({
   ];
 }
 
-export function KeyCap({ id, box, label, active = false }: { id: string; box: [number, number, number, number]; label: string; active?: boolean }): AuthorChildren {
+export function KeyCap({ id, frame, label, active = false }: { id: string; frame: [number, number, number, number]; label: string; active?: boolean }): AuthorChildren {
   return roundRect({
     id,
-    box,
+    frame,
     style: {
       fill: active ? theme.colors.yellow : theme.colors.surface,
       stroke: { color: theme.colors.ink, width: 2 },

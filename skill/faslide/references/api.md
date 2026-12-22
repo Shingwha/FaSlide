@@ -52,7 +52,7 @@ Bare token names are valid only inside `Theme(...)`. Outside the theme, use lite
 
 ```ts
 interface Rect { left: number; top: number; width: number; height: number }
-type BoxInput = readonly [number, number, number, number] | Rect;
+type FrameInput = readonly [number, number, number, number] | Rect;
 interface Size { width: number; height: number }
 interface Point { x: number; y: number }
 type PointInput = readonly [number, number] | Point;
@@ -63,16 +63,16 @@ type PaddingSide = { top?: SpacingValue; right?: SpacingValue; bottom?: SpacingV
 type Padding = SpacingValue | PaddingSide;
 ```
 
-Builders accept `box` or `frame`; canonical schema objects use `frame`. `box` and `frame` are aliases and cannot be combined. `frame` and `size` are mutually exclusive.
+Positioned nodes use `frame`. Direct `Container` children use `size`. `frame` and `size` are mutually exclusive.
 
 Geometry is context-dependent:
 
 | Context | Allowed geometry |
 |---|---|
-| Slide-level node | `frame` / `box` |
+| Slide-level node | `frame` |
 | Direct `Container` child | `size`, or omit it for intrinsic sizing |
-| `Group` child | local `frame` / `box` |
-| Top-level `Group` | `frame` / `box`, or omit it to derive bounds |
+| `Group` child | local `frame` |
+| Top-level `Group` | `frame`, or omit it to derive bounds |
 | Nested `Container` | `size` when it is a Container child |
 
 `size` must contain positive finite `width` and `height`. Top-level `size` is invalid because it has no position semantics.
@@ -114,6 +114,8 @@ Rules:
 - Colors are strict `#RRGGBB` or same-theme references.
 - Opacity is finite in `[0,1]`.
 - Gradients require at least two stops with positions in `[0,1]`.
+- `dasharray` accepts an OOXML preset, `"none"`, or numeric dash/gap lengths such as `"8 5"`; the writer emits `a:prstDash` or `a:custDash`.
+- `linecap` and `linejoin` map to native DrawingML line caps and joins.
 - `undefined` inherits; `"none"` clears the value.
 - Unknown keys diagnose `UNKNOWN_OPTION`.
 
@@ -205,7 +207,31 @@ interface ThemeChartStyleInput {
   label?: ThemeTextStyleLike;
   axis?: ThemeTextStyleLike;
   legend?: ThemeTextStyleLike;
-  grid?: { color?: ThemeColorValue };
+  chartArea?: { fill?: ThemeFillValue; stroke?: ThemeStrokeValue; boxShadow?: ThemeShadowValue };
+  plotArea?: { fill?: ThemeFillValue; stroke?: ThemeStrokeValue; boxShadow?: ThemeShadowValue };
+  grid?: { color?: ThemeColorValue; width?: StrokeWidthValue | string; dasharray?: string; visible?: boolean };
+  axes?: {
+    category?: { visible?: boolean; line?: ThemeStrokeValue; ticks?: "none" | "outside" | "inside" };
+    value?: { visible?: boolean; line?: ThemeStrokeValue; ticks?: "none" | "outside" | "inside" };
+  };
+  series?: {
+    fill?: ThemeFillValue;
+    stroke?: ThemeStrokeValue;
+    lineWidth?: StrokeWidthValue | string;
+    dasharray?: string;
+    gapWidth?: number;
+    overlap?: number;
+    marker?: { symbol?: "circle" | "square" | "diamond" | "triangle" | "none"; size?: number };
+  };
+  dataLabels?: {
+    position?: "outEnd" | "inEnd" | "center" | "insideBase" | "t";
+    showValue?: boolean;
+    showCategoryName?: boolean;
+    showSeriesName?: boolean;
+    showPercent?: boolean;
+    showBubbleSize?: boolean;
+    numberFormat?: "number" | "percent" | "integer";
+  };
 }
 
 type ThemeTextStyleLike = ThemeTextStyleInput | ThemeRef | string;
@@ -244,6 +270,23 @@ Fonts:
 - Local fonts use `{ file: "assets/fonts/Name.ttf" }`.
 - The compiler reads the local family from the font bytes.
 
+### 4.2 Chart style constraints
+
+Chart styles use the same patch model as text and shape styles. The following constraints apply to both `ThemeChartStyleInput` and `ChartStyleInput`:
+
+| Field | Supported values |
+|---|---|
+| `grid.width`, `series.lineWidth` | Stroke widths or same-theme stroke-width tokens |
+| `grid.dasharray`, `series.dasharray`, chart stroke `dasharray` | OOXML preset, `"none"`, or numeric dash/gap lengths such as `"8 5"` |
+| `series.gapWidth` | `0..500` |
+| `series.overlap` | `-100..100` |
+| `series.marker.size` | `2..72` |
+| `axes.*.ticks` | `"none"`, `"outside"`, `"inside"` |
+| chart stroke `linecap` | `"butt"`, `"round"`, `"square"` |
+| chart stroke `linejoin` | `"miter"`, `"round"`, `"bevel"` |
+
+Dash presets: `solid`, `dot`, `dash`, `lgDash`, `dashDot`, `lgDashDot`, `lgDashDotDot`, `sysDot`, `sysDash`, `sysDashDot`, `sysDashDotDot`. Numeric dasharrays must contain an even number of non-negative dash/gap lengths.
+
 ## 5. Text styles
 
 ```ts
@@ -267,7 +310,7 @@ All styles are patches. `base` selects a named style; remaining fields override 
 
 ```ts
 text({
-  box: [88, 148, 1000, 170],
+  frame: [88, 148, 1000, 170],
   text: "Launch Review",
   style: {
     base: theme.textStyles.title,
@@ -401,7 +444,7 @@ import { libraryIcon } from "@faslide/sdk/icons";
 
 libraryIcon({
   icon: "house",
-  box: [104, 220, 96, 96],
+  frame: [104, 220, 96, 96],
   style: { stroke: { color: theme.colors.primary, width: 2 } },
 });
 
@@ -434,7 +477,6 @@ interface Equation {
   latex: string;
   frame?: Rect;
   size?: Size;
-  fontFamily?: FontValue;
   fontSize?: number;
   color?: ColorValue;
   textAlign?: TextAlign;
@@ -442,7 +484,7 @@ interface Equation {
 }
 ```
 
-Equations export as native OMML. They do not support object animation.
+Equations export as native OMML using Cambria Math. Equations do not support object animation.
 
 ## 9. Container, Group, and authoring functions
 
@@ -472,7 +514,7 @@ Supported grid template syntax:
 gridTemplateColumns: "repeat(3, minmax(0, 1fr))"
 ```
 
-`Group` creates one native selectable group. Its children always use non-negative group-local `frame`/`box` coordinates. A top-level Group uses `frame`/`box` for canvas placement; when neither is provided, the compiler derives its frame from the children's bounds. A Group that is a direct Container child uses `size` like other layout children.
+`Group` creates one native selectable group. Its children always use non-negative group-local `frame` coordinates. A top-level Group uses `frame` for canvas placement; when omitted, the compiler derives its frame from the children's bounds. A Group that is a direct Container child uses `size` like other layout children.
 
 ```ts
 type AuthorNode = Shape | Picture | Equation | Table | Chart | Group | Container;
@@ -555,6 +597,8 @@ interface Chart {
 
 `chart(...)` accepts the chart spec fields directly and wraps them in `spec`.
 
+It returns a `Chart` authoring node. Reusable layout helpers should accept that built node and compose it, rather than accepting a second chart-input type.
+
 ```ts
 interface Series {
   name: string;
@@ -581,7 +625,7 @@ interface ChartCommon {
 
 type ClassicChartSpec = ChartCommon & (
   | { type: "column" | "bar" | "line" | "area" | "waterfall"; categories: readonly string[]; series: readonly Series[] }
-  | { type: "pie" | "doughnut"; categories: readonly string[]; series: readonly [Series] }
+  | { type: "pie" | "doughnut"; categories: readonly string[]; series: readonly [Series]; pointColors?: readonly ColorValue[] }
   | { type: "scatter"; series: readonly XYSeries[] }
   | { type: "bubble"; series: readonly BubbleSeries[] }
   | { type: "radar"; categories: readonly string[]; series: readonly Series[]; radarStyle?: "standard" | "marker" | "filled" }
@@ -601,14 +645,26 @@ interface HierarchyChartSpec extends ChartCommon {
   nodes: readonly HierarchyNode[];
   name?: string;
   labelContent?: "category" | "value";
-  levels?: number;
+  maxDepth?: number;
 }
 type ChartSpec = ClassicChartSpec | HierarchyChartSpec;
 ```
 
+Chart data rules:
+
+| Rule | Meaning |
+|---|---|
+| Scatter / Bubble | Use `xValues` and `values`; `categories` is omitted |
+| XY lengths | `xValues.length === values.length` |
+| Bubble lengths | `sizeValues.length === values.length` |
+| Circular colors | `pointColors.length === categories.length` |
+| ChartEx depth | `maxDepth` is a positive integer; deeper nodes roll up into their parent |
+
+`pointColors` accepts literal colors or same-theme color references and binds colors to category order.
+
 ```ts
 chart({
-  box: [88, 320, 620, 280],
+  frame: [88, 320, 620, 280],
   type: "column",
   categories: ["Q1", "Q2"],
   series: [{ name: "Revenue", values: [12, 18] }],
@@ -628,12 +684,49 @@ interface ChartStyleInput {
   label?: TextStyleLike;
   axis?: TextStyleLike;
   legend?: TextStyleLike;
-  grid?: { color?: ColorValue };
+  chartArea?: { fill?: FillValue; stroke?: StrokeValue; boxShadow?: ShadowValue };
+  plotArea?: { fill?: FillValue; stroke?: StrokeValue; boxShadow?: ShadowValue };
+  grid?: { color?: ColorValue; width?: StrokeWidthValue; dasharray?: string; visible?: boolean };
+  axes?: {
+    category?: { visible?: boolean; line?: StrokeValue; ticks?: "none" | "outside" | "inside" };
+    value?: { visible?: boolean; line?: StrokeValue; ticks?: "none" | "outside" | "inside" };
+  };
+  series?: {
+    fill?: FillValue;
+    stroke?: StrokeValue;
+    lineWidth?: StrokeWidthValue;
+    dasharray?: string;
+    gapWidth?: number;
+    overlap?: number;
+    marker?: { symbol?: "circle" | "square" | "diamond" | "triangle" | "none"; size?: number };
+  };
+  dataLabels?: {
+    position?: "outEnd" | "inEnd" | "center" | "insideBase" | "t";
+    showValue?: boolean;
+    showCategoryName?: boolean;
+    showSeriesName?: boolean;
+    showPercent?: boolean;
+    showBubbleSize?: boolean;
+    numberFormat?: "number" | "percent" | "integer";
+  };
 }
 type ChartStyleLike = ChartStyleInput | ThemeRef;
 ```
 
-There are no flattened `titleSize` or `titleColor` fields.
+Data-label positions are chart-type specific:
+
+| Chart family | Allowed `dataLabels.position` |
+|---|---|
+| column / bar | `outEnd`, `inEnd`, `center`, `insideBase` |
+| line / area / scatter / bubble / radar / candlestick | `t`, `center` |
+| pie | `outEnd`, `inEnd`, `center` |
+| doughnut | `inEnd`, `center` |
+| combo | Intersection of the positions allowed by every series mark |
+| waterfall | Custom rich-text labels; position is not applied |
+
+Invalid combinations emit `CAPABILITY_APPROXIMATION` and use the chart default. Public names `center` and `insideBase` map to ChartML `ctr` and `inBase`.
+
+Use the nested `title`, `label`, `axis`, and `legend` roles for chart text styling.
 
 Supported families: column, bar, line, area, pie, doughnut, scatter, bubble, radar, candlestick, waterfall, combo, treemap, and sunburst.
 
@@ -647,8 +740,15 @@ type BackgroundInput = Exclude<FillValue, "none"> | {
   opacity?: number;
 };
 
-type AnimationSpec =
-  | { effect: "appear" | "fadeIn" | "fadeOut" | "disappear" | "zoom" | "zoomOut"; start?: AnimationStart; duration?: number; delay?: number }
+type InstantAnimationSpec = {
+  effect: "appear" | "disappear";
+  start?: AnimationStart;
+  delay?: number;
+  duration?: never;
+};
+
+type TimedAnimationSpec =
+  | { effect: "fadeIn" | "fadeOut" | "zoom" | "zoomOut"; start?: AnimationStart; duration?: number; delay?: number }
   | { effect: "flyIn"; from?: AnimationEdge; start?: AnimationStart; duration?: number; delay?: number }
   | { effect: "flyOut"; to?: AnimationEdge; start?: AnimationStart; duration?: number; delay?: number }
   | { effect: "wipe" | "wipeOut"; direction?: AnimationDirection; start?: AnimationStart; duration?: number; delay?: number }
@@ -656,6 +756,8 @@ type AnimationSpec =
   | { effect: "grow"; scale?: number; start?: AnimationStart; duration?: number; delay?: number }
   | { effect: "spin"; degrees?: number; start?: AnimationStart; duration?: number; delay?: number }
   | { effect: "motionPath"; path: AnimationPath; start?: AnimationStart; duration?: number; delay?: number };
+
+type AnimationSpec = InstantAnimationSpec | TimedAnimationSpec;
 
 type AnimationStart = "onClick" | "withPrevious" | "afterPrevious";
 type AnimationEdge = "top" | "right" | "bottom" | "left";
@@ -667,6 +769,8 @@ interface AnimationPath {
     | { type: "C"; c1x: number; c1y: number; c2x: number; c2y: number; x: number; y: number }
   )[];
 }
+
+`AnimationPath` coordinates are logical pixel offsets from the node's layout position, not slide fractions.
 
 interface Section {
   kind: "section";
@@ -702,13 +806,15 @@ interface Presentation {
 }
 ```
 
+`fontEmbedding` defaults to `"subset"`. Use `"none"` explicitly to disable embedding.
+
 Background precedence: slide → section → presentation defaults → theme background.
 
 Animation is inline on eligible nodes:
 
 ```ts
 rect({
-  box: [0, 0, 100, 100],
+  frame: [0, 0, 100, 100],
   style: { fill: theme.colors.primary },
   animation: { effect: "fadeIn", duration: 400 },
 });
@@ -721,9 +827,42 @@ Layout containers, equations, formula-bearing nodes, and children inside native 
 ```ts
 compileDeck(presentation, options?): Promise<Compilation>
 compileProject(entry, options?): Promise<Compilation>
-writePptx(compilation, options?): Promise<Uint8Array>
+writePptx(compilation, options?): Promise<{ bytes: Uint8Array; fontEmbedding: FontEmbeddingReport }>
 buildProject(entry, options?): Promise<BuildResult>
 ```
+
+```ts
+interface CapabilityUsage {
+  id: string;
+  level: "native" | "approximation" | "unsupported";
+  pageId?: string;
+  nodeId?: string;
+  minimumPowerPoint?: string;
+  fallback?: string;
+  note?: string;
+}
+
+interface CapabilityReport {
+  items: CapabilityUsage[];
+}
+
+interface FontEmbeddingFaceReport {
+  faceId: string;
+  family: string;
+  used: boolean;
+  embedded: boolean;
+  bytes?: number;
+  subset?: boolean;
+  reason?: string;
+}
+
+interface FontEmbeddingReport {
+  mode: "none" | "subset" | "full";
+  faces: FontEmbeddingFaceReport[];
+}
+```
+
+`Compilation` includes `capabilities`. A successful `BuildResult` includes `outputPath`, `bytes`, `diagnostics`, `capabilities`, and `fontEmbedding`. The CLI prints a compact summary such as `Fonts: 2/2 embedded (subset) · Capabilities: 32`.
 
 ## 14. Diagnostics
 
@@ -734,9 +873,9 @@ Diagnostics contain `code`, `severity`, `message`, and page/node context when av
 | `UNKNOWN_OPTION` | A field is not part of the current schema | Remove it or use the documented nested field |
 | `VALUE_INVALID` | A value has the wrong type or range | Use the expected type/range |
 | `DOC_INVALID` | The document structure is invalid | Use SDK builders and required fields |
-| `DOC_MISSING_FRAME` | A node has no geometry where one is required | Add `frame`/`box` on Slides or in Groups; use `size` in Containers |
+| `DOC_MISSING_FRAME` | A node has no geometry where one is required | Add `frame` on Slides or in Groups; use `size` in Containers |
 | `DOC_DUPLICATE_ID` | Two IDs collide on a page | Use unique explicit IDs |
-| `GROUP_COORDINATE_INVALID` | A group child has negative local coordinates | Use non-negative group-local `box` values |
+| `GROUP_COORDINATE_INVALID` | A group child has negative local coordinates | Use non-negative group-local `frame` values |
 | `LAYOUT_OVERFLOW` | Warning: text, Container, or table content may exceed its frame | Review the layout; increase the frame, reduce font size, or shorten content |
 | `THEME_INVALID` | The theme definition is invalid | Check theme fields and token names |
 | `THEME_INVALID_COLOR` | A theme color is not strict `#RRGGBB` | Use a six-digit hex color |
@@ -764,6 +903,8 @@ Diagnostics contain `code`, `severity`, `message`, and page/node context when av
 | `MOTION_TARGET_MISSING` | The animation target does not exist | Check the target node |
 | `TRANSITION_UNSUPPORTED` | The slide transition is unknown | Use a supported transition |
 | `CAPABILITY_UNSUPPORTED` | A feature is not implemented for this target | Use the supported alternative |
+| `CAPABILITY_APPROXIMATION` | A feature uses an approximation | Review the capability report |
+| `CAPABILITY_VERSION` | A feature requires a newer target version | Use a compatible target |
 | `BUILD_FAILED` | Project loading or export failed | Read the message and fix the reported stage |
 | `OUTPUT_WRITE_FAILED` | The PPTX could not be written or replaced | Check permissions and close the file in PowerPoint, then retry |
 

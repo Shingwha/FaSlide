@@ -41,9 +41,11 @@ export async function buildDeck(entry: string, options: BuildOptions = {}): Prom
       return { exitCode: 1, stdout: "", stderr: lines.join("\n") + "\n" };
     }
     const warnings = result.diagnostics.filter((item) => item.severity === "warning");
+    const usedFonts = result.fontEmbedding.faces.filter((face) => face.used).length;
+    const embeddedFonts = result.fontEmbedding.faces.filter((face) => face.embedded).length;
     return {
       exitCode: 0,
-      stdout: `✓ Generated ${result.outputPath} · ${(result.bytes.byteLength / 1024).toFixed(1)} KB\n`,
+      stdout: `✓ Generated ${result.outputPath} · ${(result.bytes.byteLength / 1024).toFixed(1)} KB\nFonts: ${embeddedFonts}/${usedFonts} embedded (${result.fontEmbedding.mode}) · Capabilities: ${result.capabilities.items.length}\n`,
       stderr: warnings.length
         ? warnings.map((item) => `⚠ ${item.code}: ${item.message}`).join("\n") + "\n"
         : "",

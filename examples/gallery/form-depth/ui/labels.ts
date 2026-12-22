@@ -7,13 +7,13 @@ export function StudyTitle({ id, title, subtitle, inverse = false }: { id: strin
   return [
     text({
       id: `${id}-title`,
-      box: [56, 88, 520, 54],
+      frame: [56, 88, 520, 54],
       text: title,
       style: { base: theme.textStyles.title, color },
     }),
     text({
       id: `${id}-subtitle`,
-      box: [58, 146, 560, 28],
+      frame: [58, 146, 560, 28],
       text: subtitle,
       style: { base: theme.textStyles.caption, color: muted },
     }),
@@ -23,7 +23,7 @@ export function StudyTitle({ id, title, subtitle, inverse = false }: { id: strin
 export function ObjectLabel({ id, x, y, text: label, inverse = false, width = 220 }: { id: string; x: number; y: number; text: string; inverse?: boolean; width?: number }): AuthorChild {
   return text({
     id,
-    box: [x - width / 2, y, width, 22],
+    frame: [x - width / 2, y, width, 22],
     text: label,
     style: {
       base: theme.textStyles.label,

@@ -28,7 +28,7 @@ export function flowField({ id, width, height, palette, seed = 7, lines = 30, st
     }
     out.push(path({
       id: `${id}-line-${index}`,
-      box: [0, 0, width, height],
+      frame: [0, 0, width, height],
       viewBox: { width, height },
       commands,
       style: { fill: "none", stroke: { color: palette[index % palette.length]!, width: 1.1, opacity: 0.58 } },
@@ -59,7 +59,7 @@ export function harmonicWaves({ id, width, height, palette, seed = 11, waves = 4
     }
     out.push(path({
       id: `${id}-wave-${index}`,
-      box: [0, 0, width, height],
+      frame: [0, 0, width, height],
       viewBox: { width, height },
       commands,
       style: { fill: "none", stroke: { color: palette[index % palette.length]!, width: index % 6 === 0 ? 1.8 : 1, opacity: 0.72 } },
@@ -99,7 +99,7 @@ export function radialBloom({ id, cx, cy, palette, seed = 19, petals = 84, minRa
     ];
     out.push(path({
       id: `${id}-petal-${index}`,
-      box: [0, 0, 1280, 720],
+      frame: [0, 0, 1280, 720],
       viewBox: { width: 1280, height: 720 },
       commands,
       style: {
@@ -138,7 +138,7 @@ export function dotMatrix({ id, width, height, palette, seed = 5, columns = 34, 
       const color = palette[Math.min(palette.length - 1, Math.floor(normalized * palette.length))]!;
       out.push(ellipse({
         id: `${id}-dot-${row}-${column}`,
-        box: [x - radius, y - radius, radius * 2, radius * 2],
+        frame: [x - radius, y - radius, radius * 2, radius * 2],
         style: { fill: { color, opacity: 0.45 + normalized * 0.55 }, stroke: "none" },
         opacity: 0.95,
       }));
@@ -171,7 +171,7 @@ export function contourLines({ id, cx, cy, palette, seed = 13, rings = 26, point
     }
     out.push(path({
       id: `${id}-ring-${ring}`,
-      box: [0, 0, 1280, 720],
+      frame: [0, 0, 1280, 720],
       viewBox: { width: 1280, height: 720 },
       commands,
       style: { fill: "none", stroke: { color: palette[ring % palette.length]!, width: ring % 5 === 0 ? 1.6 : 0.9, opacity: 0.68 } },
@@ -204,7 +204,7 @@ export function orbitDots({ id, cx, cy, palette, seed = 23, rings = 5 }: OrbitOp
       const color = palette[(index + ring) % palette.length]!;
       out.push(ellipse({
         id: `${id}-dot-${ring}-${index}`,
-        box: [position.x - size, position.y - size, size * 2, size * 2],
+        frame: [position.x - size, position.y - size, size * 2, size * 2],
         style: { fill: { color, opacity: 0.55 + random() * 0.45 }, stroke: "none" },
       }));
     }

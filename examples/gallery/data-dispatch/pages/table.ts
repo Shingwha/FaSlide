@@ -22,11 +22,11 @@ export function tableSlide() {
     label: "THE DATA / 原始事实表",
     notes: "完整数据表。负自转周期表示逆行自转。所有数字来自 NASA NSSDCA。",
     children: [
-      text({ id: "table-title", box: [48, 84, 1000, 54], text: "一张表，装下八颗行星", style: theme.textStyles.title }),
-      text({ id: "table-subtitle", box: [48, 142, 1080, 28], text: "把直径、自转、公转、距离、温度与卫星数量放在一起比较。", style: theme.textStyles.body }),
+      text({ id: "table-title", frame: [48, 84, 1000, 54], text: "一张表，装下八颗行星", style: theme.textStyles.title }),
+      text({ id: "table-subtitle", frame: [48, 142, 1080, 28], text: "把直径、自转、公转、距离、温度与卫星数量放在一起比较。", style: theme.textStyles.body }),
       table({
         id: "planet-data-table",
-        box: [48, 194, 1152, 420],
+        frame: [48, 194, 1152, 420],
         columns: [200, 150, 150, 150, 190, 160, 152],
         style: theme.tableStyles.report,
         headerRows: 1,
@@ -41,7 +41,7 @@ export function tableSlide() {
           },
         }))),
       }),
-      text({ id: "table-note", box: [48, 632, 1152, 22], text: "注：自转周期为恒星自转周期；金星与天王星为负值，表示逆行。卫星数量会随新发现更新。", style: theme.textStyles.code }),
+      text({ id: "table-note", frame: [48, 632, 1152, 22], text: "注：自转周期为恒星自转周期；金星与天王星为负值，表示逆行。卫星数量会随新发现更新。", style: theme.textStyles.code }),
     ],
   });
 }

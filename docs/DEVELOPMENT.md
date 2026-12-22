@@ -23,13 +23,13 @@ Scene Bundles, resources, Viewer pages, and PPTX ZIP files.
 ## 2. Package graph
 
 ```text
-compiler ───────► core ───────► sdk
- │                  ▲            │
- ├──────► fonts ────┘            │
- │                               │
- pptx ────────────────────────────┘
- │
- build ───────► cli
+contracts ◄── sdk
+   ▲           ▲
+   │           │
+   ir ◄── compiler ──► fonts
+   ▲
+   │
+ pptx ──► build ──► cli
 ```
 
 See [Architecture](ARCHITECTURE.md) for package responsibilities and the compiler
@@ -210,6 +210,11 @@ Before publishing a `vX.Y.Z` tag, verify independently:
 ## 9. Working conventions
 
 - Public docs, SKILL references, and diagnostics are English.
+- Authoring geometry uses `frame`; direct Container children use `size`.
+- Authoring and IR geometry use logical pixels; animation time uses milliseconds.
+- Chart specs are discriminated by data family; scatter/bubble do not use categories.
+- Instant animations forbid duration; motion paths use pixel offsets.
+- Writer code must not resolve themes, re-layout, or silently degrade authoring features.
 - Keep README, architecture docs, tests, and implementation consistent.
 - Run `npm run check` before commits.
 - For authoring changes, verify a real SDK export and inspect target PowerPoint output when native rendering behavior is in scope.

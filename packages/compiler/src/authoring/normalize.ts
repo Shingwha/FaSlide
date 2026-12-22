@@ -1,36 +1,6 @@
-import {
-  diagnostic,
-  isPresetShapeName,
-  PRESET_SHAPES,
-  type ArrowType,
-  type BackgroundDef,
-  type ChartExSpecDef,
-  type ChartNodeDef,
-  type ChartSpecDef,
-  type ChartYAxisDef,
-  type ContainerNodeDef,
-  type DeckDoc,
-  type Diagnostic,
-  type DocNode,
-  type EquationNodeDef,
-  type GeometryDef,
-  type GroupNodeDef,
-  type PictureNodeDef,
-  type MarkStyleDef,
-  type MotionSpec,
-  type ParagraphDef,
-  type ParagraphListDef,
-  type PathCommand,
-  type Rect,
-  type RunDef,
-  type SectionDoc,
-  type ShapeNodeDef,
-  type SlideDoc,
-  type TableCellDef,
-  type TableColumnDef,
-  type TableNodeDef,
-  type TextBodyDef,
-} from "@faslide/core";
+import { diagnostic, isPresetShapeName, PRESET_SHAPES, type Diagnostic, type Rect } from "@faslide/contracts";
+import { type ArrowType, type BackgroundDef, type ChartExSpecDef, type ChartNodeDef, type ChartSeriesDef, type ChartSpecDef, type ChartYAxisDef, type ContainerNodeDef, type DeckDoc, type DocNode, type EquationNodeDef, type GeometryDef, type GroupNodeDef, type PictureNodeDef, type MarkStyleDef, type MotionSpec, type ParagraphDef, type ParagraphListDef, type PathCommand, type RunDef, type SectionDoc, type ShapeNodeDef, type SlideDoc, type TableCellDef, type TableColumnDef, type TableNodeDef, type TextBodyDef } from "@faslide/ir";
+
 import type {
   Presentation,
 } from "@faslide/sdk";
@@ -553,7 +523,7 @@ function normalizePicture(ctx: AuthorThemeContext, input: Record<string, any>, w
 }
 
 function normalizeEquation(ctx: AuthorThemeContext, input: Record<string, any>, where: string, at?: { pageId?: string; nodeId?: string }): EquationNodeDef | undefined {
-  reportUnknown(ctx, input, ["kind", "latex", "frame", "size", "fontFamily", "fontSize", "color", "textAlign", "opacity", "id", "name", "animation"], where, at);
+  reportUnknown(ctx, input, ["kind", "latex", "frame", "size", "fontSize", "color", "textAlign", "opacity", "id", "name", "animation"], where, at);
   if (input.animation !== undefined) ctx.diag("MOTION_TARGET_UNSUPPORTED", `${where}: equations cannot be animation targets.`, at);
   if (typeof input.latex !== "string") {
     ctx.diag("VALUE_INVALID", `${where}.latex must be a string.`, at);
@@ -564,7 +534,6 @@ function normalizeEquation(ctx: AuthorThemeContext, input: Record<string, any>, 
   if ((input.frame !== undefined || input.size !== undefined) && !frame) return undefined;
   if (frame) out.frame = frame;
   applyCommon(ctx, input, out, where, at);
-  if (input.fontFamily !== undefined) ctx.diag("CAPABILITY_UNSUPPORTED", `${where}.fontFamily is not supported by the native equation writer.`, at);
   if (input.fontSize !== undefined) {
     if (!isFiniteNumber(input.fontSize) || input.fontSize < 8 || input.fontSize > 200) ctx.diag("VALUE_INVALID", `${where}.fontSize must be between 8 and 200.`, at);
     else out.fontSize = input.fontSize;
@@ -718,7 +687,7 @@ function normalizeSeriesColor(ctx: AuthorThemeContext, value: unknown, where: st
 
 function normalizeChartSpec(ctx: AuthorThemeContext, input: Record<string, any>, where: string, at?: { pageId?: string; nodeId?: string }): ChartSpecDef | ChartExSpecDef | undefined {
   if (input.type === "treemap" || input.type === "sunburst") {
-    reportUnknown(ctx, input, ["type", "nodes", "name", "title", "style", "showLegend", "legendPosition", "showDataLabels", "labelContent", "levels"], where, at);
+    reportUnknown(ctx, input, ["type", "nodes", "name", "title", "style", "showLegend", "legendPosition", "showDataLabels", "labelContent", "maxDepth"], where, at);
     if (!Array.isArray(input.nodes)) {
       ctx.diag("CHART_INVALID_DATA", `${where}.nodes must be an array.`, at);
       return undefined;
@@ -754,18 +723,23 @@ function normalizeChartSpec(ctx: AuthorThemeContext, input: Record<string, any>,
       ...(typeof input.legendPosition === "string" ? { legendPosition: input.legendPosition as ChartExSpecDef["legendPosition"] } : {}),
       ...(typeof input.showDataLabels === "boolean" ? { showDataLabels: input.showDataLabels } : {}),
       ...(typeof input.labelContent === "string" ? { labelContent: input.labelContent as ChartExSpecDef["labelContent"] } : {}),
-      ...(typeof input.levels === "number" ? { levels: input.levels } : {}),
+      ...(typeof input.maxDepth === "number" ? { maxDepth: input.maxDepth } : {}),
     };
   }
 
-  const allowed = ["type", "categories", "series", "title", "showLegend", "legendPosition", "showDataLabels", "style", "yAxis", "radarStyle", "opacity"];
+  const isXY = input.type === "scatter" || input.type === "bubble";
+  const circular = input.type === "pie" || input.type === "doughnut";
+  const allowed = ["type", "series", "title", "showLegend", "legendPosition", "showDataLabels", "style", "yAxis", "radarStyle", "opacity", ...(isXY ? [] : ["categories"]), ...(circular ? ["pointColors"] : [])];
   reportUnknown(ctx, input, allowed, where, at);
   if (input.opacity !== undefined) ctx.diag("OPACITY_UNSUPPORTED", `${where}: native charts do not support whole-object opacity.`, at);
   if (!Array.isArray(input.series)) {
     ctx.diag("CHART_INVALID_DATA", `${where}.series must be an array.`, at);
     return undefined;
   }
-  const categories = Array.isArray(input.categories) ? input.categories.map(String) : [];
+  const categories = isXY ? [] : Array.isArray(input.categories) ? input.categories.map(String) : [];
+  const pointColors = circular && Array.isArray(input.pointColors)
+    ? input.pointColors.map((color: unknown, index: number) => normalizeSeriesColor(ctx, color, `${where}.pointColors[${index}]`, at)).filter((color: string | undefined): color is string => color !== undefined)
+    : undefined;
   const series = input.series.map((item: unknown, index: number) => {
     if (!isRecord(item)) {
       ctx.diag("CHART_INVALID_DATA", `${where}.series[${index}] must be an object.`, at);
@@ -791,14 +765,15 @@ function normalizeChartSpec(ctx: AuthorThemeContext, input: Record<string, any>,
   }).filter(Boolean);
   return {
     type: input.type,
-    categories,
-    series: series as ChartSpecDef["series"],
+    ...(isXY ? {} : { categories }),
+    ...(pointColors ? { pointColors } : {}),
+    series: series as ChartSeriesDef[],
     ...(typeof input.title === "string" ? { title: input.title } : {}),
     ...(typeof input.showLegend === "boolean" ? { showLegend: input.showLegend } : {}),
-    ...(typeof input.legendPosition === "string" ? { legendPosition: input.legendPosition as ChartSpecDef["legendPosition"] } : {}),
+    ...(typeof input.legendPosition === "string" ? { legendPosition: input.legendPosition as "top" | "bottom" | "right" } : {}),
     ...(typeof input.showDataLabels === "boolean" ? { showDataLabels: input.showDataLabels } : {}),
     ...(input.yAxis && isRecord(input.yAxis) ? { yAxis: input.yAxis as ChartYAxisDef } : {}),
-    ...(typeof input.radarStyle === "string" ? { radarStyle: input.radarStyle as ChartSpecDef["radarStyle"] } : {}),
+    ...(typeof input.radarStyle === "string" ? { radarStyle: input.radarStyle as "standard" | "marker" | "filled" } : {}),
   };
 }
 

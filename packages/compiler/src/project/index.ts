@@ -1,5 +1,7 @@
-import { sortDiagnostics, type AssetTable, type LoadedAsset } from "@faslide/core";
-import { compileNormalizedDeck, type Compilation } from "../compile";
+import { sortDiagnostics } from "@faslide/contracts";
+import { type AssetTable, type LoadedAsset } from "@faslide/ir";
+
+import { collectCapabilityReport, compileNormalizedDeck, type Compilation } from "../compile";
 import { normalizeAuthorDeck } from "../authoring/normalize";
 import { loadAssets } from "./assets";
 import { loadDeckEntry } from "./load";
@@ -18,6 +20,7 @@ export async function compileProject(
     assets,
     ...(compiled.fonts ? { fonts: compiled.fonts } : {}),
     diagnostics: sortDiagnostics([...normalized.diagnostics, ...compiled.result.diagnostics]),
+    capabilities: collectCapabilityReport(compiled.result.scene),
     meta: doc.meta,
     source: { entryPath: loaded.entryPath, rootDir: loaded.rootDir },
   };

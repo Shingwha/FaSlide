@@ -69,9 +69,9 @@ export default Presentation({
     slides: [Slide({
       id: "cover",
       children: [
-        text({ box: [72, 80, 1100, 90], text: "Minimal Deck", style: theme.textStyles.title }),
+        text({ frame: [72, 80, 1100, 90], text: "Minimal Deck", style: theme.textStyles.title }),
         roundRect({
-          box: [72, 220, 520, 180],
+          frame: [72, 220, 520, 180],
           style: theme.shapeStyles.card,
           textFrame: { text: "Native editable text", style: theme.textStyles.body, verticalAnchor: "middle" },
         }),
@@ -100,7 +100,7 @@ import { roundRect } from "@faslide/sdk";
 import theme from "./theme";
 
 roundRect({
-  box: [88, 160, 520, 220],
+  frame: [88, 160, 520, 220],
   style: {
     base: theme.shapeStyles.card,
     fill: theme.colors.primary,
@@ -121,21 +121,21 @@ Useful variants:
 ```ts
 // Dark card
 roundRect({
-  box: [88, 160, 520, 220],
+  frame: [88, 160, 520, 220],
   style: { fill: theme.colors.text, borderRadius: 18, padding: 24 },
   textFrame: { text: "Dark card", style: { color: theme.colors.surface }, verticalAnchor: "middle" },
 });
 
 // Pill
 roundRect({
-  box: [88, 160, 320, 64],
+  frame: [88, 160, 320, 64],
   style: { fill: theme.colors.primary, borderRadius: 999, padding: 12 },
   textFrame: { text: "Schema-first", style: { color: theme.colors.onPrimary }, textAlign: "center", verticalAnchor: "middle" },
 });
 
 // Outline card
 roundRect({
-  box: [88, 160, 520, 220],
+  frame: [88, 160, 520, 220],
   style: { fill: "none", stroke: { color: theme.colors.primary, width: 2 }, borderRadius: 18, padding: 24 },
   textFrame: { text: "Editable", style: { color: theme.colors.primary }, verticalAnchor: "middle" },
 });
@@ -150,7 +150,7 @@ import { paragraph, span, text } from "@faslide/sdk";
 import theme from "./theme";
 
 text({
-  box: [88, 160, 1050, 220],
+  frame: [88, 160, 1050, 220],
   text: [paragraph({
     parts: [
       "普通文本 ",
@@ -176,7 +176,7 @@ Native list:
 
 ```ts
 text({
-  box: [88, 160, 900, 320],
+  frame: [88, 160, 900, 320],
   text: [
     paragraph({ parts: ["第一项"], list: { type: "number" }, style: theme.textStyles.body }),
     paragraph({ parts: ["第二项"], list: { type: "number" }, style: theme.textStyles.body }),
@@ -195,7 +195,7 @@ import { cell, table } from "@faslide/sdk";
 import theme from "./theme";
 
 table({
-  box: [88, 180, 1000, 300],
+  frame: [88, 180, 1000, 300],
   columns: [500, 500],
   style: theme.tableStyles.report,
   rows: [
@@ -210,7 +210,7 @@ Merged cells and patches:
 
 ```ts
 table({
-  box: [88, 180, 1000, 360],
+  frame: [88, 180, 1000, 360],
   columns: [250, 250, 250, 250],
   style: theme.tableStyles.report,
   rows: [
@@ -231,7 +231,7 @@ import { chart } from "@faslide/sdk";
 import theme from "./theme";
 
 chart({
-  box: [88, 180, 620, 320],
+  frame: [88, 180, 620, 320],
   type: "column",
   title: "Revenue",
   categories: ["Q1", "Q2", "Q3"],
@@ -249,7 +249,7 @@ Scatter chart:
 
 ```ts
 chart({
-  box: [88, 180, 620, 320],
+  frame: [88, 180, 620, 320],
   type: "scatter",
   series: [{ name: "Points", xValues: [1, 2, 3, 4], values: [2, 5, 4, 8] }],
   style: theme.chartStyles.brand,
@@ -260,7 +260,7 @@ Combo chart:
 
 ```ts
 chart({
-  box: [88, 180, 620, 320],
+  frame: [88, 180, 620, 320],
   type: "combo",
   categories: ["Q1", "Q2", "Q3"],
   series: [
@@ -271,11 +271,77 @@ chart({
 });
 ```
 
+Circular point colors and expanded chart style:
+
+```ts
+chart({
+  frame: [88, 180, 620, 320],
+  type: "pie",
+  categories: ["A", "B", "C", "D"],
+  series: [{ name: "Share", values: [35, 25, 22, 18] }],
+  pointColors: [theme.colors.primary, theme.colors.accent, theme.colors.blue, theme.colors.violet],
+  showDataLabels: true,
+  style: {
+    base: theme.chartStyles.brand,
+    chartArea: { fill: theme.colors.surface, stroke: { color: theme.colors.border, width: 1 } },
+    plotArea: { fill: "none" },
+    grid: { width: 0.75, dasharray: "dash", visible: true },
+    axes: { value: { ticks: "outside", line: { color: theme.colors.muted, width: 1 } } },
+    series: { lineWidth: 2.5, dasharray: "sysDot", marker: { symbol: "diamond", size: 7 } },
+    dataLabels: { showValue: true, showPercent: false },
+  },
+});
+```
+
+ChartEx hierarchy:
+
+```ts
+chart({
+  frame: [88, 180, 620, 320],
+  type: "treemap",
+  nodes: [
+    { id: "root", name: "Root", children: [
+      { id: "a", name: "Group A", children: [{ id: "a1", name: "A1", value: 30 }] },
+      { id: "b", name: "Group B", value: 25 },
+    ] },
+  ],
+  labelContent: "category",
+  maxDepth: 3,
+  style: theme.chartStyles.brand,
+});
+```
+
+Reusable chart card:
+
+```ts
+import { chart, group, roundRect, type Chart } from "@faslide/sdk";
+import theme from "./theme";
+
+function ChartCard({ node }: { node: Chart }) {
+  return group({
+    frame: [88, 180, 620, 320],
+    children: [
+      roundRect({ frame: [0, 0, 620, 320], style: theme.shapeStyles.card }),
+      { ...node, frame: { left: 12, top: 12, width: 596, height: 296 } },
+    ],
+  });
+}
+
+ChartCard({
+  node: chart({
+    type: "column",
+    categories: ["Q1", "Q2", "Q3"],
+    series: [{ name: "Actual", values: [12, 18, 22] }],
+    style: theme.chartStyles.brand,
+  }),
+});
+```
+
 ## 6. Layout + functions
 
 Flex row and Grid:
 
-Use `frame` for the Container itself and `size` for its direct children. Container children cannot use `frame`; Group children use local `frame`/`box` instead.
+Use `frame` for the Container itself and `size` for its direct children. Container children cannot use `frame`; Group children use local `frame` instead.
 
 ```ts
 import { container, roundRect, text } from "@faslide/sdk";
@@ -356,7 +422,7 @@ export function radialPetals(count = 24, radius = 180): AuthorChildren {
     ];
     return path({
       id: `petal-${index}`,
-      box: [0, 0, 1280, 720],
+      frame: [0, 0, 1280, 720],
       viewBox: { width: 1280, height: 720 },
       commands,
       style: {
@@ -380,7 +446,7 @@ type Row = { name: string; value: string };
 
 function rowsToCells(rows: readonly Row[]): AuthorNode {
   return table({
-    box: [88, 180, 1000, 320],
+    frame: [88, 180, 1000, 320],
     columns: [600, 400],
     style: theme.tableStyles.report,
     rows: rows.map((row) => [cell({ text: row.name }), cell({ text: row.value })]),
@@ -391,7 +457,7 @@ function resultsSlide(rows: readonly Row[]): Slide {
   return Slide({
     id: "results",
     children: [
-      text({ box: [88, 80, 1000, 70], text: "Results", style: theme.textStyles.title }),
+      text({ frame: [88, 80, 1000, 70], text: "Results", style: theme.textStyles.title }),
       rowsToCells(rows),
     ],
   });
@@ -422,8 +488,8 @@ import theme from "./theme";
 group({
   frame: [300, 200, 360, 180],
   children: [
-    roundRect({ box: [0, 0, 360, 180], style: theme.shapeStyles.card }),
-    text({ box: [24, 24, 312, 60], text: "Group card", style: theme.textStyles.body }),
+    roundRect({ frame: [0, 0, 360, 180], style: theme.shapeStyles.card }),
+    text({ frame: [24, 24, 312, 60], text: "Group card", style: theme.textStyles.body }),
   ],
 });
 ```
@@ -435,23 +501,53 @@ import { rect, roundRect, text } from "@faslide/sdk";
 import theme from "./theme";
 
 rect({
-  box: [88, 180, 120, 120],
+  frame: [88, 180, 120, 120],
   style: { fill: theme.colors.primary },
   animation: { effect: "fadeIn", duration: 400 },
 });
 
 roundRect({
-  box: [240, 180, 320, 120],
+  frame: [240, 180, 320, 120],
   style: theme.shapeStyles.card,
   textFrame: { text: "Fly in", style: theme.textStyles.body },
   animation: { effect: "flyIn", from: "bottom", duration: 500, delay: 100 },
 });
 
 text({
-  box: [88, 340, 600, 80],
+  frame: [88, 340, 600, 80],
   text: "Fade text",
   style: theme.textStyles.body,
   animation: { effect: "fadeIn", start: "withPrevious", duration: 300 },
+});
+```
+
+Instant effects do not accept `duration`:
+
+```ts
+rect({
+  frame: [88, 180, 120, 120],
+  style: { fill: theme.colors.primary },
+  animation: { effect: "appear" },
+});
+
+rect({
+  frame: [240, 180, 120, 120],
+  style: { fill: theme.colors.accent },
+  animation: { effect: "disappear", delay: 200 },
+});
+```
+
+Motion paths use logical pixel offsets:
+
+```ts
+ellipse({
+  frame: [88, 360, 96, 96],
+  style: { fill: theme.colors.blue, stroke: "none" },
+  animation: {
+    effect: "motionPath",
+    path: { segments: [{ type: "L", x: 320, y: 0 }] },
+    duration: 1200,
+  },
 });
 ```
 
@@ -465,6 +561,10 @@ text({
 | `FONT_MISSING_GLYPH` | Choose a font that contains the characters |
 | `LAYOUT_OVERFLOW` | Warning only; review the layout, increase the frame, reduce font size, or shorten text |
 | `THEME_REFERENCE_FOREIGN` | Use a handle from the same theme |
-| `DOC_MISSING_FRAME` | Add `frame`/`box` on Slides or in Groups; use `size` in Containers |
+| `DOC_MISSING_FRAME` | Add `frame` on Slides or in Groups; use `size` in Containers |
 | `OUTPUT_WRITE_FAILED` | Close the PPTX in PowerPoint or check output permissions, then retry |
 | `OPACITY_UNSUPPORTED` | Remove opacity from tables, charts, or unsupported groups |
+| `CHART_INVALID_DATA` | Check category/XY lengths, finite values, and `pointColors` length |
+| `CAPABILITY_APPROXIMATION` | Review the capability report; the feature uses a documented approximation |
+| `CAPABILITY_VERSION` | Use a target version that supports the feature, such as modern PowerPoint for ChartEx |
+| `MOTION_PARAM_INVALID` | Remove `duration` from instant effects or use the documented parameter range |

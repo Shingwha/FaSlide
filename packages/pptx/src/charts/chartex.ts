@@ -1,7 +1,10 @@
-import type { ResolvedChartExSpec, ResolvedChartRoleStyle, ResolvedChartStyle, SceneChartExNode } from "@faslide/core";
-import { contrastRatio, emuFromPx } from "@faslide/core";
+import type { ResolvedChartExSpec, ResolvedChartRoleStyle, ResolvedChartStyle, SceneChartExNode } from "@faslide/ir";
+
+import { emuFromPx } from "@faslide/contracts";
+import { contrastRatio } from "@faslide/ir";
+
 import { buildWorkbookBytes, type WorkbookColumn } from "./workbook";
-import { buildChartExColorStyleXml, buildChartExStyleXml } from "./chartex-style";
+import { buildChartExColorStyleXml, buildChartExStyleXml, type ChartExLabelSlot } from "./chartex-style";
 import { colLetter, esc, escAttr, NS, parseHexColor, XML_DECL } from "../xml";
 
 export const CHARTEX_NS = "http://schemas.microsoft.com/office/drawing/2014/chartex";
@@ -135,7 +138,7 @@ function buildChartExXml(chart: ResolvedChartExSpec, chartId: number, lang: stri
   );
 }
 
-function labelSlot(chart: ResolvedChartExSpec): { colorHex?: string; fontSizePx?: number } {
+function labelSlot(chart: ResolvedChartExSpec): ChartExLabelSlot {
   if (!chart.showDataLabels) return {};
   const firstColor = chart.rows[0]?.color ?? "#2456d6";
   // Neutral baseline labelColor is dark; switch it to white when the root palette is dark and white has more contrast.
@@ -144,7 +147,7 @@ function labelSlot(chart: ResolvedChartExSpec): { colorHex?: string; fontSizePx?
   if (chart.style.labelColor.toLowerCase() === baseline && contrastRatio("#FFFFFF", firstColor) > contrastRatio(baseline, firstColor)) {
     colorHex = "#FFFFFF";
   }
-  return { colorHex, fontSizePx: chart.style.labelSize };
+  return { colorHex, fontSizePx: chart.style.labelSize, fontFamily: chart.style.labelFontFamily, chartArea: chart.style.chartArea, plotArea: chart.style.plotArea };
 }
 
 function workbookColumns(chart: ResolvedChartExSpec): WorkbookColumn[] {
@@ -206,13 +209,14 @@ export function chartExFrameXml(node: SceneChartExNode, opts: { shapeId: number;
   const cy = Math.max(1, emuFromPx(frame.height));
   const name = escAttr(opts.name ?? node.name ?? node.id);
   const xfrm = `<p:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></p:xfrm>`;
+  const pictureXfrm = `<a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>`;
   const choice =
     `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${opts.shapeId}" name="${name}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>` +
     `${xfrm}<a:graphic><a:graphicData uri="${CHARTEX_NS}"><cx:chart xmlns:cx="${CHARTEX_NS}" xmlns:r="${NS.r}" r:id="${escAttr(opts.relId)}"/></a:graphicData></a:graphic></p:graphicFrame>`;
   const fallback =
     `<p:pic><p:nvPicPr><p:cNvPr id="${opts.shapeId}" name="${name}"/><p:cNvPicPr><a:picLocks noGrp="1" noRot="1" noChangeAspect="1" noMove="1" noResize="1" noEditPoints="1" noAdjustHandles="1" noChangeShapeType="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>` +
     `<p:blipFill><a:blip r:embed="${escAttr(opts.fallbackRelId)}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>` +
-    `<p:spPr>${xfrm}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+    `<p:spPr>${pictureXfrm}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
   return (
     `<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:cx4="http://schemas.microsoft.com/office/drawing/2016/5/10/chartex">` +
     `<mc:Choice Requires="cx4">${choice}</mc:Choice><mc:Fallback>${fallback}</mc:Fallback></mc:AlternateContent>`

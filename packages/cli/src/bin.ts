@@ -18,6 +18,8 @@ if (typeof __FASLIDE_BUNDLE__ !== "undefined" && __FASLIDE_BUNDLE__) {
       "@faslide/sdk/theme-defaults": "packages/sdk/src/theme-defaults.ts",
       "@faslide/sdk/preset-shapes.generated": "packages/sdk/src/preset-shapes.generated.ts",
       "@faslide/sdk/preset-shapes": "packages/sdk/src/preset-shapes.ts",
+      "@faslide/contracts": "packages/contracts/src/index.ts",
+      "@faslide/ir": "packages/ir/src/index.ts",
       "@faslide/core": "packages/core/src/index.ts",
       "@faslide/core/zip": "packages/core/src/zip.ts",
       "@faslide/core/mathml": "packages/core/src/mathml/index.js",

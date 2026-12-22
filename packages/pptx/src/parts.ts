@@ -1,4 +1,6 @@
-import { emuFromPx, type Scene } from "@faslide/core";
+import { emuFromPx } from "@faslide/contracts";
+import { type Scene } from "@faslide/ir";
+
 import { el, esc, escAttr, NS, xmlHeader } from "./xml";
 
 export interface EmbeddedFontEntry {
@@ -135,7 +137,7 @@ export function buildPresentation(
   const f = fallbackFamily(scene);
   const fontAttrs = embedded.length ? ` embedTrueTypeFonts="1"${flags.subsetMode ? ' saveSubsetFonts="1"' : ""}` : "";
   const sldIds = scene.pages.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 2}"/>`).join("");
-  const notesLst = notesSlides.length ? `<p:notesMasterIdLst><p:notesMaster r:id="rIdNotesMaster"/></p:notesMasterIdLst>` : "";
+  const notesLst = notesSlides.length ? `<p:notesMasterIdLst><p:notesMasterId r:id="rIdNotesMaster"/></p:notesMasterIdLst>` : "";
   return (
     xmlHeader() +
     `<p:presentation xmlns:a="${NS.a}" xmlns:r="${NS.r}" xmlns:p="${NS.p}"${fontAttrs}>` +

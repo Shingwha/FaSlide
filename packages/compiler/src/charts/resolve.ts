@@ -1,17 +1,13 @@
-import type {
-  ChartSpecDef,
-  ChartYAxisDef,
-  Diagnostic,
-  ResolvedChartSeries,
-  ResolvedChartSpec,
-  ResolvedChartStyle,
-  ResolvedChartType,
-  ResolvedLegendPosition,
-  Theme,
-} from "@faslide/core";
-import { diagnostic } from "@faslide/core";
-import { getColorRole, isHexColor, normalizeHex } from "@faslide/core";
-import { PIE_PALETTE_META, type ChartWithPieMeta, type PiePaletteMeta } from "@faslide/core";
+import type { Diagnostic } from "@faslide/contracts";
+import type { ChartSpecDef, ChartYAxisDef, CircularChartSpecDef, ResolvedChartSeries, ResolvedChartSpec, ResolvedChartType, ResolvedLegendPosition, Theme } from "@faslide/ir";
+
+import { diagnostic } from "@faslide/contracts";
+
+import { getColorRole, isChartDataLabelPositionAllowed, isHexColor, normalizeHex } from "@faslide/ir";
+
+import { PIE_PALETTE_META, type ChartWithPieMeta, type PiePaletteMeta } from "@faslide/ir";
+import { resolveChartStyle } from "./style";
+
 
 /** resolveChartSpec 的返回结构：任何 error 都应被视为不可导出；字体退回时 chart 仍可用于诊断/检视。 */
 export interface ChartResolveResult {
@@ -92,21 +88,42 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
   const rawCategories: unknown = (spec as { categories?: unknown }).categories;
   const categories: string[] = [];
   let categoriesValid = true;
-  if (!Array.isArray(rawCategories) || rawCategories.length === 0) {
-    categoriesValid = false;
-    invalid("Chart categories must be a non-empty array of strings.", { field: "categories" });
-  } else {
-    for (let i = 0; i < rawCategories.length; i++) {
-      const value: unknown = rawCategories[i];
-      if (typeof value !== "string" || value.trim().length === 0) {
-        categoriesValid = false;
-        invalid(`categories[${i}] must be a non-empty string.`, { field: "categories", index: i });
-      } else {
-        categories.push(value);
+  if (!isXYType(type)) {
+    if (!Array.isArray(rawCategories) || rawCategories.length === 0) {
+      categoriesValid = false;
+      invalid("Chart categories must be a non-empty array of strings.", { field: "categories" });
+    } else {
+      for (let i = 0; i < rawCategories.length; i++) {
+        const value: unknown = rawCategories[i];
+        if (typeof value !== "string" || value.trim().length === 0) {
+          categoriesValid = false;
+          invalid(`categories[${i}] must be a non-empty string.`, { field: "categories", index: i });
+        } else {
+          categories.push(value);
+        }
       }
     }
   }
-  const categoryCount = Array.isArray(rawCategories) ? rawCategories.length : 0;
+  const categoryCount = isXYType(type) ? 0 : Array.isArray(rawCategories) ? rawCategories.length : 0;
+  let circularPointColors: string[] | undefined;
+  const circularSpec = isCircularType(type) ? spec as CircularChartSpecDef : undefined;
+  if (circularSpec?.pointColors !== undefined) {
+    if (!Array.isArray(circularSpec.pointColors) || circularSpec.pointColors.length !== categoryCount) {
+      invalid(`pointColors length ${Array.isArray(circularSpec.pointColors) ? circularSpec.pointColors.length : 0} does not match the ${categoryCount} categories.`, { field: "pointColors" });
+    } else {
+      const resolveRole = (role: unknown): string | undefined => {
+        if (typeof role !== "string" || role.length === 0) return undefined;
+        const value = getColorRole(theme, schemeName, role);
+        return typeof value === "string" && isHexColor(value) ? normalizeHex(value) : undefined;
+      };
+      const colors = circularSpec.pointColors.map((color) => resolveRole(color));
+      if (colors.some((color) => !color)) {
+        invalid("pointColors contains an unknown color role.", { field: "pointColors" });
+      } else {
+        circularPointColors = colors as string[];
+      }
+    }
+  }
 
   const rawSeries: unknown = (spec as { series?: unknown }).series;
   const candlestickOpenModes = new Set<boolean>();
@@ -116,6 +133,8 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     raw: unknown,
     required: boolean,
     nonNegative = false,
+    expectedCount = categoryCount,
+    countLabel = "categories",
   ): number[] | null => {
     if (raw === undefined || raw === null) {
       if (required) {
@@ -128,12 +147,12 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
       return null;
     }
     let channelValid = true;
-    if (raw.length !== categoryCount) {
-      invalid(`series[${seriesIndex}].${property} length ${raw.length} does not match the ${categoryCount} categories.`, {
+    if (raw.length !== expectedCount) {
+      invalid(`series[${seriesIndex}].${property} length ${raw.length} does not match the ${expectedCount} ${countLabel}.`, {
         field: "series",
         index: seriesIndex,
         property,
-        expected: categoryCount,
+        expected: expectedCount,
         actual: raw.length,
       });
       channelValid = false;
@@ -209,17 +228,21 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
         }
       }
       const values: unknown = series.values;
+      const expectedCount = isXYType(type)
+        ? Array.isArray(series.xValues) ? series.xValues.length : Array.isArray(values) ? values.length : 0
+        : categoryCount;
+      const countLabel = isXYType(type) ? "points" : "categories";
       let valuesValid = false;
       if (!Array.isArray(values)) {
         invalid(`series[${i}].values must be an array of numbers.`, { field: "series", index: i, property: "values" });
       } else {
-        valuesValid = values.length === categoryCount;
-        if (values.length !== categoryCount) {
-          invalid(`series[${i}].values length ${values.length} does not match the ${categoryCount} categories.`, {
+        valuesValid = values.length === expectedCount;
+        if (values.length !== expectedCount) {
+          invalid(`series[${i}].values length ${values.length} does not match the ${expectedCount} ${countLabel}.`, {
             field: "series",
             index: i,
             property: "values",
-            expected: categoryCount,
+            expected: expectedCount,
             actual: values.length,
           });
         }
@@ -237,8 +260,8 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
         }
       }
       if (isXYType(type)) {
-        readNumericChannel(i, "xValues", series.xValues, true);
-        if (type === "bubble") readNumericChannel(i, "sizeValues", series.sizeValues, true, true);
+        readNumericChannel(i, "xValues", series.xValues, true, false, expectedCount, "points");
+        if (type === "bubble") readNumericChannel(i, "sizeValues", series.sizeValues, true, true, expectedCount, "points");
       }
       if (type === "candlestick") {
         const high = readNumericChannel(i, "highValues", series.highValues, true);
@@ -366,7 +389,10 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
   if (isCircularType(type)) {
     const source = spec.series[0]!;
     const explicit = source.color !== undefined && source.color !== null;
-    if (explicit) {
+    if (circularPointColors) {
+      resolvedSeries.push({ name: source.name, values: [...source.values], color: circularPointColors[0]! });
+      pieMeta = { palette: Object.freeze([...circularPointColors]), explicit: false };
+    } else if (explicit) {
       const color = resolveRole(source.color);
       if (!color) {
         diagnostics.push(
@@ -478,110 +504,16 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
   }
 
   /* ------------------------------ 图表样式解析 ---------------------------- */
-  const chartTheme = theme.data.chart;
-  const styleColors = {
-    titleColor: { role: chartTheme.titleColor, source: "data.chart.titleColor" },
-    labelColor: { role: chartTheme.labelColor, source: "data.chart.labelColor" },
-    axisColor: { role: chartTheme.axisColor, source: "data.chart.axisColor" },
-    legendColor: { role: chartTheme.legendColor, source: "data.chart.legendColor" },
-    gridColor: { role: chartTheme.gridColor, source: "data.chart.gridColor" },
-  } as const;
-  const resolvedColors: Partial<Record<keyof typeof styleColors, string>> = {};
-  let styleColorFailed = false;
-  for (const key of Object.keys(styleColors) as Array<keyof typeof styleColors>) {
-    const { role, source } = styleColors[key];
-    const value = resolveRole(role);
-    if (!value) {
-      styleColorFailed = true;
-      diagnostics.push(
-        error("THEME_UNKNOWN_ROLE", `Theme ${theme.name}: ${source} references unknown color role ${String(role)}.`, {
-          scheme: schemeName,
-          role,
-          source,
-        }),
-      );
-    } else {
-      resolvedColors[key] = value;
-    }
+  const style = resolveChartStyle(theme, schemeName, theme.data.chart, diagnostics);
+  if (!style) return { chart: null, diagnostics };
+  const requestedLabelPosition = style.dataLabels.position;
+  if (requestedLabelPosition && !isChartDataLabelPositionAllowed({ type, series: resolvedSeries }, requestedLabelPosition)) {
+    diagnostics.push(diagnostic("warning", "CAPABILITY_APPROXIMATION", `dataLabels.position "${requestedLabelPosition}" is not supported for ${type}; using the chart default.`, {
+      details: { chartType: type, position: requestedLabelPosition, field: "dataLabels.position" },
+    }));
+    style.dataLabels = { ...style.dataLabels };
+    delete style.dataLabels.position;
   }
-  if (styleColorFailed) return { chart: null, diagnostics };
-
-  // 字体族：chart.fontStack（栈 id）→ fontStacks[stack].latin（face id）→ fontFaces[faceId].family。
-  const fontStackId = chartTheme.fontStack;
-  const stack = theme.fontStacks?.[fontStackId];
-  const faceId = stack?.latin;
-  let face = faceId !== undefined ? theme.fontFaces?.[faceId] : undefined;
-  let fontFamily: string | undefined = face && typeof face.family === "string" && face.family.length > 0 ? face.family : undefined;
-  if (fontFamily === undefined) {
-    diagnostics.push(
-      error(
-        "THEME_UNKNOWN_FONT",
-        `Theme ${theme.name}: chart font stack ${String(fontStackId)} did not resolve to a registered font face${faceId !== undefined ? ` (${String(faceId)})` : ""}; using an available fallback font.`,
-        { theme: theme.name, fontStack: fontStackId, faceId: faceId ?? null },
-      ),
-    );
-    face = Object.values(theme.fontFaces ?? {}).find(
-      (candidate) => candidate && typeof candidate.family === "string" && candidate.family.length > 0,
-    );
-    fontFamily = face?.family;
-    if (fontFamily === undefined) {
-      diagnostics.push(
-        error("THEME_UNKNOWN_FONT", `Theme ${theme.name}: no registered font face is available for chart text.`, {
-          theme: theme.name,
-          fontStack: fontStackId,
-        }),
-      );
-      return { chart: null, diagnostics };
-    }
-  }
-
-  const registeredFamily = (stackId: string | undefined): string | undefined => {
-    if (!stackId) return undefined;
-    const candidate = theme.fontStacks?.[stackId];
-    const candidateFace = candidate?.latin !== undefined ? theme.fontFaces?.[candidate.latin] : undefined;
-    return typeof candidateFace?.family === "string" && candidateFace.family.length > 0 ? candidateFace.family : undefined;
-  };
-
-  const roleFamily = {
-    title: registeredFamily(chartTheme.titleFontStack) ?? fontFamily,
-    label: registeredFamily(chartTheme.labelFontStack) ?? fontFamily,
-    axis: registeredFamily(chartTheme.axisFontStack) ?? fontFamily,
-    legend: registeredFamily(chartTheme.legendFontStack) ?? fontFamily,
-  };
-  const roleDecoration = chartTheme.roleDecorations;
-  const roleStyle = (role: keyof typeof roleFamily, size: number, color: string) => ({
-    fontFamily: roleFamily[role],
-    size,
-    color,
-    italic: roleDecoration?.[role]?.italic ?? false,
-    underline: roleDecoration?.[role]?.underline ?? false,
-    strike: roleDecoration?.[role]?.strike ?? false,
-    fontWeight: roleDecoration?.[role]?.fontWeight ?? 400,
-    tracking: roleDecoration?.[role]?.tracking ?? 0,
-  });
-  const style: ResolvedChartStyle = {
-    fontStack: fontStackId,
-    fontFamily,
-    titleFontFamily: roleFamily.title,
-    labelFontFamily: roleFamily.label,
-    axisFontFamily: roleFamily.axis,
-    legendFontFamily: roleFamily.legend,
-    titleSize: chartTheme.titleSize,
-    labelSize: chartTheme.labelSize,
-    axisSize: chartTheme.axisSize,
-    legendSize: chartTheme.legendSize,
-    titleColor: resolvedColors.titleColor!,
-    labelColor: resolvedColors.labelColor!,
-    axisColor: resolvedColors.axisColor!,
-    legendColor: resolvedColors.legendColor!,
-    gridColor: resolvedColors.gridColor!,
-    roles: {
-      title: roleStyle("title", chartTheme.titleSize, resolvedColors.titleColor!),
-      label: roleStyle("label", chartTheme.labelSize, resolvedColors.labelColor!),
-      axis: roleStyle("axis", chartTheme.axisSize, resolvedColors.axisColor!),
-      legend: roleStyle("legend", chartTheme.legendSize, resolvedColors.legendColor!),
-    },
-  };
 
   let waterfall: ResolvedChartSpec["waterfall"];
   if (type === "waterfall") {
@@ -637,7 +569,7 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
     ...(type === "radar" ? { radarStyle: (rawRadarStyle as "standard" | "marker" | "filled" | undefined) ?? "marker" } : {}),
     ...(waterfall ? { waterfall } : {}),
     style,
-    ...(isCircularType(type) && pieMeta ? { sliceColors: pieMeta.explicit ? categories.map(() => resolvedSeries[0]!.color) : [...pieMeta.palette] } : {}),
+    ...(isCircularType(type) && pieMeta ? { sliceColors: circularPointColors ?? (pieMeta.explicit ? categories.map(() => resolvedSeries[0]!.color) : [...pieMeta.palette]) } : {}),
   };
   if (isCircularType(type) && pieMeta) {
     Object.defineProperty(resolved, PIE_PALETTE_META, {

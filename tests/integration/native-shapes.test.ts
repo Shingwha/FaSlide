@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import * as SDK from "@faslide/sdk";
 import { compileDeck } from "@faslide/compiler";
-import { PRESET_SHAPE_NAMES, PRESET_SHAPES, resolvePresetTextRect } from "@faslide/core";
+import { PRESET_SHAPE_NAMES, PRESET_SHAPES, resolvePresetTextRect } from "@faslide/contracts";
+
 import { strFromU8, unzipSync } from "@faslide/core/zip";
 import type { FontRegistry } from "@faslide/fonts";
 import { writePptx } from "@faslide/pptx";
@@ -39,29 +40,29 @@ describe("native preset shape contract", () => {
   });
 
   it("constructs preset geometry directly and exports prstGeom while path stays custGeom", async () => {
-    const raw = SDK.presetShape({ name: "hexagon", box: [20, 20, 200, 120] });
+    const raw = SDK.presetShape({ name: "hexagon", frame: [20, 20, 200, 120] });
     expect(raw.geometry).toEqual({ kind: "preset", name: "hexagon" });
     expect(SDK.presetShape({ name: "hexagon" }).frame).toBeUndefined();
 
     const result = await compileOk(theme, [
       SDK.presetShape({
-        id: "callout", name: "wedgeRectCallout", box: [20, 20, 280, 150],
+        id: "callout", name: "wedgeRectCallout", frame: [20, 20, 280, 150],
         textFrame: { text: "Callout", padding: 16, textAlign: "center", verticalAnchor: "middle" },
       }),
       SDK.presetShape({
-        id: "hexagon", name: "hexagon", box: [320, 20, 220, 150],
+        id: "hexagon", name: "hexagon", frame: [320, 20, 220, 150],
         textFrame: { text: "Hexagon", padding: 16, textAlign: "center", verticalAnchor: "middle" },
       }),
       SDK.presetShape({
-        id: "star", name: "star4", box: [580, 20, 200, 200],
+        id: "star", name: "star4", frame: [580, 20, 200, 200],
         textFrame: { text: "S", padding: 0, style: { fontSize: 18 }, textAlign: "center", verticalAnchor: "middle" },
       }),
       SDK.presetShape({
-        id: "decision", name: "flowChartDecision", box: [820, 20, 220, 180],
+        id: "decision", name: "flowChartDecision", frame: [820, 20, 220, 180],
         textFrame: { text: "Decision", padding: 18, textAlign: "center", verticalAnchor: "middle" },
       }),
       SDK.path({
-        id: "custom", box: [20, 240, 240, 140], viewBox: { width: 100, height: 100 },
+        id: "custom", frame: [20, 240, 240, 140], viewBox: { width: 100, height: 100 },
         commands: [{ type: "M", x: 10, y: 10 }, { type: "L", x: 90, y: 10 }, { type: "L", x: 50, y: 90 }, { type: "Z" }],
         style: { fill: theme.colors.primary },
       }),
@@ -73,7 +74,7 @@ describe("native preset shape contract", () => {
     }
     expect(nodes.find((node) => node.id === "custom").geometry.kind).toBe("path");
 
-    const bytes = await writePptx({ scene: result.scene, assets: new Map(), fonts }, { deterministic: true });
+    const { bytes } = await writePptx({ scene: result.scene, assets: new Map(), fonts }, { deterministic: true });
     const xml = strFromU8(unzipSync(bytes)["ppt/slides/slide1.xml"]!);
     expect(xml).toContain('prst="wedgeRectCallout"');
     expect(xml).toContain('prst="hexagon"');
@@ -85,11 +86,11 @@ describe("native preset shape contract", () => {
   it("exports every built-in preset as a native prstGeom", async () => {
     const children = PRESET_SHAPE_NAMES.map((name, index) => SDK.presetShape({
       name,
-      box: [16 + (index % 13) * 96, 16 + Math.floor(index / 13) * 48, 80, 36],
+      frame: [16 + (index % 13) * 96, 16 + Math.floor(index / 13) * 48, 80, 36],
       style: { fill: theme.colors.primary },
     }));
     const result = await compileOk(theme, children, { fonts });
-    const bytes = await writePptx({ scene: result.scene, assets: new Map(), fonts }, { deterministic: true });
+    const { bytes } = await writePptx({ scene: result.scene, assets: new Map(), fonts }, { deterministic: true });
     const xml = strFromU8(unzipSync(bytes)["ppt/slides/slide1.xml"]!);
     const exported = new Set([...xml.matchAll(/<a:prstGeom prst="([^"]+)"/g)].map((match) => match[1]));
     expect(exported).toEqual(new Set(PRESET_SHAPE_NAMES));
@@ -98,13 +99,13 @@ describe("native preset shape contract", () => {
 
   it("uses the native text rectangle for overflow diagnostics", async () => {
     const ok = await compileOk(theme, [SDK.presetShape({
-      name: "star4", box: [100, 100, 200, 200],
+      name: "star4", frame: [100, 100, 200, 200],
       textFrame: { text: "S", padding: 0, style: { fontSize: 24, lineHeight: 1.2 }, textAlign: "center", verticalAnchor: "middle" },
     })], { fonts });
     expect(ok.diagnostics).toEqual([]);
 
     const overflow = await compileDeck(deckOf(theme, [SDK.presetShape({
-      name: "star4", box: [100, 100, 100, 100],
+      name: "star4", frame: [100, 100, 100, 100],
       textFrame: { text: "S", padding: 0, style: { fontSize: 24, lineHeight: 1.2 }, textAlign: "center", verticalAnchor: "middle" },
     })]), { fonts });
     expect(overflow.diagnostics.map((item) => item.code)).toContain("LAYOUT_OVERFLOW");
@@ -115,7 +116,7 @@ describe("native preset shape contract", () => {
   it("rejects legacy aliases and connector presets", async () => {
     expect(() => SDK.presetShape({ name: "flowDecision" as any })).toThrow(/Unknown preset shape/);
     const result = await compileDeck(deckOf(theme, [SDK.shape({
-      geometry: { kind: "preset", name: "flowDecision" as any }, box: [20, 20, 200, 120],
+      geometry: { kind: "preset", name: "flowDecision" as any }, frame: [20, 20, 200, 120],
     })]), { fonts });
     expect(result.diagnostics.map((item) => item.code)).toContain("VALUE_INVALID");
   });
@@ -131,14 +132,14 @@ describe("native preset shape contract", () => {
     const result = await compileOk(theme, [SDK.presetShape({
       id: "adjusted",
       name: "wedgeRectCallout",
-      box: [40, 40, 320, 180],
+      frame: [40, 40, 320, 180],
       adjustments: { adj2: 50000 },
       style: { fill: theme.colors.primary },
     })], { fonts });
     const node = result.scene.pages[0]!.nodes[0] as any;
     expect(node.geometry).toEqual({ kind: "preset", name: "wedgeRectCallout", adjustments: { adj2: 50000 } });
 
-    const bytes = await writePptx({ scene: result.scene, assets: new Map(), fonts }, { deterministic: true });
+    const { bytes } = await writePptx({ scene: result.scene, assets: new Map(), fonts }, { deterministic: true });
     const xml = strFromU8(unzipSync(bytes)["ppt/slides/slide1.xml"]!);
     expect(xml).toContain('<a:prstGeom prst="wedgeRectCallout"><a:avLst><a:gd name="adj2" fmla="val 50000"/></a:avLst></a:prstGeom>');
     expect(xml).not.toContain('name="adj1"');
@@ -152,7 +153,7 @@ describe("native preset shape contract", () => {
     ] as const) {
       const result = await compileDeck(deckOf(theme, [SDK.shape({
         geometry: { kind: "preset", name: "wedgeRectCallout", adjustments },
-        box: [20, 20, 240, 140],
+        frame: [20, 20, 240, 140],
       })]), { fonts });
       expect(result.diagnostics.map((item) => item.code)).toContain(code);
     }

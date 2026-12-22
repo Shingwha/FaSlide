@@ -1,6 +1,6 @@
 {
   "name": "@faslide/core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "exports": {
@@ -8,7 +8,5 @@
     "./zip": "./src/zip.ts",
     "./mathml": "./src/mathml/index.js"
   },
-  "dependencies": {
-    "@faslide/sdk": "0.1.0"
-  }
+  "dependencies": {}
 }

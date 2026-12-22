@@ -7,9 +7,9 @@ export function summarySlide(data: ReportData): Slide {
   return Slide({
     id: "summary",
     children: [
-      text({ id: "summary-title", box: [80, 60, 1000, 80], text: data.title, style: theme.textStyles.title }),
+      text({ id: "summary-title", frame: [80, 60, 1000, 80], text: data.title, style: theme.textStyles.title }),
       [
-        text({ id: "summary-total", box: [80, 150, 1000, 50], text: `Total: ${sumValues(data.rows)}`, style: theme.textStyles.body }),
+        text({ id: "summary-total", frame: [80, 150, 1000, 50], text: `Total: ${sumValues(data.rows)}`, style: theme.textStyles.body }),
         null,
         false,
       ],
@@ -28,7 +28,7 @@ export function summarySlide(data: ReportData): Slide {
       }),
       table({
         id: "rows",
-        box: [80, 460, 1120, 200],
+        frame: [80, 460, 1120, 200],
         columns: [560, 560],
         style: theme.tableStyles.report,
         rows: [

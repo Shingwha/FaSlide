@@ -1,4 +1,6 @@
-import { resolvePresetTextRect, type GeometryDef, type Rect } from "@faslide/core";
+import { resolvePresetTextRect, type Rect } from "@faslide/contracts";
+import { type GeometryDef } from "@faslide/ir";
+
 
 /** The native preset text rectangle, converted from OOXML guide space to pixels. */
 export function shapeTextFrame(geometry: GeometryDef, frame: Rect): Rect {

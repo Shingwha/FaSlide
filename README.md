@@ -61,4 +61,5 @@ faslide build deck.ts -o deck.pptx
 - [API Reference](skill/faslide/references/api.md)
 - [Recipes](skill/faslide/references/recipes.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Kernel Contract](docs/kernel-contract.md)
 - [Development](docs/DEVELOPMENT.md)

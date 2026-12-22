@@ -1,4 +1,5 @@
-import type { ResolvedChartSpec } from "@faslide/core";
+import type { ResolvedChartSpec } from "@faslide/ir";
+
 import {
   approximateTextWidth,
   domainOf,

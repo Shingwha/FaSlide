@@ -97,12 +97,12 @@ export default Presentation({
           id: "cover",
           children: [
             text({
-              box: [88, 148, 1000, 170],
+              frame: [88, 148, 1000, 170],
               text: "Launch Review",
               style: theme.textStyles.title,
             }),
             text({
-              box: [88, 250, 1000, 70],
+              frame: [88, 250, 1000, 70],
               text: "Ready to ship",
               style: theme.textStyles.body,
             }),
