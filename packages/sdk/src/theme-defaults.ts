@@ -95,6 +95,23 @@ export const DEFAULT_CHART_STYLES = {
   },
 } as const;
 
+export const DEFAULT_MODEL3D_STYLES = {
+  plain: { color: "source", surface: "solid", edges: "none", lighting: "studio", shadow: "none", atmosphere: "none" },
+  technical: {
+    color: "theme", surface: "solid", edges: "feature", lighting: "studio", shadow: "soft", atmosphere: "none",
+    advanced: { edges: { hiddenLines: true } },
+  },
+  clay: { color: "mono", surface: "clay", edges: "none", lighting: "studio", shadow: "soft", atmosphere: "none" },
+  xray: {
+    color: "mono", surface: "xray", edges: "all", lighting: "flat", shadow: "none", atmosphere: "mist",
+    advanced: { material: { opacity: 0.22 }, edges: { color: "#0891B2", opacity: 0.3 } },
+  },
+  hero: {
+    color: "theme", surface: "solid", edges: "feature", lighting: "dramatic", shadow: "ground", atmosphere: "mist",
+    advanced: { edges: { silhouette: true } },
+  },
+} as const;
+
 export const DEFAULT_THEME_PARTS = {
   colors: DEFAULT_COLORS,
   fonts: DEFAULT_FONTS,
@@ -106,4 +123,5 @@ export const DEFAULT_THEME_PARTS = {
   shapeStyles: DEFAULT_SHAPE_STYLES,
   tableStyles: DEFAULT_TABLE_STYLES,
   chartStyles: DEFAULT_CHART_STYLES,
+  modelStyles: DEFAULT_MODEL3D_STYLES,
 } as const;

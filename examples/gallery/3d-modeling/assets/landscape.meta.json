@@ -1,0 +1,10 @@
+{
+  "units": "meter",
+  "preserveTriangles": true,
+  "parts": {
+    "landscape": {
+      "label": "Landscape",
+      "color": "#0F766E"
+    }
+  }
+}

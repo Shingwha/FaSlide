@@ -58,7 +58,8 @@ export function intrinsicHeight(node: DocNode, width: number, ctx: ComposeContex
     case "table":
       return layoutTable(node, { x: 0, y: 0, width, height: 0 }, ctx).totalHeight;
     case "chart":
-    case "equation": {
+    case "equation":
+    case "model3D": {
       if (node.frame?.height != null) return node.frame.height;
       missingFrame(ctx, `${node.kind} ${node.id ?? ""} needs an explicit height.`, node.id);
       return 0;

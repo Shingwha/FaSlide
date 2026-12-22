@@ -1,0 +1,13 @@
+{
+  "name": "@faslide/3d-vector",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@faslide/3d-core": "0.1.0",
+    "@faslide/sdk": "0.1.0"
+  }
+}

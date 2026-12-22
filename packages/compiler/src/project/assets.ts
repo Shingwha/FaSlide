@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { resolve, sep } from "node:path";
 import type { DeckDoc, LoadedAsset } from "@faslide/core";
-import { collectDocumentImageRefs } from "../walk";
+import { collectDocumentImageRefs, collectDocumentModelRefs } from "../walk";
 
 function pngSize(bytes: Uint8Array): { width: number; height: number } | null {
   if (bytes.length < 24) return null;
@@ -61,12 +61,13 @@ function sha256Hex(bytes: Uint8Array): string {
 }
 
 /** Collect every local image and custom font source referenced by a DeckDoc. */
-function collectAssetPaths(doc: DeckDoc): { images: string[]; fonts: string[] } {
+function collectAssetPaths(doc: DeckDoc): { images: string[]; fonts: string[]; models: string[] } {
   const images = collectDocumentImageRefs(doc);
   const fonts = Object.values(doc.theme.fontFaces)
     .map((face) => face.source)
     .filter((source) => source && !source.startsWith("builtin:"));
-  return { images: [...images].sort(), fonts: [...new Set(fonts)].sort() };
+  const models = collectDocumentModelRefs(doc);
+  return { images: [...images].sort(), fonts: [...new Set(fonts)].sort(), models: [...models].sort() };
 }
 
 /** Read a referenced file only when its real path stays under the project directory. */
@@ -88,7 +89,7 @@ function readProjectFile(baseDir: string, relative: string): Uint8Array | null {
  */
 export function loadAssets(doc: DeckDoc, baseDir: string): Map<string, LoadedAsset> {
   const assets = new Map<string, LoadedAsset>();
-  const { images, fonts } = collectAssetPaths(doc);
+  const { images, fonts, models } = collectAssetPaths(doc);
   for (const relative of images) {
     const bytes = readProjectFile(baseDir, relative);
     if (!bytes) continue;
@@ -108,6 +109,32 @@ export function loadAssets(doc: DeckDoc, baseDir: string): Map<string, LoadedAss
     const bytes = readProjectFile(baseDir, relative);
     if (!bytes) continue;
     assets.set(relative, { id: relative, kind: "font", bytes, hash: sha256Hex(bytes) });
+  }
+  for (const relative of models) {
+    const bytes = readProjectFile(baseDir, relative);
+    if (!bytes) continue;
+    const extension = relative.toLowerCase().match(/\.([^.]+)$/)?.[1];
+    const format = extension === "glb" || extension === "obj" || extension === "stl" ? extension : undefined;
+    const sidecarPath = relative.replace(/\.[^.]+$/, "") + ".meta.json";
+    const sidecar = readProjectFile(baseDir, sidecarPath);
+    let metadata: unknown;
+    let metadataError: string | undefined;
+    if (sidecar) {
+      try {
+        metadata = JSON.parse(new TextDecoder().decode(sidecar));
+      } catch (error) {
+        metadataError = error instanceof Error ? error.message : String(error);
+      }
+    }
+    assets.set(relative, {
+      id: relative,
+      kind: "model",
+      bytes,
+      hash: sha256Hex(bytes),
+      ...(format ? { format } : {}),
+      ...(metadata !== undefined ? { metadata } : {}),
+      ...(metadataError ? { metadataError } : {}),
+    });
   }
   return assets;
 }
