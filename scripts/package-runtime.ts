@@ -2,7 +2,8 @@
 // Usage: npm run build:cli && npm run package:runtime
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { strToU8, zipSync } from "@faslide/core/zip";
 
@@ -87,6 +88,30 @@ const smoke = spawnSync(process.execPath, [join(stage, "bin", "faslide.mjs"), "-
 });
 if (smoke.status !== 0) {
   throw new Error(`runtime smoke check failed: ${smoke.stderr || smoke.stdout || `exit ${smoke.status}`}`);
+}
+const smokeDir = mkdtempSync(join(tmpdir(), "faslide-runtime-smoke-"));
+try {
+  const smokeDeck = join(smokeDir, "deck.ts");
+  writeFileSync(
+    smokeDeck,
+    [
+      'import { Presentation, Section, Slide, Theme, rect } from "@faslide/sdk";',
+      'const theme = Theme({ id: "smoke", colors: { background: "#FFFFFF", surface: "#FFFFFF", text: "#000000", muted: "#666666", primary: "#0C6B63", onPrimary: "#FFFFFF", border: "#CCCCCC" }, fonts: { heading: "MiSans", body: "MiSans" } });',
+      'export default Presentation({ title: "Smoke", theme, sections: [Section({ slides: [Slide({ id: "smoke", children: [rect({ frame: [0, 0, 100, 100], style: { fill: "#0C6B63" } })] })] })] });',
+      "",
+    ].join("\n"),
+    "utf8",
+  );
+  const build = spawnSync(
+    process.execPath,
+    [join(stage, "bin", "faslide.mjs"), "build", smokeDeck, "-o", join(smokeDir, "smoke.pptx")],
+    { cwd: stage, encoding: "utf8" },
+  );
+  if (build.status !== 0) {
+    throw new Error(`runtime SDK smoke build failed: ${build.stderr || build.stdout || `exit ${build.status}`}`);
+  }
+} finally {
+  rmSync(smokeDir, { recursive: true, force: true });
 }
 
 const zip = zipSync(files, { level: 6 });

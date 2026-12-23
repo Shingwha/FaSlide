@@ -19,6 +19,8 @@ if (typeof __FASLIDE_BUNDLE__ !== "undefined" && __FASLIDE_BUNDLE__) {
       "@faslide/sdk/preset-shapes.generated": "packages/sdk/src/preset-shapes.generated.ts",
       "@faslide/sdk/preset-shapes": "packages/sdk/src/preset-shapes.ts",
       "@faslide/contracts": "packages/contracts/src/index.ts",
+      "@faslide/contracts/preset-shapes.generated": "packages/contracts/src/preset-shapes.generated.ts",
+      "@faslide/contracts/preset-shapes": "packages/contracts/src/preset-shapes.ts",
       "@faslide/ir": "packages/ir/src/index.ts",
       "@faslide/core": "packages/core/src/index.ts",
       "@faslide/core/zip": "packages/core/src/zip.ts",
