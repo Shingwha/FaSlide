@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { buildDeck, runFontsCli, runIconsCli, runShapesCli, type RunOutcome } from "./cli";
 import { findInstallRoot, getCliVersion } from "./runtime";
+import { buildRuntimeSdkFiles } from "./runtime-map";
 import { runSkillCli } from "./skill";
 import { runUpdateCheck } from "./update";
 
@@ -12,20 +13,7 @@ if (typeof __FASLIDE_BUNDLE__ !== "undefined" && __FASLIDE_BUNDLE__) {
   if (runtimeRoot) {
     // Bare SDK imports in a user's deck resolve to the SDK shipped inside this CLI (repo or installed runtime).
     const { registerHooks } = await import("node:module");
-    const sdkFiles: Record<string, string> = {
-      "@faslide/sdk": "packages/sdk/src/index.ts",
-      "@faslide/sdk/icons": "packages/sdk/src/icons-api.ts",
-      "@faslide/sdk/theme-defaults": "packages/sdk/src/theme-defaults.ts",
-      "@faslide/sdk/preset-shapes.generated": "packages/sdk/src/preset-shapes.generated.ts",
-      "@faslide/sdk/preset-shapes": "packages/sdk/src/preset-shapes.ts",
-      "@faslide/contracts": "packages/contracts/src/index.ts",
-      "@faslide/contracts/preset-shapes.generated": "packages/contracts/src/preset-shapes.generated.ts",
-      "@faslide/contracts/preset-shapes": "packages/contracts/src/preset-shapes.ts",
-      "@faslide/ir": "packages/ir/src/index.ts",
-      "@faslide/core": "packages/core/src/index.ts",
-      "@faslide/core/zip": "packages/core/src/zip.ts",
-      "@faslide/core/mathml": "packages/core/src/mathml/index.js",
-    };
+    const sdkFiles = buildRuntimeSdkFiles(runtimeRoot);
     registerHooks({
       resolve(specifier, context, nextResolve) {
         const target = sdkFiles[specifier];

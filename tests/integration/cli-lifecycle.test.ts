@@ -41,7 +41,7 @@ describe("CLI lifecycle", () => {
     expect(runSkillCli(["status", "--dir", dir, "--json"]).stdout).toContain('"status": "not-installed"');
     const installed = runSkillCli(["install", "--dir", dir, "--json"]);
     expect(installed.exitCode, installed.stderr).toBe(0);
-    expect(JSON.parse(installed.stdout)).toMatchObject({ action: "install", changed: true, version: "0.1.3" });
+    expect(JSON.parse(installed.stdout)).toMatchObject({ action: "install", changed: true, version: "0.1.2" });
     expect(runSkillCli(["status", "--dir", dir, "--json"]).stdout).toContain('"status": "current"');
     expect(runSkillCli(["install", "--dir", dir]).stdout).toContain("already current");
     expect(runSkillCli(["uninstall", "--dir", dir]).stdout).toContain("Re-run with --yes");
@@ -77,7 +77,7 @@ describe("CLI lifecycle", () => {
     const available = await runUpdateCheck(["check", "--dir", skillsDir, "--force", "--json"]);
     expect(available.exitCode, available.stderr).toBe(0);
     expect(JSON.parse(available.stdout)).toMatchObject({
-      cli: { currentVersion: "0.1.3", latestVersion: "0.2.0", updateAvailable: true, checkStatus: "ok" },
+      cli: { currentVersion: "0.1.2", latestVersion: "0.2.0", updateAvailable: true, checkStatus: "ok" },
       skill: { status: "not-installed", updateAvailable: true },
     });
     expect(fetchSpy).toHaveBeenCalledTimes(1);

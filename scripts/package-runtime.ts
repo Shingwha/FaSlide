@@ -19,6 +19,55 @@ if (!existsSync(join(root, "dist", "cli", "faslide.mjs"))) throw new Error("è¯·å
 rmSync(stage, { recursive: true, force: true });
 mkdirSync(join(stage, "bin"), { recursive: true });
 
+interface WorkspaceManifest {
+  name?: unknown;
+  dependencies?: Record<string, string>;
+  exports?: unknown;
+}
+
+interface WorkspacePackage {
+  name: string;
+  dir: string;
+  manifest: WorkspaceManifest;
+}
+
+function exportTargets(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (value && typeof value === "object") return Object.values(value).flatMap(exportTargets);
+  return [];
+}
+
+function discoverWorkspacePackages(): Map<string, WorkspacePackage> {
+  const packages = new Map<string, WorkspacePackage>();
+  const packagesDir = join(root, "packages");
+  for (const entry of readdirSync(packagesDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const manifestPath = join(packagesDir, entry.name, "package.json");
+    if (!existsSync(manifestPath)) continue;
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as WorkspaceManifest;
+    if (typeof manifest.name === "string") {
+      packages.set(manifest.name, { name: manifest.name, dir: entry.name, manifest });
+    }
+  }
+  return packages;
+}
+
+function collectRuntimePackages(seeds: readonly string[]): WorkspacePackage[] {
+  const all = discoverWorkspacePackages();
+  const selected = new Map<string, WorkspacePackage>();
+  const queue = [...seeds];
+  while (queue.length > 0) {
+    const name = queue.shift()!;
+    const item = all.get(name);
+    if (!item || selected.has(name)) continue;
+    selected.set(name, item);
+    for (const dependency of Object.keys(item.manifest.dependencies ?? {})) {
+      if (all.has(dependency)) queue.push(dependency);
+    }
+  }
+  return [...selected.values()];
+}
+
 const runtimePkg = {
   name: "faslide-runtime",
   version: pkg.version,
@@ -48,13 +97,12 @@ cpSync(join(root, "skill", "faslide"), join(stage, "skill", "faslide"), { recurs
 mkdirSync(join(stage, "assets", "fonts"), { recursive: true });
 for (const file of ["registry.json", "LICENSES.md"]) copyFileSync(join(root, "assets", "fonts", file), join(stage, "assets", "fonts", file));
 for (const file of ["README.md", "THIRD_PARTY_NOTICES.md"]) copyFileSync(join(root, file), join(stage, file));
-// Keep every first-party package imported by the bundled CLI or the authoring SDK.
-// @faslide/sdk re-exports preset-shape contracts from @faslide/contracts.
-const runtimePackages = ["core", "contracts", "sdk"] as const;
-for (const name of runtimePackages) {
-  mkdirSync(join(stage, "packages", name), { recursive: true });
-  cpSync(join(root, "packages", name, "src"), join(stage, "packages", name, "src"), { recursive: true });
-  copyFileSync(join(root, "packages", name, "package.json"), join(stage, "packages", name, "package.json"));
+// Follow the actual workspace dependency graph from the SDK and core runtime entry points.
+const runtimePackages = collectRuntimePackages(["@faslide/sdk", "@faslide/core"]);
+for (const item of runtimePackages) {
+  mkdirSync(join(stage, "packages", item.dir), { recursive: true });
+  cpSync(join(root, "packages", item.dir, "src"), join(stage, "packages", item.dir, "src"), { recursive: true });
+  copyFileSync(join(root, "packages", item.dir, "package.json"), join(stage, "packages", item.dir, "package.json"));
 }
 // The bundled CLI maps @faslide/* imports to packages/*/src via a Node resolve hook.
 const versionInfo = { name: "faslide", version: pkg.version, platform: process.platform, arch: process.arch };
@@ -72,12 +120,12 @@ function walk(dir: string, base = ""): void {
 }
 walk(stage);
 
-const requiredRuntimeFiles = [
+const requiredRuntimeFiles = [...new Set([
   "bin/faslide.mjs",
-  "packages/core/src/index.ts",
-  "packages/contracts/src/index.ts",
-  "packages/sdk/src/index.ts",
-];
+  ...runtimePackages.flatMap((item) =>
+    exportTargets(item.manifest.exports).map((target) => `packages/${item.dir}/${target.replace(/^\.\//, "")}`),
+  ),
+])];
 const missingRuntimeFiles = requiredRuntimeFiles.filter((file) => !(file in files));
 if (missingRuntimeFiles.length > 0) {
   throw new Error(`runtime archive is missing required files: ${missingRuntimeFiles.join(", ")}`);
@@ -96,9 +144,11 @@ try {
   writeFileSync(
     smokeDeck,
     [
-      'import { Presentation, Section, Slide, Theme, rect } from "@faslide/sdk";',
+      'import { Presentation, Section, Slide, Theme, presetShape, rect } from "@faslide/sdk";',
+      'import "@faslide/sdk/preset-shapes";',
+      'import { libraryIcon } from "@faslide/sdk/icons";',
       'const theme = Theme({ id: "smoke", colors: { background: "#FFFFFF", surface: "#FFFFFF", text: "#000000", muted: "#666666", primary: "#0C6B63", onPrimary: "#FFFFFF", border: "#CCCCCC" }, fonts: { heading: { file: "Extra.otf" }, body: { file: "Extra.otf" } } });',
-      'export default Presentation({ title: "Smoke", theme, sections: [Section({ slides: [Slide({ id: "smoke", children: [rect({ frame: [0, 0, 100, 100], style: { fill: "#0C6B63" } })] })] })] });',
+      'export default Presentation({ title: "Smoke", theme, sections: [Section({ slides: [Slide({ id: "smoke", children: [rect({ frame: [0, 0, 100, 100], style: { fill: "#0C6B63" } }), presetShape({ name: "star5", frame: [120, 0, 100, 100], style: { fill: "#D6963A" } }), libraryIcon({ icon: "house", frame: [240, 0, 48, 48], style: { stroke: { color: "#0C6B63", width: 2 } } })] })] })] });',
       "",
     ].join("\n"),
     "utf8",
