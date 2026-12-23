@@ -47,12 +47,15 @@ cpSync(join(root, "skill", "faslide"), join(stage, "skill", "faslide"), { recurs
 mkdirSync(join(stage, "assets", "fonts"), { recursive: true });
 for (const file of ["registry.json", "LICENSES.md"]) copyFileSync(join(root, "assets", "fonts", file), join(stage, "assets", "fonts", file));
 for (const file of ["README.md", "THIRD_PARTY_NOTICES.md"]) copyFileSync(join(root, file), join(stage, file));
-for (const name of ["core", "sdk"]) {
+// Keep every first-party package imported by the bundled CLI or the authoring SDK.
+// @faslide/sdk re-exports preset-shape contracts from @faslide/contracts.
+const runtimePackages = ["core", "contracts", "sdk"] as const;
+for (const name of runtimePackages) {
   mkdirSync(join(stage, "packages", name), { recursive: true });
   cpSync(join(root, "packages", name, "src"), join(stage, "packages", name, "src"), { recursive: true });
   copyFileSync(join(root, "packages", name, "package.json"), join(stage, "packages", name, "package.json"));
 }
-// The bundled CLI maps @faslide/sdk imports to packages/{sdk,core}/src via a Node resolve hook.
+// The bundled CLI maps @faslide/* imports to packages/*/src via a Node resolve hook.
 const versionInfo = { name: "faslide", version: pkg.version, platform: process.platform, arch: process.arch };
 writeFileSync(join(stage, "VERSION.json"), JSON.stringify(versionInfo, null, 2) + "\n", "utf8");
 
@@ -67,6 +70,25 @@ function walk(dir: string, base = ""): void {
   }
 }
 walk(stage);
+
+const requiredRuntimeFiles = [
+  "bin/faslide.mjs",
+  "packages/core/src/index.ts",
+  "packages/contracts/src/index.ts",
+  "packages/sdk/src/index.ts",
+];
+const missingRuntimeFiles = requiredRuntimeFiles.filter((file) => !(file in files));
+if (missingRuntimeFiles.length > 0) {
+  throw new Error(`runtime archive is missing required files: ${missingRuntimeFiles.join(", ")}`);
+}
+const smoke = spawnSync(process.execPath, [join(stage, "bin", "faslide.mjs"), "--version"], {
+  cwd: stage,
+  encoding: "utf8",
+});
+if (smoke.status !== 0) {
+  throw new Error(`runtime smoke check failed: ${smoke.stderr || smoke.stdout || `exit ${smoke.status}`}`);
+}
+
 const zip = zipSync(files, { level: 6 });
 mkdirSync(outDir, { recursive: true });
 writeFileSync(archive, zip);

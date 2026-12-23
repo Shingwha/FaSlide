@@ -1,9 +1,9 @@
-import type { ChartDataLabelPosition, ChartYAxisDef, ResolvedChartRole, ResolvedChartRoleStyle, ResolvedChartSeries, ResolvedChartSpec, ResolvedChartStyle, ResolvedChartSurface, ResolvedStroke } from "@faslide/ir";
+import type { ChartYAxisDef, ResolvedChartRole, ResolvedChartRoleStyle, ResolvedChartSeries, ResolvedChartSpec, ResolvedChartStyle, ResolvedChartSurface, ResolvedStroke } from "@faslide/ir";
 
 import { centipointsFromPx } from "@faslide/contracts";
 import { contrastRatio } from "@faslide/ir";
 
-import { isChartDataLabelPositionAllowed, ooxmlChartDataLabelPosition, PIE_PALETTE_META, bubbleAreaSizes, extendedColumnLayout, type ChartWithPieMeta } from "@faslide/ir";
+import { CHART_FAMILY_CONTRACTS, ooxmlChartDataLabelPosition, planChartDataLabels, PIE_PALETTE_META, bubbleAreaSizes, extendedColumnLayout, type ChartWithPieMeta } from "@faslide/ir";
 
 import { colLetter, esc, escAttr, NS, parseHexColor, solidFill, XML_DECL } from "../xml";
 import { effectXml, fillXml, lineXml } from "../draw";
@@ -149,24 +149,21 @@ function numberRefXml(values: readonly number[], columnIndex: number, formatCode
 
 /**
  * c:dLbls：显示数值。元素顺序 numFmt → spPr → txPr → dLblPos? → show*。
- * 位置按图表类型校验；非法组合回退到该图表的安全默认位置。
+ * Position comes from the shared chart-family contract; writer never re-decides capabilities.
  */
 function dataLabelsXml(
   chart: ResolvedChartSpec,
   formatCode: string,
-  fallbackPosition?: ChartDataLabelPosition,
   labelType: ResolvedChartSpec["type"] = chart.type,
 ): string {
   const style = chart.style;
   const labels = style.dataLabels;
   const effectiveFormat = labels.numberFormat ? valueFormatOf({ numberFormat: labels.numberFormat }) : formatCode;
-  const requestedPosition = labels.position ?? fallbackPosition;
-  let position: ChartDataLabelPosition | undefined;
-  if (requestedPosition && isChartDataLabelPositionAllowed({ type: labelType, series: chart.series }, requestedPosition)) {
-    position = requestedPosition;
-  } else if (fallbackPosition && isChartDataLabelPositionAllowed({ type: labelType, series: chart.series }, fallbackPosition)) {
-    position = fallbackPosition;
-  }
+  const position = planChartDataLabels({
+    type: labelType,
+    series: chart.series,
+    requestedPosition: labels.position,
+  }).position;
   const kids: string[] = [
     `<c:numFmt formatCode="${escAttr(effectiveFormat)}" sourceLinked="0"/>`,
     `<c:spPr><a:noFill/></c:spPr>`,
@@ -229,7 +226,7 @@ function barSeriesXml(
     seriesNameXml(series, index + 1),
     `<c:spPr>${fillXml(fill)}${chart.style.series.stroke ? chartLineXml(chart.style.series.stroke) : ""}</c:spPr>`,
   ];
-  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, undefined, labelType));
+  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, labelType));
   kids.push(categoriesXml(chart.categories), valuesXml(series.values, index + 1));
   return `<c:ser>${kids.join("")}</c:ser>`;
 }
@@ -239,7 +236,6 @@ function lineSeriesXml(
   series: ResolvedChartSeries,
   index: number,
   formatCode: string,
-  labelPosition?: "t",
 ): string {
   const stroke = chart.style.series.stroke ?? { color: series.color, width: chart.style.series.lineWidth, dash: "solid" as const };
   const kids: string[] = [
@@ -249,7 +245,7 @@ function lineSeriesXml(
     `<c:spPr>${chartLineXml(stroke, chart.style.series.dasharray)}</c:spPr>`,
     markerXml(chart.style, series.color),
   ];
-  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, labelPosition, "line"));
+  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, "line"));
   kids.push(categoriesXml(chart.categories), valuesXml(series.values, index + 1), `<c:smooth val="0"/>`);
   return `<c:ser>${kids.join("")}</c:ser>`;
 }
@@ -305,7 +301,7 @@ function pieSeriesXml(chart: ResolvedChartSpec, formatCode: string): string {
       `<c:dPt><c:idx val="${index}"/><c:bubble3D val="0"/><c:spPr>${solidFill(pointColors[index]!)}</c:spPr></c:dPt>`,
     );
   }
-  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, chart.type === "doughnut" ? undefined : "outEnd", chart.type));
+  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, chart.type));
   kids.push(categoriesXml(chart.categories), valuesXml(series.values, 1));
   return `<c:ser>${kids.join("")}</c:ser>`;
 }
@@ -484,7 +480,7 @@ function comboChartXml(chart: ResolvedChartSpec, formatCode: string): string {
           `${seriesXml}<c:axId val="${CAT_AXIS_ID}"/><c:axId val="${VAL_AXIS_ID}"/></c:barChart>`,
       );
     } else if (mark === "line") {
-      const seriesXml = indices.map((index) => lineSeriesXml(chart, chart.series[index]!, index, formatCode, "t")).join("");
+      const seriesXml = indices.map((index) => lineSeriesXml(chart, chart.series[index]!, index, formatCode)).join("");
       groups.push(
         `<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>` +
           `${seriesXml}<c:axId val="${CAT_AXIS_ID}"/><c:axId val="${VAL_AXIS_ID}"/></c:lineChart>`,
@@ -517,7 +513,7 @@ function areaSeriesXml(chart: ResolvedChartSpec, series: ResolvedChartSeries, in
     seriesNameXml(series, index + 1),
     `<c:spPr>${fillXml(fill)}${chartLineXml(stroke, chart.style.series.dasharray)}</c:spPr>`,
   ];
-  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, undefined, "area"));
+  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, "area"));
   kids.push(categoriesXml(chart.categories), valuesXml(series.values, index + 1));
   return `<c:ser>${kids.join("")}</c:ser>`;
 }
@@ -538,7 +534,7 @@ function scatterSeriesXml(
     `<c:spPr>${solidFill(series.color)}<a:ln><a:noFill/></a:ln></c:spPr>`,
     markerXml(chart.style, series.color),
   ];
-  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, undefined, "scatter"));
+  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, "scatter"));
   kids.push(
     `<c:xVal>${numberRefXml(series.xValues ?? [], xColumn)}</c:xVal>`,
     `<c:yVal>${numberRefXml(series.values, yColumn)}</c:yVal>`,
@@ -562,7 +558,7 @@ function bubbleSeriesXml(
     seriesNameRefXml(series.name, yColumn),
     `<c:spPr>${solidFill(series.color)}</c:spPr>`,
   ];
-  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, undefined, "bubble"));
+  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, "bubble"));
   kids.push(
     `<c:xVal>${numberRefXml(series.xValues ?? [], xColumn)}</c:xVal>`,
     `<c:yVal>${numberRefXml(series.values, yColumn)}</c:yVal>`,
@@ -617,7 +613,7 @@ function radarSeriesXml(chart: ResolvedChartSpec, series: ResolvedChartSeries, i
     `<c:spPr>${spPr}</c:spPr>`,
   ];
   if (radarStyle !== "standard") kids.push(markerXml(chart.style, series.color));
-  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, undefined, "radar"));
+  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, "radar"));
   kids.push(categoriesXml(chart.categories), valuesXml(series.values, index + 1));
   return `<c:ser>${kids.join("")}</c:ser>`;
 }
@@ -647,7 +643,7 @@ function stockChannelSeriesXml(
     `<c:spPr><a:ln w="38100" cap="rnd"><a:noFill/><a:round/></a:ln></c:spPr>`,
     `<c:marker><c:symbol val="none"/></c:marker>`,
   ];
-  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, undefined, "line"));
+  if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, "candlestick"));
   kids.push(categoriesXml(chart.categories), `<c:val>${numberRefXml(values, valueColumn)}</c:val>`, `<c:smooth val="0"/>`);
   return `<c:ser>${kids.join("")}</c:ser>`;
 }
@@ -724,14 +720,15 @@ export function buildChartXml(chart: ResolvedChartSpec, language: string): strin
   if (!chart || typeof chart !== "object" || !nativeTypes.includes(chart.type)) {
     throw new Error(`[charts] buildChartParts 收到不支持的图表类型：${String((chart as { type?: unknown })?.type)}`);
   }
-  const isXY = chart.type === "scatter" || chart.type === "bubble";
+  const contract = CHART_FAMILY_CONTRACTS[chart.type];
+  const isXY = contract.axis === "xy";
   if (!isXY && (!Array.isArray(chart.categories) || chart.categories.length === 0)) {
     throw new Error("[charts] buildChartParts 需要非空 categories");
   }
   if (!Array.isArray(chart.series) || chart.series.length === 0) {
     throw new Error("[charts] buildChartParts 至少需要 1 个系列");
   }
-  if ((chart.type === "pie" || chart.type === "doughnut") && chart.series.length !== 1) {
+  if (contract.axis === "none" && chart.series.length !== 1) {
     throw new Error(`[charts] 饼图仅允许单系列，收到 ${chart.series.length} 个系列`);
   }
   const checkNumericChannel = (
@@ -793,7 +790,7 @@ export function buildChartXml(chart: ResolvedChartSpec, language: string): strin
   const lang = language;
   const style = chart.style;
   const formatCode = valueFormatOf(chart.yAxis);
-  const isPie = chart.type === "pie" || chart.type === "doughnut";
+  const isPie = contract.axis === "none";
 
   let groupXml: string;
   if (chart.type === "pie") groupXml = pieChartXml(chart, formatCode);
@@ -811,7 +808,7 @@ export function buildChartXml(chart: ResolvedChartSpec, language: string): strin
   let axesXml = "";
   if (!isPie) {
     const horizontal = chart.type === "bar";
-    if (chart.type === "scatter" || chart.type === "bubble") {
+    if (isXY) {
       // 先写底部数值 X 轴(id=1)，再写左侧数值 Y 轴(id=2)；与两个 c:axId 顺序对应。
       axesXml = xValueAxisXml(style) + valueAxisXml(chart, "l", formatCode, lang);
     } else {

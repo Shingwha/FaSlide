@@ -1,65 +1,6 @@
-import type { ResolvedChartDataLabels, ResolvedChartSeries, ResolvedChartSpec } from "./types";
+import type { ResolvedChartSpec } from "./types";
 
-export type ChartDataLabelPosition = NonNullable<ResolvedChartDataLabels["position"]>;
-
-const BAR_LABEL_POSITIONS: ReadonlySet<ChartDataLabelPosition> = new Set(["outEnd", "inEnd", "center", "insideBase"]);
-const LINE_LABEL_POSITIONS: ReadonlySet<ChartDataLabelPosition> = new Set(["t", "center"]);
-const PIE_LABEL_POSITIONS: ReadonlySet<ChartDataLabelPosition> = new Set(["outEnd", "inEnd", "center"]);
-const DOUGHNUT_LABEL_POSITIONS: ReadonlySet<ChartDataLabelPosition> = new Set(["inEnd", "center"]);
-const ALL_LABEL_POSITIONS: ReadonlySet<ChartDataLabelPosition> = new Set(["outEnd", "inEnd", "center", "insideBase", "t"]);
-
-function intersectPositions(
-  left: ReadonlySet<ChartDataLabelPosition>,
-  right: ReadonlySet<ChartDataLabelPosition>,
-): ReadonlySet<ChartDataLabelPosition> {
-  return new Set([...left].filter((position) => right.has(position)));
-}
-
-/** PowerPoint accepts different data-label positions for different native chart families. */
-export function allowedChartDataLabelPositions(
-  chart: Pick<ResolvedChartSpec, "type" | "series">,
-): ReadonlySet<ChartDataLabelPosition> {
-  switch (chart.type) {
-    case "column":
-    case "bar":
-      return BAR_LABEL_POSITIONS;
-    case "line":
-    case "area":
-    case "scatter":
-    case "bubble":
-    case "radar":
-    case "candlestick":
-      return LINE_LABEL_POSITIONS;
-    case "pie":
-      return PIE_LABEL_POSITIONS;
-    case "doughnut":
-      return DOUGHNUT_LABEL_POSITIONS;
-    case "waterfall":
-      return ALL_LABEL_POSITIONS;
-    case "combo": {
-      let allowed: ReadonlySet<ChartDataLabelPosition> = ALL_LABEL_POSITIONS;
-      chart.series.forEach((series: ResolvedChartSeries, index: number) => {
-        const mark = series.markType ?? (index === 0 ? "column" : "line");
-        allowed = intersectPositions(allowed, mark === "column" ? BAR_LABEL_POSITIONS : LINE_LABEL_POSITIONS);
-      });
-      return allowed;
-    }
-  }
-}
-
-export function isChartDataLabelPositionAllowed(
-  chart: Pick<ResolvedChartSpec, "type" | "series">,
-  position: ChartDataLabelPosition,
-): boolean {
-  return allowedChartDataLabelPositions(chart).has(position);
-}
-
-/** Map the public semantic position names to ChartML ST_DLblPos values. */
-export function ooxmlChartDataLabelPosition(position: ChartDataLabelPosition): string {
-  if (position === "center") return "ctr";
-  if (position === "insideBase") return "inBase";
-  return position;
-}
+export * from "./chart-contract";
 
 /**
  * Non-enumerable metadata attached during chart resolution for per-slice pie colors.

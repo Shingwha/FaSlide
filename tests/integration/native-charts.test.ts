@@ -239,11 +239,16 @@ describe("native chart authoring and export", () => {
       S.chart({ id: "pie", type: "pie", categories: ["A", "B"], series: [{ name: "Share", values: [0.4, 0.6] }], showDataLabels: true, style: theme.chartStyles.unsafe, frame: [920, 20, 280, 180] }),
       S.chart({ id: "center", type: "column", categories: ["A", "B"], series: [{ name: "Value", values: [1, 2] }], showDataLabels: true, style: { dataLabels: { position: "center" } }, frame: [20, 220, 280, 180] }),
       S.chart({ id: "inside-base", type: "column", categories: ["A", "B"], series: [{ name: "Value", values: [1, 2] }], showDataLabels: true, style: { dataLabels: { position: "insideBase" } }, frame: [320, 220, 280, 180] }),
+      S.chart({ id: "doughnut-center", type: "doughnut", categories: ["A", "B"], series: [{ name: "Share", values: [0.4, 0.6] }], showDataLabels: true, style: { dataLabels: { position: "center", showValue: false, showPercent: true } }, frame: [620, 220, 280, 180] }),
+      S.chart({ id: "doughnut-inend", type: "doughnut", categories: ["A", "B"], series: [{ name: "Share", values: [0.4, 0.6] }], showDataLabels: true, style: { dataLabels: { position: "inEnd" } }, frame: [920, 220, 280, 180] }),
+      S.chart({ id: "pie-center", type: "pie", categories: ["A", "B"], series: [{ name: "Share", values: [0.4, 0.6] }], showDataLabels: true, style: { dataLabels: { position: "center" } }, frame: [20, 420, 280, 180] }),
     ], { fonts });
 
-    expect(result.diagnostics.filter((item) => item.code === "CAPABILITY_APPROXIMATION").map((item) => item.details?.chartType)).toEqual(expect.arrayContaining(["line", "doughnut"]));
+    const labelDiagnostics = result.diagnostics.filter((item) => item.code === "CAPABILITY_APPROXIMATION");
+    expect(labelDiagnostics.map((item) => item.details?.chartType)).toEqual(expect.arrayContaining(["line", "doughnut"]));
+    expect(labelDiagnostics.filter((item) => item.details?.chartType === "doughnut")).toHaveLength(3);
     const nodes = result.scene.pages[0]!.nodes as any[];
-    for (const id of ["line", "doughnut"]) {
+    for (const id of ["line", "doughnut", "doughnut-center", "doughnut-inend"]) {
       const node = nodes.find((item) => item.id === id);
       expect(node.chart.style.dataLabels.position).toBeUndefined();
       // Defense in depth: even hand-built invalid IR must not produce repair-triggering ChartML.
@@ -258,6 +263,9 @@ describe("native chart authoring and export", () => {
     expect(chartXml(zip, 4)).toContain('<c:dLblPos val="outEnd"/>');
     expect(chartXml(zip, 5)).toContain('<c:dLblPos val="ctr"/>');
     expect(chartXml(zip, 6)).toContain('<c:dLblPos val="inBase"/>');
+    expect(chartXml(zip, 7)).not.toContain("<c:dLblPos");
+    expect(chartXml(zip, 8)).not.toContain("<c:dLblPos");
+    expect(chartXml(zip, 9)).toContain('<c:dLblPos val="ctr"/>');
   });
 
   it("rolls up hierarchy levels and rejects malformed trees", async () => {

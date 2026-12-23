@@ -1,12 +1,12 @@
 {
   "name": "@faslide/ir",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@faslide/contracts": "0.1.1"
+    "@faslide/contracts": "0.1.2"
   }
 }

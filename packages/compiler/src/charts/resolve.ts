@@ -3,7 +3,7 @@ import type { ChartSpecDef, ChartYAxisDef, CircularChartSpecDef, ResolvedChartSe
 
 import { diagnostic } from "@faslide/contracts";
 
-import { getColorRole, isChartDataLabelPositionAllowed, isHexColor, normalizeHex } from "@faslide/ir";
+import { CHART_FAMILY_CONTRACTS, getColorRole, isHexColor, normalizeHex, planChartDataLabels } from "@faslide/ir";
 
 import { PIE_PALETTE_META, type ChartWithPieMeta, type PiePaletteMeta } from "@faslide/ir";
 import { resolveChartStyle } from "./style";
@@ -29,8 +29,8 @@ const SUPPORTED_TYPES: ReadonlySet<string> = new Set<ResolvedChartType>([
   "waterfall",
   "combo",
 ]);
-const isCircularType = (type: ResolvedChartType): boolean => type === "pie" || type === "doughnut";
-const isXYType = (type: ResolvedChartType): boolean => type === "scatter" || type === "bubble";
+const isCircularType = (type: ResolvedChartType): boolean => CHART_FAMILY_CONTRACTS[type].axis === "none";
+const isXYType = (type: ResolvedChartType): boolean => CHART_FAMILY_CONTRACTS[type].axis === "xy";
 /** 明确拒绝的未支持类型，不做静默近似。 */
 const KNOWN_UNSUPPORTED_TYPES: ReadonlySet<string> = new Set(["line3D", "funnel", "map", "stock3D", "heatmap", "sankey"]);
 const RADAR_STYLES: ReadonlySet<string> = new Set(["standard", "marker", "filled"]);
@@ -507,12 +507,22 @@ export function resolveChartSpec(spec: ChartSpecDef, theme: Theme, schemeName: s
   const style = resolveChartStyle(theme, schemeName, theme.data.chart, diagnostics);
   if (!style) return { chart: null, diagnostics };
   const requestedLabelPosition = style.dataLabels.position;
-  if (requestedLabelPosition && !isChartDataLabelPositionAllowed({ type, series: resolvedSeries }, requestedLabelPosition)) {
-    diagnostics.push(diagnostic("warning", "CAPABILITY_APPROXIMATION", `dataLabels.position "${requestedLabelPosition}" is not supported for ${type}; using the chart default.`, {
-      details: { chartType: type, position: requestedLabelPosition, field: "dataLabels.position" },
-    }));
-    style.dataLabels = { ...style.dataLabels };
-    delete style.dataLabels.position;
+  if (requestedLabelPosition) {
+    const labelPlan = planChartDataLabels({ type, series: resolvedSeries, requestedPosition: requestedLabelPosition });
+    if (!labelPlan.accepted) {
+      diagnostics.push(diagnostic("warning", "CAPABILITY_APPROXIMATION", `dataLabels.position "${requestedLabelPosition}" is not supported for ${type}; using the chart default.`, {
+        details: {
+          chartType: type,
+          position: requestedLabelPosition,
+          field: "dataLabels.position",
+          reason: labelPlan.reason,
+        },
+      }));
+      style.dataLabels = { ...style.dataLabels };
+      delete style.dataLabels.position;
+    } else {
+      style.dataLabels = { ...style.dataLabels, position: requestedLabelPosition };
+    }
   }
 
   let waterfall: ResolvedChartSpec["waterfall"];

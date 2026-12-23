@@ -72,7 +72,7 @@ Theme definitions are opt-in. Passing a theme to `Presentation` does not restyle
 - Treemap and sunburst use ChartEx and target modern desktop PowerPoint.
 - Use `chartArea` and `plotArea` to separate the chart frame from the plotting region; avoid styling both when a flat chart is clearer.
 - Keep grid and axis lines quiet. Use series stroke, marker, gap, and overlap choices to explain structure rather than decorate it.
-- Choose data-label positions by chart family. Do not force `outEnd` onto line or doughnut charts; invalid combinations are diagnosed and fall back to defaults.
+- Choose data-label positions by chart family. Do not set an explicit position on doughnut charts: PowerPoint rejects `c:dLblPos` together with visible doughnut labels, so use the default centered labels.
 - Use native tables for structured comparison. Right-align numeric values and state units once.
 
 ## 7. Pictures, icons, shapes, equations

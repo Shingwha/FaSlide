@@ -1,15 +1,15 @@
 {
   "name": "@faslide/build",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@faslide/compiler": "0.1.1",
-    "@faslide/contracts": "0.1.1",
-    "@faslide/ir": "0.1.1",
-    "@faslide/pptx": "0.1.1"
+    "@faslide/compiler": "0.1.2",
+    "@faslide/contracts": "0.1.2",
+    "@faslide/ir": "0.1.2",
+    "@faslide/pptx": "0.1.2"
   }
 }

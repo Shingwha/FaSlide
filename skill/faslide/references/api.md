@@ -722,11 +722,11 @@ Data-label positions are chart-type specific:
 | column / bar | `outEnd`, `inEnd`, `center`, `insideBase` |
 | line / area / scatter / bubble / radar / candlestick | `t`, `center` |
 | pie | `outEnd`, `inEnd`, `center` |
-| doughnut | `inEnd`, `center` |
+| doughnut | No explicit position; use PowerPoint's default centered labels |
 | combo | Intersection of the positions allowed by every series mark |
 | waterfall | Custom rich-text labels; position is not applied |
 
-Invalid combinations emit `CAPABILITY_APPROXIMATION` and use the chart default. Public names `center` and `insideBase` map to ChartML `ctr` and `inBase`.
+Invalid combinations emit `CAPABILITY_APPROXIMATION` and use the chart default. Doughnut charts omit `c:dLblPos` even when a position is requested, because PowerPoint rejects an explicit position together with visible doughnut labels. Public names `center` and `insideBase` map to ChartML `ctr` and `inBase`.
 
 Use the nested `title`, `label`, `axis`, and `legend` roles for chart text styling.
 

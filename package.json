@@ -1,6 +1,6 @@
 {
   "name": "faslide",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "description": "Code-driven static native PPT kernel: DeckDoc -> Scene -> native PPTX",
