@@ -139,7 +139,15 @@ if (smoke.status !== 0) {
 }
 const smokeDir = mkdtempSync(join(tmpdir(), "faslide-runtime-smoke-"));
 try {
-  copyFileSync(join(root, "tests", "support", "fixtures", "Extra.otf"), join(smokeDir, "Extra.otf"));
+  const smokeEnv = { ...process.env, FASLIDE_HOME: smokeDir };
+  const fontFetch = spawnSync(
+    process.execPath,
+    [join(stage, "bin", "faslide.mjs"), "fonts", "fetch", "MiSans"],
+    { cwd: stage, env: smokeEnv, encoding: "utf8" },
+  );
+  if (fontFetch.status !== 0) {
+    throw new Error(`runtime font smoke fetch failed: ${fontFetch.stderr || fontFetch.stdout || `exit ${fontFetch.status}`}`);
+  }
   const smokeDeck = join(smokeDir, "deck.ts");
   writeFileSync(
     smokeDeck,
@@ -147,7 +155,7 @@ try {
       'import { Presentation, Section, Slide, Theme, presetShape, rect } from "@faslide/sdk";',
       'import "@faslide/sdk/preset-shapes";',
       'import { libraryIcon } from "@faslide/sdk/icons";',
-      'const theme = Theme({ id: "smoke", colors: { background: "#FFFFFF", surface: "#FFFFFF", text: "#000000", muted: "#666666", primary: "#0C6B63", onPrimary: "#FFFFFF", border: "#CCCCCC" }, fonts: { heading: { file: "Extra.otf" }, body: { file: "Extra.otf" } } });',
+      'const theme = Theme({ id: "smoke", colors: { background: "#FFFFFF", surface: "#FFFFFF", text: "#000000", muted: "#666666", primary: "#0C6B63", onPrimary: "#FFFFFF", border: "#CCCCCC" }, fonts: { heading: "MiSans", body: "MiSans", emphasis: "MiSans", mono: "MiSans" } });',
       'export default Presentation({ title: "Smoke", theme, sections: [Section({ slides: [Slide({ id: "smoke", children: [rect({ frame: [0, 0, 100, 100], style: { fill: "#0C6B63" } }), presetShape({ name: "star5", frame: [120, 0, 100, 100], style: { fill: "#D6963A" } }), libraryIcon({ icon: "house", frame: [240, 0, 48, 48], style: { stroke: { color: "#0C6B63", width: 2 } } })] })] })] });',
       "",
     ].join("\n"),
@@ -156,7 +164,7 @@ try {
   const build = spawnSync(
     process.execPath,
     [join(stage, "bin", "faslide.mjs"), "build", smokeDeck, "-o", join(smokeDir, "smoke.pptx")],
-    { cwd: stage, encoding: "utf8" },
+    { cwd: stage, env: smokeEnv, encoding: "utf8" },
   );
   if (build.status !== 0) {
     throw new Error(`runtime SDK smoke build failed: ${build.stderr || build.stdout || `exit ${build.status}`}`);
