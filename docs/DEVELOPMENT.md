@@ -89,7 +89,7 @@ pipeline.
 - `apps/gallery` contains the browser gallery and read-only Viewer.
 - `packages/scene-web` paints resolved Scene data without layout or editing behavior.
 - `examples/gallery/<id>/gallery.json` controls title, description, tags, kind, featured, and order.
-- `examples/gallery` contains the Code / Canvas, Algorithm Arcade, and Solar Dispatch showcases.
+- `examples/gallery` contains the Code / Canvas, Algorithm Arcade, Solar Dispatch, FORM / DEPTH, and SHAPE showcases.
 - `npm run gallery:build` writes `dist/gallery`, including a lightweight `cover.json`, full `scene.json`, subset fonts, resources, Viewer pages, and prebuilt PPTX downloads.
 - `npm run check:gallery` builds and validates the complete static gallery.
 - The Pages workflow caches the font library with a content key derived from the font registry and Gallery theme files. Gallery builds opt into automatic font downloads; normal CLI builds remain offline and never fetch fonts implicitly.

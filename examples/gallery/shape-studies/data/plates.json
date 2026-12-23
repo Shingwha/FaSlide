@@ -1,0 +1,28 @@
+{
+  "config": {
+    "title": "SHAPE",
+    "subtitle": "Nine geometric compositions in color, light, and negative space.",
+    "issue": "STUDIES IN COLOR & FORM / 2026",
+    "meta": ["09 STUDIES", "6 COLORS", "100% NATIVE"],
+    "colophon": "Set in Oranienbaum and Hedvig Letters Sans. Built with FaSlide."
+  },
+  "palette": [
+    { "name": "cobalt", "hex": "#2B4EFF" },
+    { "name": "vermilion", "hex": "#F04E37" },
+    { "name": "emerald", "hex": "#17A673" },
+    { "name": "violet", "hex": "#8B6CFF" },
+    { "name": "blush", "hex": "#F5A8BC" },
+    { "name": "aqua", "hex": "#6FE0D2" }
+  ],
+  "plates": [
+    { "id": "orbit", "title": "Orbit", "index": "01", "caption": "A thin tilted ring around the equator.", "ground": "white" },
+    { "id": "balance", "title": "Balance", "index": "02", "caption": "A circle settles on a single point.", "ground": "mintTint" },
+    { "id": "wave", "title": "Wave", "index": "03", "caption": "Three currents, one rhythm.", "ground": "lilacTint" },
+    { "id": "rhythm", "title": "Rhythm", "index": "04", "caption": "Five intervals, one repeating beat.", "ground": "white" },
+    { "id": "tension", "title": "Tension", "index": "05", "caption": "Two forms almost touch at every corner.", "ground": "blushTint" },
+    { "id": "echo", "title": "Echo", "index": "06", "caption": "A shape repeats until it disappears.", "ground": "ice" },
+    { "id": "sun", "title": "Sun", "index": "07", "caption": "A warm center on white.", "ground": "white" },
+    { "id": "arch", "title": "Arch", "index": "08", "caption": "Two curves share a single base.", "ground": "white" },
+    { "id": "bloom", "title": "Bloom", "index": "09", "caption": "Four petals turn around a center.", "ground": "lilacTint" }
+  ]
+}
