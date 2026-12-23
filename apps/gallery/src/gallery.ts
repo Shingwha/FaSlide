@@ -9,14 +9,14 @@ function cardHtml(entry: GalleryEntry): string {
   const tags = entry.tags.map((tag) => `<span>${escapeHtml(tag)}</span>`).join("");
   return `
     <a class="deck-card" href="deck/${encodeURIComponent(entry.id)}/" data-kind="${entry.kind}" aria-label="Open ${escapeHtml(entry.title)}">
-      <div class="deck-card-cover loading" data-cover="${escapeHtml(entry.id)}" style="aspect-ratio: ${entry.size.width} / ${entry.size.height}">
+      <div class="deck-card-cover loading" data-cover="${escapeHtml(entry.id)}">
         <div class="deck-card-canvas" data-canvas="${escapeHtml(entry.id)}"></div>
         <span class="deck-card-open" aria-hidden="true">↗</span>
       </div>
       <div class="deck-card-meta">
         <div class="deck-card-title-row">
           <h3>${escapeHtml(entry.title)}</h3>
-          <span>${entry.pages} pages</span>
+          <span>${entry.pages} ${entry.pages === 1 ? "page" : "pages"} · ${entry.size.width}×${entry.size.height}</span>
         </div>
         <div class="deck-card-tags">${tags}</div>
       </div>

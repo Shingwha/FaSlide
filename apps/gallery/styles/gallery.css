@@ -78,9 +78,9 @@
 .deck-card:hover .deck-card-open, .deck-card:focus-visible .deck-card-open { opacity: 1; transform: translateY(0); }
 .deck-card-meta { padding-top: 13px; }
 .deck-card-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.deck-card-title-row h3 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
-.deck-card-title-row > span { flex: none; font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
-.deck-card-tags { display: flex; flex-wrap: wrap; gap: 0; margin-top: 7px; font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
+.deck-card-title-row h3 { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
+.deck-card-title-row > span { flex: none; font-family: var(--font-mono); font-size: 9px; color: var(--muted); white-space: nowrap; }
+.deck-card-tags { display: flex; flex-wrap: nowrap; gap: 0; margin-top: 7px; overflow: hidden; white-space: nowrap; font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
 .deck-card-tags span + span::before { content: "·"; padding: 0 7px; color: var(--accent); }
 .empty-state { padding: 72px 0; text-align: center; border-top: 1px solid var(--line); }
 .empty-state p { font-family: var(--font-display); font-size: 28px; }

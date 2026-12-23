@@ -17,6 +17,14 @@ const ICONS = {
 
 type SceneBundle = Awaited<ReturnType<typeof loadSceneBundle>>;
 
+const THUMBNAIL_MAX_WIDTH = 104;
+const THUMBNAIL_MAX_HEIGHT = 64;
+
+function thumbnailSize(size: { width: number; height: number }) {
+  const scale = Math.min(THUMBNAIL_MAX_WIDTH / size.width, THUMBNAIL_MAX_HEIGHT / size.height);
+  return { width: size.width * scale, height: size.height * scale, scale };
+}
+
 function formatBytes(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -30,8 +38,7 @@ function thumbnailShell(bundle: SceneBundle, index: number): HTMLButtonElement {
   button.setAttribute("aria-label", `Go to page ${index + 1}`);
   const viewport = document.createElement("span");
   viewport.className = "filmstrip-viewport";
-  const width = 104;
-  const height = Math.max(1, width * bundle.scene.size.height / bundle.scene.size.width);
+  const { width, height } = thumbnailSize(bundle.scene.size);
   button.style.width = `${width}px`;
   button.style.height = `${height}px`;
   viewport.style.width = `${width}px`;
@@ -48,7 +55,7 @@ function renderThumbnail(button: HTMLButtonElement, bundle: SceneBundle, index: 
   if (button.dataset.rendered === "true") return;
   const page = bundle.scene.pages[index]!;
   const viewport = button.querySelector<HTMLElement>(".filmstrip-viewport")!;
-  const scale = 104 / bundle.scene.size.width;
+  const { scale } = thumbnailSize(bundle.scene.size);
   const pageElement = renderScenePage(bundle.scene, page, bundle.resources);
   pageElement.style.position = "absolute";
   pageElement.style.left = "0";
