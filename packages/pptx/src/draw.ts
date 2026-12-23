@@ -1,4 +1,4 @@
-import { emuFromPx, isValidDasharray, OOXML_DASH_PRESETS, type Crop, type Rect } from "@faslide/contracts";
+import { emuFromPx, isValidDasharray, OOXML_DASH_PRESETS, PRESET_SHAPES, resolvePresetAdjustments, type Crop, type Rect } from "@faslide/contracts";
 import { type GeometryDef, type ImageMaskDef, type ResolvedPaint, type ResolvedShadow, type ResolvedStroke } from "@faslide/ir";
 
 import { PptxUnsupportedError } from "./errors";
@@ -62,9 +62,15 @@ function presetGeometryXml(
   name: Extract<GeometryDef, { kind: "preset" }>["name"],
   adjustments?: Readonly<Record<string, number>>,
 ): string {
-  const guides = Object.entries(adjustments ?? {})
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([key, value]) => `<a:gd name="${key}" fmla="val ${value}"/>`)
+  let resolved: Readonly<Record<string, number>> | undefined;
+  try {
+    resolved = resolvePresetAdjustments(name, adjustments);
+  } catch (error) {
+    throw new PptxUnsupportedError(error instanceof Error ? error.message : String(error));
+  }
+  if (!resolved) return `<a:prstGeom prst="${name}"><a:avLst/></a:prstGeom>`;
+  const guides = PRESET_SHAPES[name].adjustmentNames
+    .map((key) => `<a:gd name="${key}" fmla="val ${resolved![key]!}"/>`)
     .join("");
   return `<a:prstGeom prst="${name}"><a:avLst>${guides}</a:avLst></a:prstGeom>`;
 }

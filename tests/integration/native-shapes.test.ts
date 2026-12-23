@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import * as SDK from "@faslide/sdk";
 import { compileDeck } from "@faslide/compiler";
-import { PRESET_SHAPE_NAMES, PRESET_SHAPES, resolvePresetTextRect } from "@faslide/contracts";
+import { PRESET_SHAPE_NAMES, PRESET_SHAPES, resolvePresetAdjustments, resolvePresetTextRect } from "@faslide/contracts";
 
 import { strFromU8, unzipSync } from "@faslide/core/zip";
 import type { FontRegistry } from "@faslide/fonts";
@@ -137,12 +137,91 @@ describe("native preset shape contract", () => {
       style: { fill: theme.colors.primary },
     })], { fonts });
     const node = result.scene.pages[0]!.nodes[0] as any;
-    expect(node.geometry).toEqual({ kind: "preset", name: "wedgeRectCallout", adjustments: { adj2: 50000 } });
+    expect(node.geometry).toEqual({ kind: "preset", name: "wedgeRectCallout", adjustments: { adj1: -20833, adj2: 50000 } });
 
     const { bytes } = await writePptx({ scene: result.scene, assets: new Map(), fonts }, { deterministic: true });
     const xml = strFromU8(unzipSync(bytes)["ppt/slides/slide1.xml"]!);
-    expect(xml).toContain('<a:prstGeom prst="wedgeRectCallout"><a:avLst><a:gd name="adj2" fmla="val 50000"/></a:avLst></a:prstGeom>');
-    expect(xml).not.toContain('name="adj1"');
+    expect(xml).toContain('<a:prstGeom prst="wedgeRectCallout"><a:avLst><a:gd name="adj1" fmla="val -20833"/><a:gd name="adj2" fmla="val 50000"/></a:avLst></a:prstGeom>');
+  });
+
+  it("exports complete native guides when only part of a multi-guide preset is authored", async () => {
+    const result = await compileOk(theme, [SDK.presetShape({
+      id: "star",
+      name: "star5",
+      frame: [40, 40, 240, 200],
+      adjustments: { adj: 19098 },
+      style: { fill: theme.colors.primary },
+    })], { fonts });
+    const node = result.scene.pages[0]!.nodes[0] as any;
+    expect(node.geometry).toEqual({
+      kind: "preset",
+      name: "star5",
+      adjustments: { adj: 19098, hf: 105146, vf: 110557 },
+    });
+
+    const { bytes } = await writePptx({ scene: result.scene, assets: new Map(), fonts }, { deterministic: true });
+    const xml = strFromU8(unzipSync(bytes)["ppt/slides/slide1.xml"]!);
+    expect(xml).toContain(
+      '<a:prstGeom prst="star5"><a:avLst>' +
+      '<a:gd name="adj" fmla="val 19098"/>' +
+      '<a:gd name="hf" fmla="val 105146"/>' +
+      '<a:gd name="vf" fmla="val 110557"/>' +
+      '</a:avLst></a:prstGeom>',
+    );
+  });
+
+  it("keeps the native default avLst empty when no adjustments are authored", async () => {
+    const result = await compileOk(theme, [SDK.presetShape({
+      id: "plain",
+      name: "star5",
+      frame: [40, 40, 240, 200],
+      style: { fill: theme.colors.primary },
+    })], { fonts });
+    const node = result.scene.pages[0]!.nodes[0] as any;
+    expect(node.geometry).toEqual({ kind: "preset", name: "star5" });
+
+    const { bytes } = await writePptx({ scene: result.scene, assets: new Map(), fonts }, { deterministic: true });
+    const xml = strFromU8(unzipSync(bytes)["ppt/slides/slide1.xml"]!);
+    expect(xml).toContain('<a:prstGeom prst="star5"><a:avLst/></a:prstGeom>');
+  });
+
+  it("defensively completes partial preset adjustments passed directly to the writer", async () => {
+    const result = await compileOk(theme, [SDK.presetShape({
+      id: "callout",
+      name: "wedgeRectCallout",
+      frame: [40, 40, 320, 180],
+      style: { fill: theme.colors.primary },
+    })], { fonts });
+    const node = result.scene.pages[0]!.nodes[0] as any;
+    node.geometry = { kind: "preset", name: "wedgeRectCallout", adjustments: { adj2: 50000 } };
+
+    const { bytes } = await writePptx({ scene: result.scene, assets: new Map(), fonts }, { deterministic: true });
+    const xml = strFromU8(unzipSync(bytes)["ppt/slides/slide1.xml"]!);
+    expect(xml).toContain('<a:prstGeom prst="wedgeRectCallout"><a:avLst><a:gd name="adj1" fmla="val -20833"/><a:gd name="adj2" fmla="val 50000"/></a:avLst></a:prstGeom>');
+  });
+
+  it("resolves partial adjustments into the complete canonical guide set for every preset", () => {
+    for (const name of PRESET_SHAPE_NAMES) {
+      const def = PRESET_SHAPES[name];
+      if (def.adjustmentNames.length === 0) {
+        expect(resolvePresetAdjustments(name), name).toBeUndefined();
+        expect(resolvePresetAdjustments(name, {}), name).toBeUndefined();
+        continue;
+      }
+      const first = def.adjustmentNames[0]!;
+      const resolved = resolvePresetAdjustments(name, { [first]: def.adjustmentDefaults[first]! + 1 });
+      expect(resolved, name).toBeDefined();
+      expect(Object.keys(resolved!), name).toEqual(def.adjustmentNames);
+      expect(resolved![first], name).toBe(def.adjustmentDefaults[first]! + 1);
+      for (const key of def.adjustmentNames.slice(1)) {
+        expect(resolved![key], name).toBe(def.adjustmentDefaults[key]);
+      }
+    }
+  });
+
+  it("rounds fractional adjustments and normalizes negative zero", () => {
+    expect(resolvePresetAdjustments("roundRect", { adj: 16666.6 })).toEqual({ adj: 16667 });
+    expect(resolvePresetAdjustments("roundRect", { adj: -0.2 })).toEqual({ adj: 0 });
   });
 
   it("validates adjustment names and finite values", async () => {

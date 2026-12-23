@@ -1,4 +1,4 @@
-import { diagnostic, isPresetShapeName, PRESET_SHAPES, type Diagnostic, type Rect } from "@faslide/contracts";
+import { diagnostic, isPresetShapeName, PRESET_SHAPES, resolvePresetAdjustments, type Diagnostic, type Rect } from "@faslide/contracts";
 import { type ArrowType, type BackgroundDef, type ChartExSpecDef, type ChartNodeDef, type ChartSeriesDef, type ChartSpecDef, type ChartYAxisDef, type ContainerNodeDef, type DeckDoc, type DocNode, type EquationNodeDef, type GeometryDef, type GroupNodeDef, type PictureNodeDef, type MarkStyleDef, type MotionSpec, type ParagraphDef, type ParagraphListDef, type PathCommand, type RunDef, type SectionDoc, type ShapeNodeDef, type SlideDoc, type TableCellDef, type TableColumnDef, type TableNodeDef, type TextBodyDef } from "@faslide/ir";
 
 import type {
@@ -361,19 +361,26 @@ function normalizeGeometry(ctx: AuthorThemeContext, input: unknown, where: strin
         ctx.diag("VALUE_INVALID", `${where}.adjustments must be an object.`, at);
         return undefined;
       }
+      let invalidAdjustment = false;
+      const authoredAdjustments: Record<string, number> = {};
       if (input.adjustments) {
         const definition = PRESET_SHAPES[input.name];
         for (const [key, value] of Object.entries(input.adjustments)) {
           if (!Object.prototype.hasOwnProperty.call(definition.adjustmentDefaults, key)) {
             ctx.diag("DOC_INVALID", `${where}.adjustments.${key} is not valid for preset ${input.name}.`, at);
+            invalidAdjustment = true;
             continue;
           }
           if (!isFiniteNumber(value)) {
             ctx.diag("VALUE_INVALID", `${where}.adjustments.${key} must be finite.`, at);
+            invalidAdjustment = true;
+            continue;
           }
+          authoredAdjustments[key] = value;
         }
       }
-      return { kind: "preset", name: input.name, ...(input.adjustments ? { adjustments: input.adjustments } : {}) };
+      const adjustments = invalidAdjustment ? undefined : resolvePresetAdjustments(input.name, authoredAdjustments);
+      return { kind: "preset", name: input.name, ...(adjustments ? { adjustments } : {}) };
     }
     case "path": {
       reportUnknown(ctx, input, ["kind", "viewBox", "commands"], where, at);

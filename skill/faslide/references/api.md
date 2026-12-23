@@ -437,6 +437,8 @@ line({ from, to, startArrow?, endArrow?, style? })
 
 `line` is straight only. The compiler derives its frame and direction flips. Use `style.stroke` for the line stroke.
 
+Preset `adjustments` are partial overrides: omitted guides inherit the preset's official defaults, and values are rounded to integers. When any adjustment is authored, the generated OOXML contains the complete guide set in canonical order so PowerPoint accepts the geometry; when none are authored, `a:avLst` stays empty.
+
 Icons:
 
 ```ts

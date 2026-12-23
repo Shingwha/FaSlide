@@ -80,6 +80,42 @@ function applyGuides(guides: readonly PresetGuideFormula[], g: Record<string, nu
   for (const [name, op, args] of guides) g[name] = evalFormula(op, args, g);
 }
 
+/** Normalize an authored adjustment into the integer guide value written to OOXML. */
+function normalizeAdjustmentValue(value: number): number {
+  const rounded = Math.round(value);
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+
+/**
+ * Resolve authored preset adjustments into the complete, canonical guide set.
+ * Returns undefined when no adjustments were authored so writers can keep an empty avLst.
+ */
+export function resolvePresetAdjustments(
+  name: PresetShapeName,
+  adjustments?: Readonly<Record<string, number>>,
+): Readonly<Record<string, number>> | undefined {
+  if (!adjustments) return undefined;
+  const entries = Object.entries(adjustments);
+  if (entries.length === 0) return undefined;
+  const def = PRESET_SHAPES[name];
+  for (const [key, value] of entries) {
+    if (!Object.prototype.hasOwnProperty.call(def.adjustmentDefaults, key)) {
+      throw new Error(`Unknown adjustment ${key} for preset shape ${name}`);
+    }
+    if (!Number.isFinite(value)) {
+      throw new Error(`Adjustment ${key} for preset shape ${name} must be finite`);
+    }
+  }
+  const resolved: Record<string, number> = {};
+  for (const key of def.adjustmentNames) {
+    const raw = Object.prototype.hasOwnProperty.call(adjustments, key)
+      ? adjustments[key]!
+      : def.adjustmentDefaults[key]!;
+    resolved[key] = normalizeAdjustmentValue(raw);
+  }
+  return resolved;
+}
+
 /** Resolve the native text rectangle after applying official defaults and explicit overrides. */
 export function resolvePresetTextRect(
   name: PresetShapeName,
@@ -87,14 +123,8 @@ export function resolvePresetTextRect(
 ): PresetTextRect {
   const def = PRESET_SHAPES[name];
   const g = baseGuides(100000, 100000);
-  for (const [key, value] of Object.entries(def.adjustmentDefaults)) g[key] = value;
-  for (const [key, value] of Object.entries(adjustments ?? {})) {
-    if (!Object.prototype.hasOwnProperty.call(def.adjustmentDefaults, key)) {
-      throw new Error(`Unknown adjustment ${key} for preset shape ${name}`);
-    }
-    if (!Number.isFinite(value)) throw new Error(`Adjustment ${key} for preset shape ${name} must be finite`);
-    g[key] = value;
-  }
+  const resolved = resolvePresetAdjustments(name, adjustments);
+  for (const [key, value] of Object.entries(resolved ?? def.adjustmentDefaults)) g[key] = value;
   applyGuides(def.guides, g);
   const value = (key: string): number => {
     const result = ref(g, key);
