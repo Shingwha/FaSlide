@@ -91,12 +91,13 @@ if (smoke.status !== 0) {
 }
 const smokeDir = mkdtempSync(join(tmpdir(), "faslide-runtime-smoke-"));
 try {
+  copyFileSync(join(root, "tests", "support", "fixtures", "Extra.otf"), join(smokeDir, "Extra.otf"));
   const smokeDeck = join(smokeDir, "deck.ts");
   writeFileSync(
     smokeDeck,
     [
       'import { Presentation, Section, Slide, Theme, rect } from "@faslide/sdk";',
-      'const theme = Theme({ id: "smoke", colors: { background: "#FFFFFF", surface: "#FFFFFF", text: "#000000", muted: "#666666", primary: "#0C6B63", onPrimary: "#FFFFFF", border: "#CCCCCC" }, fonts: { heading: "MiSans", body: "MiSans" } });',
+      'const theme = Theme({ id: "smoke", colors: { background: "#FFFFFF", surface: "#FFFFFF", text: "#000000", muted: "#666666", primary: "#0C6B63", onPrimary: "#FFFFFF", border: "#CCCCCC" }, fonts: { heading: { file: "Extra.otf" }, body: { file: "Extra.otf" } } });',
       'export default Presentation({ title: "Smoke", theme, sections: [Section({ slides: [Slide({ id: "smoke", children: [rect({ frame: [0, 0, 100, 100], style: { fill: "#0C6B63" } })] })] })] });',
       "",
     ].join("\n"),
