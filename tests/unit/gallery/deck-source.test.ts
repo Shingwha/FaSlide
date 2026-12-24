@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 describe("Gallery data loading", () => {
-  it("revalidates the manifest on every load", async () => {
+  it("requests the manifest with default HTTP cache semantics", async () => {
     const first = { schemaVersion: 1, generatedAt: "first", entries: [] } as GalleryManifest;
     const second = { ...first, generatedAt: "second" };
     const fetchMock = vi.fn()
@@ -32,11 +32,11 @@ describe("Gallery data loading", () => {
     await expect(loadManifest()).resolves.toEqual(second);
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock).toHaveBeenNthCalledWith(1, `${baseUrl}data/manifest.json`, { cache: "no-cache", signal: undefined });
-    expect(fetchMock).toHaveBeenNthCalledWith(2, `${baseUrl}data/manifest.json`, { cache: "no-cache", signal: undefined });
+    expect(fetchMock).toHaveBeenNthCalledWith(1, `${baseUrl}data/manifest.json`, { cache: "default", signal: undefined });
+    expect(fetchMock).toHaveBeenNthCalledWith(2, `${baseUrl}data/manifest.json`, { cache: "default", signal: undefined });
   });
 
-  it("loads cover and scene bundles with conditional requests", async () => {
+  it("loads cover and scene bundles with default HTTP cache semantics", async () => {
     const entry = {
       id: "demo",
       cover: "data/decks/demo/cover.json",
@@ -52,8 +52,8 @@ describe("Gallery data loading", () => {
     await expect(loadCoverBundle(entry)).resolves.toEqual(cover);
     await expect(loadSceneBundle(entry)).resolves.toEqual(scene);
 
-    expect(fetchMock).toHaveBeenNthCalledWith(1, `${baseUrl}${entry.cover}`, { cache: "no-cache", signal: undefined });
-    expect(fetchMock).toHaveBeenNthCalledWith(2, `${baseUrl}${entry.scene}`, { cache: "no-cache", signal: undefined });
+    expect(fetchMock).toHaveBeenNthCalledWith(1, `${baseUrl}${entry.cover}`, { cache: "default", signal: undefined });
+    expect(fetchMock).toHaveBeenNthCalledWith(2, `${baseUrl}${entry.scene}`, { cache: "default", signal: undefined });
   });
 
   it("passes the abort signal through to fetch", async () => {
@@ -64,7 +64,7 @@ describe("Gallery data loading", () => {
     await loadManifest(controller.signal);
 
     expect(fetchMock).toHaveBeenCalledWith(`${baseUrl}data/manifest.json`, {
-      cache: "no-cache",
+      cache: "default",
       signal: controller.signal,
     });
   });

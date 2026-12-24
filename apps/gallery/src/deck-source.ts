@@ -5,7 +5,7 @@ export function siteUrl(relative: string): string {
 }
 
 async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(url, { cache: "no-cache", signal });
+  const response = await fetch(url, { cache: "default", signal });
   if (!response.ok) throw new Error(`Failed to load ${url}: HTTP ${response.status}`);
   return response.json() as Promise<T>;
 }
