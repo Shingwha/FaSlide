@@ -7,7 +7,7 @@ import theme from "./theme";
 
 export function makeDeck() {
   return Presentation({
-    title: "FORM / DEPTH",
+    title: "FORM DEPTH",
     author: "FaSlide",
     language: "en-US",
     theme,
@@ -15,7 +15,7 @@ export function makeDeck() {
     fontEmbedding: "subset",
     sections: [Section({
       id: "form-depth",
-      title: "FORM / DEPTH",
+      title: "FORM DEPTH",
       slides: [
         coverSlide(),
         volumeSlide(),

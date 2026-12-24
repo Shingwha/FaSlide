@@ -2,7 +2,7 @@ import { Theme } from "@faslide/sdk";
 
 export default Theme({
   id: "data-dispatch",
-  name: "Data Dispatch",
+  name: "SOLAR DISPATCH",
   colors: {
     background: "#F7F7F4",
     surface: "#FFFFFF",

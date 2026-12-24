@@ -2,7 +2,7 @@ import { Theme } from "@faslide/sdk";
 
 export default Theme({
   id: "type-specimen",
-  name: "TYPE / 字觉",
+  name: "TYPE",
   colors: {
     background: "#0B0B0B",
     surface: "#151515",

@@ -6,7 +6,7 @@ export function posterSlide(): Slide {
     id: "type-specimen-poster",
     background: theme.colors.background,
     notes: [
-      "TYPE / 字觉 — a conceptual type-specimen poster, not a real event.",
+      "TYPE — a conceptual type-specimen poster, not a real event.",
       "All lettering is native editable PowerPoint text. Fonts are embedded as a subset.",
       "The poster demonstrates mixed CJK/Latin families, inline spans, tracking, weight, and strict grid layout.",
     ].join("\n"),

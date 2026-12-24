@@ -18,7 +18,7 @@ export function coverSlide(): Slide {
     id: "cover",
     transition: "fade",
     background: theme.colors.background,
-    notes: "封面：Algorithm Arcade / 算法街机。所有图形均为原生可编辑 PowerPoint 对象。",
+    notes: "封面：ALGORITHM ARCADE / 算法街机。所有图形均为原生可编辑 PowerPoint 对象。",
     children: [
       rect({ id: "cover-left-stripe", frame: [0, 0, 18, 720], style: { fill: theme.colors.red, stroke: "none" } }),
       logicalGroup({

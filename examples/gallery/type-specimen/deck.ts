@@ -4,7 +4,7 @@ import theme from "./theme";
 
 export function makeDeck() {
   return Presentation({
-    title: "TYPE / 字觉",
+    title: "TYPE",
     author: "FaSlide",
     subject: "A portrait type-specimen poster built entirely from native editable text and shapes.",
     language: "zh-CN",
@@ -13,7 +13,7 @@ export function makeDeck() {
     fontEmbedding: "subset",
     sections: [Section({
       id: "type-specimen",
-      title: "TYPE / 字觉",
+      title: "TYPE",
       slides: [posterSlide()],
     })],
   });

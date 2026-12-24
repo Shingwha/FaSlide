@@ -21,7 +21,7 @@ export function makeDeck() {
     fontEmbedding: "subset",
     sections: [Section({
       id: "algorithm-arcade",
-      title: "Algorithm Arcade",
+      title: "ALGORITHM ARCADE",
       slides: [
         coverSlide(),
         introSlide(),

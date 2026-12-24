@@ -15,7 +15,7 @@ import theme from "./theme";
 
 export function makeDeck() {
   return Presentation({
-    title: "SOLAR / DISPATCH",
+    title: "SOLAR DISPATCH",
     author: "Data Desk",
     language: "zh-CN",
     theme,
@@ -23,7 +23,7 @@ export function makeDeck() {
     fontEmbedding: "subset",
     sections: [Section({
       id: "data-dispatch",
-      title: "Solar Dispatch",
+      title: "SOLAR DISPATCH",
       slides: [
         coverSlide(),
         overviewSlide(),

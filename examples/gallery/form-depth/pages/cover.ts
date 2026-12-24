@@ -42,7 +42,7 @@ export function coverSlide(): Slide {
       text({
         id: "cover-title",
         frame: [68, 166, 540, 220],
-        text: "FORM /\nDEPTH",
+        text: "FORM\nDEPTH",
         style: { base: theme.textStyles.display, fontSize: 86, lineHeight: 0.96, color: theme.colors.onInverse, letterSpacing: -1.8 },
         animation: { effect: "fadeIn", duration: 700, delay: 180 },
       }),
@@ -90,7 +90,7 @@ export function finaleSlide(): Slide {
       text({
         id: "finale-title",
         frame: [240, 402, 800, 82],
-        text: "FORM / DEPTH",
+        text: "FORM DEPTH",
         style: { base: theme.textStyles.display, fontSize: 58, letterSpacing: -0.8 },
         textAlign: "center",
       }),

@@ -8,7 +8,7 @@ export function coverSlide(): Slide {
     id: "cover",
     transition: "fade",
     background: theme.colors.background,
-    notes: "封面：Solar Dispatch / 太阳系数据快报。数据来自 NASA NSSDCA 行星事实表。",
+    notes: "封面：SOLAR DISPATCH / 太阳系数据快报。数据来自 NASA NSSDCA 行星事实表。",
     children: [
       rect({ id: "cover-red-bar", frame: [0, 0, 14, 720], style: { fill: theme.colors.red, stroke: "none" } }),
       text({ id: "cover-kicker", frame: [64, 46, 720, 24], text: "DATA DISPATCH / ISSUE 01", style: theme.textStyles.label }),

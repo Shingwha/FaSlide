@@ -2,7 +2,7 @@ import { Theme } from "@faslide/sdk";
 
 export default Theme({
   id: "form-depth",
-  name: "FORM / DEPTH",
+  name: "FORM DEPTH",
   colors: {
     background: "#FFFFFF",
     ink: "#0B0B0B",

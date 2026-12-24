@@ -2,7 +2,7 @@ import { Theme } from "@faslide/sdk";
 
 export default Theme({
   id: "algorithm-arcade",
-  name: "Algorithm Arcade",
+  name: "ALGORITHM ARCADE",
   colors: {
     background: "#F3EBD9",
     surface: "#FFF9EE",
