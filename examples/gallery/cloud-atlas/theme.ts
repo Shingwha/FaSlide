@@ -1,0 +1,43 @@
+import { Theme } from "@faslide/sdk";
+
+export default Theme({
+  id: "cloud-atlas",
+  name: "CLOUD ATLAS",
+  colors: {
+    background: "#E7F0F1",
+    surface: "#F7FBFA",
+    ink: "#23322C",
+    muted: "#5F7472",
+    line: "#B9CAC9",
+    sage: "#93A88F",
+    sageLight: "#BCCBB4",
+    sky: "#C7DEE2",
+    skyDeep: "#8FB4BF",
+    cloud: "#FBFDFC",
+    cloudShade: "#C3D0D2",
+    cloudDark: "#7E96A0",
+    ochre: "#B78A45",
+    coral: "#C77A5B",
+    sun: "#E8C87A",
+    rain: "#5E7F8C",
+  },
+  fonts: {
+    heading: "Sorts Mill Goudy",
+    body: "LXGW WenKai",
+    sans: "Quattrocento Sans",
+  },
+  textStyles: {
+    display: { fontFamily: "heading", fontSize: 132, lineHeight: 0.92, color: "ink" },
+    title: { fontFamily: "heading", fontSize: 54, lineHeight: 1.05, color: "ink" },
+    latin: { fontFamily: "heading", fontSize: 42, lineHeight: 1.1, color: "ink", fontStyle: "italic" },
+    cjkTitle: { fontFamily: "body", fontSize: 68, lineHeight: 1.15, color: "ink" },
+    cjkHeading: { fontFamily: "body", fontSize: 42, lineHeight: 1.25, color: "ink" },
+    cjkBody: { fontFamily: "body", fontSize: 20, lineHeight: 1.8, color: "ink" },
+    cjkSmall: { fontFamily: "body", fontSize: 16, lineHeight: 1.55, color: "ink" },
+    label: { fontFamily: "body", fontSize: 13, lineHeight: 1.3, color: "muted", letterSpacing: 1.6 },
+    labelStrong: { fontFamily: "body", fontSize: 14, lineHeight: 1.3, color: "ochre", letterSpacing: 1.6 },
+    sansLabel: { fontFamily: "sans", fontSize: 13, lineHeight: 1.3, color: "muted", letterSpacing: 1.8 },
+    plateNo: { fontFamily: "heading", fontSize: 38, lineHeight: 1.1, color: "ochre" },
+    metaValue: { fontFamily: "body", fontSize: 18, lineHeight: 1.4, color: "ink" },
+  },
+});

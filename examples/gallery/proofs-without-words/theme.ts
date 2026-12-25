@@ -1,0 +1,40 @@
+import { Theme } from "@faslide/sdk";
+
+export default Theme({
+  id: "proofs-without-words",
+  name: "PROOFS WITHOUT WORDS",
+  colors: {
+    background: "#F5F6F4",
+    panel: "#FFFFFF",
+    ink: "#1F2420",
+    inkSoft: "#3A423B",
+    muted: "#5F6A66",
+    line: "#CFD5D1",
+    grid: "#E7EAE7",
+    cobalt: "#2F4BDE",
+    coral: "#D9573F",
+    coralLight: "#EDA38F",
+    ochre: "#D9A441",
+    sage: "#3E8E6E",
+    violet: "#7A5AA6",
+    white: "#FFFFFF",
+  },
+  fonts: {
+    heading: "Unna",
+    body: "Source Han Serif CN",
+    sans: "Quattrocento Sans",
+  },
+  textStyles: {
+    display: { fontFamily: "heading", fontSize: 92, lineHeight: 0.98, color: "ink" },
+    title: { fontFamily: "heading", fontSize: 46, lineHeight: 1.05, color: "ink" },
+    latin: { fontFamily: "heading", fontSize: 24, lineHeight: 1.2, color: "ink", fontStyle: "italic" },
+    cjkTitle: { fontFamily: "body", fontSize: 38, lineHeight: 1.2, color: "ink" },
+    cjkHeading: { fontFamily: "body", fontSize: 30, lineHeight: 1.3, color: "ink" },
+    cjkBody: { fontFamily: "body", fontSize: 17, lineHeight: 1.8, color: "ink" },
+    cjkSmall: { fontFamily: "body", fontSize: 14, lineHeight: 1.65, color: "ink" },
+    label: { fontFamily: "body", fontSize: 12, lineHeight: 1.3, color: "muted", letterSpacing: 1.6 },
+    labelStrong: { fontFamily: "body", fontSize: 12, lineHeight: 1.3, color: "ochre", letterSpacing: 1.6 },
+    sansLabel: { fontFamily: "sans", fontSize: 12, lineHeight: 1.3, color: "muted", letterSpacing: 1.6 },
+    caption: { fontFamily: "body", fontSize: 15, lineHeight: 1.4, color: "muted" },
+  },
+});

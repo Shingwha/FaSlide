@@ -1,0 +1,8 @@
+{
+  "title": "PIXEL DESK",
+  "description": "A twelve-page retro operating system drawn entirely with native PowerPoint rectangles and pixel fonts: boot, desktop, paint, terminal, minesweeper, a blue screen, and shutdown.",
+  "tags": ["Pixel", "Retro", "UI", "Animation", "Native", "4:3"],
+  "kind": "presentation",
+  "featured": true,
+  "order": 8
+}

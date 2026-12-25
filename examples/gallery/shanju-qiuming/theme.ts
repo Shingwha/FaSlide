@@ -1,0 +1,40 @@
+import { Theme } from "@faslide/sdk";
+
+export default Theme({
+  id: "shanju-qiuming",
+  name: "山居秋暝",
+  colors: {
+    background: "#E2ECE4",
+    paper: "#F0F7F2",
+    ink: "#1C2521",
+    inkSoft: "#44524B",
+    inkMist: "#7C8A82",
+    mist: "#CBD3C8",
+    moss: "#5E7463",
+    mossLight: "#8FA38E",
+    water: "#A9BFC4",
+    waterDeep: "#6E8E96",
+    moon: "#E8D9A8",
+    moonGlow: "#F3E9C9",
+    vermilion: "#B5432F",
+    ochre: "#B58B4C",
+    blossom: "#D9A0A0",
+    coral: "#C97B63",
+  },
+  fonts: {
+    title: "Alimama DongFangDaKai",
+    poem: "LXGW ZhenKai",
+    body: "LXGW WenKai",
+    serif: "Source Han Serif CN",
+  },
+  textStyles: {
+    display: { fontFamily: "title", fontSize: 112, lineHeight: 1.1, color: "ink" },
+    poem: { fontFamily: "poem", fontSize: 84, lineHeight: 1.15, color: "ink", letterSpacing: 6 },
+    title: { fontFamily: "title", fontSize: 52, lineHeight: 1.2, color: "ink" },
+    heading: { fontFamily: "serif", fontSize: 28, lineHeight: 1.45, color: "ink" },
+    body: { fontFamily: "body", fontSize: 20, lineHeight: 1.8, color: "ink" },
+    small: { fontFamily: "serif", fontSize: 15, lineHeight: 1.6, color: "inkSoft" },
+    micro: { fontFamily: "serif", fontSize: 13, lineHeight: 1.5, color: "inkMist" },
+    seal: { fontFamily: "serif", fontSize: 26, lineHeight: 1.0, color: "paper" },
+  },
+});
