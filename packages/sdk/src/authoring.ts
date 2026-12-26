@@ -501,7 +501,7 @@ export function line(input: LineInput): Shape {
       ...(startArrow !== undefined ? { startArrow } : {}),
       ...(endArrow !== undefined ? { endArrow } : {}),
     },
-    frame: { left: Math.min(a.x, b.x), top: Math.min(a.y, b.y), width: Math.max(1, Math.abs(dx)), height: Math.max(1, Math.abs(dy)) },
+    frame: { left: Math.min(a.x, b.x), top: Math.min(a.y, b.y), width: Math.abs(dx), height: Math.abs(dy) },
   });
 }
 

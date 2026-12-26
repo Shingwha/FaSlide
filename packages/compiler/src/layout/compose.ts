@@ -1,4 +1,4 @@
-import { diagnostic, normalizeInsets, type Rect } from "@faslide/contracts";
+import { diagnostic, frameRuleForGeometry, isValidFrame, normalizeInsets, type Rect } from "@faslide/contracts";
 import { type AssetTable, type ContainerNodeDef, type DocNode, type ShapeNodeDef, type VisualNodeDef } from "@faslide/ir";
 
 import { layoutTable } from "./table";
@@ -251,22 +251,19 @@ export function layoutContainer(node: ContainerNodeDef, frame: Rect, ctx: Compos
   return node.display === "grid" ? layoutGrid(node, frame, ctx) : layoutFlex(node, frame, ctx);
 }
 
-function validRect(frame: Rect | undefined): frame is Rect {
-  return !!frame && [frame.x, frame.y, frame.width, frame.height].every(Number.isFinite) && frame.width > 0 && frame.height > 0;
-}
-
 export function layoutNodes(nodes: DocNode[], ctx: ComposeContext): FramedVisualNode[] {
   const out: FramedVisualNode[] = [];
   for (const node of nodes) {
     if (isContainer(node)) {
-      if (!validRect(node.frame)) {
+      if (!isValidFrame(node.frame)) {
         missingFrame(ctx, `Layout container ${node.id ?? ""} needs a valid frame.`, node.id);
         continue;
       }
       out.push(...layoutContainer(node, node.frame, ctx));
       continue;
     }
-    if (!validRect(node.frame)) {
+    const rule = node.kind === "shape" ? frameRuleForGeometry(node.geometry.kind) : "box";
+    if (!isValidFrame(node.frame, rule)) {
       missingFrame(ctx, `Top-level node ${node.id ?? ""} needs a valid frame.`, node.id);
       continue;
     }

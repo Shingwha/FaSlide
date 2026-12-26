@@ -127,4 +127,35 @@ describe("Scene Web renderer", () => {
     renderer.destroy();
     expect(() => renderer.getPage("page")).toThrow(/destroyed/);
   });
+
+  it("paints axis-aligned lines that collapse one axis", () => {
+    const stroke = { color: "#111111", width: 1, dash: "solid" as const };
+    const linesScene: Scene = {
+      ...scene,
+      pages: [{
+        id: "lines",
+        index: 0,
+        background: [{ kind: "solid", color: "#ffffff" }],
+        nodes: [
+          { id: "vertical", kind: "shape", frame: { x: 100, y: 40, width: 0, height: 60 }, layer: "content", opacity: 1, geometry: { kind: "line" }, stroke },
+          { id: "horizontal", kind: "shape", frame: { x: 40, y: 140, width: 200, height: 0 }, layer: "content", opacity: 1, geometry: { kind: "line" }, stroke },
+        ],
+      }],
+    };
+    const page = renderScenePage(linesScene, 0);
+
+    const verticalSvg = page.querySelector('[data-node-id="vertical"] svg') as SVGSVGElement;
+    expect(verticalSvg.getAttribute("width")).toBe("1");
+    expect(verticalSvg.getAttribute("height")).toBe("60");
+    expect(verticalSvg.style.left).toBe("-0.5px");
+    const verticalLine = verticalSvg.querySelector("line")!;
+    expect(["x1", "x2", "y1", "y2"].map((name) => verticalLine.getAttribute(name))).toEqual(["0.5", "0.5", "0", "60"]);
+
+    const horizontalSvg = page.querySelector('[data-node-id="horizontal"] svg') as SVGSVGElement;
+    expect(horizontalSvg.getAttribute("width")).toBe("200");
+    expect(horizontalSvg.getAttribute("height")).toBe("1");
+    expect(horizontalSvg.style.top).toBe("-0.5px");
+    const horizontalLine = horizontalSvg.querySelector("line")!;
+    expect(["x1", "x2", "y1", "y2"].map((name) => horizontalLine.getAttribute(name))).toEqual(["0", "200", "0.5", "0.5"]);
+  });
 });

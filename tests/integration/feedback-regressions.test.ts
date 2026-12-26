@@ -202,4 +202,26 @@ describe("upstream feedback regressions", () => {
     })]), { fonts });
     expect(result.diagnostics.map((item) => item.code)).toContain("GROUP_COORDINATE_INVALID");
   });
+
+  it("keeps axis-aligned lines unskewed with a zero extent on the degenerate axis", async () => {
+    const stroke = { stroke: { color: theme.colors.primary, width: 1 } };
+    const result = await compileOk(theme, [
+      SDK.line({ id: "vertical", from: [100, 40], to: [100, 100], style: stroke }),
+      SDK.line({ id: "horizontal", from: [40, 140], to: [240, 140], style: stroke }),
+      SDK.line({ id: "diagonal", from: [300, 40], to: [260, 100], style: stroke }),
+    ], { fonts });
+    const [vertical, horizontal, diagonal] = result.scene.pages[0]!.nodes;
+    expect(vertical!.frame).toMatchObject({ x: 100, y: 40, width: 0, height: 60 });
+    expect(horizontal!.frame).toMatchObject({ x: 40, y: 140, width: 200, height: 0 });
+    expect(diagonal!.frame).toMatchObject({ x: 260, y: 40, width: 40, height: 60 });
+    expect((diagonal as any).geometry).toMatchObject({ flipH: true });
+
+    const { bytes } = await writePptx({ scene: result.scene, assets: result.assets, fonts }, { deterministic: true });
+    const xml = strFromU8(unzipSync(bytes)["ppt/slides/slide1.xml"]!);
+    expect(xml).toContain('<a:ext cx="0" cy="571500"/>');
+    expect(xml).toContain('<a:ext cx="1905000" cy="0"/>');
+
+    const point = await compileDeck(deckOf(theme, [SDK.line({ from: [10, 10], to: [10, 10] })]), { fonts });
+    expect(point.diagnostics.map((item) => item.code)).toContain("VALUE_INVALID");
+  });
 });

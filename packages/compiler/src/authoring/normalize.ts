@@ -1,4 +1,4 @@
-import { diagnostic, isPresetShapeName, PRESET_SHAPES, resolvePresetAdjustments, type Diagnostic, type Rect } from "@faslide/contracts";
+import { diagnostic, frameRuleForGeometry, isPresetShapeName, isValidFrame, PRESET_SHAPES, resolvePresetAdjustments, type Diagnostic, type FrameRule, type Rect } from "@faslide/contracts";
 import { type ArrowType, type BackgroundDef, type ChartExSpecDef, type ChartNodeDef, type ChartSeriesDef, type ChartSpecDef, type ChartYAxisDef, type ContainerNodeDef, type DeckDoc, type DocNode, type EquationNodeDef, type GeometryDef, type GroupNodeDef, type PictureNodeDef, type MarkStyleDef, type MotionSpec, type ParagraphDef, type ParagraphListDef, type PathCommand, type RunDef, type SectionDoc, type ShapeNodeDef, type SlideDoc, type TableCellDef, type TableColumnDef, type TableNodeDef, type TextBodyDef } from "@faslide/ir";
 
 import type {
@@ -78,7 +78,7 @@ function enumValue(ctx: AuthorThemeContext, value: unknown, allowed: ReadonlySet
   return undefined;
 }
 
-function normalizeRect(ctx: AuthorThemeContext, input: unknown, where: string, at?: { pageId?: string; nodeId?: string }): Rect | undefined {
+function normalizeRect(ctx: AuthorThemeContext, input: unknown, where: string, at?: { pageId?: string; nodeId?: string }, rule: FrameRule = "box"): Rect | undefined {
   if (!isRecord(input)) {
     ctx.diag("VALUE_INVALID", `${where} must be a frame object.`, at);
     return undefined;
@@ -88,11 +88,14 @@ function normalizeRect(ctx: AuthorThemeContext, input: unknown, where: string, a
     ctx.diag("VALUE_INVALID", `${where} must provide finite left, top, width, and height.`, at);
     return undefined;
   }
-  if (input.width <= 0 || input.height <= 0) {
-    ctx.diag("VALUE_INVALID", `${where}.width and ${where}.height must be positive finite numbers.`, at);
+  const frame: Rect = { x: input.left, y: input.top, width: input.width, height: input.height };
+  if (!isValidFrame(frame, rule)) {
+    ctx.diag("VALUE_INVALID", rule === "line"
+      ? `${where}.width and ${where}.height must be non-negative, and at least one must be positive.`
+      : `${where}.width and ${where}.height must be positive finite numbers.`, at);
     return undefined;
   }
-  return { x: input.left, y: input.top, width: input.width, height: input.height };
+  return frame;
 }
 
 function normalizeCrop(ctx: AuthorThemeContext, value: unknown, where: string, at?: { pageId?: string; nodeId?: string }): { left: number; top: number; right: number; bottom: number } | undefined {
@@ -114,8 +117,8 @@ function normalizeCrop(ctx: AuthorThemeContext, value: unknown, where: string, a
   return out;
 }
 
-function frameFromNode(ctx: AuthorThemeContext, input: Record<string, any>, where: string, at?: { pageId?: string; nodeId?: string }): Rect | undefined {
-  if (input.frame !== undefined) return normalizeRect(ctx, input.frame, `${where}.frame`, at);
+function frameFromNode(ctx: AuthorThemeContext, input: Record<string, any>, where: string, at?: { pageId?: string; nodeId?: string }, rule: FrameRule = "box"): Rect | undefined {
+  if (input.frame !== undefined) return normalizeRect(ctx, input.frame, `${where}.frame`, at, rule);
   if (input.size !== undefined) {
     if (!isRecord(input.size)) {
       ctx.diag("VALUE_INVALID", `${where}.size must be an object.`, at);
@@ -468,7 +471,7 @@ function normalizeShape(ctx: AuthorThemeContext, input: Record<string, any>, whe
   const geometry = normalizeGeometry(ctx, input.geometry, `${where}.geometry`, at);
   if (!geometry) return undefined;
   const out: Record<string, any> = { kind: "shape", geometry };
-  const frame = frameFromNode(ctx, input, where, at);
+  const frame = frameFromNode(ctx, input, where, at, frameRuleForGeometry(geometry.kind));
   if ((input.frame !== undefined || input.size !== undefined) && !frame) return undefined;
   if (frame) out.frame = frame;
   applyCommon(ctx, input, out, where, at);

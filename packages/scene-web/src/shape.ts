@@ -104,11 +104,18 @@ const nextId = (prefix: string) => `${prefix}-${++uid}`;
 function buildShapeSvg(node: SceneShapeNode): SVGSVGElement {
   const w = Math.max(0, node.frame.width);
   const h = Math.max(0, node.frame.height);
+  // Axis-aligned lines can collapse one axis; center them in a 1px viewport so the stroke is still painted.
+  const padX = node.geometry.kind === "line" && w === 0 ? 0.5 : 0;
+  const padY = node.geometry.kind === "line" && h === 0 ? 0.5 : 0;
+  const viewW = Math.max(1, w);
+  const viewH = Math.max(1, h);
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("class", "sf-shape-svg");
-  svg.setAttribute("width", String(w));
-  svg.setAttribute("height", String(h));
-  svg.setAttribute("viewBox", `0 0 ${Math.max(1, w)} ${Math.max(1, h)}`);
+  svg.setAttribute("width", String(viewW));
+  svg.setAttribute("height", String(viewH));
+  svg.setAttribute("viewBox", `0 0 ${viewW} ${viewH}`);
+  if (padX) svg.style.left = "-0.5px";
+  if (padY) svg.style.top = "-0.5px";
   svg.setAttribute("aria-hidden", "true");
   const fill = paintToSvg(node.fill, nextId("fill"));
   const shadow = shadowFilterDef(node.shadow, nextId("shadow"));
@@ -123,10 +130,10 @@ function buildShapeSvg(node: SceneShapeNode): SVGSVGElement {
   };
   let arrowheads: SVGElement[] = [];
   if (g.kind === "line") {
-    const x1 = g.flipH ? w : 0;
-    const y1 = g.flipV ? h : 0;
-    const x2 = g.flipH ? 0 : w;
-    const y2 = g.flipV ? 0 : h;
+    const x1 = (g.flipH ? w : 0) + padX;
+    const y1 = (g.flipV ? h : 0) + padY;
+    const x2 = (g.flipH ? 0 : w) + padX;
+    const y2 = (g.flipV ? 0 : h) + padY;
     geometryEl = document.createElementNS(SVG_NS, "line");
     setAttrs(geometryEl, { x1, y1, x2, y2, fill: "none", ...stroke });
     if (node.stroke) {

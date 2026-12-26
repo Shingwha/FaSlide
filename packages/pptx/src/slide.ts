@@ -164,7 +164,7 @@ class SlideEmitter {
       const flips = `${node.geometry.flipH ? ' flipH="1"' : ""}${node.geometry.flipV ? ' flipV="1"' : ""}`;
       const xfrm =
         `<a:xfrm${flips}><a:off x="${emuFromPx(fr.x)}" y="${emuFromPx(fr.y)}"/>` +
-        `<a:ext cx="${Math.max(1, emuFromPx(fr.width))}" cy="${Math.max(1, emuFromPx(fr.height))}"/></a:xfrm>`;
+        `<a:ext cx="${emuFromPx(fr.width)}" cy="${emuFromPx(fr.height)}"/></a:xfrm>`;
       const nv =
         `<p:nvCxnSpPr><p:cNvPr id="${id}" name="${escAttr(node.name ?? node.id)}"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>`;
       return (

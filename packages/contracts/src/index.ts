@@ -1,4 +1,5 @@
 export * from "./units";
+export * from "./frame";
 export * from "./diagnostics";
 export * from "./capabilities";
 export * from "./dash";
