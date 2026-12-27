@@ -25,4 +25,5 @@ await build({
 for (const file of ["index.html", "viewer.html"]) {
   cpSync(join(root, "apps", "gallery", file), join(out, file));
 }
+cpSync(join(root, "apps", "gallery", "theme-boot.js"), join(out, "assets", "theme-boot.js"));
 console.log(JSON.stringify({ ok: true, app: out }));

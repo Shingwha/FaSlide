@@ -4,6 +4,12 @@ export interface AppHandle {
   resume?(): void;
 }
 
+export interface Suspendable {
+  suspend(): void;
+  resume(): void;
+  destroy(): void;
+}
+
 export type AppFactory = (
   root: HTMLElement,
   signal: AbortSignal,

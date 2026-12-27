@@ -1,12 +1,19 @@
-export type GalleryTheme = "light" | "dark";
+type GalleryTheme = "light" | "dark";
 
 const STORAGE_KEY = "faslide-gallery-theme";
+
+const ICON_SUN = `<svg class="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4-1.4"/></svg>`;
+const ICON_MOON = `<svg class="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
+
+export function themeToggleHtml(): string {
+  return `<button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch theme">${ICON_SUN}${ICON_MOON}</button>`;
+}
 
 function systemTheme(): GalleryTheme {
   return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
-export function currentTheme(): GalleryTheme {
+function currentTheme(): GalleryTheme {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === "light" || saved === "dark") return saved;
@@ -14,13 +21,13 @@ export function currentTheme(): GalleryTheme {
   return systemTheme();
 }
 
-export function applyTheme(theme: GalleryTheme): void {
+function applyTheme(theme: GalleryTheme): void {
   document.documentElement.dataset.theme = theme;
   document.documentElement.style.colorScheme = theme;
   try { localStorage.setItem(STORAGE_KEY, theme); } catch { /* Keep the in-memory theme. */ }
 }
 
-export function toggleTheme(): GalleryTheme {
+function toggleTheme(): GalleryTheme {
   const next = currentTheme() === "light" ? "dark" : "light";
   applyTheme(next);
   return next;
