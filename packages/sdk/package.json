@@ -1,6 +1,6 @@
 {
   "name": "@faslide/sdk",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "exports": {
@@ -11,6 +11,6 @@
     "./preset-shapes": "./src/preset-shapes.ts"
   },
   "dependencies": {
-    "@faslide/contracts": "0.1.2"
+    "@faslide/contracts": "0.1.3"
   }
 }
