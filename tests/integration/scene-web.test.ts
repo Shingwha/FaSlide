@@ -116,6 +116,22 @@ describe("Scene Web renderer", () => {
     expect(page.getAttribute("aria-label")).toContain("Updated page");
   });
 
+  it("uses SVG picture resources directly", () => {
+    const svgScene = structuredClone(scene);
+    svgScene.pages[0]!.nodes.push({
+      id: "vector",
+      kind: "picture",
+      frame: { x: 80, y: 80, width: 240, height: 120 },
+      layer: "content",
+      opacity: 1,
+      asset: "vector",
+      fit: "contain",
+      alt: "Vector",
+    });
+    const page = renderScenePage(svgScene, 0, { images: { orbit: "/images/orbit.png", vector: "/images/vector.svg" } });
+    expect(page.querySelector('[data-node-id="vector"] img')?.getAttribute("src")).toBe("/images/vector.svg");
+  });
+
   it("removes deleted page views and releases renderer DOM", () => {
     const renderer = new SceneRenderer(scene, resources, { loadFonts: false });
     const page = renderer.getPage("page");

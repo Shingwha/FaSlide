@@ -210,6 +210,9 @@ export function collectCapabilityReport(scene: Scene): CapabilityReport {
       return;
     }
     if (node.kind === "equation") add(CAPABILITIES.equation, pageId, node.id);
+    if (node.kind === "picture" && scene.assets.images[node.asset]?.mime === "image/svg+xml") {
+      add(CAPABILITIES.svgImage, pageId, node.id);
+    }
     if (node.kind === "chart") {
       add(node.chart.type === "waterfall" ? CAPABILITIES.waterfall : CAPABILITIES.chart, pageId, node.id);
     }

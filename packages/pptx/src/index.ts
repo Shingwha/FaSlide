@@ -5,6 +5,7 @@ import type { FontEmbeddingFaceReport, FontEmbeddingReport } from "@faslide/cont
 import { buildFntdata, type FontRegistry } from "@faslide/fonts";
 import { buildChartExParts, buildChartParts, CHARTEX_FALLBACK_MEDIA_NAME, CHARTEX_FALLBACK_PNG_BASE64 } from "./charts/index";
 import { PptxUnsupportedError } from "./errors";
+import { imageExtension } from "./image";
 import {
   buildAppProps,
   buildContentTypes,
@@ -112,16 +113,6 @@ function collectUsedFaces(scene: Scene): { ids: Set<string>; families: Set<strin
   return { ids, families };
 }
 
-function mimeToExt(mime: string | undefined, bytes: Uint8Array): string {
-  if (mime === "image/png") return "png";
-  if (mime === "image/jpeg" || mime === "image/jpg") return "jpg";
-  if (mime === "image/gif") return "gif";
-  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "png";
-  if (bytes[0] === 0xff && bytes[1] === 0xd8) return "jpg";
-  if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46) return "gif";
-  throw new PptxUnsupportedError(`不支持的图片格式（mime=${mime ?? "未提供"}）；仅支持 PNG/JPEG/GIF`);
-}
-
 interface MediaPart {
   path: string;
   targetFromSlide: string;
@@ -214,7 +205,7 @@ export async function writePptx(compilation: PptxCompilation, options: PptxOptio
     const asset = resources.images.get(assetId);
     if (!asset) throw new PptxUnsupportedError(`图片资源缺失：${assetId}`);
     if (asset.kind !== "image") throw new PptxUnsupportedError(`资源 ${assetId} 不是图片`);
-    const ext = mimeToExt(asset.mime, asset.bytes);
+    const ext = imageExtension(asset.mime);
     const path = `ppt/media/image${mediaParts.length + 1}.${ext}`;
     const part: MediaPart = { path, targetFromSlide: `../media/image${mediaParts.length + 1}.${ext}`, bytes: new Uint8Array(asset.bytes), ext };
     mediaParts.push(part);

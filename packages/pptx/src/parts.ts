@@ -2,6 +2,7 @@ import { emuFromPx } from "@faslide/contracts";
 import { type Scene } from "@faslide/ir";
 
 import { el, esc, escAttr, NS, xmlHeader } from "./xml";
+import { IMAGE_CONTENT_TYPES } from "./image";
 
 export interface EmbeddedFontEntry {
   family: string;
@@ -29,18 +30,15 @@ export function buildContentTypes(
   fontCount: number,
   extras: PackageExtras = {},
 ): string {
-  const defaults = [
+  const defaults: Array<[string, string]> = [
     ['rels', 'application/vnd.openxmlformats-package.relationships+xml'],
     ['xml', 'application/xml'],
-    ['png', 'image/png'],
-    ['jpeg', 'image/jpeg'],
-    ['jpg', 'image/jpeg'],
-    ['gif', 'image/gif'],
+    ...Object.entries(IMAGE_CONTENT_TYPES),
     ['xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
   ];
   for (const ext of extras.mediaExts ?? []) {
-    if (ext === "png" || ext === "jpg" || ext === "jpeg" || ext === "gif") continue;
-    defaults.push([ext, ext === "svg" ? "image/svg+xml" : "application/octet-stream"]);
+    if (ext in IMAGE_CONTENT_TYPES) continue;
+    defaults.push([ext, "application/octet-stream"]);
   }
   let content = defaults.map(([ext, type]) => el("Default", { Extension: ext, ContentType: type })).join("");
   if (fontCount > 0) content += el("Default", { Extension: "fntdata", ContentType: "application/x-fontdata" });

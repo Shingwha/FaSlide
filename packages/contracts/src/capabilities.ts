@@ -48,6 +48,7 @@ export const CAPABILITIES = {
   waterfall: { id: "chart.waterfall", level: "approximation", note: "Exported as a stacked-column approximation." },
   treemap: { id: "chart.treemap", level: "native", minimumPowerPoint: "2016", fallback: "image" },
   sunburst: { id: "chart.sunburst", level: "native", minimumPowerPoint: "2016", fallback: "image" },
+  svgImage: { id: "image.svg", level: "native", minimumPowerPoint: "2019", note: "SVG-only embedding; no raster fallback." },
   objectAnimation: { id: "animation.object", level: "native" },
   slideTransition: { id: "animation.transition", level: "native" },
   fontEmbedding: { id: "font.embedding", level: "native" },

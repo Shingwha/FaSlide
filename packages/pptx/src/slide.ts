@@ -4,6 +4,7 @@ import { type ImageMaskDef, type LoadedAsset, type ResolvedBackgroundLayer, type
 import { chartExFrameXml, chartFrameXml, CHARTEX_FALLBACK_MEDIA_NAME } from "./charts/index";
 import { mathmlToOmml } from "./formula/index";
 import { PptxUnsupportedError } from "./errors";
+import { imageBlipXml } from "./image";
 import {
   effectXml,
   fillXml,
@@ -85,12 +86,11 @@ function pictureXml(
   name: string,
   alt: string | undefined,
   frame: { x: number; y: number; width: number; height: number },
-  relId: string,
+  blip: string,
   crop: Crop | undefined,
   opacity: number,
   style: { mask?: ImageMaskDef; border?: ResolvedStroke; shadow?: ResolvedShadow } = {},
 ): string {
-  const alpha = opacity < 0.9995 ? `<a:alphaModFix amt="${Math.round(Math.max(0, opacity) * 100000)}"/>` : "";
   const descr = alt ? ` descr="${escAttr(alt)}"` : "";
   const geometry = imageMaskGeometryXml(style.mask, frame);
   const border = lineXml(style.border, opacity);
@@ -98,7 +98,7 @@ function pictureXml(
   return (
     `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="${escAttr(name)}"${descr}/>` +
     `<p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>` +
-    `<p:blipFill><a:blip r:embed="${relId}">${alpha}</a:blip>${srcRectXml(crop)}<a:stretch><a:fillRect/></a:stretch></p:blipFill>` +
+    `<p:blipFill>${blip}${srcRectXml(crop)}<a:stretch><a:fillRect/></a:stretch></p:blipFill>` +
     `<p:spPr>${xfrmXml(frame)}${geometry}${border}${effect}</p:spPr></p:pic>`
   );
 }
@@ -187,7 +187,9 @@ class SlideEmitter {
   private pictureNodeXml(node: ScenePictureNode, opacityMultiplier = 1): string {
     const rel = this.imageRel(node.asset);
     const opacity = Math.max(0, Math.min(1, (node.opacity ?? 1) * opacityMultiplier));
-    return pictureXml(this.eidFor(node.id), node.name ?? node.id, node.alt, node.frame, rel, node.crop, opacity, {
+    const mime = this.ctx.resources.images.get(node.asset)?.mime;
+    const blip = imageBlipXml(rel, mime, opacity);
+    return pictureXml(this.eidFor(node.id), node.name ?? node.id, node.alt, node.frame, blip, node.crop, opacity, {
       mask: node.mask,
       border: node.border,
       shadow: node.shadow,
@@ -314,7 +316,8 @@ class SlideEmitter {
     if (layer.fit === "contain") frame = containFrame(slideBox, info.width, info.height);
     else crop = crop ?? cropForCover(info.width, info.height, slideBox.width, slideBox.height);
     const rel = this.imageRel(layer.asset);
-    return pictureXml(this.eid(), "Background image", undefined, frame, rel, crop, layer.opacity ?? 1);
+    const blip = imageBlipXml(rel, info.mime, layer.opacity ?? 1);
+    return pictureXml(this.eid(), "Background image", undefined, frame, blip, crop, layer.opacity ?? 1);
   }
 
   /**
