@@ -486,6 +486,19 @@ interface Equation {
 }
 ```
 
+Pictures accept PNG, JPEG, GIF, and static SVG files.
+
+| Source format | PPTX representation | Target |
+|---|---|---|
+| PNG | Raster picture | PowerPoint 2007+ |
+| JPEG | Raster picture | PowerPoint 2007+ |
+| GIF | Raster picture | PowerPoint 2007+ |
+| SVG | Vector picture via `asvg:svgBlip` | PowerPoint 2019+ |
+
+SVG dimensions are read from `width`/`height` or `viewBox`. SVG input uses a static, self-contained profile; unsupported content is reported as `ASSET_UNSUPPORTED`.
+
+For representation choices, see [Visual representation](design.md#7-visual-representation).
+
 Equations export as native OMML using Cambria Math. Equations do not support object animation.
 
 ## 9. Container, Group, and authoring functions

@@ -22,6 +22,7 @@ Start with the lightest document that answers the task:
 | Animation | [recipes.md](references/recipes.md#7-animation) |
 | Exact type, default, or semantic | [api.md](references/api.md) |
 | Build error | [api.md](references/api.md#14-diagnostics) |
+| Choose between native graphics and picture assets | [design.md](references/design.md#7-visual-representation) |
 | Visual direction or delivery review | [design.md](references/design.md) |
 
 Do not read implementation files under `packages/**` to author a deck. If the recipes and API reference do not answer a question, a single source read is allowed to unblock the work, but report the missing documentation in the final delivery.
@@ -119,6 +120,7 @@ Core rules:
 - Use `frame` on Slides and inside Groups. Use `size` only for direct `Container` children; the Container computes their positions.
 - `Group` children always use non-negative group-local `frame` coordinates.
 - Build nodes with SDK builders. Reusable UI helpers should compose built nodes such as `Chart` or `Shape`, not re-declare authoring input unions.
+- Use native objects for structured, editable, or parametric graphics; use picture assets for supplied or composed artwork.
 - Use chart-type-safe data label positions. Invalid combinations produce capability diagnostics and fall back to the chart default.
 - Use ordinary synchronous TypeScript functions as the authoring layer: `lib/` for pure data transforms, `ui/` for reusable visuals, and `pages/` for slide factories. Returned arrays inline nodes; `false`, `null`, and `undefined` omit items.
 - Use functions for complex, repetitive, or parametric shapes. Generate native editable nodes with loops and math; prefer `path()` for curves and keep node counts intentional.

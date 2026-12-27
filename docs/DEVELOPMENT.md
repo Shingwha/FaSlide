@@ -108,6 +108,7 @@ Tests are contract-oriented and compact:
 - `tests/integration/native-lists.test.ts` — logical paragraphs, native bullets/numbering, restarts, and OMML.
 - `tests/integration/native-charts.test.ts` — palettes, text roles, ChartML/ChartEx, workbooks, hierarchy, and determinism.
 - `tests/integration/native-shapes.test.ts` — preset geometry, adjustments, custom paths, and text rectangles.
+- `tests/integration/native-svg.test.ts` — SVG-only media parts, `asvg:svgBlip`, content types, and capability reporting.
 - `tests/integration/font-api.test.ts` and `font-embedding.test.ts` — canonical fonts, local metadata, and embedding modes.
 - `tests/integration/cli.test.ts` — deterministic builds, invalid no-write behavior, packaged CLI, resources, and offline builds.
 - `tests/integration/cli-lifecycle.test.ts` — version metadata, Release checks, and Skill install/status/uninstall behavior.
@@ -144,6 +145,7 @@ Integration tests generate real `.pptx` packages and inspect ZIP parts and XML:
 - ChartML/ChartEx parts and embedded `.xlsx` workbooks;
 - OMML in display and mixed paragraphs;
 - preset `a:prstGeom` and custom `a:custGeom`;
+- SVG-only `ppt/media/*.svg` parts and canonical `asvg:svgBlip` references;
 - font parts and embedding flags.
 
 ### Manual PowerPoint checks
@@ -218,3 +220,11 @@ Before publishing a `vX.Y.Z` tag, verify independently:
 - Keep README, architecture docs, tests, and implementation consistent.
 - Run `npm run check` before commits.
 - For authoring changes, verify a real SDK export and inspect target PowerPoint output when native rendering behavior is in scope.
+
+## 10. Documentation rules
+
+- Keep one canonical home per concept.
+- Put format support in capability tables.
+- Use positive, intent-based authoring guidance.
+- Keep validation details in API and Development.
+- Extend existing tables and routes before adding new prose.

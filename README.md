@@ -8,7 +8,8 @@ FaSlide turns a self-contained TypeScript project into a native, editable PowerP
 
 ## Features
 
-- Native editable text, lists, shapes, tables, charts, and OMML equations.
+- Native editable text, lists, shapes, paths, tables, charts, and equations.
+- A unified picture asset pipeline for PNG, JPEG, GIF, and SVG artwork.
 - Deterministic Flex/Grid layout with reusable TypeScript functions.
 - Embedded fonts, slide transitions, and object animations.
 - Cross-platform CLI with offline builds and explicit font fetching.
@@ -60,6 +61,7 @@ faslide build deck.ts -o deck.pptx
 - [Authoring Skill](skill/faslide/SKILL.md)
 - [API Reference](skill/faslide/references/api.md)
 - [Recipes](skill/faslide/references/recipes.md)
+- [Design Guide](skill/faslide/references/design.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Kernel Contract](docs/kernel-contract.md)
 - [Development](docs/DEVELOPMENT.md)

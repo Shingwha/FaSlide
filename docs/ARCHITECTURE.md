@@ -68,7 +68,8 @@ produce Scene. Measured overflow is a warning; invalid geometry is an error.
 
 The PPTX writer projects Scene into native slides, DrawingML, ChartML/ChartEx, OMML,
 embedded fonts, relationships, and package parts. It does not re-layout or resolve
-themes.
+themes. Image format encoding is centralized in the PPTX image module; SVG pictures
+serialize through `asvg:svgBlip`.
 
 ## 4. Scene contract
 

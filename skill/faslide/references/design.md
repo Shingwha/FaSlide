@@ -75,9 +75,21 @@ Theme definitions are opt-in. Passing a theme to `Presentation` does not restyle
 - Choose data-label positions by chart family. Do not set an explicit position on doughnut charts: PowerPoint rejects `c:dLblPos` together with visible doughnut labels, so use the default centered labels.
 - Use native tables for structured comparison. Right-align numeric values and state units once.
 
-## 7. Pictures, icons, shapes, equations
+## 7. Visual representation
 
-- Use relevant, licensed, sharp pictures.
+FaSlide combines native scene objects with picture assets. See [API Reference](api.md#8-pictures-and-equations) for exact picture fields and supported source formats.
+
+| Creative intent | Representation |
+|---|---|
+| Editable geometry, diagrams, parametric patterns | Shape / Path / Group |
+| Structured data and comparisons | Chart / Table |
+| Supplied logo, map, illustration, icon set | Picture |
+| Detailed vector artwork with an existing SVG source | Picture with SVG |
+
+Native objects keep parts individually editable. Picture assets keep a composed artwork as one scalable unit.
+
+- Use native objects when the parts, data, or behavior are the design.
+- Use picture assets when the artwork is the visual unit.
 - Use `contain` for screenshots and logos; `cover` for decorative fills.
 - Add meaningful `alt` text.
 - Use icons as semantic support, not decoration for every bullet.
