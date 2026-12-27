@@ -113,7 +113,8 @@ async function buildDeck(source: GallerySource, out: string, allowFontDownload: 
   for (const image of Object.values(compilation.scene.assets.images)) {
     const asset = compilation.assets.get(image.id);
     if (!asset) throw new Error(`Gallery build failed for ${source.id}: missing image asset ${image.id}`);
-    const file = `${image.hash.slice(0, 12)}-${safeName(basename(image.id))}.${imageExtension(image.mime)}`;
+    const name = safeName(basename(image.id, extname(image.id)));
+    const file = `${image.hash.slice(0, 12)}-${name}.${imageExtension(image.mime)}`;
     writeFileSync(join(imagesDir, file), asset.bytes);
     images[image.id] = `data/decks/${source.id}/images/${file}`;
   }
