@@ -17,6 +17,18 @@ export interface SceneRendererOptions {
 const loadedFontKeys = new Set<string>();
 const fontTasks = new Map<string, Promise<void>>();
 
+function quoteFontFamily(family: string): string {
+  return `"${family.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\A ")}"`;
+}
+
+function sceneFontFamily(family: string): string {
+  return `__faslide_scene_${family}__`;
+}
+
+export function fontFamilyCss(family: string): string {
+  return `${quoteFontFamily(sceneFontFamily(family))}, ${quoteFontFamily(family)}`;
+}
+
 function abortable<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return promise;
   if (signal.aborted) return Promise.reject(new DOMException("Operation aborted", "AbortError"));
@@ -57,17 +69,18 @@ function ensureFont(faceFamily: string, weight: number, style: string, url: stri
   return task;
 }
 
-/** Register browser @font-face entries for every face in the scene. */
+/** Register namespaced browser @font-face entries for every face in the scene. */
 export async function loadSceneFonts(scene: Scene, resources: SceneResources = {}, signal?: AbortSignal): Promise<void> {
   if (typeof document === "undefined" || typeof FontFace === "undefined") return;
   const tasks: Promise<unknown>[] = [];
   for (const face of Object.values(scene.assets.fonts)) {
     const url = resources.fonts?.[face.id];
     if (!url) continue;
-    const key = `${face.family}|${face.weight}|${face.style}|${url}`;
+    const family = sceneFontFamily(face.family);
+    const key = `${family}|${face.weight}|${face.style}|${url}`;
     if (loadedFontKeys.has(key)) continue;
     loadedFontKeys.add(key);
-    tasks.push(ensureFont(face.family, face.weight, face.style, url, key).catch(() => undefined));
+    tasks.push(ensureFont(family, face.weight, face.style, url, key).catch(() => undefined));
   }
   await abortable(Promise.all(tasks), signal);
   try {

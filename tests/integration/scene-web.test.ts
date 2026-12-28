@@ -99,6 +99,8 @@ describe("Scene Web renderer", () => {
     expect(page.querySelector('[data-node-id="styled"] .sf-span:last-child')?.textContent).toContain("strike");
     expect((page.querySelector('[data-node-id="styled"] .sf-span:last-child') as HTMLElement).style.textDecoration).toContain("line-through");
     expect(page.querySelector('[data-node-id="chart"] svg.sf-chart-svg')).not.toBeNull();
+    expect(page.querySelector('[data-node-id="chart"] svg text')?.getAttribute("font-family")).toContain("__faslide_scene_");
+    expect(page.querySelector('[data-node-id="chart"] svg text')?.getAttribute("font-family")).toContain("Test Sans");
     expect(page.querySelectorAll('[data-node-id="table"] .sf-table-cell')).toHaveLength(2);
     expect((page.querySelector('[data-node-id="orbit"] img') as HTMLImageElement).style.objectFit).toBe("contain");
     expect(findSceneNode(scene, "heart")?.node.kind).toBe("shape");

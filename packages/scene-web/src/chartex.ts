@@ -1,5 +1,6 @@
 import type { ResolvedChartExSpec, ResolvedHierarchyNode } from "@faslide/ir";
 
+import { fontFamilyCss } from "./fonts";
 import { rgbaCss, SVG_NS } from "./paint";
 import { svg } from "./chart-shared";
 
@@ -41,6 +42,7 @@ function textColor(background: string): string {
 
 /** Read-only SVG approximation of native ChartEx treemap/sunburst (PowerPoint owns final layout). */
 export function renderChartExSvg(chart: ResolvedChartExSpec, width: number, height: number): SVGSVGElement {
+  chart = { ...chart, style: { ...chart.style, fontFamily: fontFamilyCss(chart.style.fontFamily) } };
   const root = svg("svg", {
     xmlns: SVG_NS, width, height, viewBox: `0 0 ${width} ${height}`, class: "sf-chart-svg",
     role: "img", "aria-label": `${chart.type}: ${chart.title ?? chart.name}`,

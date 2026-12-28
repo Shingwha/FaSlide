@@ -1,5 +1,6 @@
 import type { ResolvedChartSpec } from "@faslide/ir";
 
+import { fontFamilyCss } from "./fonts";
 import {
   renderBar,
   renderColumn,
@@ -15,6 +16,7 @@ import { SVG_NS } from "./paint";
 
 /** Browser-native SVG projection of a resolved chart spec (read-only; layout already resolved upstream). */
 export function renderChartSvg(chart: ResolvedChartSpec, width: number, height: number): SVGSVGElement {
+  chart = { ...chart, style: { ...chart.style, fontFamily: fontFamilyCss(chart.style.fontFamily) } };
   const root = svg("svg", {
     xmlns: SVG_NS,
     width,

@@ -1,5 +1,6 @@
 import type { ResolvedTextBody, ResolvedTextSpan } from "@faslide/ir";
 
+import { fontFamilyCss } from "./fonts";
 
 function px(value: number): string {
   return `${Math.round(value * 1000) / 1000}px`;
@@ -16,7 +17,7 @@ function styleSpan(span: ResolvedTextSpan, lineHeight: number): HTMLSpanElement 
   s.display = "block";
   s.whiteSpace = "pre";
   s.lineHeight = px(lineHeight);
-  s.fontFamily = `"${span.fontFamily.replace(/"/g, '\\"')}"`;
+  s.fontFamily = fontFamilyCss(span.fontFamily);
   s.fontSize = px(span.fontSize);
   s.fontWeight = String(span.fontWeight ?? 400);
   s.fontStyle = span.italic ? "italic" : "normal";
@@ -49,7 +50,7 @@ function formulaSpan(span: ResolvedTextSpan, lineHeight: number): HTMLSpanElemen
   s.whiteSpace = "nowrap";
   s.lineHeight = px(lineHeight);
   s.height = px(lineHeight);
-  s.fontFamily = `"${span.fontFamily.replace(/"/g, '\\"')}", serif`;
+  s.fontFamily = `${fontFamilyCss(span.fontFamily)}, serif`;
   s.fontSize = px(span.fontSize);
   s.fontWeight = "400";
   s.fontStyle = "normal";
