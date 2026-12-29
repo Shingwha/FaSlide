@@ -11,7 +11,7 @@ function tableCellBackground(paint: ResolvedPaint | undefined): string {
 
 const TABLE_BORDER_CSS: Record<ResolvedTableCellBorder["dash"], string> = { solid: "solid", dash: "dashed", dot: "dotted" };
 
-export function renderTable(node: SceneTableNode): HTMLElement {
+export function renderTable(node: SceneTableNode, selectable = false): HTMLElement {
   const el = document.createElement("div");
   el.className = "sf-node sf-table";
   el.dataset.nodeId = node.id;
@@ -54,7 +54,7 @@ export function renderTable(node: SceneTableNode): HTMLElement {
       if (border && border.width > 0) s[`border${cssSide}` as "borderTop"] = `${border.width}px ${TABLE_BORDER_CSS[border.dash] ?? "solid"} ${rgbaCss(border.color)}`;
       else s[`border${cssSide}` as "borderTop"] = "none";
     }
-    if (cell.text) div.appendChild(renderTextBody(cell.text));
+    if (cell.text) div.appendChild(renderTextBody(cell.text, selectable));
     el.appendChild(div);
   }
   return el;

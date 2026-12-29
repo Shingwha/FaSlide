@@ -3,7 +3,7 @@ import type { ResolvedPaint, ResolvedShadow, ResolvedStroke } from "@faslide/ir"
 
 export const SVG_NS = "http://www.w3.org/2000/svg";
 
-export interface Rgba {
+interface Rgba {
   r: number;
   g: number;
   b: number;
@@ -24,7 +24,7 @@ export function parseColor(value: string): Rgba {
   };
 }
 
-export function rgbHex(value: string): string {
+function rgbHex(value: string): string {
   const c = parseColor(value);
   const h = (n: number) => Math.round(n).toString(16).padStart(2, "0");
   return `#${h(c.r)}${h(c.g)}${h(c.b)}`;
@@ -36,7 +36,7 @@ export function rgbaCss(value: string, alphaMultiplier = 1): string {
 }
 
 /** Canonical gradient angle: clockwise from left→right in screen coordinates (DrawingML-style). */
-export function directionVector(angleDeg: number): { x: number; y: number; cx: number; cy: number; nx: number; ny: number } {
+function directionVector(angleDeg: number): { x: number; y: number; cx: number; cy: number; nx: number; ny: number } {
   const rad = (angleDeg * Math.PI) / 180;
   const dx = Math.cos(rad);
   const dy = Math.sin(rad);

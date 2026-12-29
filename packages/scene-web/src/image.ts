@@ -17,7 +17,7 @@ export function renderImageContent(
   const url = resources.images?.[asset];
   if (!url) {
     wrap.classList.add("sf-missing");
-    wrap.textContent = `缺失图片：${asset}`;
+    wrap.textContent = `Missing image: ${asset}`;
     return wrap;
   }
   const img = document.createElement("img");

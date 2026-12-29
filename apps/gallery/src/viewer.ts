@@ -20,6 +20,10 @@ type SceneBundle = Awaited<ReturnType<typeof loadSceneBundle>>;
 const THUMBNAIL_MAX_WIDTH = 104;
 const THUMBNAIL_MAX_HEIGHT = 64;
 
+function pad2(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
 function thumbnailSize(size: { width: number; height: number }) {
   const scale = Math.min(THUMBNAIL_MAX_WIDTH / size.width, THUMBNAIL_MAX_HEIGHT / size.height);
   return { width: size.width * scale, height: size.height * scale, scale };
@@ -46,7 +50,7 @@ function thumbnailShell(bundle: SceneBundle, index: number): HTMLButtonElement {
   button.appendChild(viewport);
   const label = document.createElement("span");
   label.className = "filmstrip-label";
-  label.textContent = String(index + 1).padStart(2, "0");
+  label.textContent = pad2(index + 1);
   button.appendChild(label);
   return button;
 }
@@ -100,7 +104,7 @@ export async function mountViewer(root: HTMLElement, id: string, signal: AbortSi
         <div class="filmstrip" data-thumbs aria-label="Page thumbnails"></div>
         <div class="viewer-controls">
           <button type="button" class="icon-button" data-prev aria-label="Previous page">${ICONS.prev}</button>
-          <span class="page-count" data-count>01 / ${String(entry.pages).padStart(2, "0")}</span>
+          <span class="page-count" data-count>01 / ${pad2(entry.pages)}</span>
           <button type="button" class="icon-button" data-next aria-label="Next page">${ICONS.next}</button>
           <span class="control-divider"></span>
           <button type="button" class="icon-button" data-zoom-out aria-label="Zoom out">${ICONS.minus}</button>
@@ -117,7 +121,7 @@ export async function mountViewer(root: HTMLElement, id: string, signal: AbortSi
         </main>
         <div class="presenter-controls" data-presenter-controls>
           <button type="button" class="presenter-button" data-presenter-prev aria-label="Previous page">${ICONS.prev}</button>
-          <span class="presenter-count" data-presenter-count>01 / ${String(entry.pages).padStart(2, "0")}</span>
+          <span class="presenter-count" data-presenter-count>01 / ${pad2(entry.pages)}</span>
           <button type="button" class="presenter-button" data-presenter-next aria-label="Next page">${ICONS.next}</button>
           <button type="button" class="presenter-button" data-presenter-fullscreen aria-label="Toggle browser fullscreen" title="Browser fullscreen (F)">${ICONS.fullscreen}</button>
           <button type="button" class="presenter-button" data-presenter-exit aria-label="Exit presentation" title="Exit presentation (Esc)">${ICONS.exit}</button>
@@ -159,6 +163,7 @@ export async function mountViewer(root: HTMLElement, id: string, signal: AbortSi
     insets: viewerInsets(),
     onScale: (scale) => { zoom.textContent = `${Math.round(scale * 100)}%`; },
     signal: scope.signal,
+    selectable: true,
   });
   throwIfAborted(scope.signal);
   loading.hidden = true;
@@ -185,7 +190,7 @@ export async function mountViewer(root: HTMLElement, id: string, signal: AbortSi
     if (scope.signal.aborted) return;
     current = Math.max(0, Math.min(bundle.scene.pages.length - 1, index));
     frame.setPage(bundle.scene.pages[current]!.id);
-    count.textContent = `${String(current + 1).padStart(2, "0")} / ${String(entry.pages).padStart(2, "0")}`;
+    count.textContent = `${pad2(current + 1)} / ${pad2(entry.pages)}`;
     thumbButtons.forEach((button, buttonIndex) => {
       const active = buttonIndex === current;
       button.classList.toggle("is-active", active);
@@ -204,13 +209,8 @@ export async function mountViewer(root: HTMLElement, id: string, signal: AbortSi
     idleTimer = window.setTimeout(() => shell.classList.add("is-idle"), 2600);
   }
 
-  function wakePresenter(): void {
-    if (scope.signal.aborted) return;
-    presenter.classList.remove("is-idle");
-  }
-
   function updatePresenterMeta(): void {
-    presenterCount.textContent = `${String(presenterIndex + 1).padStart(2, "0")} / ${String(entry.pages).padStart(2, "0")}`;
+    presenterCount.textContent = `${pad2(presenterIndex + 1)} / ${pad2(entry.pages)}`;
     presenterProgress.style.width = `${((presenterIndex + 1) / entry.pages) * 100}%`;
   }
 
@@ -218,7 +218,6 @@ export async function mountViewer(root: HTMLElement, id: string, signal: AbortSi
     presenterIndex = Math.max(0, Math.min(bundle.scene.pages.length - 1, index));
     presenterFrame?.setPage(bundle.scene.pages[presenterIndex]!.id);
     updatePresenterMeta();
-    wakePresenter();
   }
 
   async function startPresentation(): Promise<void> {
@@ -230,7 +229,6 @@ export async function mountViewer(root: HTMLElement, id: string, signal: AbortSi
     presenter.hidden = false;
     presenterLoading.hidden = false;
     updatePresenterMeta();
-    wakePresenter();
     try {
       const nextFrame = await SceneFrame.mount(presenterMain, bundle, bundle.scene.pages[presenterIndex]!.id, {
         insets: { top: 0, right: 0, bottom: 0, left: 0 },
@@ -312,7 +310,6 @@ export async function mountViewer(root: HTMLElement, id: string, signal: AbortSi
     if (button) goTo(Number(button.dataset.page));
   }, { signal: scope.signal });
   stage.addEventListener("pointermove", wake, { signal: scope.signal });
-  presenterStage.addEventListener("pointermove", wakePresenter, { signal: scope.signal });
   presenterStage.addEventListener("pointerdown", onPresenterPointer, { signal: scope.signal });
   presenterStage.addEventListener("wheel", onWheel, { passive: false, signal: scope.signal });
   window.addEventListener("resize", onResize, { signal: scope.signal });
@@ -345,7 +342,6 @@ export async function mountViewer(root: HTMLElement, id: string, signal: AbortSi
   }
 
   function onPresenterPointer(event: PointerEvent): void {
-    wakePresenter();
     if ((event.target as HTMLElement).closest("button, a")) return;
     const rect = presenterStage.getBoundingClientRect();
     if (event.clientX - rect.left < rect.width * 0.25) presenterGoTo(presenterIndex - 1);

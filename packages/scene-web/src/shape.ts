@@ -188,12 +188,12 @@ function buildShapeSvg(node: SceneShapeNode): SVGSVGElement {
   return svg;
 }
 
-export function renderShape(node: SceneShapeNode): HTMLElement {
+export function renderShape(node: SceneShapeNode, selectable = false): HTMLElement {
   const el = document.createElement("div");
   el.className = "sf-node sf-shape";
   el.dataset.nodeId = node.id;
   el.dataset.nodeKind = "shape";
   el.appendChild(buildShapeSvg(node));
-  if (node.text) el.appendChild(renderTextBody(node.text));
+  if (node.text) el.appendChild(renderTextBody(node.text, selectable));
   return el;
 }

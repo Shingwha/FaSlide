@@ -10,10 +10,11 @@ export interface SceneFrameInsets {
 }
 
 export interface SceneFrameOptions {
-  padding?: number;
   insets?: Partial<SceneFrameInsets>;
   onScale?: (scale: number) => void;
   signal?: AbortSignal;
+  /** Make the framed page text selectable (reading mode). */
+  selectable?: boolean;
 }
 
 export class SceneFrame {
@@ -31,15 +32,17 @@ export class SceneFrame {
     this.host = host;
     this.bundle = bundle;
     this.pageId = pageId;
-    const padding = Math.max(0, options.padding ?? 0);
     this.insets = {
-      top: Math.max(0, options.insets?.top ?? padding),
-      right: Math.max(0, options.insets?.right ?? padding),
-      bottom: Math.max(0, options.insets?.bottom ?? padding),
-      left: Math.max(0, options.insets?.left ?? padding),
+      top: Math.max(0, options.insets?.top ?? 0),
+      right: Math.max(0, options.insets?.right ?? 0),
+      bottom: Math.max(0, options.insets?.bottom ?? 0),
+      left: Math.max(0, options.insets?.left ?? 0),
     };
     this.onScale = options.onScale;
-    this.renderer = createSceneRenderer(bundle.scene, bundle.resources as SceneResources, { loadFonts: false });
+    this.renderer = createSceneRenderer(bundle.scene, bundle.resources as SceneResources, {
+      loadFonts: false,
+      selectable: options.selectable === true,
+    });
     host.classList.add("scene-frame");
     this.observer = new ResizeObserver(() => this.fit());
     this.observer.observe(host);
@@ -91,10 +94,6 @@ export class SceneFrame {
   zoomBy(factor: number): void {
     if (this.destroyed) return;
     this.setScale(this.scale * factor);
-  }
-
-  getScale(): number {
-    return this.scale;
   }
 
   private apply(): void {

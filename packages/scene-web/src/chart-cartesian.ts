@@ -69,7 +69,7 @@ export function renderCandlestick(chart: ResolvedChartSpec, dim: { w: number; h:
     values.push(...series.values, ...(series.highValues ?? []), ...(series.lowValues ?? []), ...(series.openValues ?? []));
   });
   const domain = niceDomainOf(values, chart.yAxis, false);
-  drawCartesianAxes(root, frame, domain, chart, dim, false);
+  drawCartesianAxes(root, frame, domain, chart, false);
   const band = (frame.right - frame.left) / Math.max(1, chart.categories.length);
   const bodyWidth = Math.max(3, Math.min(26, band * 0.46));
   const format = chart.yAxis?.numberFormat;
@@ -111,7 +111,7 @@ export function renderColumn(chart: ResolvedChartSpec, dim: { w: number; h: numb
   const style = chart.style;
   const frame = layoutChrome(chart, dim, root, { left: 64, bottomExtra: style.axisSize + 32 });
   const domain = domainOf(chart);
-  drawCartesianAxes(root, frame, domain, chart, dim, false);
+  drawCartesianAxes(root, frame, domain, chart, false);
   const band = (frame.right - frame.left) / chart.categories.length;
   const n = chart.series.length;
   const groupPad = band * 0.20;
@@ -158,7 +158,7 @@ export function renderWaterfall(chart: ResolvedChartSpec, dim: { w: number; h: n
   const frame = layoutChrome(chart, dim, root, { left: 64, bottomExtra: style.axisSize + 32 });
   const steps = waterfallSteps(chart);
   const domain = niceDomainOf([0, ...steps.flatMap((step) => [step.start, step.end])], chart.yAxis, true);
-  drawCartesianAxes(root, frame, domain, chart, dim, false);
+  drawCartesianAxes(root, frame, domain, chart, false);
   const band = (frame.right - frame.left) / Math.max(1, chart.categories.length);
   const barWidth = Math.max(4, band * 0.52);
   const format = chart.yAxis?.numberFormat;
@@ -187,7 +187,7 @@ export function renderCombo(chart: ResolvedChartSpec, dim: { w: number; h: numbe
   const style = chart.style;
   const frame = layoutChrome(chart, dim, root, { left: 64, bottomExtra: style.axisSize + 32 });
   const domain = domainOf(chart);
-  drawCartesianAxes(root, frame, domain, chart, dim, false);
+  drawCartesianAxes(root, frame, domain, chart, false);
   const band = (frame.right - frame.left) / Math.max(1, chart.categories.length);
   const marks = chart.series.map((series, index) => series.markType ?? (index === 0 ? "column" : "line"));
   const areaIndices = marks.map((mark, index) => (mark === "area" ? index : -1)).filter((index) => index >= 0);
@@ -268,7 +268,7 @@ export function renderBar(chart: ResolvedChartSpec, dim: { w: number; h: number 
   const longest = Math.max(...chart.categories.map((c) => approximateTextWidth(c, style.axisSize)), 30);
   const frame = layoutChrome(chart, dim, root, { left: Math.min(140, Math.max(54, longest + 22)), bottomExtra: style.axisSize + 36 });
   const domain = domainOf(chart);
-  drawCartesianAxes(root, frame, domain, chart, dim, true);
+  drawCartesianAxes(root, frame, domain, chart, true);
   const band = (frame.bottom - frame.top) / chart.categories.length;
   const n = chart.series.length;
   const groupPad = band * 0.22;
@@ -295,7 +295,7 @@ export function renderLine(chart: ResolvedChartSpec, dim: { w: number; h: number
   const style = chart.style;
   const frame = layoutChrome(chart, dim, root, { left: 64, bottomExtra: style.axisSize + 32 });
   const domain = domainOf(chart);
-  drawCartesianAxes(root, frame, domain, chart, dim, false);
+  drawCartesianAxes(root, frame, domain, chart, false);
   const band = (frame.right - frame.left) / chart.categories.length;
   chart.series.forEach((series) => {
     const points = series.values.map((value, i) => ({

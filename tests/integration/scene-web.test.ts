@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { ResolvedChartStyle, ResolvedTextBody, Scene } from "@faslide/ir";
 
-import { renderScenePage, SceneRenderer, findSceneNode } from "@faslide/scene-web";
+import { renderScenePage, SceneRenderer } from "@faslide/scene-web";
 
 const chartStyle: ResolvedChartStyle = {
   fontStack: "Test Sans",
@@ -103,7 +103,28 @@ describe("Scene Web renderer", () => {
     expect(page.querySelector('[data-node-id="chart"] svg text')?.getAttribute("font-family")).toContain("Test Sans");
     expect(page.querySelectorAll('[data-node-id="table"] .sf-table-cell')).toHaveLength(2);
     expect((page.querySelector('[data-node-id="orbit"] img') as HTMLImageElement).style.objectFit).toBe("contain");
-    expect(findSceneNode(scene, "heart")?.node.kind).toBe("shape");
+  });
+
+  it("projects text as semantic flow and exposes selectable reading mode on request", () => {
+    const hidden = renderScenePage(scene, 0, resources);
+    expect(hidden.classList.contains("sf-selectable")).toBe(false);
+    expect(hidden.getAttribute("aria-label")).toBe("Page 1 · Original page");
+    const hiddenText = hidden.querySelector('[data-node-id="styled"] .sf-text')!;
+    expect(hiddenText.getAttribute("aria-hidden")).toBe("true");
+    expect(hiddenText.querySelector(".sf-para > .sf-line > .sf-span")).not.toBeNull();
+    const hiddenLine = hiddenText.querySelector(".sf-line") as HTMLElement;
+    expect(hiddenLine.style.position).toBe("");
+    expect(hiddenLine.style.marginLeft).toBe("0px");
+    expect((hiddenText.querySelector(".sf-span") as HTMLElement).style.pointerEvents).toBe("");
+
+    const selectable = renderScenePage(scene, 0, resources, { selectable: true });
+    expect(selectable.classList.contains("sf-selectable")).toBe(true);
+    const text = selectable.querySelector('[data-node-id="styled"] .sf-text')!;
+    expect(text.hasAttribute("aria-hidden")).toBe(false);
+
+    const renderer = new SceneRenderer(scene, resources, { loadFonts: false, selectable: true });
+    expect(renderer.getPage("page").classList.contains("sf-selectable")).toBe(true);
+    renderer.destroy();
   });
 
   it("updates keyed pages without rebuilding unchanged node identities", () => {

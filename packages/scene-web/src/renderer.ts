@@ -2,13 +2,13 @@ import type { ResolvedBackgroundLayer, Scene, SceneChartExNode, SceneChartNode, 
 
 import { renderChartSvg } from "./chart";
 import { renderChartExSvg } from "./chartex";
-import { loadSceneFonts, type SceneResources, type SceneRendererOptions } from "./fonts";
+import { loadSceneFonts, type SceneResources } from "./fonts";
 import { renderImage, renderImageContent } from "./image";
 import { cssGradient, rgbaCss } from "./paint";
 import { renderShape } from "./shape";
 import { renderTable } from "./table";
 
-function renderGroup(node: SceneGroupNode, resources: SceneResources): HTMLElement {
+function renderGroup(node: SceneGroupNode, resources: SceneResources, selectable: boolean): HTMLElement {
   const el = document.createElement("div");
   el.className = "sf-node sf-group";
   el.dataset.nodeId = node.id;
@@ -16,26 +16,17 @@ function renderGroup(node: SceneGroupNode, resources: SceneResources): HTMLEleme
   const layer = document.createElement("div");
   layer.className = "sf-group-children";
   layer.dataset.groupId = node.id;
-  for (const child of node.children) layer.appendChild(buildNode(child, resources));
+  for (const child of node.children) layer.appendChild(buildNode(child, resources, selectable));
   el.appendChild(layer);
   return el;
 }
 
-function renderChart(node: SceneChartNode): HTMLElement {
+function renderChartHost(node: SceneChartNode | SceneChartExNode, content: SVGSVGElement): HTMLElement {
   const el = document.createElement("div");
   el.className = "sf-node sf-chart";
   el.dataset.nodeId = node.id;
-  el.dataset.nodeKind = "chart";
-  el.appendChild(renderChartSvg(node.chart, node.frame.width, node.frame.height));
-  return el;
-}
-
-function renderChartEx(node: SceneChartExNode): HTMLElement {
-  const el = document.createElement("div");
-  el.className = "sf-node sf-chart";
-  el.dataset.nodeId = node.id;
-  el.dataset.nodeKind = "chartex";
-  el.appendChild(renderChartExSvg(node.chart, node.frame.width, node.frame.height));
+  el.dataset.nodeKind = node.kind;
+  el.appendChild(content);
   return el;
 }
 
@@ -82,21 +73,30 @@ interface NodeEntry {
   element: HTMLElement;
 }
 
-function buildNode(node: SceneNode, resources: SceneResources): HTMLElement {
-  const el =
-    node.kind === "shape"
-      ? renderShape(node)
-      : node.kind === "group"
-        ? renderGroup(node, resources)
-      : node.kind === "picture"
-        ? renderImage(node, resources)
-        : node.kind === "table"
-          ? renderTable(node)
-          : node.kind === "chart"
-            ? renderChart(node)
-            : node.kind === "chartex"
-              ? renderChartEx(node)
-              : renderEquation(node);
+function buildNode(node: SceneNode, resources: SceneResources, selectable: boolean): HTMLElement {
+  let el: HTMLElement;
+  switch (node.kind) {
+    case "shape":
+      el = renderShape(node, selectable);
+      break;
+    case "group":
+      el = renderGroup(node, resources, selectable);
+      break;
+    case "picture":
+      el = renderImage(node, resources);
+      break;
+    case "table":
+      el = renderTable(node, selectable);
+      break;
+    case "chart":
+      el = renderChartHost(node, renderChartSvg(node.chart, node.frame.width, node.frame.height));
+      break;
+    case "chartex":
+      el = renderChartHost(node, renderChartExSvg(node.chart, node.frame.width, node.frame.height));
+      break;
+    default:
+      el = renderEquation(node);
+  }
   el.style.left = `${node.frame.x}px`;
   el.style.top = `${node.frame.y}px`;
   el.style.width = `${node.frame.width}px`;
@@ -106,23 +106,39 @@ function buildNode(node: SceneNode, resources: SceneResources): HTMLElement {
   return el;
 }
 
+export interface ScenePageOptions {
+  /** Expose page text as selectable, assistive-technology-readable content. */
+  selectable?: boolean;
+}
+
+export interface SceneRendererOptions extends ScenePageOptions {
+  /** Disable font loading (e.g. SSR/unit environments). */
+  loadFonts?: boolean;
+}
+
+function pageLabel(page: ScenePage): string {
+  return `Page ${page.index + 1}${page.name ? ` · ${page.name}` : ""}`;
+}
+
 export class ScenePageView {
   readonly element: HTMLElement;
   private readonly bg: HTMLElement;
   private readonly nodesLayer: HTMLElement;
   private readonly nodeEntries = new Map<string, NodeEntry>();
+  private readonly selectable: boolean;
   private bgSignature = "";
   private resources: SceneResources;
   private page: ScenePage;
 
-  constructor(scene: Scene, page: ScenePage, resources: SceneResources = {}) {
+  constructor(scene: Scene, page: ScenePage, resources: SceneResources = {}, options: ScenePageOptions = {}) {
     this.resources = resources;
     this.page = page;
+    this.selectable = options.selectable === true;
     this.element = document.createElement("div");
-    this.element.className = "sf-page";
+    this.element.className = this.pageClassName;
     this.element.dataset.pageId = page.id;
     this.element.setAttribute("role", "group");
-    this.element.setAttribute("aria-label", `第 ${page.index + 1} 页${page.name ? ` · ${page.name}` : ""}`);
+    this.element.setAttribute("aria-label", pageLabel(page));
     this.bg = document.createElement("div");
     this.bg.className = "sf-page-bg";
     this.nodesLayer = document.createElement("div");
@@ -134,14 +150,18 @@ export class ScenePageView {
     this.update(scene, page, resources);
   }
 
+  private get pageClassName(): string {
+    return this.selectable ? "sf-page sf-selectable" : "sf-page";
+  }
+
   update(scene: Scene, page: ScenePage, resources: SceneResources = this.resources): void {
     this.page = page;
     this.resources = resources;
-    this.element.className = "sf-page";
+    this.element.className = this.pageClassName;
     this.element.style.width = `${scene.size.width}px`;
     this.element.style.height = `${scene.size.height}px`;
     this.element.dataset.pageId = page.id;
-    this.element.setAttribute("aria-label", `第 ${page.index + 1} 页${page.name ? ` · ${page.name}` : ""}`);
+    this.element.setAttribute("aria-label", pageLabel(page));
 
     const bgUrls = page.background.map((l) => (l.kind === "image" ? resources.images?.[l.asset] ?? "" : "")).join("|");
     const bgSignature = JSON.stringify(page.background) + "|" + bgUrls + "|" + scene.size.width + "x" + scene.size.height;
@@ -155,7 +175,7 @@ export class ScenePageView {
       const signature = nodeSignature(node, resources);
       let entry = this.nodeEntries.get(node.id);
       if (!entry || entry.signature !== signature) {
-        const element = buildNode(node, resources);
+        const element = buildNode(node, resources, this.selectable);
         if (entry) entry.element.replaceWith(element);
         entry = { signature, element };
         this.nodeEntries.set(node.id, entry);
@@ -204,7 +224,7 @@ export class SceneRenderer {
       seen.add(page.id);
       const existing = this.views.get(page.id);
       if (existing) existing.update(scene, page, resources);
-      else this.views.set(page.id, new ScenePageView(scene, page, resources));
+      else this.views.set(page.id, new ScenePageView(scene, page, resources, this.options));
     }
     for (const [id, view] of this.views) {
       if (seen.has(id)) continue;
@@ -218,8 +238,8 @@ export class SceneRenderer {
     let view = this.views.get(pageId);
     if (!view) {
       const page = this.scene.pages.find((p) => p.id === pageId);
-      if (!page) throw new Error(`SceneRenderer: 页面不存在 ${pageId}`);
-      view = new ScenePageView(this.scene, page, this.resources);
+      if (!page) throw new Error(`SceneRenderer: page not found: ${pageId}`);
+      view = new ScenePageView(this.scene, page, this.resources, this.options);
       this.views.set(pageId, view);
     }
     return view.element;
@@ -241,31 +261,13 @@ export function createSceneRenderer(scene: Scene, resources: SceneResources = {}
   return new SceneRenderer(scene, resources, options);
 }
 
-export function renderScenePage(scene: Scene, pageOrIndex: ScenePage | number | string, resources: SceneResources = {}): HTMLElement {
+export function renderScenePage(scene: Scene, pageOrIndex: ScenePage | number | string, resources: SceneResources = {}, options: ScenePageOptions = {}): HTMLElement {
   const page =
     typeof pageOrIndex === "object"
       ? pageOrIndex
       : typeof pageOrIndex === "number"
         ? scene.pages[pageOrIndex]
         : scene.pages.find((p) => p.id === pageOrIndex);
-  if (!page) throw new Error("renderScenePage: 页面不存在");
-  return new ScenePageView(scene, page, resources).element;
-}
-
-export function findSceneNode(scene: Scene, nodeId: string): { page: ScenePage; node: SceneNode } | null {
-  const findIn = (nodes: SceneNode[]): SceneNode | null => {
-    for (const node of nodes) {
-      if (node.id === nodeId) return node;
-      if (node.kind === "group") {
-        const nested = findIn(node.children);
-        if (nested) return nested;
-      }
-    }
-    return null;
-  };
-  for (const page of scene.pages) {
-    const node = findIn(page.nodes);
-    if (node) return { page, node };
-  }
-  return null;
+  if (!page) throw new Error("renderScenePage: page not found");
+  return new ScenePageView(scene, page, resources, options).element;
 }

@@ -2,7 +2,7 @@ import type { ResolvedChartSpec } from "@faslide/ir";
 
 import { SVG_NS, parseColor, setAttrs } from "./paint";
 
-export type Attrs = Record<string, string | number | null | undefined>;
+type Attrs = Record<string, string | number | null | undefined>;
 
 export function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Attrs = {}, text?: string): SVGElementTagNameMap[K] {
   const el = document.createElementNS(SVG_NS, tag) as SVGElementTagNameMap[K];
@@ -25,7 +25,7 @@ export function fmtData(value: number, format: ResolvedChartSpec["yAxis"] extend
   return String(Number(value.toFixed(2)));
 }
 
-export function niceStep(raw: number): number {
+function niceStep(raw: number): number {
   if (!(raw > 0) || !Number.isFinite(raw)) return 1;
   const exp = Math.floor(Math.log10(raw));
   const base = 10 ** exp;
@@ -35,7 +35,7 @@ export function niceStep(raw: number): number {
   return pick * base;
 }
 
-export interface Domain {
+interface Domain {
   min: number;
   max: number;
   step: number;
@@ -43,26 +43,7 @@ export interface Domain {
 }
 
 export function domainOf(chart: ResolvedChartSpec): Domain {
-  const values = chart.series.flatMap((s) => s.values).filter((v) => Number.isFinite(v));
-  const dataMin = values.length ? Math.min(...values) : 0;
-  const dataMax = values.length ? Math.max(...values) : 1;
-  const axis = chart.yAxis ?? {};
-  let lower = axis.min ?? Math.min(0, dataMin);
-  let upper = axis.max ?? Math.max(0, dataMax);
-  if (!(upper > lower)) upper = lower + 1;
-  let step = niceStep((upper - lower) / 7);
-  if (axis.min == null) lower = Math.floor(lower / step) * step;
-  if (axis.max == null) upper = Math.ceil(upper / step) * step;
-  if (!(upper > lower)) upper = lower + step;
-  step = niceStep((upper - lower) / 7);
-  const ticks: number[] = [];
-  const start = Math.ceil(lower / step - 1e-9) * step;
-  for (let v = start; v <= upper + step * 1e-7; v += step) {
-    const rounded = Number(v.toPrecision(12));
-    if (rounded >= lower - 1e-9) ticks.push(rounded);
-  }
-  if (!ticks.length) ticks.push(lower, upper);
-  return { min: lower, max: upper, step, ticks };
+  return niceDomainOf(chart.series.flatMap((s) => s.values), chart.yAxis, true);
 }
 
 export function legendItems(chart: ResolvedChartSpec): Array<{ label: string; color: string }> {
@@ -191,7 +172,6 @@ export function drawCartesianAxes(
   frame: Frame,
   domain: Domain,
   chart: ResolvedChartSpec,
-  _dim: { w: number; h: number },
   horizontal: boolean,
 ): void {
   const style = chart.style;

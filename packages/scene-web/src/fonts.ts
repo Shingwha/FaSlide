@@ -9,11 +9,6 @@ export interface SceneResources {
   images?: Record<string, string>;
 }
 
-export interface SceneRendererOptions {
-  /** Disable font loading (e.g. SSR/unit environments). */
-  loadFonts?: boolean;
-}
-
 const loadedFontKeys = new Set<string>();
 const fontTasks = new Map<string, Promise<void>>();
 

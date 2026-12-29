@@ -1,8 +1,9 @@
-export { loadSceneFonts, type SceneResources, type SceneRendererOptions } from "./fonts";
+export { loadSceneFonts, type SceneResources } from "./fonts";
 export {
   ScenePageView,
   SceneRenderer,
   createSceneRenderer,
-  findSceneNode,
   renderScenePage,
+  type ScenePageOptions,
+  type SceneRendererOptions,
 } from "./renderer";

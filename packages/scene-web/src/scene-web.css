@@ -31,20 +31,6 @@
   height: 100%;
   overflow: hidden;
 }
-.sf-bg-layer > img,
-.sf-bg-layer > .sf-image > img {
-  width: 100%;
-  height: 100%;
-  display: block;
-  object-fit: cover;
-}
-.sf-bg-layer > .sf-image {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-}
 .sf-page-nodes {
   position: absolute;
   inset: 0;
@@ -70,30 +56,50 @@
   pointer-events: none;
   z-index: 1;
 }
+/* Text is projected as semantic flow: paragraphs and lines stack in document order
+   with the compiled geometry, so selection and copy keep real line/paragraph breaks. */
+.sf-para {
+  display: flow-root;
+}
 .sf-line {
-  position: absolute;
   display: block;
+  position: relative;
   pointer-events: none;
 }
 .sf-span {
+  position: absolute;
+  top: 0;
   display: block;
   white-space: pre;
+  pointer-events: none;
 }
-.sf-image-node > .sf-image {
+.sf-inline-formula {
+  white-space: nowrap;
+}
+.sf-inline-formula-math {
+  display: inline-block;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+/* Reading mode: opt in with .sf-selectable on the page element (viewer main canvas). */
+.sf-page.sf-selectable,
+.sf-page.sf-selectable .sf-text {
+  user-select: text;
+  -webkit-user-select: text;
+}
+.sf-page.sf-selectable .sf-text,
+.sf-page.sf-selectable .sf-text * {
+  pointer-events: auto;
+}
+.sf-image {
   position: absolute;
   inset: 0;
-  overflow: hidden;
   display: block;
+  overflow: hidden;
 }
 .sf-image-frame {
   position: absolute;
   inset: 0;
-  display: block;
-}
-.sf-image-frame > .sf-image {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
   display: block;
 }
 .sf-image-outline {
