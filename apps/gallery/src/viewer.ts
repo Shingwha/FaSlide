@@ -9,16 +9,19 @@ const ICONS = {
   play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7Z" fill="currentColor" stroke="none"/></svg>',
   prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
   next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>',
-  minus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>',
-  plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
   fullscreen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>',
   exit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
 };
 
 type SceneBundle = Awaited<ReturnType<typeof loadSceneBundle>>;
+type FullscreenTarget = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
 
 const THUMBNAIL_MAX_WIDTH = 104;
 const THUMBNAIL_MAX_HEIGHT = 64;
+const PRESENTER_NEXT_KEYS = new Set(["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"]);
+const PRESENTER_PREV_KEYS = new Set(["ArrowLeft", "ArrowUp", "PageUp", "Backspace"]);
+const VIEWER_NEXT_KEYS = new Set(["ArrowRight", "ArrowDown", "PageDown", " "]);
+const VIEWER_PREV_KEYS = new Set(["ArrowLeft", "ArrowUp", "PageUp"]);
 
 function pad2(value: number): string {
   return String(value).padStart(2, "0");
@@ -74,6 +77,28 @@ function isInteractiveTarget(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && Boolean(target.closest("button, a, input, textarea, select, [contenteditable='true']"));
 }
 
+function viewerInsets(): { top: number; right: number; bottom: number; left: number } {
+  return window.innerWidth <= 860
+    ? { top: 80, right: 16, bottom: 132, left: 16 }
+    : { top: 88, right: 32, bottom: 112, left: 32 };
+}
+
+async function requestFullscreen(target: FullscreenTarget): Promise<boolean> {
+  try {
+    if (typeof target.requestFullscreen === "function") {
+      await target.requestFullscreen();
+      return true;
+    }
+    if (typeof target.webkitRequestFullscreen === "function") {
+      await target.webkitRequestFullscreen();
+      return true;
+    }
+  } catch {
+    // Try the next fullscreen target before falling back to the overlay.
+  }
+  return false;
+}
+
 export async function mountViewer(root: HTMLElement, id: string, signal: AbortSignal): Promise<AppHandle> {
   const scope = createLifecycleScope(signal);
   const manifest = await loadManifest(scope.signal);
@@ -106,11 +131,6 @@ export async function mountViewer(root: HTMLElement, id: string, signal: AbortSi
           <button type="button" class="icon-button" data-prev aria-label="Previous page">${ICONS.prev}</button>
           <span class="page-count" data-count>01 / ${pad2(entry.pages)}</span>
           <button type="button" class="icon-button" data-next aria-label="Next page">${ICONS.next}</button>
-          <span class="control-divider"></span>
-          <button type="button" class="icon-button" data-zoom-out aria-label="Zoom out">${ICONS.minus}</button>
-          <span class="zoom-label" data-zoom>100%</span>
-          <button type="button" class="icon-button" data-zoom-in aria-label="Zoom in">${ICONS.plus}</button>
-          <button type="button" class="icon-button" data-fit aria-label="Fit to window">Fit</button>
         </div>
       </footer>
       <div class="presenter" data-presenter hidden>
@@ -136,7 +156,6 @@ export async function mountViewer(root: HTMLElement, id: string, signal: AbortSi
   const loading = root.querySelector<HTMLElement>("[data-loading]")!;
   const thumbs = root.querySelector<HTMLElement>("[data-thumbs]")!;
   const count = root.querySelector<HTMLElement>("[data-count]")!;
-  const zoom = root.querySelector<HTMLElement>("[data-zoom]")!;
   const presenter = root.querySelector<HTMLElement>("[data-presenter]")!;
   const presenterStage = root.querySelector<HTMLElement>("[data-presenter-stage]")!;
   const presenterMain = root.querySelector<HTMLElement>("[data-presenter-main]")!;
@@ -153,15 +172,8 @@ export async function mountViewer(root: HTMLElement, id: string, signal: AbortSi
   let idleTimer = 0;
   let wheelLock = 0;
 
-  function viewerInsets(): { top: number; right: number; bottom: number; left: number } {
-    return window.innerWidth <= 860
-      ? { top: 80, right: 16, bottom: 132, left: 16 }
-      : { top: 88, right: 32, bottom: 112, left: 32 };
-  }
-
   const frame = await SceneFrame.mount(main, bundle, bundle.scene.pages[0]!.id, {
     insets: viewerInsets(),
-    onScale: (scale) => { zoom.textContent = `${Math.round(scale * 100)}%`; },
     signal: scope.signal,
     selectable: true,
   });
@@ -196,8 +208,7 @@ export async function mountViewer(root: HTMLElement, id: string, signal: AbortSi
       button.classList.toggle("is-active", active);
       button.setAttribute("aria-current", active ? "page" : "false");
     });
-    const activeThumb = thumbButtons[current]!;
-    activeThumb.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+    thumbButtons[current]!.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
     history.replaceState(null, "", `${location.pathname}${location.search}#page=${current + 1}`);
     wake();
   }
@@ -270,21 +281,8 @@ export async function mountViewer(root: HTMLElement, id: string, signal: AbortSi
       await document.exitFullscreen().catch(() => {});
       return;
     }
-    const candidates = [document.documentElement, shell] as HTMLElement[];
-    for (const element of candidates) {
-      try {
-        if (typeof element.requestFullscreen === "function") {
-          await element.requestFullscreen();
-          return;
-        }
-        const webkitElement = element as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
-        if (typeof webkitElement.webkitRequestFullscreen === "function") {
-          await webkitElement.webkitRequestFullscreen();
-          return;
-        }
-      } catch {
-        // Try the next fullscreen target before falling back to the overlay.
-      }
+    for (const target of [document.documentElement, shell]) {
+      if (await requestFullscreen(target)) return;
     }
     console.warn("Browser fullscreen unavailable; presentation overlay remains active");
   }
@@ -295,32 +293,6 @@ export async function mountViewer(root: HTMLElement, id: string, signal: AbortSi
     root.querySelector("[data-presenter-fullscreen]")?.setAttribute("aria-pressed", String(fullscreen));
   }
 
-  root.querySelector("[data-prev]")?.addEventListener("click", () => goTo(current - 1), { signal: scope.signal });
-  root.querySelector("[data-next]")?.addEventListener("click", () => goTo(current + 1), { signal: scope.signal });
-  root.querySelector("[data-zoom-in]")?.addEventListener("click", () => { frame.zoomBy(1.15); wake(); }, { signal: scope.signal });
-  root.querySelector("[data-zoom-out]")?.addEventListener("click", () => { frame.zoomBy(1 / 1.15); wake(); }, { signal: scope.signal });
-  root.querySelector("[data-fit]")?.addEventListener("click", () => { frame.fit(); wake(); }, { signal: scope.signal });
-  root.querySelector("[data-present]")?.addEventListener("click", () => { void startPresentation(); }, { signal: scope.signal });
-  root.querySelector("[data-presenter-prev]")?.addEventListener("click", () => presenterGoTo(presenterIndex - 1), { signal: scope.signal });
-  root.querySelector("[data-presenter-next]")?.addEventListener("click", () => presenterGoTo(presenterIndex + 1), { signal: scope.signal });
-  root.querySelector("[data-presenter-fullscreen]")?.addEventListener("click", () => { void toggleBrowserFullscreen(); }, { signal: scope.signal });
-  root.querySelector("[data-presenter-exit]")?.addEventListener("click", () => { void stopPresentation(); }, { signal: scope.signal });
-  thumbs.addEventListener("click", (event) => {
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-page]");
-    if (button) goTo(Number(button.dataset.page));
-  }, { signal: scope.signal });
-  stage.addEventListener("pointermove", wake, { signal: scope.signal });
-  presenterStage.addEventListener("pointerdown", onPresenterPointer, { signal: scope.signal });
-  presenterStage.addEventListener("wheel", onWheel, { passive: false, signal: scope.signal });
-  window.addEventListener("resize", onResize, { signal: scope.signal });
-  document.addEventListener("keydown", onKeyDown, { signal: scope.signal });
-  document.addEventListener("fullscreenchange", onFullscreenChange, { signal: scope.signal });
-  scope.onDispose(() => window.clearTimeout(idleTimer));
-
-  wake();
-  const initialPage = Number(new URLSearchParams(location.hash.slice(1)).get("page") ?? 1);
-  goTo(Number.isFinite(initialPage) && initialPage > 0 ? initialPage - 1 : 0);
-
   function onKeyDown(event: KeyboardEvent): void {
     if (isInteractiveTarget(event.target)) return;
     if (presenting) {
@@ -329,16 +301,13 @@ export async function mountViewer(root: HTMLElement, id: string, signal: AbortSi
       else if (event.key === "f" || event.key === "F") { event.preventDefault(); void toggleBrowserFullscreen(); }
       else if (event.key === "Home") { event.preventDefault(); presenterGoTo(0); }
       else if (event.key === "End") { event.preventDefault(); presenterGoTo(entry.pages - 1); }
-      else if (event.key === "ArrowRight" || event.key === "ArrowDown" || event.key === "PageDown" || event.key === " " || event.key === "Enter") { event.preventDefault(); presenterGoTo(presenterIndex + 1); }
-      else if (event.key === "ArrowLeft" || event.key === "ArrowUp" || event.key === "PageUp" || event.key === "Backspace") { event.preventDefault(); presenterGoTo(presenterIndex - 1); }
+      else if (PRESENTER_NEXT_KEYS.has(event.key)) { event.preventDefault(); presenterGoTo(presenterIndex + 1); }
+      else if (PRESENTER_PREV_KEYS.has(event.key)) { event.preventDefault(); presenterGoTo(presenterIndex - 1); }
       return;
     }
     if (event.key === "F5") { event.preventDefault(); void startPresentation(); }
-    else if (event.key === "ArrowRight" || event.key === "ArrowDown" || event.key === "PageDown" || event.key === " ") { event.preventDefault(); goTo(current + 1); }
-    else if (event.key === "ArrowLeft" || event.key === "ArrowUp" || event.key === "PageUp") { event.preventDefault(); goTo(current - 1); }
-    else if (event.key === "+" || event.key === "=") { event.preventDefault(); frame.zoomBy(1.15); wake(); }
-    else if (event.key === "-") { event.preventDefault(); frame.zoomBy(1 / 1.15); wake(); }
-    else if (event.key === "0") { event.preventDefault(); frame.fit(); wake(); }
+    else if (VIEWER_NEXT_KEYS.has(event.key)) { event.preventDefault(); goTo(current + 1); }
+    else if (VIEWER_PREV_KEYS.has(event.key)) { event.preventDefault(); goTo(current - 1); }
   }
 
   function onPresenterPointer(event: PointerEvent): void {
@@ -363,7 +332,30 @@ export async function mountViewer(root: HTMLElement, id: string, signal: AbortSi
     frame.setInsets(viewerInsets());
   }
 
+  root.querySelector("[data-prev]")?.addEventListener("click", () => goTo(current - 1), { signal: scope.signal });
+  root.querySelector("[data-next]")?.addEventListener("click", () => goTo(current + 1), { signal: scope.signal });
+  root.querySelector("[data-present]")?.addEventListener("click", () => { void startPresentation(); }, { signal: scope.signal });
+  root.querySelector("[data-presenter-prev]")?.addEventListener("click", () => presenterGoTo(presenterIndex - 1), { signal: scope.signal });
+  root.querySelector("[data-presenter-next]")?.addEventListener("click", () => presenterGoTo(presenterIndex + 1), { signal: scope.signal });
+  root.querySelector("[data-presenter-fullscreen]")?.addEventListener("click", () => { void toggleBrowserFullscreen(); }, { signal: scope.signal });
+  root.querySelector("[data-presenter-exit]")?.addEventListener("click", () => { void stopPresentation(); }, { signal: scope.signal });
+  thumbs.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-page]");
+    if (button) goTo(Number(button.dataset.page));
+  }, { signal: scope.signal });
+  stage.addEventListener("pointermove", wake, { signal: scope.signal });
+  presenterStage.addEventListener("pointerdown", onPresenterPointer, { signal: scope.signal });
+  presenterStage.addEventListener("wheel", onWheel, { passive: false, signal: scope.signal });
+  window.addEventListener("resize", onResize, { signal: scope.signal });
+  document.addEventListener("keydown", onKeyDown, { signal: scope.signal });
+  document.addEventListener("fullscreenchange", onFullscreenChange, { signal: scope.signal });
+
+  wake();
+  const initialPage = Number(new URLSearchParams(location.hash.slice(1)).get("page") ?? 1);
+  goTo(Number.isFinite(initialPage) && initialPage > 0 ? initialPage - 1 : 0);
+
   scope.onDispose(() => {
+    window.clearTimeout(idleTimer);
     presentationToken++;
     presenting = false;
     thumbObserver.disconnect();

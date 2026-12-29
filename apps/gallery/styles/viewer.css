@@ -96,9 +96,7 @@
 .filmstrip-label { position: absolute; left: 5px; bottom: 4px; padding: 1px 4px; background: rgb(0 0 0 / 0.55); color: #fff; font-family: var(--font-mono); font-size: 8px; }
 .filmstrip-item.is-active .filmstrip-label { background: var(--accent); }
 .viewer-controls { display: flex; align-items: center; gap: 2px; }
-.viewer-controls [data-fit] { min-width: 42px; padding: 0 10px; font-size: 11px; line-height: 1; }
-.page-count, .zoom-label { min-width: 52px; text-align: center; font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
-.control-divider { width: 1px; height: 22px; margin: 0 8px; background: var(--line); }
+.page-count { min-width: 52px; text-align: center; font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
 .viewer-shell.is-idle .viewer-top { opacity: 0; transform: translateY(-8px); pointer-events: none; }
 .viewer-shell.is-idle .viewer-bottom { opacity: 0; transform: translateY(8px); pointer-events: none; }
 .viewer-shell.is-presenting .viewer-top,
