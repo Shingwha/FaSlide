@@ -55,7 +55,7 @@ function resolveAxis(
   const value = axis;
   return {
     visible: value?.visible ?? true,
-    line: value?.line ?? { color: fallbackColor, width: 1, dash: "solid" },
+    line: value?.line === undefined ? { color: fallbackColor, width: 1, dash: "solid" } : value.line,
     ticks: value?.ticks ?? "outside",
   };
 }
