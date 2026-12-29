@@ -1,7 +1,7 @@
 import type { ResolvedChartExSpec, ResolvedChartRoleStyle, ResolvedChartStyle, SceneChartExNode } from "@faslide/ir";
 
 import { emuFromPx } from "@faslide/contracts";
-import { contrastRatio } from "@faslide/ir";
+import { chartExLabelColor } from "@faslide/ir";
 
 import { buildWorkbookBytes, type WorkbookColumn } from "./workbook";
 import { buildChartExColorStyleXml, buildChartExStyleXml, type ChartExLabelSlot } from "./chartex-style";
@@ -141,13 +141,13 @@ function buildChartExXml(chart: ResolvedChartExSpec, chartId: number, lang: stri
 function labelSlot(chart: ResolvedChartExSpec): ChartExLabelSlot {
   if (!chart.showDataLabels) return {};
   const firstColor = chart.rows[0]?.color ?? "#2456d6";
-  // Neutral baseline labelColor is dark; switch it to white when the root palette is dark and white has more contrast.
-  const baseline = "#17272b";
-  let colorHex = chart.style.labelColor;
-  if (chart.style.labelColor.toLowerCase() === baseline && contrastRatio("#FFFFFF", firstColor) > contrastRatio(baseline, firstColor)) {
-    colorHex = "#FFFFFF";
-  }
-  return { colorHex, fontSizePx: chart.style.labelSize, fontFamily: chart.style.labelFontFamily, chartArea: chart.style.chartArea, plotArea: chart.style.plotArea };
+  return {
+    colorHex: chartExLabelColor(chart.style, firstColor),
+    fontSizePx: chart.style.labelSize,
+    fontFamily: chart.style.labelFontFamily,
+    chartArea: chart.style.chartArea,
+    plotArea: chart.style.plotArea,
+  };
 }
 
 function workbookColumns(chart: ResolvedChartExSpec): WorkbookColumn[] {

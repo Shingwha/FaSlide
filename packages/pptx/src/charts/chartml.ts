@@ -1,11 +1,21 @@
 import type { ChartYAxisDef, ResolvedChartRole, ResolvedChartRoleStyle, ResolvedChartSeries, ResolvedChartSpec, ResolvedChartStyle, ResolvedChartSurface, ResolvedStroke } from "@faslide/ir";
 
 import { centipointsFromPx } from "@faslide/contracts";
-import { contrastRatio } from "@faslide/ir";
+import {
+  CHART_FAMILY_CONTRACTS,
+  bubbleAreaSizes,
+  chartDataLabelFormat,
+  chartLabelColorForFill,
+  chartSeriesFill,
+  chartSeriesStroke,
+  extendedColumnLayout,
+  formatChartDataLabel,
+  ooxmlChartDataLabelPosition,
+  piePointColors,
+  planChartDataLabels,
+} from "@faslide/ir";
 
-import { CHART_FAMILY_CONTRACTS, ooxmlChartDataLabelPosition, planChartDataLabels, PIE_PALETTE_META, bubbleAreaSizes, extendedColumnLayout, type ChartWithPieMeta } from "@faslide/ir";
-
-import { colLetter, esc, escAttr, NS, parseHexColor, solidFill, XML_DECL } from "../xml";
+import { colLetter, esc, escAttr, NS, solidFill, XML_DECL } from "../xml";
 import { effectXml, fillXml, lineXml } from "../draw";
 
 /**
@@ -93,13 +103,6 @@ function valueFormatOf(yAxis: ChartYAxisDef | undefined): string {
   }
 }
 
-/** Deterministic value-label formatter for custom rich-text labels such as waterfall deltas. */
-function formatDataLabel(value: number, format: ChartYAxisDef["numberFormat"]): string {
-  if (format === "percent") return `${Number((value * 100).toFixed(1))}%`;
-  if (format === "integer") return String(Math.round(value));
-  return String(Number(value.toFixed(2)));
-}
-
 /* ------------------------------ 缓存的公式引用 ------------------------------ */
 
 /** 系列名：Sheet1!$<col>$1 + strRef/strCache（单个点）。 */
@@ -158,7 +161,8 @@ function dataLabelsXml(
 ): string {
   const style = chart.style;
   const labels = style.dataLabels;
-  const effectiveFormat = labels.numberFormat ? valueFormatOf({ numberFormat: labels.numberFormat }) : formatCode;
+  const labelFormat = chartDataLabelFormat(chart);
+  const effectiveFormat = labelFormat ? valueFormatOf({ numberFormat: labelFormat }) : formatCode;
   const position = planChartDataLabels({
     type: labelType,
     series: chart.series,
@@ -219,7 +223,7 @@ function barSeriesXml(
   formatCode: string,
   labelType: "column" | "bar" = chart.type === "bar" ? "bar" : "column",
 ): string {
-  const fill = chart.style.series.fill ?? { kind: "solid" as const, color: series.color };
+  const fill = chartSeriesFill(chart, series);
   const kids: string[] = [
     `<c:idx val="${index}"/>`,
     `<c:order val="${index}"/>`,
@@ -237,7 +241,7 @@ function lineSeriesXml(
   index: number,
   formatCode: string,
 ): string {
-  const stroke = chart.style.series.stroke ?? { color: series.color, width: chart.style.series.lineWidth, dash: "solid" as const };
+  const stroke = chartSeriesStroke(chart, series);
   const kids: string[] = [
     `<c:idx val="${index}"/>`,
     `<c:order val="${index}"/>`,
@@ -248,43 +252,6 @@ function lineSeriesXml(
   if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, "line"));
   kids.push(categoriesXml(chart.categories), valuesXml(series.values, index + 1), `<c:smooth val="0"/>`);
   return `<c:ser>${kids.join("")}</c:ser>`;
-}
-
-/**
- * 饼图逐点颜色：
- * - resolveChartSpec 产出的饼图带主题分类色板（非枚举元数据），逐扇区按 data.categorical 循环；
- * - 作者显式指定 series[0].color 时整张饼图使用该覆盖色（显式覆盖优先于自动分类色）；
- * - 手工构造/深拷贝丢失元数据时，从 series[0].color 派生确定性色阶，首点严格等于 series[0].color。
- */
-function piePointColors(chart: ResolvedChartSpec, count: number): string[] {
-  if (count <= 0) return [];
-  const base = parseHexColor(chart.series[0]!.color);
-  if (Array.isArray(chart.sliceColors) && chart.sliceColors.length > 0) {
-    return Array.from({ length: count }, (_, index) => chart.sliceColors![index % chart.sliceColors!.length]!);
-  }
-  const meta = (chart as ChartWithPieMeta)[PIE_PALETTE_META];
-  if (meta) {
-    if (meta.explicit) return Array.from({ length: count }, () => chart.series[0]!.color);
-    if (meta.palette.length > 0) {
-      return Array.from({ length: count }, (_, index) => meta.palette[index % meta.palette.length]!);
-    }
-  }
-  const baseValue = Number.parseInt(base.rgb, 16);
-  const r0 = (baseValue >> 16) & 0xff;
-  const g0 = (baseValue >> 8) & 0xff;
-  const b0 = baseValue & 0xff;
-  // 明暗交替的确定色阶；首点保持原系列色。
-  const steps = [0, 0.2, -0.16, 0.4, -0.32, 0.6, -0.48, 0.78, -0.64];
-  const mix = (channel: number, t: number): number => {
-    const target = t >= 0 ? 255 : 0;
-    return Math.round(channel + (target - channel) * Math.abs(t));
-  };
-  const toHex = (value: number): string => value.toString(16).padStart(2, "0");
-  return Array.from({ length: count }, (_, index) => {
-    const t = steps[index % steps.length]!;
-    if (t === 0) return `#${base.rgb.toLowerCase()}`;
-    return `#${toHex(mix(r0, t))}${toHex(mix(g0, t))}${toHex(mix(b0, t))}`;
-  });
 }
 
 function pieSeriesXml(chart: ResolvedChartSpec, formatCode: string): string {
@@ -441,16 +408,13 @@ function waterfallChartXml(chart: ResolvedChartSpec, formatCode: string, lang: s
     );
   });
   if (chart.showDataLabels) {
+    const labelFormat = chartDataLabelFormat(chart);
     const texts = steps.map((step) => {
       // These are literal rich-text labels: c:numFmt does not transform their characters.
-      const text = formatDataLabel(step.delta, chart.yAxis?.numberFormat);
+      const text = formatChartDataLabel(step.delta, labelFormat);
       return step.delta > 0 ? `+${text}` : text;
     });
-    const labelColors = steps.map((step) =>
-      contrastRatio("#FFFFFF", step.color) >= contrastRatio(chart.style.labelColor, step.color)
-        ? "#FFFFFF"
-        : chart.style.labelColor,
-    );
+    const labelColors = steps.map((step) => chartLabelColorForFill(step.color, chart.style.labelColor));
     visibleKids.push(customPointLabelsXml(chart.style, formatCode, texts, labelColors, lang));
   }
   visibleKids.push(categoriesXml(chart.categories), `<c:val>${numberRefXml(steps.map((step) => step.height), 3)}</c:val>`);
@@ -477,7 +441,8 @@ function comboChartXml(chart: ResolvedChartSpec, formatCode: string): string {
       const seriesXml = indices.map((index) => barSeriesXml(chart, chart.series[index]!, index, formatCode)).join("");
       groups.push(
         `<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>` +
-          `${seriesXml}<c:axId val="${CAT_AXIS_ID}"/><c:axId val="${VAL_AXIS_ID}"/></c:barChart>`,
+          `${seriesXml}<c:gapWidth val="${Math.round(chart.style.series.gapWidth)}"/><c:overlap val="${Math.round(chart.style.series.overlap)}"/>` +
+          `<c:axId val="${CAT_AXIS_ID}"/><c:axId val="${VAL_AXIS_ID}"/></c:barChart>`,
       );
     } else if (mark === "line") {
       const seriesXml = indices.map((index) => lineSeriesXml(chart, chart.series[index]!, index, formatCode)).join("");
@@ -505,8 +470,8 @@ function lineChartXml(chart: ResolvedChartSpec, formatCode: string): string {
 }
 
 function areaSeriesXml(chart: ResolvedChartSpec, series: ResolvedChartSeries, index: number, formatCode: string): string {
-  const fill = chart.style.series.fill ?? { kind: "solid" as const, color: `${series.color}38` };
-  const stroke = chart.style.series.stroke ?? { color: series.color, width: chart.style.series.lineWidth, dash: "solid" as const };
+  const fill = chartSeriesFill(chart, series, "tint");
+  const stroke = chartSeriesStroke(chart, series);
   const kids: string[] = [
     `<c:idx val="${index}"/>`,
     `<c:order val="${index}"/>`,
@@ -604,8 +569,8 @@ function bubbleChartXml(chart: ResolvedChartSpec, formatCode: string): string {
 
 function radarSeriesXml(chart: ResolvedChartSpec, series: ResolvedChartSeries, index: number, formatCode: string): string {
   const radarStyle = chart.radarStyle ?? "marker";
-  const line = chartLineXml(chart.style.series.stroke ?? { color: series.color, width: chart.style.series.lineWidth, dash: "solid" }, chart.style.series.dasharray);
-  const spPr = radarStyle === "filled" ? `${solidFill(`${series.color}38`)}${line}` : `<a:noFill/>${line}`;
+  const line = chartLineXml(chartSeriesStroke(chart, series), chart.style.series.dasharray);
+  const spPr = radarStyle === "filled" ? `${fillXml(chartSeriesFill(chart, series, "tint"))}${line}` : `<a:noFill/>${line}`;
   const kids: string[] = [
     `<c:idx val="${index}"/>`,
     `<c:order val="${index}"/>`,
