@@ -1,7 +1,7 @@
 import type { Scene } from "@faslide/ir";
 
-
-export const GALLERY_SCHEMA_VERSION = 1 as const;
+/** Gallery directory names double as deck ids and URL segments. */
+export const GALLERY_ID_PATTERN = /^[a-z0-9][a-z0-9._-]*$/;
 
 export type GalleryKind = "presentation" | "poster";
 
@@ -10,8 +10,8 @@ export interface GalleryMeta {
   description?: string;
   tags?: string[];
   kind?: GalleryKind;
-  featured?: boolean;
-  order?: number;
+  /** Publication date in YYYY-MM-DD form; newer entries are listed first. */
+  publishedAt?: string;
 }
 
 export interface GallerySource {
@@ -27,8 +27,7 @@ export interface GalleryEntry {
   description: string;
   tags: string[];
   kind: GalleryKind;
-  featured: boolean;
-  order: number;
+  publishedAt: string;
   pages: number;
   size: { width: number; height: number };
   cover: string;
@@ -40,7 +39,6 @@ export interface GalleryEntry {
 }
 
 export interface GalleryManifest {
-  schemaVersion: typeof GALLERY_SCHEMA_VERSION;
   generatedAt: string;
   entries: GalleryEntry[];
 }
@@ -51,7 +49,6 @@ export interface SceneBundleResources {
 }
 
 export interface SceneBundle {
-  schemaVersion: typeof GALLERY_SCHEMA_VERSION;
   scene: Scene;
   resources: SceneBundleResources;
 }

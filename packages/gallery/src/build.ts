@@ -5,7 +5,7 @@ import { compileProject } from "@faslide/compiler";
 import { subsetTrueType } from "@faslide/fonts";
 import { writePptx } from "@faslide/pptx";
 import { scanGallerySources } from "./scan";
-import { GALLERY_SCHEMA_VERSION, type GalleryEntry, type GalleryManifest, type GallerySource, type SceneBundle } from "./types";
+import type { GalleryEntry, GalleryManifest, GallerySource, SceneBundle } from "./types";
 
 export interface BuildGalleryOptions {
   root: string;
@@ -77,7 +77,20 @@ function diagnosticsMessage(source: GallerySource, diagnostics: Awaited<ReturnTy
   ].join("\n");
 }
 
-async function buildDeck(source: GallerySource, out: string, allowFontDownload: boolean): Promise<GalleryEntry> {
+const PUBLISHED_AT = /^\d{4}-\d{2}-\d{2}$/;
+const UNDATED = "1970-01-01";
+
+/** Validate an explicit publication date; undated entries sort last deterministically. */
+function publishedAtOf(source: GallerySource): string {
+  const value = source.meta.publishedAt;
+  if (value === undefined) return UNDATED;
+  if (!PUBLISHED_AT.test(value)) {
+    throw new Error(`Gallery build failed for ${source.id}: publishedAt must be YYYY-MM-DD (got "${value}")`);
+  }
+  return value;
+}
+
+async function buildDeck(source: GallerySource, out: string, allowFontDownload: boolean, publishedAt: string): Promise<GalleryEntry> {
   const compilation = await compileProject(source.entry, { allowFontDownload });
   const errors = compilation.diagnostics.filter((item) => item.severity === "error");
   if (errors.length) throw new Error(diagnosticsMessage(source, compilation.diagnostics));
@@ -120,7 +133,6 @@ async function buildDeck(source: GallerySource, out: string, allowFontDownload: 
   }
 
   const bundle: SceneBundle = {
-    schemaVersion: GALLERY_SCHEMA_VERSION,
     scene: compilation.scene,
     resources: { fonts, images },
   };
@@ -128,7 +140,6 @@ async function buildDeck(source: GallerySource, out: string, allowFontDownload: 
   writeJson(join(out, scenePath), bundle, false);
   const coverPage = compilation.scene.pages[0]!;
   const coverBundle: SceneBundle = {
-    schemaVersion: GALLERY_SCHEMA_VERSION,
     scene: { ...compilation.scene, pages: [coverPage] },
     resources: { fonts, images },
   };
@@ -156,8 +167,7 @@ async function buildDeck(source: GallerySource, out: string, allowFontDownload: 
     description,
     tags,
     kind,
-    featured: source.meta.featured ?? false,
-    order: source.meta.order ?? 0,
+    publishedAt,
     pages: compilation.scene.pages.length,
     size: { ...compilation.scene.size },
     cover: coverPath,
@@ -187,14 +197,15 @@ export async function buildGallery(options: BuildGalleryOptions): Promise<Galler
   const out = resolve(options.out);
   const appDir = resolve(options.appDir);
   const sources = scanGallerySources(root);
+  const datedSources = sources.map((source) => ({ source, publishedAt: publishedAtOf(source) }));
   const app = prepareApp(appDir);
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   copyApp(appDir, out, app);
 
   const entries: GalleryEntry[] = [];
-  for (const source of sources) entries.push(await buildDeck(source, out, options.allowFontDownload === true));
-  entries.sort((left, right) => Number(right.featured) - Number(left.featured) || left.order - right.order || left.title.localeCompare(right.title));
+  for (const { source, publishedAt } of datedSources) entries.push(await buildDeck(source, out, options.allowFontDownload === true, publishedAt));
+  entries.sort((left, right) => right.publishedAt.localeCompare(left.publishedAt) || left.title.localeCompare(right.title));
   writeViewerPages(out, app, entries);
 
   const license = resolve("assets/fonts/LICENSES.md");
@@ -202,7 +213,6 @@ export async function buildGallery(options: BuildGalleryOptions): Promise<Galler
     cpSync(license, join(out, "data", "font-LICENSES.md"));
   }
   const manifest: GalleryManifest = {
-    schemaVersion: GALLERY_SCHEMA_VERSION,
     generatedAt: new Date().toISOString(),
     entries,
   };

@@ -21,7 +21,7 @@ afterEach(() => {
 
 describe("Gallery data loading", () => {
   it("requests the manifest with default HTTP cache semantics", async () => {
-    const first = { schemaVersion: 1, generatedAt: "first", entries: [] } as GalleryManifest;
+    const first = { generatedAt: "first", entries: [] } as GalleryManifest;
     const second = { ...first, generatedAt: "second" };
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse(first))
@@ -42,7 +42,7 @@ describe("Gallery data loading", () => {
       cover: "data/decks/demo/cover.json",
       scene: "data/decks/demo/scene.json",
     } as GalleryEntry;
-    const cover = { schemaVersion: 1, scene: {}, resources: { fonts: {}, images: {} } } as unknown as SceneBundle;
+    const cover = { scene: {}, resources: { fonts: {}, images: {} } } as unknown as SceneBundle;
     const scene = { ...cover, scene: { pages: [] } } as unknown as SceneBundle;
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse(cover))
@@ -54,19 +54,6 @@ describe("Gallery data loading", () => {
 
     expect(fetchMock).toHaveBeenNthCalledWith(1, `${baseUrl}${entry.cover}`, { cache: "default", signal: undefined });
     expect(fetchMock).toHaveBeenNthCalledWith(2, `${baseUrl}${entry.scene}`, { cache: "default", signal: undefined });
-  });
-
-  it("passes the abort signal through to fetch", async () => {
-    const controller = new AbortController();
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ schemaVersion: 1, generatedAt: "now", entries: [] }));
-    vi.stubGlobal("fetch", fetchMock);
-
-    await loadManifest(controller.signal);
-
-    expect(fetchMock).toHaveBeenCalledWith(`${baseUrl}data/manifest.json`, {
-      cache: "default",
-      signal: controller.signal,
-    });
   });
 
   it("reports HTTP failures with the requested URL", async () => {

@@ -1,8 +1,8 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { GALLERY_ID_PATTERN } from "./contracts";
 import type { GalleryMeta, GallerySource } from "./types";
 
-const SAFE_ID = /^[a-z0-9][a-z0-9._-]*$/;
 const ENTRIES = ["deck.ts", "deck.js", "deck.mjs"] as const;
 
 function readMeta(file: string): GalleryMeta {
@@ -16,8 +16,7 @@ function readMeta(file: string): GalleryMeta {
     ...(typeof meta.description === "string" ? { description: meta.description } : {}),
     ...(tags.length ? { tags } : {}),
     ...(meta.kind === "poster" || meta.kind === "presentation" ? { kind: meta.kind } : {}),
-    ...(typeof meta.featured === "boolean" ? { featured: meta.featured } : {}),
-    ...(typeof meta.order === "number" && Number.isFinite(meta.order) ? { order: meta.order } : {}),
+    ...(typeof meta.publishedAt === "string" ? { publishedAt: meta.publishedAt } : {}),
   };
 }
 
@@ -27,7 +26,7 @@ export function scanGallerySources(root: string): GallerySource[] {
   const sources: GallerySource[] = [];
   for (const entry of readdirSync(absoluteRoot, { withFileTypes: true })) {
     if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
-    if (!SAFE_ID.test(entry.name)) throw new Error(`Unsafe gallery id: ${entry.name}`);
+    if (!GALLERY_ID_PATTERN.test(entry.name)) throw new Error(`Unsafe gallery id: ${entry.name}`);
     const dir = join(absoluteRoot, entry.name);
     const deckEntry = ENTRIES.map((name) => join(dir, name)).find((candidate) => existsSync(candidate));
     if (!deckEntry) continue;

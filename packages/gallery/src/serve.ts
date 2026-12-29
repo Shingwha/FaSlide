@@ -35,6 +35,8 @@ export interface GalleryServer {
   close(): Promise<void>;
 }
 
+const IMMUTABLE_EXTENSIONS = new Set([".js", ".css", ".ttf", ".otf", ".woff", ".woff2", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"]);
+
 function resolveFile(root: string, pathname: string): string | null {
   const decoded = decodeURIComponent(pathname);
   const file = normalize(join(root, decoded));
@@ -49,8 +51,7 @@ function resolveFile(root: string, pathname: string): string | null {
 
 function cacheControlFor(file: string, production: boolean): string {
   if (!production) return "no-store";
-  const extension = extname(file).toLowerCase();
-  if ([".js", ".css", ".ttf", ".otf", ".woff", ".woff2", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"].includes(extension)) {
+  if (IMMUTABLE_EXTENSIONS.has(extname(file).toLowerCase())) {
     return "public, max-age=31536000, immutable";
   }
   return "no-cache";

@@ -3,6 +3,5 @@
   "description": "Fourteen generative pattern systems built entirely from TypeScript and native PowerPoint shapes.",
   "tags": ["Generative", "Code", "Native", "Patterns"],
   "kind": "presentation",
-  "featured": true,
-  "order": 1
+  "publishedAt": "2026-12-21"
 }

@@ -21,7 +21,10 @@ beforeAll(async () => {
   writeFileSync(join(deck, "assets", "vector.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="200" viewBox="0 0 240 200"><circle cx="120" cy="100" r="80" fill="#1F3A93"/></svg>');
   const cover = join(deck, "pages", "cover.ts");
   writeFileSync(cover, readFileSync(cover, "utf8").replace("assets/abstract-orbit.png", "assets/vector.svg"));
-  writeFileSync(join(deck, "gallery.json"), JSON.stringify({ title: "Sample Deck", tags: ["Test"], featured: true }));
+  writeFileSync(join(deck, "gallery.json"), JSON.stringify({ title: "Sample Deck", tags: ["Test"], publishedAt: "2026-12-29" }));
+  const archive = join(root, "archive");
+  cpSync(deck, archive, { recursive: true });
+  writeFileSync(join(archive, "gallery.json"), JSON.stringify({ title: "Archive Deck", tags: ["Test"] }));
   app = join(temp, "app");
   mkdirSync(join(app, "assets"), { recursive: true });
   writeFileSync(join(app, "index.html"), '<script src="assets/app.js?v={{ASSET_QUERY}}"></script>');
@@ -38,17 +41,17 @@ afterAll(async () => {
 });
 
 describe("Gallery builder", () => {
-  it("builds a versioned manifest, Scene Bundle, resources, viewer page, and PPTX", () => {
+  it("builds a manifest, Scene Bundle, resources, viewer page, and PPTX", () => {
     const stats = validateGalleryOutput(out);
-    expect(stats.entries).toBe(1);
+    expect(stats.entries).toBe(2);
     const manifest = JSON.parse(readFileSync(join(out, "data", "manifest.json"), "utf8"));
-    expect(manifest.entries[0]).toMatchObject({ id: "sample", title: "Sample Deck", pages: 2, featured: true });
+    expect(manifest.entries.map((entry: { id: string }) => entry.id)).toEqual(["sample", "archive"]);
+    expect(manifest.entries[0]).toMatchObject({ id: "sample", title: "Sample Deck", pages: 2, publishedAt: "2026-12-29" });
+    expect(manifest.entries[1]).toMatchObject({ id: "archive", title: "Archive Deck", publishedAt: "1970-01-01" });
     const entry = manifest.entries[0];
     const cover = JSON.parse(readFileSync(join(out, entry.cover), "utf8"));
-    expect(cover.schemaVersion).toBe(1);
     expect(cover.scene.pages).toHaveLength(1);
     const bundle = JSON.parse(readFileSync(join(out, entry.scene), "utf8"));
-    expect(bundle.schemaVersion).toBe(1);
     expect(bundle.scene.pages).toHaveLength(2);
     expect(Object.keys(bundle.resources.fonts).length).toBeGreaterThan(0);
     expect(Object.keys(bundle.resources.images).length).toBeGreaterThan(0);
@@ -60,6 +63,24 @@ describe("Gallery builder", () => {
     expect(strFromU8(pptx["ppt/slides/slide1.xml"]!)).toContain("<asvg:svgBlip");
     const viewer = readFileSync(join(out, "deck", "sample", "index.html"), "utf8");
     expect(viewer).toContain('data-deck-id="sample"');
+  });
+
+  it("rejects a malformed publishedAt before compiling decks", async () => {
+    const root = join(temp, "bad-date");
+    const deck = join(root, "sample");
+    cpSync(FIXTURE, deck, { recursive: true });
+    writeFileSync(join(deck, "gallery.json"), JSON.stringify({ title: "Bad Date", publishedAt: "29/12/2026" }));
+    await expect(buildGallery({ root, out: join(temp, "bad-site"), appDir: app })).rejects.toThrow("publishedAt must be YYYY-MM-DD");
+  });
+
+  it("validates output structure instead of a schema version field", () => {
+    const broken = join(temp, "broken-site");
+    cpSync(out, broken, { recursive: true });
+    const manifest = JSON.parse(readFileSync(join(out, "data", "manifest.json"), "utf8"));
+    writeFileSync(join(broken, manifest.entries[0].cover), "{}");
+    expect(() => validateGalleryOutput(broken)).toThrow("Invalid Scene Bundle");
+    writeFileSync(join(broken, "data", "manifest.json"), JSON.stringify({ entries: "nope" }));
+    expect(() => validateGalleryOutput(broken)).toThrow("Invalid gallery manifest");
   });
 
   it("serves production cache headers and conditional responses", async () => {
