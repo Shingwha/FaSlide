@@ -208,7 +208,8 @@ describe("native chart authoring and export", () => {
     expect(treemapXml).toBe(strFromU8(second.zip["ppt/charts/chartEx1.xml"]!));
 
     const slideXml = strFromU8(first.zip["ppt/slides/slide1.xml"]!);
-    expect(slideXml.match(/<mc:Choice Requires="cx4">/g)).toHaveLength(2);
+    expect(slideXml).toContain('xmlns:cx1="http://schemas.microsoft.com/office/drawing/2015/9/8/chartex"');
+    expect(slideXml.match(/<mc:Choice Requires="cx1">/g)).toHaveLength(2);
     expect(slideXml.match(/<mc:Fallback>/g)).toHaveLength(2);
     expect(slideXml).toContain("<p:spPr><a:xfrm>");
     expect(slideXml).not.toContain("<p:spPr><p:xfrm>");
@@ -225,6 +226,38 @@ describe("native chart authoring and export", () => {
       S.chart({ id: "radar", type: "radar", categories: ["A", "B", "C"], series: [{ name: "One", values: [2, 4, 3] }], radarStyle: "marker", frame: [20, 20, 360, 280] }),
     ]);
     expect(chartXml(zip, 1)).not.toContain("<c:smooth");
+  });
+
+  it("fills area series without an outline and strokes only the top edge with a hidden companion line", async () => {
+    const theme = S.Theme({ colors: { ...COLORS } });
+    const { zip } = await exportZip(theme, [
+      S.chart({ id: "area", type: "area", categories: ["A", "B", "C"], series: [
+        { name: "One", values: [1, 3, 2] },
+        { name: "Two", values: [2, 2, 4] },
+      ], showLegend: true, showDataLabels: true, frame: [20, 20, 360, 240] }),
+      S.chart({ id: "combo", type: "combo", categories: ["A", "B"], series: [
+        { name: "Bars", type: "column", values: [2, 4] },
+        { name: "Band", type: "area", values: [1, 2] },
+      ], showLegend: true, frame: [400, 20, 360, 240] }),
+    ]);
+    const areaXml = chartXml(zip, 1);
+    const areaGroup = areaXml.match(/<c:areaChart>.*?<\/c:areaChart>/s)![0];
+    const lineGroup = areaXml.match(/<c:lineChart>.*?<\/c:lineChart>/s)![0];
+    expect(areaGroup.match(/<c:ser>/g)).toHaveLength(2);
+    expect(areaGroup.match(/<a:ln><a:noFill\/><\/a:ln>/g)).toHaveLength(2);
+    expect(areaGroup).toContain("<c:dLbls>");
+    expect(lineGroup.match(/<c:ser>/g)).toHaveLength(2);
+    expect(lineGroup.match(/<c:marker><c:symbol val="none"\/><\/c:marker>/g)).toHaveLength(2);
+    expect(lineGroup).not.toContain("<c:dLbls>");
+    expect(lineGroup).toContain('<c:idx val="2"/>');
+    expect(lineGroup).toContain('<c:idx val="3"/>');
+    expect(areaXml).toContain('<c:legendEntry><c:idx val="2"/><c:delete val="1"/></c:legendEntry><c:legendEntry><c:idx val="3"/><c:delete val="1"/></c:legendEntry>');
+
+    const comboXml = chartXml(zip, 2);
+    expect(comboXml).toContain("<c:areaChart>");
+    expect(comboXml).toContain('<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/><c:ser><c:idx val="3"/>');
+    expect(comboXml).toContain('<c:legendEntry><c:idx val="3"/><c:delete val="1"/></c:legendEntry>');
+    expect(comboXml).not.toContain('<c:legendEntry><c:idx val="0"/>');
   });
 
   it("guards chart-type-specific data label positions and maps semantic names", async () => {

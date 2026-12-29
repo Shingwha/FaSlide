@@ -122,7 +122,7 @@ function buildChartExXml(chart: ResolvedChartExSpec, chartId: number, lang: stri
     ? `<cx:title pos="t" align="ctr" overlay="0"><cx:tx>${richXml(chart.title, style, style.titleSize, style.titleColor, lang)}</cx:tx></cx:title>`
     : "";
   const legend = chart.showLegend
-    ? `<cx:legend pos="${legendPositionXml(chart.legendPosition)}" align="ctr" overlay="0"><cx:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${cpFromPx(style.legendSize)}" b="0"${decorationAttributes(style.roles.legend)} strike="noStrike">${charStyleXml(style, style.legendColor, style.legendFontFamily)}</a:defRPr></a:pPr><a:endParaRPr lang="${escAttr(lang)}"/></a:p></cx:txPr></cx:legend>`
+    ? `<cx:legend pos="${legendPositionXml(chart.legendPosition)}" align="ctr" overlay="0"><cx:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${cpFromPx(style.legendSize)}"${decorationAttributes(style.roles.legend)}>${charStyleXml(style, style.legendColor, style.legendFontFamily)}</a:defRPr></a:pPr><a:endParaRPr lang="${escAttr(lang)}"/></a:p></cx:txPr></cx:legend>`
     : "";
   return (
     XML_DECL +
@@ -218,7 +218,7 @@ export function chartExFrameXml(node: SceneChartExNode, opts: { shapeId: number;
     `<p:blipFill><a:blip r:embed="${escAttr(opts.fallbackRelId)}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>` +
     `<p:spPr>${pictureXfrm}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
   return (
-    `<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:cx4="http://schemas.microsoft.com/office/drawing/2016/5/10/chartex">` +
-    `<mc:Choice Requires="cx4">${choice}</mc:Choice><mc:Fallback>${fallback}</mc:Fallback></mc:AlternateContent>`
+    `<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:cx1="http://schemas.microsoft.com/office/drawing/2015/9/8/chartex">` +
+    `<mc:Choice Requires="cx1">${choice}</mc:Choice><mc:Fallback>${fallback}</mc:Fallback></mc:AlternateContent>`
   );
 }

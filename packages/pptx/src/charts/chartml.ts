@@ -451,10 +451,14 @@ function comboChartXml(chart: ResolvedChartSpec, formatCode: string): string {
           `${seriesXml}<c:axId val="${CAT_AXIS_ID}"/><c:axId val="${VAL_AXIS_ID}"/></c:lineChart>`,
       );
     } else {
+      const total = chart.series.length;
       const seriesXml = indices.map((index) => areaSeriesXml(chart, chart.series[index]!, index, formatCode)).join("");
+      const outlineXml = indices.map((index) => areaOutlineSeriesXml(chart, chart.series[index]!, index, total + index)).join("");
       groups.push(
         `<c:areaChart><c:grouping val="standard"/><c:varyColors val="0"/>` +
-          `${seriesXml}<c:axId val="${CAT_AXIS_ID}"/><c:axId val="${VAL_AXIS_ID}"/></c:areaChart>`,
+          `${seriesXml}<c:axId val="${CAT_AXIS_ID}"/><c:axId val="${VAL_AXIS_ID}"/></c:areaChart>` +
+          `<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>` +
+          `${outlineXml}<c:axId val="${CAT_AXIS_ID}"/><c:axId val="${VAL_AXIS_ID}"/></c:lineChart>`,
       );
     }
   }
@@ -471,15 +475,32 @@ function lineChartXml(chart: ResolvedChartSpec, formatCode: string): string {
 
 function areaSeriesXml(chart: ResolvedChartSpec, series: ResolvedChartSeries, index: number, formatCode: string): string {
   const fill = chartSeriesFill(chart, series, "tint");
-  const stroke = chartSeriesStroke(chart, series);
   const kids: string[] = [
     `<c:idx val="${index}"/>`,
     `<c:order val="${index}"/>`,
     seriesNameXml(series, index + 1),
-    `<c:spPr>${fillXml(fill)}${chartLineXml(stroke, chart.style.series.dasharray)}</c:spPr>`,
+    // Fill only: an area-chart outline traces the closed region (including vertical sides),
+    // so the visible top edge is drawn by a companion line series instead.
+    `<c:spPr>${fillXml(fill)}<a:ln><a:noFill/></a:ln></c:spPr>`,
   ];
   if (chart.showDataLabels) kids.push(dataLabelsXml(chart, formatCode, "area"));
   kids.push(categoriesXml(chart.categories), valuesXml(series.values, index + 1));
+  return `<c:ser>${kids.join("")}</c:ser>`;
+}
+
+/** Companion line series that strokes only the top edge of an area series. */
+function areaOutlineSeriesXml(chart: ResolvedChartSpec, series: ResolvedChartSeries, sourceIndex: number, overlayIndex: number): string {
+  const stroke = chartSeriesStroke(chart, series);
+  const kids: string[] = [
+    `<c:idx val="${overlayIndex}"/>`,
+    `<c:order val="${overlayIndex}"/>`,
+    seriesNameXml(series, sourceIndex + 1),
+    `<c:spPr><a:noFill/>${chartLineXml(stroke, chart.style.series.dasharray)}</c:spPr>`,
+    `<c:marker><c:symbol val="none"/></c:marker>`,
+    categoriesXml(chart.categories),
+    valuesXml(series.values, sourceIndex + 1),
+    `<c:smooth val="0"/>`,
+  ];
   return `<c:ser>${kids.join("")}</c:ser>`;
 }
 
@@ -649,10 +670,14 @@ function stockChartXml(chart: ResolvedChartSpec, formatCode: string): string {
 }
 
 function areaChartXml(chart: ResolvedChartSpec, formatCode: string): string {
+  const total = chart.series.length;
   const series = chart.series.map((item, index) => areaSeriesXml(chart, item, index, formatCode)).join("");
+  const outline = chart.series.map((item, index) => areaOutlineSeriesXml(chart, item, index, total + index)).join("");
   return (
     `<c:areaChart><c:grouping val="standard"/><c:varyColors val="0"/>` +
-    `${series}<c:axId val="${CAT_AXIS_ID}"/><c:axId val="${VAL_AXIS_ID}"/></c:areaChart>`
+    `${series}<c:axId val="${CAT_AXIS_ID}"/><c:axId val="${VAL_AXIS_ID}"/></c:areaChart>` +
+    `<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>` +
+    `${outline}<c:axId val="${CAT_AXIS_ID}"/><c:axId val="${VAL_AXIS_ID}"/></c:lineChart>`
   );
 }
 
@@ -665,6 +690,20 @@ function doughnutChartXml(chart: ResolvedChartSpec, formatCode: string): string 
 }
 
 /* --------------------------------- 公共入口 -------------------------------- */
+
+/** Series indices that must not appear in the legend (waterfall base series, area outline overlays). */
+function hiddenLegendIndices(chart: ResolvedChartSpec): number[] {
+  if (chart.type === "waterfall") return [0];
+  const total = chart.series.length;
+  if (chart.type === "area") return chart.series.map((_, index) => total + index);
+  if (chart.type === "combo") {
+    return chart.series.flatMap((series, index) => {
+      const mark = series.markType ?? (index === 0 ? "column" : "line");
+      return mark === "area" ? [total + index] : [];
+    });
+  }
+  return [];
+}
 
 /** 生成完整 ChartML 文档（ppt/charts/chartN.xml）。调用方保证 chart 为合法 ResolvedChartSpec。 */
 export function buildChartXml(chart: ResolvedChartSpec, language: string): string {
@@ -791,9 +830,12 @@ export function buildChartXml(chart: ResolvedChartSpec, language: string): strin
   let legendXml = "";
   if (chart.showLegend) {
     const legendPosition = chart.legendPosition === "top" ? "t" : chart.legendPosition === "right" ? "r" : "b";
+    const legendEntries = hiddenLegendIndices(chart)
+      .map((index) => `<c:legendEntry><c:idx val="${index}"/><c:delete val="1"/></c:legendEntry>`)
+      .join("");
     legendXml =
       `<c:legend><c:legendPos val="${legendPosition}"/>` +
-      `${chart.type === "waterfall" ? `<c:legendEntry><c:idx val="0"/><c:delete val="1"/></c:legendEntry>` : ""}` +
+      legendEntries +
       `<c:overlay val="0"/>` +
       `${txPrXml(style, style.legendSize, style.legendColor, "legend")}</c:legend>`;
   }
