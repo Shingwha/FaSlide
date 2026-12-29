@@ -1,8 +1,18 @@
 import type { ResolvedChartExSpec, ResolvedHierarchyNode } from "@faslide/ir";
+import { chartExLabelColor } from "@faslide/ir";
 
-import { fontFamilyCss } from "./fonts";
-import { rgbaCss, SVG_NS } from "./paint";
-import { svg } from "./chart-shared";
+import {
+  createChartSvg,
+  drawLegendColumn,
+  drawLegendRow,
+  drawSurface,
+  finishChartSvg,
+  isolateChartFonts,
+  legendWidth,
+  roleText,
+  svg,
+  type ChartSvgContext,
+} from "./chart-shared";
 
 function polar(cx: number, cy: number, r: number, angle: number): [number, number] {
   return [cx + r * Math.cos(angle), cy + r * Math.sin(angle)];
@@ -29,32 +39,44 @@ function ringSector(cx: number, cy: number, inner: number, outer: number, start:
   return `M ${ox1} ${oy1} A ${outer} ${outer} 0 ${large} 1 ${ox2} ${oy2} L ${ix2} ${iy2} A ${inner} ${inner} 0 ${large} 0 ${ix1} ${iy1} Z`;
 }
 
-function textColor(background: string): string {
-  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(background);
-  if (!m) return "#17272b";
-  const [r, g, b] = [parseInt(m[1]!, 16), parseInt(m[2]!, 16), parseInt(m[3]!, 16)].map((v) => {
-    const c = v / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  const lum = 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-  return lum < 0.38 ? "#ffffff" : "#111827";
-}
-
 /** Read-only SVG approximation of native ChartEx treemap/sunburst (PowerPoint owns final layout). */
 export function renderChartExSvg(chart: ResolvedChartExSpec, width: number, height: number): SVGSVGElement {
-  chart = { ...chart, style: { ...chart.style, fontFamily: fontFamilyCss(chart.style.fontFamily) } };
-  const root = svg("svg", {
-    xmlns: SVG_NS, width, height, viewBox: `0 0 ${width} ${height}`, class: "sf-chart-svg",
-    role: "img", "aria-label": `${chart.type}: ${chart.title ?? chart.name}`,
-  });
+  chart = { ...chart, style: isolateChartFonts(chart.style) };
   const style = chart.style;
+  const ctx: ChartSvgContext = createChartSvg(width, height, `${chart.type}: ${chart.title ?? chart.name}`);
+  const items = chart.roots.map((root) => ({ label: root.name, color: root.color }));
+  const legendSize = style.roles.legend.size;
+
   let top = 10;
+  let right = 12;
+  let bottom = 14;
   if (chart.title) {
-    root.appendChild(svg("text", { x: width / 2, y: top + style.titleSize, "text-anchor": "middle", "font-family": style.fontFamily, "font-size": style.titleSize, "font-weight": 600, fill: style.titleColor }, chart.title));
-    top += style.titleSize * 1.55 + 4;
+    const titleY = top + style.roles.title.size;
+    ctx.root.appendChild(roleText(style, "title", width / 2, titleY, chart.title));
+    top = titleY + style.roles.title.size * 0.85;
   }
-  const bottomLegend = chart.showLegend && chart.legendPosition === "bottom" ? style.legendSize + 16 : 0;
-  const plot = { x: 12, y: top + 4, width: Math.max(10, width - 24), height: Math.max(10, height - top - 14 - bottomLegend) };
+  let legendRightX: number | undefined;
+  if (chart.showLegend && items.length > 0) {
+    if (chart.legendPosition === "top") {
+      drawLegendRow(ctx, style, items, width / 2, top + legendSize * 0.7);
+      top += legendSize * 2.1;
+    } else if (chart.legendPosition === "right") {
+      const columnWidth = legendWidth(style, items);
+      legendRightX = width - columnWidth;
+      right += columnWidth;
+    } else {
+      bottom += legendSize * 2.1;
+      drawLegendRow(ctx, style, items, width / 2, height - 10 - legendSize * 0.55);
+    }
+  }
+  const plot = { x: 12, y: top + 4, width: Math.max(10, width - 12 - right), height: Math.max(10, height - top - bottom - 4) };
+  if (legendRightX !== undefined) drawLegendColumn(ctx, style, items, legendRightX, plot.y + plot.height / 2);
+  drawSurface(ctx, style.chartArea, 0, 0, width, height);
+  drawSurface(ctx, style.plotArea, plot.x, plot.y, plot.width, plot.height);
+
+  const labelColor = chartExLabelColor(style, chart.roots[0]?.color ?? "#2456d6");
+  const tileLabel = (x: number, y: number, content: string, size: number) =>
+    roleText(style, "label", x, y, content, { color: labelColor, size, baseline: "middle" });
 
   if (chart.type === "treemap") {
     const total = chart.rows.reduce((sum, row) => sum + row.value, 0) || 1;
@@ -62,16 +84,13 @@ export function renderChartExSvg(chart: ResolvedChartExSpec, width: number, heig
     chart.rows.forEach((row) => {
       const w = Math.max(1, (row.value / total) * plot.width);
       const node = svg("g");
-      node.appendChild(svg("rect", { x, y: plot.y, width: w, height: plot.height, fill: rgbaCss(row.color), stroke: "#ffffff", "stroke-width": 1.5 }));
+      node.appendChild(svg("rect", { x, y: plot.y, width: w, height: plot.height, fill: row.color, stroke: "#ffffff", "stroke-width": 1.5 }));
       if (chart.showDataLabels && w > 26) {
-        const label = chart.labelContent === "value" ? String(row.value) : row.path[row.path.length - 1] ?? "";
-        node.appendChild(svg("text", {
-          x: x + w / 2, y: plot.y + plot.height / 2, "text-anchor": "middle", "dominant-baseline": "middle",
-          "font-family": style.fontFamily, "font-size": Math.min(style.labelSize, Math.max(8, Math.min(w * 0.22, plot.height * 0.3))),
-          fill: textColor(row.color),
-        }, label));
+        const content = chart.labelContent === "value" ? String(row.value) : row.path[row.path.length - 1] ?? "";
+        const size = Math.min(style.roles.label.size, Math.max(8, Math.min(w * 0.22, plot.height * 0.3)));
+        node.appendChild(tileLabel(x + w / 2, plot.y + plot.height / 2, content, size));
       }
-      root.appendChild(node);
+      ctx.root.appendChild(node);
       x += w;
     });
   } else {
@@ -80,22 +99,20 @@ export function renderChartExSvg(chart: ResolvedChartExSpec, width: number, heig
     const radius = Math.max(12, Math.min(plot.width, plot.height) / 2 - 4);
     const inner = radius * 0.22;
     const ring = (radius - inner) / Math.max(1, chart.depth);
-    const total = chart.roots.reduce((sum, r) => sum + r.value, 0) || 1;
+    const total = chart.roots.reduce((sum, root) => sum + root.value, 0) || 1;
     const draw = (node: ResolvedHierarchyNode, start: number, end: number): void => {
       const r0 = inner + node.level * ring + 1;
       const r1 = inner + (node.level + 1) * ring - 1;
-      root.appendChild(svg("path", { d: ringSector(cx, cy, r0, Math.max(r0 + 0.5, r1), start, end), fill: rgbaCss(node.color), stroke: "#ffffff", "stroke-width": 1 }));
+      ctx.root.appendChild(svg("path", { d: ringSector(cx, cy, r0, Math.max(r0 + 0.5, r1), start, end), fill: node.color, stroke: "#ffffff", "stroke-width": 1 }));
       if (chart.showDataLabels && end - start > 0.32) {
         const mid = (start + end) / 2;
         const rMid = (r0 + r1) / 2;
-        const label = chart.labelContent === "value" ? String(node.value) : node.name;
-        root.appendChild(svg("text", {
-          x: cx + rMid * Math.cos(mid), y: cy + rMid * Math.sin(mid), "text-anchor": "middle", "dominant-baseline": "middle",
-          "font-family": style.fontFamily, "font-size": Math.min(style.labelSize, Math.max(8, ring * 0.42)), fill: textColor(node.color),
-        }, label));
+        const content = chart.labelContent === "value" ? String(node.value) : node.name;
+        const size = Math.min(style.roles.label.size, Math.max(8, ring * 0.42));
+        ctx.root.appendChild(tileLabel(cx + rMid * Math.cos(mid), cy + rMid * Math.sin(mid), content, size));
       }
       if (node.children?.length && node.level + 1 < chart.depth) {
-        const childTotal = node.children.reduce((sum, c) => sum + c.value, 0) || 1;
+        const childTotal = node.children.reduce((sum, child) => sum + child.value, 0) || 1;
         let angle = start;
         for (const child of node.children) {
           const span = ((end - start) * child.value) / childTotal;
@@ -105,23 +122,11 @@ export function renderChartExSvg(chart: ResolvedChartExSpec, width: number, heig
       }
     };
     let angle = -Math.PI / 2;
-    for (const r of chart.roots) {
-      const span = (r.value / total) * Math.PI * 2;
-      draw(r, angle, angle + span);
+    for (const root of chart.roots) {
+      const span = (root.value / total) * Math.PI * 2;
+      draw(root, angle, angle + span);
       angle += span;
     }
-    root.appendChild(svg("circle", { cx, cy, r: inner - 1, fill: "none" }));
   }
-
-  if (chart.showLegend) {
-    const names = chart.roots.map((r) => r.name);
-    const y = chart.legendPosition === "top" ? top + 2 : height - 10;
-    const startX = Math.max(12, (width - names.length * 90) / 2);
-    names.forEach((name, index) => {
-      const x = startX + index * 90;
-      root.appendChild(svg("rect", { x, y: y - style.legendSize, width: 9, height: 9, rx: 2, fill: rgbaCss(chart.roots[index]!.color) }));
-      root.appendChild(svg("text", { x: x + 13, y, "font-family": style.fontFamily, "font-size": style.legendSize, fill: style.labelColor }, name));
-    });
-  }
-  return root;
+  return finishChartSvg(ctx);
 }
