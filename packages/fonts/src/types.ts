@@ -86,7 +86,6 @@ export interface SystemFontEntry {
 }
 
 export interface FontLibraryRegistry {
-  version: number;
   note?: string;
   fonts: BuiltinFontEntry[];
   systemFonts: SystemFontEntry[];

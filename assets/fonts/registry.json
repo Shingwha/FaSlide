@@ -1,5 +1,4 @@
 {
- "version": 2,
  "note": "FaSlide built-in font library. All library fonts are free for commercial use and support subset embedding. family is the canonical registered family name (name ID 16 preferred, ID 1 fallback) and is the only accepted string value for a theme font. Assign it to a role in defineTheme, for example fonts: { heading: \"Source Han Serif CN\" }; faslide fonts list prints the accepted names. For a project-local font, assign { file: \"assets/fonts/Name.ttf\" }; its family metadata is read from the font file. systemFonts are reference metadata only: they have no downloadable bytes and cannot be selected as FaSlide theme fonts.",
  "fonts": [
   {

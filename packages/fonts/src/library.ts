@@ -150,9 +150,6 @@ function normalizeSystemEntry(raw: unknown, index: number): SystemFontEntry {
 
 function normalizeRegistry(raw: unknown): FontLibraryRegistry {
   if (!isRecord(raw)) throw new Error("@faslide/fonts: 字体库注册表根节点必须是对象");
-  if (typeof raw.version !== "number" || !Number.isFinite(raw.version)) {
-    throw new Error("@faslide/fonts: 字体库注册表 version 必须是数值");
-  }
   if (!Array.isArray(raw.fonts)) throw new Error("@faslide/fonts: 字体库注册表 fonts 必须是数组");
   if (!Array.isArray(raw.systemFonts)) throw new Error("@faslide/fonts: 字体库注册表 systemFonts 必须是数组");
   const fonts = raw.fonts.map((item, index) => normalizeRegistryEntry(item, index));
@@ -175,7 +172,7 @@ function normalizeRegistry(raw: unknown): FontLibraryRegistry {
     if (files.has(entry.file)) throw new Error(`@faslide/fonts: 字体库注册表 fonts 出现重复 file "${entry.file}"`);
     files.add(entry.file);
   }
-  const registry: FontLibraryRegistry = { version: raw.version, fonts, systemFonts };
+  const registry: FontLibraryRegistry = { fonts, systemFonts };
   if (raw.note !== undefined) {
     if (typeof raw.note !== "string") throw new Error("@faslide/fonts: 字体库注册表 note 必须是字符串");
     registry.note = raw.note;
