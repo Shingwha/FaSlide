@@ -1,6 +1,6 @@
 import { zipSync } from "@faslide/core/zip";
 import type { AssetTable, DeckMeta, Scene, SceneChartExNode, SceneNode, SceneShapeNode, SceneTableNode, SceneChartNode } from "@faslide/ir";
-import type { FontEmbeddingFaceReport, FontEmbeddingReport } from "@faslide/contracts";
+import { SCHEMA_VERSION, type FontEmbeddingFaceReport, type FontEmbeddingReport } from "@faslide/contracts";
 
 import { buildFntdata, type FontRegistry } from "@faslide/fonts";
 import { buildChartExParts, buildChartParts, CHARTEX_FALLBACK_MEDIA_NAME, CHARTEX_FALLBACK_PNG_BASE64 } from "./charts/index";
@@ -127,7 +127,7 @@ interface MediaPart {
 export async function writePptx(compilation: PptxCompilation, options: PptxOptions = {}): Promise<PptxWriteResult> {
   const scene = compilation.scene;
   const resources = { fonts: compilation.fonts, images: compilation.assets };
-  if (!scene || scene.schema !== 1) throw new PptxUnsupportedError("writePptx 只接受 schema=1 的 Scene");
+  if (!scene || scene.schema !== SCHEMA_VERSION) throw new PptxUnsupportedError(`writePptx 只接受 schema=${SCHEMA_VERSION} 的 Scene`);
   if (!scene.pages.length) throw new PptxUnsupportedError("Scene 没有页面，无法导出 PPTX");
   if (!resources?.fonts) throw new PptxUnsupportedError("writePptx 需要 resources.fonts（FontRegistry）");
   if (!resources.images) throw new PptxUnsupportedError("writePptx 需要 resources.images（LoadedAsset Map）");

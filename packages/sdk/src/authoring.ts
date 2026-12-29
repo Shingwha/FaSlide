@@ -1,3 +1,4 @@
+import { SCHEMA_VERSION, type SchemaVersion } from "@faslide/contracts";
 import type {
   ChartStyleLike,
   ColorValue,
@@ -369,7 +370,7 @@ export type SlideInput = Omit<Slide, "kind" | "children"> & { children?: AuthorC
 
 export interface Presentation {
   kind: "presentation";
-  schemaVersion: 1;
+  schemaVersion: SchemaVersion;
   title: string;
   theme: ThemeDefinition;
   size?: Size;
@@ -561,7 +562,7 @@ export function Presentation(input: PresentationInput): Presentation {
   return {
     ...rest,
     kind: "presentation",
-    schemaVersion: 1,
+    schemaVersion: SCHEMA_VERSION,
     theme: themeDefinition(theme),
     ...(normalizedSize ? { size: normalizedSize } : {}),
     sections: [...sections],

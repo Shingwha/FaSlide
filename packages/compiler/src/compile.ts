@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { CAPABILITIES, diagnostic, sortDiagnostics, type Capability, type CapabilityReport, type CapabilityUsage, type Crop, type Diagnostic, type Rect } from "@faslide/contracts";
+import { CAPABILITIES, diagnostic, SCHEMA_VERSION, sortDiagnostics, type Capability, type CapabilityReport, type CapabilityUsage, type Crop, type Diagnostic, type Rect } from "@faslide/contracts";
 import { type AssetTable, type BackgroundDef, type ChartSpecDef, type ChartExSpecDef, type ChartNodeDef, type CompileResult, type DeckDoc, type DeckMeta, type DocNode, type EquationNodeDef, type GroupNodeDef, type HexColor, type PictureNodeDef, type LoadedAsset, type PaintDef, type ResolvedBackgroundLayer, type ResolvedPaint, type ResolvedShadow, type ResolvedStroke, type Scene, type SceneAssetManifest, type ScenePictureNode, type SceneEquationNode, type SceneGroupNode, type SceneNode, type ScenePage, type SceneShapeNode, type SceneTableNode, type ShadowDef, type ShapeNodeDef, type StrokeDef, type SlideTransitionType, type TableNodeDef, type Theme } from "@faslide/ir";
 
 import { resolveColor, getColorRole } from "@faslide/ir";
@@ -614,7 +614,7 @@ function resolveVisualNode(node: FramedVisualNode, ctx: ComposeContext, resolve:
 
 function buildEmptyScene(doc: DeckDoc): Scene {
   return {
-    schema: 1,
+    schema: SCHEMA_VERSION,
     name: doc.meta?.title ?? "Untitled",
     size: { width: doc.size?.width ?? 1280, height: doc.size?.height ?? 720 },
     meta: { ...doc.meta, title: doc.meta?.title ?? "Untitled" },
@@ -636,7 +636,7 @@ export interface CompileRun {
 export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOptions = {}): Promise<CompileRun> {
   const bag = new DiagnosticsBag();
   const assets: AssetTable = options.assets ?? new Map();
-  if (!doc || doc.schema !== 1) {
+  if (!doc || doc.schema !== SCHEMA_VERSION) {
     bag.error("DOC_INVALID", `Unsupported document schema: ${String((doc as { schema?: unknown } | undefined)?.schema)}.`);
     const scene = buildEmptyScene(doc ?? ({} as DeckDoc));
     return { result: { scene, diagnostics: bag.uniqueSorted(), pageHashes: {} } };
@@ -803,7 +803,7 @@ export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOption
   }
 
   const scene: Scene = {
-    schema: 1,
+    schema: SCHEMA_VERSION,
     name: doc.meta.title,
     size: { ...doc.size },
     meta: { ...doc.meta },

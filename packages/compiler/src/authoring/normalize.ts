@@ -1,4 +1,4 @@
-import { diagnostic, frameRuleForGeometry, isPresetShapeName, isValidFrame, PRESET_SHAPES, resolvePresetAdjustments, type Diagnostic, type FrameRule, type Rect } from "@faslide/contracts";
+import { diagnostic, frameRuleForGeometry, isPresetShapeName, isValidFrame, PRESET_SHAPES, resolvePresetAdjustments, SCHEMA_VERSION, type Diagnostic, type FrameRule, type Rect } from "@faslide/contracts";
 import { type ArrowType, type BackgroundDef, type ChartExSpecDef, type ChartNodeDef, type ChartSeriesDef, type ChartSpecDef, type ChartYAxisDef, type ContainerNodeDef, type DeckDoc, type DocNode, type EquationNodeDef, type GeometryDef, type GroupNodeDef, type PictureNodeDef, type MarkStyleDef, type MotionSpec, type ParagraphDef, type ParagraphListDef, type PathCommand, type RunDef, type SectionDoc, type ShapeNodeDef, type SlideDoc, type TableCellDef, type TableColumnDef, type TableNodeDef, type TextBodyDef } from "@faslide/ir";
 
 import type {
@@ -973,12 +973,12 @@ function collectAnimations(node: any, pageId: string, sink: MotionSpec[]): void 
 }
 
 function emptyDoc(): DeckDoc {
-  return { schema: 1, meta: { title: "Untitled" }, size: { width: 1280, height: 720 }, theme: undefined as any, sections: [] };
+  return { schema: SCHEMA_VERSION, meta: { title: "Untitled" }, size: { width: 1280, height: 720 }, theme: undefined as any, sections: [] };
 }
 
 function normalizeAuthorDeckUnsafe(source: Presentation): NormalizeResult {
   const diagnostics: Diagnostic[] = [];
-  if (!isRecord(source) || source.kind !== "presentation" || source.schemaVersion !== 1) {
+  if (!isRecord(source) || source.kind !== "presentation" || source.schemaVersion !== SCHEMA_VERSION) {
     diagnostics.push(diagnostic("error", "DOC_INVALID", "compileDeck expects a Presentation returned by Presentation(...)."));
     return { doc: emptyDoc(), diagnostics };
   }
@@ -1068,7 +1068,7 @@ function normalizeAuthorDeckUnsafe(source: Presentation): NormalizeResult {
     sections.push(section);
   }
   const doc: DeckDoc = {
-    schema: 1,
+    schema: SCHEMA_VERSION,
     meta,
     size: { width: size.width, height: size.height },
     theme: themeCtx.theme,

@@ -102,3 +102,5 @@ Build results include a font embedding report with requested mode, used faces, e
 ## 11. Schema versioning
 
 0.1.1 publishes contracts, IR, compiler, and writer as one versioned line. Consumers should use package versions from the same release.
+
+The authoring document, DeckDoc, and Scene share one format generation (`SCHEMA_VERSION` in `@faslide/contracts`), bumped only when their serialized shape changes incompatibly. Gallery manifests and Scene Bundles are build artifacts rebuilt and deployed together with the gallery app, so they carry no schema version and are validated structurally.

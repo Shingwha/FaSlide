@@ -1,4 +1,4 @@
-import type { Crop, Diagnostic, Insets, Px, PresetShapeName, Rect, Size } from "@faslide/contracts";
+import type { Crop, Diagnostic, Insets, Px, PresetShapeName, Rect, SchemaVersion, Size } from "@faslide/contracts";
 
 /* -------------------------------------------------------------------------- */
 /* Colour and paint                                                            */
@@ -685,7 +685,7 @@ export interface DeckDefaults {
 }
 
 export interface DeckDoc {
-  schema: 1;
+  schema: SchemaVersion;
   meta: DeckMeta;
   size: Size;
   theme: Theme;
@@ -1189,7 +1189,7 @@ export interface SceneMotion {
 }
 
 export interface Scene {
-  schema: 1;
+  schema: SchemaVersion;
   name: string;
   size: Size;
   meta: DeckMeta;
