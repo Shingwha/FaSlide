@@ -5,10 +5,10 @@
   z-index: 10;
   width: 100%;
   height: var(--header-height);
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--paper) 74%, transparent);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  backdrop-filter: blur(14px) saturate(1.2);
+  border-bottom: 1px solid var(--header-line);
+  background: var(--header-bg);
+  -webkit-backdrop-filter: var(--header-blur);
+  backdrop-filter: var(--header-blur);
 }
 .site-header-inner {
   width: min(100%, var(--content));
@@ -50,9 +50,9 @@
 .deck-card { display: block; min-width: 0; padding-bottom: var(--grid-gap-y); grid-row-end: span var(--masonry-span, 1); }
 .deck-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .deck-card-cover {
-  --glass-bg: rgb(14 15 17 / 0.5);
-  --glass-line: rgb(255 255 255 / 0.18);
-  --glass-blur: blur(16px) saturate(1.3);
+  --glass-bg: rgb(14 15 17 / 0.36);
+  --glass-line: rgb(255 255 255 / 0.16);
+  --glass-blur: blur(20px) saturate(1.45);
   position: relative;
   aspect-ratio: var(--ratio, 16 / 9);
   overflow: hidden;
@@ -75,6 +75,7 @@
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   color: #fff;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.14);
   opacity: 0;
   transform: translateY(-6px);
   transition: opacity 180ms ease, transform 180ms ease;
@@ -91,6 +92,7 @@
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   color: #fff;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.14);
   opacity: 0;
   transform: translateY(8px);
   transition: opacity 180ms ease, transform 180ms ease;
@@ -102,8 +104,8 @@
 .deck-card:focus-visible .deck-card-caption { opacity: 1; transform: translateY(0); }
 .deck-card-caption-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .deck-card-caption-row h3 { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
-.deck-card-caption-row > span { flex: none; font-family: var(--font-mono); font-size: 9px; color: rgb(255 255 255 / 0.76); white-space: nowrap; }
-.deck-card-tags { margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 10px; color: rgb(255 255 255 / 0.7); }
+.deck-card-caption-row > span { flex: none; font-family: var(--font-mono); font-size: 9px; color: rgb(255 255 255 / 0.84); white-space: nowrap; }
+.deck-card-tags { margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 10px; color: rgb(255 255 255 / 0.78); }
 .deck-card-tags span + span::before { content: "·"; padding: 0 7px; color: #ff8a63; }
 .empty-state { padding: 72px 0; text-align: center; border-top: 1px solid var(--line); }
 .empty-state p { font-family: var(--font-display); font-size: 28px; }
