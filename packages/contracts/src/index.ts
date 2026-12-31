@@ -8,3 +8,4 @@ export * from "./schema";
 export * from "./values";
 export * from "./presets";
 export * from "./geometry";
+export * from "./powerpoint";
