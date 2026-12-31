@@ -1,12 +1,12 @@
 {
   "name": "@faslide/cli",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@faslide/build": "0.2.0",
-    "@faslide/render": "0.2.0",
-    "@faslide/fonts": "0.2.0",
-    "@faslide/contracts": "0.2.0"
+    "@faslide/build": "0.2.1",
+    "@faslide/render": "0.2.1",
+    "@faslide/fonts": "0.2.1",
+    "@faslide/contracts": "0.2.1"
   }
 }
