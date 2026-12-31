@@ -1,6 +1,6 @@
 {
   "name": "@faslide/sdk",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "type": "module",
   "exports": {
@@ -9,6 +9,6 @@
     "./theme-defaults": "./src/theme-defaults.ts"
   },
   "dependencies": {
-    "@faslide/contracts": "0.2.1"
+    "@faslide/contracts": "0.2.2"
   }
 }
