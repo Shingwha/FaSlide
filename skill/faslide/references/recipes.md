@@ -616,16 +616,18 @@ connector({ from: [120, 600], to: [520, 600] });
 Use `side` anchors (defaults `right` → `left`) for ordinary flows; use `site` for the extra 45° points on ellipses (1/3/5/7) or a known native index on another preset shape. Bound endpoints stay glued when shapes move in PowerPoint, and elbow/curved geometry is re-routed natively when the layout changes. Non-preset targets (paths, lines, groups, tables, charts, pictures) anchor visually with `CONNECTOR_UNBOUND`.
 
 
-## 9. Animation
+## 9. Animation and transitions
+
+Effect ids are PowerPoint gallery names; timing options, parameter ranges and target rules live in [api.md §13](api.md#13-presentation-slides-backgrounds-animation-and-transitions). Animation is inline on eligible nodes.
 
 ```ts
-import { rect, roundRect, text } from "@faslide/sdk";
+import { ellipse, rect, roundRect, Slide, text } from "@faslide/sdk";
 import theme from "./theme";
 
 rect({
   frame: [88, 180, 120, 120],
   style: { fill: theme.colors.primary },
-  animation: { effect: "fadeIn", duration: 400 },
+  animation: { effect: "fade", duration: 400 }, // Fade (entrance)
 });
 
 roundRect({
@@ -635,41 +637,83 @@ roundRect({
   animation: { effect: "flyIn", from: "bottom", duration: 500, delay: 100 },
 });
 
-text({
-  frame: [88, 340, 600, 80],
-  text: "Fade text",
-  style: theme.textStyles.body,
-  animation: { effect: "fadeIn", start: "withPrevious", duration: 300 },
+rect({
+  frame: [88, 340, 120, 120],
+  style: { fill: theme.colors.accent },
+  animation: { effect: "fade", category: "exit", duration: 300, start: "withPrevious" }, // Fade (exit)
 });
 ```
 
-Instant effects do not accept `duration`:
+Timing options (`start`, `delay`, `duration`, `repeat`, `autoReverse`, `rewind`, `easing`):
 
 ```ts
 rect({
-  frame: [88, 180, 120, 120],
+  frame: [240, 340, 120, 120],
   style: { fill: theme.colors.primary },
-  animation: { effect: "appear" },
-});
-
-rect({
-  frame: [240, 180, 120, 120],
-  style: { fill: theme.colors.accent },
-  animation: { effect: "disappear", delay: 200 },
+  animation: {
+    effect: "spin",
+    degrees: 180,
+    duration: 600,
+    repeat: 2,
+    autoReverse: true,
+    rewind: true,
+    easing: { accel: 0.3, decel: 0.2 },
+    start: "withPrevious",
+  },
 });
 ```
 
-Motion paths use logical pixel offsets:
+Emphasis and instant effects:
+
+```ts
+rect({ frame: [400, 180, 120, 120], style: { fill: theme.colors.primary }, animation: { effect: "pulse", scale: 1.08, duration: 600 } });
+rect({ frame: [560, 180, 120, 120], style: { fill: theme.colors.primary }, animation: { effect: "transparency", transparency: 0.5, autoReverse: true } });
+rect({ frame: [720, 180, 120, 120], style: { fill: theme.colors.accent }, animation: { effect: "fillColor", color: theme.colors.primary } });
+rect({ frame: [400, 340, 120, 120], style: { fill: theme.colors.primary }, animation: { effect: "appear" } }); // instant: no duration
+```
+
+Motion paths: presets expand at compile time; `custom` takes L / C segments in pixel offsets:
 
 ```ts
 ellipse({
-  frame: [88, 360, 96, 96],
-  style: { fill: theme.colors.blue, stroke: "none" },
+  frame: [88, 480, 96, 96],
+  style: { fill: theme.colors.primary, stroke: "none" },
   animation: {
     effect: "motionPath",
-    path: { segments: [{ type: "L", x: 320, y: 0 }] },
+    path: { type: "line", direction: "right", distance: 320 },
+    duration: 1200,
+    easing: { accel: 0.25, decel: 0.25 },
+  },
+});
+
+ellipse({
+  frame: [88, 600, 96, 96],
+  style: { fill: theme.colors.accent, stroke: "none" },
+  animation: {
+    effect: "motionPath",
+    path: {
+      type: "custom",
+      segments: [
+        { type: "L", x: 200, y: 0 },
+        { type: "C", c1x: 260, c1y: 0, c2x: 300, c2y: -60, x: 320, y: -60 },
+      ],
+    },
     duration: 1200,
   },
+});
+```
+
+Slide transitions are objects on `Slide`. `morph` interpolates shapes that share a `!!`-prefixed `name` on adjacent slides (PowerPoint 2019+, older versions fall back to `fade`):
+
+```ts
+Slide({ id: "cover", transition: { effect: "fade", duration: 600 }, children: [...] });
+
+Slide({
+  id: "state-b",
+  transition: { effect: "morph", duration: 900, advanceAfter: 1200 }, // auto-advances after 1.2s
+  children: [
+    rect({ id: "core", name: "!!core", frame: [100, 100, 200, 200], style: { fill: theme.colors.primary } }),
+  ],
 });
 ```
 

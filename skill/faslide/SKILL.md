@@ -22,7 +22,7 @@ Start with the lightest document that answers the task:
 | Charts, chart styles, and reusable chart cards | [recipes.md](references/recipes.md#6-charts) |
 | Layout, reusable functions, parametric composition | [recipes.md](references/recipes.md#7-layout--functions) |
 | Connectors, bound flow lines, process diagrams | [recipes.md](references/recipes.md#8-connectors) |
-| Animation | [recipes.md](references/recipes.md#9-animation) |
+| Animation, timing, transitions, Morph | [recipes.md](references/recipes.md#9-animation-and-transitions) |
 | Exact type, default, or semantic | [api.md](references/api.md) |
 | Build error | [api.md](references/api.md#15-diagnostics) |
 | Visual direction, style, composition, imagery, checklist | [design.md](references/design.md) |

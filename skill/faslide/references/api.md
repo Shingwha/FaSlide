@@ -826,7 +826,7 @@ Use the nested `title`, `label`, `axis`, and `legend` roles for chart text styli
 
 Supported families: column, bar, line, area, pie, doughnut, scatter, bubble, radar, candlestick, waterfall, combo, treemap, and sunburst.
 
-## 13. Presentation, slides, backgrounds, and animation
+## 13. Presentation, slides, backgrounds, animation, and transitions
 
 ```ts
 type BackgroundInput = Exclude<FillValue, "none"> | {
@@ -835,38 +835,6 @@ type BackgroundInput = Exclude<FillValue, "none"> | {
   crop?: { left?: number; top?: number; right?: number; bottom?: number };
   opacity?: number;
 };
-
-type InstantAnimationSpec = {
-  effect: "appear" | "disappear";
-  start?: AnimationStart;
-  delay?: number;
-  duration?: never;
-};
-
-type TimedAnimationSpec =
-  | { effect: "fadeIn" | "fadeOut" | "zoom" | "zoomOut"; start?: AnimationStart; duration?: number; delay?: number }
-  | { effect: "flyIn"; from?: AnimationEdge; start?: AnimationStart; duration?: number; delay?: number }
-  | { effect: "flyOut"; to?: AnimationEdge; start?: AnimationStart; duration?: number; delay?: number }
-  | { effect: "wipe" | "wipeOut"; direction?: AnimationDirection; start?: AnimationStart; duration?: number; delay?: number }
-  | { effect: "pulse"; scale?: number; start?: AnimationStart; duration?: number; delay?: number }
-  | { effect: "grow"; scale?: number; start?: AnimationStart; duration?: number; delay?: number }
-  | { effect: "spin"; degrees?: number; start?: AnimationStart; duration?: number; delay?: number }
-  | { effect: "motionPath"; path: AnimationPath; start?: AnimationStart; duration?: number; delay?: number };
-
-type AnimationSpec = InstantAnimationSpec | TimedAnimationSpec;
-
-type AnimationStart = "onClick" | "withPrevious" | "afterPrevious";
-type AnimationEdge = "top" | "right" | "bottom" | "left";
-type AnimationDirection = "up" | "right" | "down" | "left";
-interface AnimationPath {
-  origin?: { x: number; y: number };
-  segments: readonly (
-    | { type: "L"; x: number; y: number }
-    | { type: "C"; c1x: number; c1y: number; c2x: number; c2y: number; x: number; y: number }
-  )[];
-}
-
-`AnimationPath` coordinates are logical pixel offsets from the node's layout position, not slide fractions.
 
 interface Section {
   kind: "section";
@@ -881,11 +849,9 @@ interface Slide {
   id?: string;
   background?: BackgroundInput;
   notes?: string;
-  transition?: SlideTransition;
+  transition?: TransitionSpec;
   children: AuthorChildren;
 }
-
-type SlideTransition = "fade" | "push" | "wipe" | "cover" | "dissolve" | "zoom";
 
 interface Presentation {
   kind: "presentation";
@@ -906,17 +872,84 @@ interface Presentation {
 
 Background precedence: slide → section → presentation defaults → theme background.
 
-Animation is inline on eligible nodes:
+### Object animation
+
+Animation is inline on eligible nodes (`animation?: AnimationSpec | readonly AnimationSpec[]`). Effect ids are PowerPoint gallery names, and every effect shares the same timing options:
+
+```ts
+interface AnimationTiming {
+  start?: "onClick" | "withPrevious" | "afterPrevious"; // default "onClick"
+  delay?: number;                        // ms, default 0
+  duration?: number;                     // ms; defaults to the effect's PowerPoint default
+  repeat?: number | "untilEndOfSlide";   // default 1
+  autoReverse?: boolean;                 // default false
+  rewind?: boolean;                      // rewind when done playing, default false
+  easing?: { accel?: number; decel?: number }; // 0..1 fractions, accel + decel <= 1, default 0/0
+}
+```
+
+| effect | gallery | parameters (default) | notes |
+|---|---|---|---|
+| `appear` | entrance | — | instant |
+| `disappear` | exit | — | instant |
+| `fade` | entrance / exit | `category?` | |
+| `flyIn` | entrance | `from?: top / right / bottom / left` (`bottom`) | |
+| `flyOut` | exit | `to?: top / right / bottom / left` (`bottom`) | |
+| `floatIn` | entrance | `from?: top / right / bottom / left` (`bottom`) | fade + 10% slide drift |
+| `floatOut` | exit | `to?: top / right / bottom / left` (`bottom`) | |
+| `split` | entrance / exit | `category?`, `orientation?: horizontal / vertical` (`vertical`), `variant?: in / out` (`in`) | |
+| `wipe` | entrance / exit | `category?`, `from?: top / right / bottom / left` (`bottom`) | |
+| `wheel` | entrance / exit | `category?`, `spokes?: 1..8` (`1`) | |
+| `zoom` | entrance / exit | `category?` | |
+| `pulse` | emphasis | `scale?: 1..4` (`1.08`) | always auto-reverses |
+| `teeter` | emphasis | `degrees?: 0<d≤30` (`4`) | always auto-reverses |
+| `spin` | emphasis | `degrees?: ±3600, not 0` (`360`) | positive rotates clockwise |
+| `growShrink` | emphasis | `scale?: 0.01..10, not 1` (`1.5`) | 1.5 grows to 150% |
+| `transparency` | emphasis | `transparency?: 0..1` (`0.5`) | fades to that transparency |
+| `fillColor` | emphasis | `color: ColorValue` (required) | shape targets only |
+| `fontColor` | emphasis | `color: ColorValue` (required) | text shape targets only |
+| `blink` | emphasis | — | discrete visibility toggle |
+| `motionPath` | path | `path: MotionPathInput`, `rotateAlongPath?: boolean` (`false`) | |
+
+- Presets PowerPoint names identically in the entrance and exit galleries (`fade`, `split`, `wipe`, `wheel`, `zoom`) pick the gallery with `category: "entrance" | "exit"` (default `entrance`). Every other effect implies its gallery and rejects `category`.
+- Instant effects (`appear`, `disappear`) accept only `start` and `delay`.
+- `pulse` and `teeter` reverse automatically; passing `autoReverse` is rejected.
+- `motionPath` coordinates are logical pixel offsets from the node's layout position. Presets expand at compile time; `custom` takes L (line) and C (cubic Bezier) segments:
+
+```ts
+type MotionPathInput =
+  | { type: "custom"; origin?: { x: number; y: number }; segments: readonly (
+      | { type: "L"; x: number; y: number }
+      | { type: "C"; c1x: number; c1y: number; c2x: number; c2y: number; x: number; y: number }
+    )[] }
+  | { type: "line"; direction: "up" | "right" | "down" | "left"; distance: number }
+  | { type: "arc"; width: number; height: number; direction?: "clockwise" | "counterclockwise" }
+  | { type: "turn"; direction: "up" | "right" | "down" | "left"; turn?: "left" | "right"; distance: number }
+  | { type: "circle"; radius: number; startAngle?: number; sweep?: number };
+```
 
 ```ts
 rect({
   frame: [0, 0, 100, 100],
   style: { fill: theme.colors.primary },
-  animation: { effect: "fadeIn", duration: 400 },
+  animation: { effect: "fade", duration: 400 },
 });
 ```
 
-Layout containers, equations, formula-bearing nodes, and children inside native groups cannot be individual animation targets.
+Eligible targets are top-level shapes, pictures, tables, charts, chartex and groups. Layout containers, equations, and children inside native groups cannot be individual animation targets; animate the whole group instead. `fillColor` requires a shape target and `fontColor` requires a text shape target.
+
+### Slide transitions
+
+```ts
+interface TransitionSpec {
+  effect: "fade" | "push" | "wipe" | "cover" | "dissolve" | "zoom" | "morph";
+  duration?: number;       // ms; default 500 (morph 2000)
+  advanceAfter?: number;   // ms; auto-advance to the next slide (advTm)
+  by?: "object" | "word" | "character"; // morph only, default "object"
+}
+```
+
+`morph` writes the Office 2015 `p159:morph` extension with a `fade` fallback and requires PowerPoint 2019+. Adjacent slides are interpolated by matching shapes whose `name` starts with `!!` (for example `!!core`).
 
 ## 14. Build and diagnostics
 
@@ -1019,6 +1052,7 @@ Diagnostics contain `code`, `severity`, `message`, and page/node context when av
 | `MOTION_PARAM_INVALID` | An animation parameter is invalid | Use the documented range/value |
 | `MOTION_TARGET_MISSING` | The animation target does not exist | Check the target node |
 | `TRANSITION_UNSUPPORTED` | The slide transition is unknown | Use a supported transition |
+| `TRANSITION_PARAM_INVALID` | A transition parameter is invalid | Use the documented range/value or effect |
 | `CAPABILITY_UNSUPPORTED` | A feature is not implemented for this target | Use the supported alternative |
 | `CAPABILITY_APPROXIMATION` | A feature uses an approximation | Review the capability report |
 | `CAPABILITY_VERSION` | A feature requires a newer target version | Use a compatible target |
