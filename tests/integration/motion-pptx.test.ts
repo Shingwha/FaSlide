@@ -145,6 +145,19 @@ describe("object animation XML", () => {
     expect(xml.match(/<p:bldP /g)).toHaveLength(3);
   });
 
+  it("writes grpId only on the first effect of each shape", async () => {
+    const xml = await slideXml([
+      rect("two", [
+        { effect: "motionPath", path: { type: "line", direction: "right", distance: 200 }, duration: 800, start: "withPrevious" },
+        { effect: "fillColor", color: theme.colors.accent!, duration: 500, start: "withPrevious" },
+      ]),
+    ]);
+    const effectTags = [...xml.matchAll(/<p:cTn id="\d+" presetID="[^"]+"[^>]*>/g)].map((match) => match[0]);
+    expect(effectTags).toHaveLength(2);
+    expect(effectTags[0]).toContain('grpId="0"');
+    expect(effectTags[1]).not.toContain("grpId");
+  });
+
   it("starts a leading withPrevious effect automatically", async () => {
     const xml = await slideXml([rect("a", { effect: "fade", start: "withPrevious" })]);
     expect(xml).toContain('<p:cond delay="indefinite"/><p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond>');

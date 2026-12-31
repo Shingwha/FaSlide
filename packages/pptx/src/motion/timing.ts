@@ -6,7 +6,7 @@ import { primitiveXml, type PrimitiveContext } from "./primitives";
 
 export type { MotionTargetInfo } from "./builds";
 
-function effectAttrs(motion: ResolvedMotion, nodeType: string): string {
+function effectAttrs(motion: ResolvedMotion, nodeType: string, firstForShape: boolean): string {
   const def = motionEffect(motion.effect);
   const preset = def.preset(motion.params);
   const attrs = [
@@ -18,7 +18,9 @@ function effectAttrs(motion: ResolvedMotion, nodeType: string): string {
     motion.easing.decel > 0 ? `decel="${Math.round(motion.easing.decel * 100000)}"` : "",
     motion.autoReverse ? 'autoRev="1"' : "",
     `fill="${motion.rewind ? "remove" : "hold"}"`,
-    `grpId="0"`,
+    // PowerPoint writes grpId="0" only on the first effect of a shape; repeating it on the
+    // remaining effects of that shape makes PowerPoint skip every effect on it.
+    firstForShape ? 'grpId="0"' : "",
     `nodeType="${nodeType}"`,
   ];
   return attrs.filter(Boolean).join(" ");
@@ -34,16 +36,19 @@ export function timingXml(motion: SceneMotion, targets: ReadonlyMap<string, Moti
   let nextId = 2;
   const nid = (): number => ++nextId;
   const targetXml = (spid: number): string => `<p:tgtEl><p:spTgt spid="${spid}"/></p:tgtEl>`;
+  const groupedShapes = new Set<string>();
 
   const effectXml = (item: ResolvedMotion, nodeType: string): string => {
     const target = targets.get(item.target);
     if (!target) throw new PptxUnsupportedError(`动画目标 ${item.target} 在本页没有对应的原生形状 id`);
+    const firstForShape = !groupedShapes.has(item.target);
+    groupedShapes.add(item.target);
     const def = motionEffect(item.effect);
     const ctx: PrimitiveContext = { nextId: nid, targetXml, slideSize, effectDuration: item.duration };
     const behaviors = def.behaviors(item.params, item.duration).map((primitive) => primitiveXml(primitive, target.shapeId, ctx)).join("");
     const id = nid();
     return (
-      `<p:par><p:cTn id="${id}" ${effectAttrs(item, nodeType)}>` +
+      `<p:par><p:cTn id="${id}" ${effectAttrs(item, nodeType, firstForShape)}>` +
       `<p:stCondLst><p:cond delay="${Math.round(item.delay)}"/></p:stCondLst>` +
       `<p:childTnLst>${behaviors}</p:childTnLst></p:cTn></p:par>`
     );
