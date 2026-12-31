@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { buildDeck, runFontsCli, runIconsCli, runShapesCli, type RunOutcome } from "./cli";
+import { buildDeck, runFontsCli, runIconsCli, runRenderCli, runShapesCli, type RenderCliOptions, type RunOutcome } from "./cli";
 import { findInstallRoot, getCliVersion } from "./runtime";
 import { buildRuntimeSdkFiles } from "./runtime-map";
 import { runSkillCli } from "./skill";
@@ -31,6 +31,13 @@ const HELP = `FaSlide ${CLI_VERSION} · Code-driven native editable PPTX
 
 Usage:
   faslide build <deck.ts> [-o <out.pptx>]        Validate and generate a PPTX (defaults to the entry directory)
+  faslide render <deck> [options]               Render every page to PNG through the web renderer
+      --out <dir>                               Output directory (default: <deck>/render)
+      --name <stem>                             Output filename prefix (default: exported PPT name)
+      --pages 1,3                               Render only the listed one-based pages
+      --scale <n>                               Screenshot scale factor (default: 1)
+      --browser <path>                          Chrome/Edge/Chromium executable (or set FASLIDE_BROWSER)
+      --json                                    Print a JSON summary
   faslide --version                             Show the CLI version
   faslide update check [--dir <skills-dir>]     Check for CLI and Skill updates
   faslide fonts list                             List built-in font family names
@@ -48,6 +55,7 @@ Notes:
   - build never downloads fonts. Use "faslide fonts fetch <family...>" with exact names from "faslide fonts list".
   - Resource lists print one canonical name per line. Use those names directly in the SDK.
   - Shapes are native built-in definitions and require no fetch.
+  - render uses a local Chrome/Edge/Chromium (headless) and writes <name>-01.png, <name>-02.png, ...
 `;
 
 function parseBuildArgs(args: string[]): { entry?: string; output?: string } {
@@ -70,6 +78,37 @@ function parseBuildArgs(args: string[]): { entry?: string; output?: string } {
   return { entry, output };
 }
 
+function parseRenderArgs(args: string[]): { entry?: string; options: RenderCliOptions } {
+  const options: RenderCliOptions = {};
+  let entry: string | undefined;
+  const valueAt = (index: number, flag: string): string => {
+    const value = args[index];
+    if (!value) throw new Error(`${flag} requires a value`);
+    return value;
+  };
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!;
+    if (arg === "--out" || arg === "-o") options.outDir = valueAt(++i, arg);
+    else if (arg === "--name") options.name = valueAt(++i, arg);
+    else if (arg === "--pages") {
+      const pages = valueAt(++i, arg).split(",").map((part) => Number(part.trim()));
+      if (pages.some((page) => !Number.isInteger(page) || page < 1)) {
+        throw new Error("--pages expects comma-separated page numbers starting at 1, e.g. --pages 1,3");
+      }
+      options.pages = pages;
+    } else if (arg === "--scale") {
+      const scale = Number(valueAt(++i, arg));
+      if (!Number.isFinite(scale) || scale <= 0) throw new Error("--scale expects a positive number");
+      options.scale = scale;
+    } else if (arg === "--browser") options.browser = valueAt(++i, arg);
+    else if (arg === "--json") options.json = true;
+    else if (arg.startsWith("-")) throw new Error(`Unknown option: ${arg}`);
+    else if (!entry) entry = arg;
+    else throw new Error(`Unexpected argument: ${arg}`);
+  }
+  return { ...(entry ? { entry } : {}), options };
+}
+
 async function run(): Promise<RunOutcome> {
   const argv = process.argv.slice(2);
   const command = argv.shift() ?? "help";
@@ -83,6 +122,11 @@ async function run(): Promise<RunOutcome> {
       const parsed = parseBuildArgs(argv);
       if (!parsed.entry) return { exitCode: 1, stdout: "", stderr: `Missing entry file <deck.ts>\n\n${HELP}` };
       return buildDeck(parsed.entry, { output: parsed.output });
+    }
+    if (command === "render") {
+      const parsed = parseRenderArgs(argv);
+      if (!parsed.entry) return { exitCode: 1, stdout: "", stderr: `Missing entry <deck.ts|deck-folder>\n\n${HELP}` };
+      return await runRenderCli(parsed.entry, parsed.options);
     }
     if (command === "fonts") return await runFontsCli(argv);
     if (command === "icons") return await runIconsCli(argv);

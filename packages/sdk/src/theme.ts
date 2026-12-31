@@ -1,3 +1,5 @@
+import type { PatternPreset } from "@faslide/contracts";
+
 import { DEFAULT_THEME_PARTS } from "./theme-defaults";
 export type HexColor = `#${string}`;
 
@@ -40,7 +42,21 @@ export interface LinearGradientFill {
   stops: readonly LinearGradientStop[];
 }
 
-export type FillValue = ColorValue | SolidFill | LinearGradientFill | "none";
+export interface RadialGradientFill {
+  kind: "radialGradient";
+  stops: readonly LinearGradientStop[];
+  /** Focus position relative to the shape bounds (0..1); defaults to the center. */
+  focus?: { x: number; y: number };
+}
+
+export interface PatternFill {
+  kind: "pattern";
+  pattern: PatternPreset;
+  foreground: ColorValue;
+  background: ColorValue;
+}
+
+export type FillValue = ColorValue | SolidFill | LinearGradientFill | RadialGradientFill | PatternFill | "none";
 
 export type StrokeLinecap = "butt" | "round" | "square";
 export type StrokeLinejoin = "miter" | "round" | "bevel";
@@ -65,6 +81,14 @@ export interface ShadowDescriptor {
 }
 
 export type ShadowValue = ShadowDescriptor | ShadowRef | "none";
+
+export interface GlowDescriptor {
+  color: ColorValue;
+  radius: number;
+  opacity?: number;
+}
+
+export type GlowValue = GlowDescriptor | "none";
 
 export interface PaddingSide {
   top?: SpacingValue;
@@ -94,6 +118,7 @@ export interface ShapeStyleInput {
   fill?: FillValue;
   stroke?: StrokeValue;
   boxShadow?: ShadowValue;
+  glow?: GlowValue;
   borderRadius?: RadiusValue;
   padding?: Padding;
 }
@@ -210,7 +235,20 @@ export interface ThemeLinearGradientFill {
   stops: readonly ThemeLinearGradientStop[];
 }
 
-export type ThemeFillValue = ThemeColorValue | ThemeSolidFill | ThemeLinearGradientFill | "none";
+export interface ThemeRadialGradientFill {
+  kind: "radialGradient";
+  stops: readonly ThemeLinearGradientStop[];
+  focus?: { x: number; y: number };
+}
+
+export interface ThemePatternFill {
+  kind: "pattern";
+  pattern: PatternPreset;
+  foreground: ThemeColorValue;
+  background: ThemeColorValue;
+}
+
+export type ThemeFillValue = ThemeColorValue | ThemeSolidFill | ThemeLinearGradientFill | ThemeRadialGradientFill | ThemePatternFill | "none";
 
 export interface ThemeStrokeDescriptor {
   color: ThemeColorValue;
@@ -232,6 +270,12 @@ export interface ThemeShadowDescriptor {
 }
 
 export type ThemeShadowValue = ThemeShadowDescriptor | ShadowRef | string | "none";
+export interface ThemeGlowDescriptor {
+  color: ThemeColorValue;
+  radius: number;
+  opacity?: number;
+}
+export type ThemeGlowValue = ThemeGlowDescriptor | "none";
 export type ThemePaddingSide = Partial<Record<"top" | "right" | "bottom" | "left", SpacingValue | string>>;
 export type ThemePadding = SpacingValue | string | ThemePaddingSide;
 
@@ -248,6 +292,7 @@ export interface ThemeShapeStyleInput {
   fill?: ThemeFillValue;
   stroke?: ThemeStrokeValue;
   boxShadow?: ThemeShadowValue;
+  glow?: ThemeGlowValue;
   borderRadius?: RadiusValue | string;
   padding?: ThemePadding;
 }

@@ -1,0 +1,16 @@
+{
+  "name": "@faslide/render",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@faslide/compiler": "0.2.0",
+    "@faslide/contracts": "0.2.0",
+    "@faslide/ir": "0.2.0",
+    "@faslide/scene-web": "0.2.0",
+    "esbuild": "0.28.2"
+  }
+}

@@ -1,5 +1,5 @@
 import { centipointsFromPx, emuFromPx, type Crop } from "@faslide/contracts";
-import { type ImageMaskDef, type LoadedAsset, type ResolvedBackgroundLayer, type ResolvedShadow, type ResolvedStroke, type Scene, type SceneChartExNode, type SceneChartNode, type SceneGroupNode, type ScenePictureNode, type SceneEquationNode, type SceneNode, type ScenePage, type SceneShapeNode, type SceneTableNode } from "@faslide/ir";
+import { type ConnectorBind, type ImageMaskDef, type LoadedAsset, type ResolvedBackgroundLayer, type ResolvedShadow, type ResolvedStroke, type Scene, type SceneChartExNode, type SceneChartNode, type SceneGroupNode, type ScenePictureNode, type SceneEquationNode, type SceneNode, type ScenePage, type SceneShapeNode, type SceneTableNode } from "@faslide/ir";
 
 import { chartExFrameXml, chartFrameXml, CHARTEX_FALLBACK_MEDIA_NAME } from "./charts/index";
 import { mathmlToOmml } from "./formula/index";
@@ -140,6 +140,8 @@ class SlideEmitter {
   }
 
   private eidFor(nodeId: string): number {
+    const existing = this.nodeShapeIds.get(nodeId);
+    if (existing !== undefined) return existing;
     const id = this.eid();
     this.nodeShapeIds.set(nodeId, id);
     return id;
@@ -159,24 +161,46 @@ class SlideEmitter {
     const id = this.eidFor(node.id);
     this.buildableShapes.add(node.id);
     const opacity = Math.max(0, Math.min(1, (node.opacity ?? 1) * opacityMultiplier));
-    if (node.geometry.kind === "line") {
+    if (node.geometry.kind === "line" || node.geometry.kind === "connector") {
+      const geometry = node.geometry;
       const fr = node.frame;
-      const flips = `${node.geometry.flipH ? ' flipH="1"' : ""}${node.geometry.flipV ? ' flipV="1"' : ""}`;
-      const xfrm =
-        `<a:xfrm${flips}><a:off x="${emuFromPx(fr.x)}" y="${emuFromPx(fr.y)}"/>` +
-        `<a:ext cx="${emuFromPx(fr.width)}" cy="${emuFromPx(fr.height)}"/></a:xfrm>`;
+      const rotated = geometry.kind === "connector" && geometry.routing !== "straight" && geometry.axis === "vertical";
+      let xfrm: string;
+      if (rotated) {
+        // bentConnector3 / curvedConnector3 are horizontal-first (h-v-h). Rotating the frame 90° clockwise
+        // maps that preset to a vertical-first (v-h-v) route while keeping native geometry and glue.
+        const centerX = fr.x + fr.width / 2;
+        const centerY = fr.y + fr.height / 2;
+        const flipH = geometry.flipV === true;
+        const flipV = geometry.flipH !== true;
+        const flips = `${flipH ? ' flipH="1"' : ""}${flipV ? ' flipV="1"' : ""}`;
+        xfrm =
+          `<a:xfrm${flips} rot="5400000"><a:off x="${emuFromPx(centerX - fr.height / 2)}" y="${emuFromPx(centerY - fr.width / 2)}"/>` +
+          `<a:ext cx="${emuFromPx(fr.height)}" cy="${emuFromPx(fr.width)}"/></a:xfrm>`;
+      } else {
+        const flips = `${geometry.flipH ? ' flipH="1"' : ""}${geometry.flipV ? ' flipV="1"' : ""}`;
+        xfrm =
+          `<a:xfrm${flips}><a:off x="${emuFromPx(fr.x)}" y="${emuFromPx(fr.y)}"/>` +
+          `<a:ext cx="${emuFromPx(fr.width)}" cy="${emuFromPx(fr.height)}"/></a:xfrm>`;
+      }
+      const preset = geometry.kind === "connector"
+        ? geometry.routing === "elbow" ? "bentConnector3" : geometry.routing === "curved" ? "curvedConnector3" : "straightConnector1"
+        : "straightConnector1";
+      const bindXml = (tag: "stCxn" | "endCxn", bind: ConnectorBind | undefined): string =>
+        geometry.kind === "connector" && bind ? `<a:${tag} id="${this.eidFor(bind.nodeId)}" idx="${bind.site}"/>` : "";
+      const connections = bindXml("stCxn", geometry.kind === "connector" ? geometry.bindFrom : undefined) + bindXml("endCxn", geometry.kind === "connector" ? geometry.bindTo : undefined);
       const nv =
-        `<p:nvCxnSpPr><p:cNvPr id="${id}" name="${escAttr(node.name ?? node.id)}"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>`;
+        `<p:nvCxnSpPr><p:cNvPr id="${id}" name="${escAttr(node.name ?? node.id)}"/><p:cNvCxnSpPr>${connections}</p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr>`;
       return (
-        `<p:cxnSp>${nv}<p:spPr>${xfrm}<a:prstGeom prst="straightConnector1"><a:avLst/></a:prstGeom>` +
-        `${lineXml(node.stroke, opacity)}${effectXml(node.shadow, opacity)}</p:spPr></p:cxnSp>`
+        `<p:cxnSp>${nv}<p:spPr>${xfrm}<a:prstGeom prst="${preset}"><a:avLst/></a:prstGeom>` +
+        `${lineXml(node.stroke, opacity)}${effectXml(node.shadow, opacity, node.glow)}</p:spPr></p:cxnSp>`
       );
     }
     const isPlainTextBox = node.geometry.kind === "rect" && !node.fill && !node.stroke && !!node.text;
     const cNvSpPr = isPlainTextBox ? '<p:cNvSpPr txBox="1"/>' : "<p:cNvSpPr/>";
     const nv = `<p:nvSpPr><p:cNvPr id="${id}" name="${escAttr(node.name ?? node.id)}"/>${cNvSpPr}<p:nvPr/></p:nvSpPr>`;
     // Compute body before p:spPr? shapeProps uses no state besides geometry.
-    const spPr = shapePropsXml(node.frame, node.geometry, node.fill, node.stroke, node.shadow, opacity);
+    const spPr = shapePropsXml(node.frame, node.geometry, node.fill, node.stroke, node.shadow, opacity, node.glow);
     let tx = "";
     if (node.text) {
       tx = shapeTxBodyXml(node.text, { lang: this.ctx.lang, opacityMultiplier: opacity, formulaFallback });

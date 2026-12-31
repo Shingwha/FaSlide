@@ -1,16 +1,16 @@
 {
   "name": "@faslide/compiler",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@faslide/contracts": "0.1.4",
-    "@faslide/ir": "0.1.4",
-    "@faslide/fonts": "0.1.4",
-    "@faslide/sdk": "0.1.4",
+    "@faslide/contracts": "0.2.0",
+    "@faslide/ir": "0.2.0",
+    "@faslide/fonts": "0.2.0",
+    "@faslide/sdk": "0.2.0",
     "esbuild": "0.28.2",
     "saxes": "6.0.0"
   }

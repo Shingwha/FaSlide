@@ -1,4 +1,4 @@
-import type { Crop, Diagnostic, Insets, Px, PresetShapeName, Rect, SchemaVersion, Size } from "@faslide/contracts";
+import type { Crop, Diagnostic, Insets, PatternPreset, Px, PresetShapeName, Rect, SchemaVersion, Size } from "@faslide/contracts";
 
 /* -------------------------------------------------------------------------- */
 /* Colour and paint                                                            */
@@ -15,9 +15,17 @@ export interface GradientStopDef {
   opacity?: number;
 }
 
+export interface RadialFocusDef {
+  /** Relative focus position inside the shape, 0..1 on each axis. */
+  x: number;
+  y: number;
+}
+
 export type PaintDef =
   | { kind: "solid"; color: ColorRole; opacity?: number }
-  | { kind: "linearGradient"; angle: number; stops: GradientStopDef[] };
+  | { kind: "linearGradient"; angle: number; stops: GradientStopDef[] }
+  | { kind: "radialGradient"; stops: GradientStopDef[]; focus?: RadialFocusDef }
+  | { kind: "pattern"; pattern: PatternPreset; foreground: ColorRole; background: ColorRole };
 
 /** 线条端点箭头样式；"none" 表示该端不画箭头。 */
 export type ArrowType = "none" | "triangle" | "stealth" | "diamond" | "oval";
@@ -44,6 +52,12 @@ export interface ShadowDef {
   opacity?: number;
 }
 
+export interface GlowDef {
+  color: ColorRole;
+  radius: number;
+  opacity?: number;
+}
+
 export interface ResolvedGradientStop {
   position: number;
   color: HexColor;
@@ -52,7 +66,9 @@ export interface ResolvedGradientStop {
 
 export type ResolvedPaint =
   | { kind: "solid"; color: HexColor; opacity?: number }
-  | { kind: "linearGradient"; angle: number; stops: ResolvedGradientStop[] };
+  | { kind: "linearGradient"; angle: number; stops: ResolvedGradientStop[] }
+  | { kind: "radialGradient"; stops: ResolvedGradientStop[]; focus?: RadialFocusDef }
+  | { kind: "pattern"; pattern: PatternPreset; foreground: HexColor; background: HexColor };
 
 export interface ResolvedStroke {
   color: HexColor;
@@ -71,6 +87,12 @@ export interface ResolvedShadow {
   blur: number;
   offsetX: number;
   offsetY: number;
+  opacity?: number;
+}
+
+export interface ResolvedGlow {
+  color: HexColor;
+  radius: number;
   opacity?: number;
 }
 
@@ -346,6 +368,23 @@ export type PathCommand =
   | { type: "C"; c1x: number; c1y: number; c2x: number; c2y: number; x: number; y: number }
   | { type: "Z" };
 
+export type ConnectorSide = "top" | "right" | "bottom" | "left";
+export type ConnectorRouting = "straight" | "elbow" | "curved";
+/** Route orientation of a bent connector: horizontal-first (h-v-h) or vertical-first (v-h-v). */
+export type ConnectorAxis = "horizontal" | "vertical";
+
+/** Authored connector endpoint: an absolute point or an anchor on a sibling shape. */
+export type ConnectorAnchorDef =
+  | { x: number; y: number }
+  | { node: string; side?: ConnectorSide; site?: number };
+
+/** Native connection-site reference written as stCxn/endCxn. */
+export interface ConnectorBind {
+  nodeId: string;
+  site: number;
+}
+
+/** Authored geometry (doc model). Connector anchors resolve into frame + flips at compile time. */
 export type GeometryDef =
   | { kind: "rect" }
   | { kind: "roundRect"; radius: number }
@@ -353,7 +392,13 @@ export type GeometryDef =
   | { kind: "preset"; name: PresetShapeName; adjustments?: Readonly<Record<string, number>> }
   | { kind: "path"; viewBox: Size; commands: PathCommand[] }
   /** 原生直线/连接线：连接 frame 的一组对角点，从 (flipH ? w : 0, flipV ? h : 0) 指向另一角。 */
-  | { kind: "line"; flipH?: boolean; flipV?: boolean; startArrow?: ArrowType; endArrow?: ArrowType };
+  | { kind: "line"; flipH?: boolean; flipV?: boolean; startArrow?: ArrowType; endArrow?: ArrowType }
+  | { kind: "connector"; routing: ConnectorRouting; from: ConnectorAnchorDef; to: ConnectorAnchorDef; startArrow?: ArrowType; endArrow?: ArrowType };
+
+/** Resolved geometry used by Scene nodes: connector anchors become frame + flips + optional native binding. */
+export type SceneGeometryDef =
+  | Exclude<GeometryDef, { kind: "connector" }>
+  | { kind: "connector"; routing: ConnectorRouting; axis?: ConnectorAxis; flipH?: boolean; flipV?: boolean; bindFrom?: ConnectorBind; bindTo?: ConnectorBind };
 
 export interface NodeBase {
   /** Stable id. SDK helpers may omit it; the compiler assigns deterministic ids. */
@@ -374,14 +419,16 @@ export interface ShapeNodeDef extends NodeBase {
   stroke?: StrokeDef | null;
   /** ShadowDef or a token key in Theme.shadows. */
   shadow?: ShadowDef | string | null;
+  glow?: GlowDef | null;
   text?: TextBodyDef;
 }
 
-/** 图片裁剪蒙版：原生几何（矩形/圆角矩形/椭圆）或自定义路径。 */
+/** 图片裁剪蒙版：原生几何（矩形/圆角矩形/椭圆/预设形状）或自定义路径。 */
 export type ImageMaskDef =
   | { kind: "rect" }
   | { kind: "roundRect"; radius: number }
   | { kind: "ellipse" }
+  | { kind: "preset"; name: PresetShapeName; adjustments?: Readonly<Record<string, number>> }
   | { kind: "path"; viewBox: Size; commands: PathCommand[] };
 
 export interface PictureNodeDef extends NodeBase {
@@ -836,10 +883,11 @@ export interface SceneNodeBase {
 
 export interface SceneShapeNode extends SceneNodeBase {
   kind: "shape";
-  geometry: GeometryDef;
+  geometry: SceneGeometryDef;
   fill?: ResolvedPaint;
   stroke?: ResolvedStroke;
   shadow?: ResolvedShadow;
+  glow?: ResolvedGlow;
   text?: ResolvedTextBody;
 }
 

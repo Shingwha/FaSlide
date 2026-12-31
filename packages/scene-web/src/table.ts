@@ -6,7 +6,16 @@ import { renderTextBody } from "./text";
 function tableCellBackground(paint: ResolvedPaint | undefined): string {
   if (!paint) return "transparent";
   if (paint.kind === "solid") return rgbaCss(paint.color, paint.opacity ?? 1);
-  return cssGradient(paint.angle, paint.stops);
+  if (paint.kind === "linearGradient") return cssGradient(paint.angle, paint.stops);
+  if (paint.kind === "radialGradient") {
+    const focus = paint.focus ?? { x: 0.5, y: 0.5 };
+    const stops = [...paint.stops]
+      .sort((left, right) => left.position - right.position)
+      .map((stop) => `${rgbaCss(stop.color, stop.opacity ?? 1)} ${Math.max(0, Math.min(1, stop.position)) * 100}%`)
+      .join(", ");
+    return `radial-gradient(circle at ${focus.x * 100}% ${focus.y * 100}%, ${stops})`;
+  }
+  return rgbaCss(paint.foreground, 1);
 }
 
 const TABLE_BORDER_CSS: Record<ResolvedTableCellBorder["dash"], string> = { solid: "solid", dash: "dashed", dot: "dotted" };

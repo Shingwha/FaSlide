@@ -209,7 +209,8 @@ export interface LegendItem {
 function swatchColor(chart: ResolvedChartSpec, series: ResolvedChartSeries): string {
   const fill = chart.style.series.fill;
   if (fill?.kind === "solid") return hexCss(fill.color);
-  if (fill?.kind === "linearGradient") return hexCss(fill.stops[0]?.color ?? series.color);
+  if (fill?.kind === "linearGradient" || fill?.kind === "radialGradient") return hexCss(fill.stops[0]?.color ?? series.color);
+  if (fill?.kind === "pattern") return hexCss(fill.foreground);
   return series.color;
 }
 

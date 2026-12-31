@@ -3,6 +3,8 @@ export * from "./frame";
 export * from "./diagnostics";
 export * from "./capabilities";
 export * from "./dash";
+export * from "./patterns";
 export * from "./schema";
 export * from "./preset-shapes.generated";
 export * from "./preset-shapes";
+export * from "./preset-shape-descriptions";

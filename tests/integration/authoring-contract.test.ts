@@ -76,7 +76,7 @@ describe("v3 authoring schema and compilation", () => {
       SDK.ellipse({ id: "gradient", frame: [300, 140, 120, 100], style: { fill: { kind: "linearGradient", angle: 45, stops: [{ position: 0, color: "#000000", opacity: 0.5 }, { position: 1, color: theme.colors.primary }] }, stroke: theme.colors.accent, boxShadow: theme.shadows.soft } }),
       SDK.line({ id: "line", from: [10, 420], to: [100, 420], endArrow: "triangle" }),
       libraryIcon({ id: "icon", icon: "house", frame: [300, 260, 32, 32], style: { stroke: { color: theme.colors.primary, width: 3 } } }),
-      SDK.picture({ id: "picture", src: assetId, frame: [450, 20, 100, 50], style: { stroke: { color: theme.colors.accent, width: 2, opacity: 0.5 }, boxShadow: { color: "#000000", blur: 4, offsetX: 1, offsetY: 2, opacity: 0.3 }, borderRadius: 8 } }),
+      SDK.picture({ id: "picture", src: assetId, frame: [450, 20, 100, 50], style: { stroke: { color: theme.colors.accent, width: 2, opacity: 0.5 }, boxShadow: { color: "#000000", blur: 4, offsetX: 1, offsetY: 2, opacity: 0.3 }, clip: { kind: "roundRect", radius: 8 } } }),
     ]);
     const restored = JSON.parse(JSON.stringify(deck));
     expect(restored.kind).toBe("presentation");

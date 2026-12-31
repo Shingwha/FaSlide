@@ -262,6 +262,11 @@ export function layoutNodes(nodes: DocNode[], ctx: ComposeContext): FramedVisual
       out.push(...layoutContainer(node, node.frame, ctx));
       continue;
     }
+    if (node.kind === "shape" && node.geometry.kind === "connector") {
+      // Connector anchors resolve into a frame after sibling layout.
+      out.push({ ...node, frame: { x: 0, y: 0, width: 1, height: 1 } });
+      continue;
+    }
     const rule = node.kind === "shape" ? frameRuleForGeometry(node.geometry.kind) : "box";
     if (!isValidFrame(node.frame, rule)) {
       missingFrame(ctx, `Top-level node ${node.id ?? ""} needs a valid frame.`, node.id);

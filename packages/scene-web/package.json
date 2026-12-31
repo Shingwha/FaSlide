@@ -1,6 +1,6 @@
 {
   "name": "@faslide/scene-web",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -8,7 +8,7 @@
     "./styles.css": "./src/scene-web.css"
   },
   "dependencies": {
-    "@faslide/contracts": "0.1.4",
-    "@faslide/ir": "0.1.4"
+    "@faslide/contracts": "0.2.0",
+    "@faslide/ir": "0.2.0"
   }
 }

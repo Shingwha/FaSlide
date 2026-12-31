@@ -12,7 +12,7 @@ FaSlide 将一个自包含的 TypeScript 项目转换为原生、可编辑的 Po
 - 统一的图片资产管线，支持 PNG、JPEG、GIF 和 SVG 素材。
 - 基于 TypeScript 函数的确定性 Flex/Grid 布局。
 - 字体嵌入、幻灯片切换和对象动画。
-- 跨平台 CLI，支持离线构建和显式字体下载。
+- 跨平台 CLI，支持离线构建、显式字体下载和逐页 Web 预览。
 - 内置面向 AI Agent 的 authoring Skill。
 
 ## 安装
@@ -51,9 +51,10 @@ faslide skill status
 
 ```powershell
 faslide build deck.ts -o deck.pptx
+faslide render deck.ts
 ```
 
-`build` 接受 `deck.ts` 文件或包含 `deck.ts` 的目录。校验失败时会阻止写出，并保留已有输出。构建过程离线运行；需要的字体请提前显式下载。
+`build` 接受 `deck.ts` 文件或包含 `deck.ts` 的目录。校验失败时会阻止写出，并保留已有输出。构建过程离线运行；需要的字体请提前显式下载。`render` 将每页 PNG 输出到 `<deck>/render/`。
 
 ## 文档
 

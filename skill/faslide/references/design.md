@@ -1,120 +1,189 @@
-# FaSlide Visual Design Guide
+# FaSlide Design Guide
 
-This is design judgment, not a preset catalog. Technical behavior lives in [api.md](api.md).
+Design judgment for decks built with FaSlide. This is the single design reference: direction, style, composition, rhythm, imagery, native graphics, baselines, and the pre-delivery checklist. Technical behavior lives in [api.md](api.md); copyable code lives in [recipes.md](recipes.md).
 
-## 1. Choose a direction before choosing reusable functions
+## 1. Design stance
 
-Propose complete directions: intended impression, light/dark tone, palette, density, typography, and font pairing. Use at most two families unless the material requires more.
+- **Every page has one visual subject and one reading path.** Decide what registers from across the room (a hero photo, a number, a shape, a map) and what a closer look reveals. If the page has no subject, it is a document, not a slide.
+- **Reach beyond the default split.** "Image left / text right", "text top / image bottom", and rows of equal cards are partitions, not compositions. Use them only when the content genuinely is two parallel peers — never because they are the fastest layout to write.
+- **Derive the form from the subject.** Let the material's own geometry organize the page: a river bend carries the eye, a timeline becomes the axis, an arch becomes the frame, a funnel becomes the chart. A visual metaphor that comes from the evidence beats decoration.
+- **One coherent visual system per deck.** Pick one style (Section 2), one palette, one type pairing, one shape language, one image treatment, and carry them across every page. Vary the view, not the identity.
+- **Contrast creates hierarchy.** Scale, weight, color, and space must make the primary claim obvious at thumbnail size. If everything is similar in size and tone, nothing is important.
+- **Whitespace is content.** Open space frames a subject and isolates a claim. Do not fill space with boxes, badges, or icons; do not shrink type to fit more cards.
+- **Editable by default.** Use native shapes, text, charts, tables, connectors, and clipped pictures. Use a picture asset only when the artwork itself is the unit (photograph, illustration, logo, screenshot).
 
-Run `faslide fonts list` before proposing families. Use canonical names in code and conversation.
+## 2. Style reference
 
-Style and scope can have defaults; facts cannot. Never invent data, logos, citations, or approved material.
+**The catalog is reference, not a whitelist.** Decide the visual direction freely from the content, audience, and medium first — invent a direction when the material calls for one. Borrow from this list only when it genuinely fits, and never default to these looks, or every deck converges on the same few styles.
 
-## 2. Build a theme for the material
+Choose one style per deck and state it in the theme. Mix at most two, with one clearly dominant. Each style shapes shape language, typography, color use, imagery, and texture — not only the palette.
 
-1. Identify audience, setting, and intended decision.
-2. Choose a dominant ground, text hierarchy, one primary color, and a restrained accent.
-3. Choose fonts by role: `heading`, `body`, optional `emphasis` and `mono`.
-4. Define reusable colors, fonts, text styles, shape styles, table styles, and chart styles.
-5. Reference theme handles explicitly at the point of use.
-6. Keep one-off literals for genuine exceptions.
+### 2.1 Corporate / product
 
-Theme definitions are opt-in. Passing a theme to `Presentation` does not restyle unstyled content.
+- **swiss-minimal** — Grid-locked, sharp, aggressive whitespace, near-zero ornament. Sans-serif headings in tight tracking, one accent color, thin rules, photographs cropped to strict rectangles. Fit: strategy, product, data-led talks.
+- **soft-rounded** — Rounded cards, gentle elevation, approachable. Soft radii (16–24), pastel surfaces, friendly sans, one warm accent, rounded photos. Fit: product launches, community, onboarding.
+- **glassmorphism** — Translucent panels over gradient light, floating depth. Dark or saturated ground, frosted surfaces (semi-transparent fills + soft glow), light type, restrained blur-like imagery. Fit: premium tech, mobile, AI products.
+- **dark-tech** — Dark canvas, glow accents, geometric precision. Near-black ground, neon accent used sparingly, monospace labels, thin strokes, radial glows behind focal objects. Fit: engineering, security, developer tools.
+- **blueprint** — Schematic line work on dark or tinted paper, annotated, isometric. Thin white/cyan strokes, grids, measurement ticks, callout labels, monospace. Fit: architecture, systems, process deep-dives.
 
-## 3. Color
+### 2.2 Editorial / publication
 
-- Foundation tokens: `background`, `surface`, `text`, `muted`, `primary`, `onPrimary`, `border`, optional `accent` and status colors.
-- Judge foreground against the actual backdrop.
-- Use `onPrimary` and `onAccent` for filled controls.
-- Never use color as the only status carrier.
-- Use gradients and shadows sparingly.
-- Outside `Theme(...)`, use hex values or theme references.
+- **editorial** — Magazine hierarchy, rules and columns, serif/sans interplay. Large serif headline, small caps labels, hairline rules, asymmetric columns, generous margins, duotone or muted photos. Fit: culture, research, long-form argument.
+- **photo-editorial** — Full-bleed photography dominates, text points and captions. One large photo per page, type placed in calm regions, thin captions, minimal chrome. Fit: travel, brand stories, case studies.
+- **data-journalism** — Multi-column micro-charts, sidebars, source lines, dense but ordered. Small multiples, annotated charts, compact tables, one strong headline claim. Fit: reports, investigations, market reviews.
+- **brutalist** — Newsprint density, ruled boxes, raw structure, flat. Heavy black type, visible grid lines, no shadows, high-contrast blocks, unadorned tables. Fit: manifestos, culture commentary, bold statements.
 
-## 4. Typography
+### 2.3 Expressive / print
 
-- Named text styles create repeatable hierarchy.
-- Use `fontFamily`, `fontSize`, `fontWeight`, `fontStyle`, `lineHeight`, `letterSpacing`, and `color`.
-- Use inline spans for semantic emphasis. Spans support `fontFamily`, `fontSize`, `fontWeight`, `fontStyle`, `letterSpacing`, `color`, and `textDecoration`.
-- `fontWeight: "bold"` and `textDecoration: "line-through"` export as native bold and strike.
-- Plain style objects patch only written fields; `base` selects a named role.
-- Give text enough room. FaSlide reports `LAYOUT_OVERFLOW` as a warning instead of auto-shrinking or blocking generation.
-- Use native lists for sequences and verify wrapped/restarted numbering when it matters.
-- Vertical anchoring centers typographic line boxes, not necessarily glyph ink.
+- **memphis** — Clashing color blocks, geometric confetti, bold outlines. Playful primaries, thick dark strokes, squiggles and dots, tilted shapes, flat fills. Fit: creative pitches, events, youth brands.
+- **zine** — Riso misregistration, halftone, limited palette, print grit. Two-ink palette, offset layers, cut-out photos, hand labels, imperfect alignment. Fit: indie projects, music, community zines.
+- **vintage-poster** — Mid-century flat blocks, halftone, retro-geometric warmth. Muted warm palette, bold condensed type, simple silhouettes, paper texture. Fit: heritage, anniversaries, retrospectives.
+- **paper-cut** — Layered cut-paper sheets with soft inter-layer shadow. Stacked shapes in 3–5 tones, rounded contours, drop shadows between layers, organic edges. Fit: education, storytelling, friendly explainers.
 
-## 5. Layout and groups
+### 2.4 Hand-drawn / brush
 
-- Each page makes one clear point.
-- Use a consistent grid and generous margins.
-- Prefer proximity and whitespace to unnecessary cards.
-- `Container` is the only flow layout node. Use Flex for rows/columns and Grid for equal-column structures.
-- Use `frame` on Slides and inside Groups. Use `size` only for direct Container children; Container computes their positions.
-- `Group` is a native selectable unit, not a layout substitute. Its children always use non-negative group-local coordinates.
-- Align edges, baselines, and optical centers intentionally.
+- **sketch-notes** — Warm paper, doodle line work, soft pastel blocks. Handwritten-feel headings, wobbly underlines, sticky-note blocks, simple icons. Fit: workshops, teaching, brainstorming summaries.
+- **ink-notes** — Pale field, black hand-ink, sparse semantic accent. Brush-like strokes, one red seal accent, generous emptiness, vertical rhythm. Fit: humanities, reflections, concept notes.
+- **chalkboard** — Dark slate, chalk strokes, powdery pastel accents. Textured dark ground, rough white strokes, colored chalk highlights. Fit: classrooms, tutorials, playful explainers.
+- **ink-wash** — Rice-paper whitespace, brush marks, seal accent, stillness. Washes of gray-green, soft edges, minimal type, one vermilion accent. Fit: heritage, art, tea/landscape themes.
 
-### Functions and abstraction
+### 2.5 Specialty
 
-- Use functions to express repeatable design decisions, not to hide page content behind a generic renderer.
-- Keep pure data transforms in `lib/`, reusable visual structures in `ui/`, and slide factories in `pages/`.
-- Prefer small functions with explicit inputs such as `KpiCard`, `BrandFrame`, and `summarySlide`.
-- Use functions for parametric patterns and generative geometry when mathematical variation improves the visual.
-- Prefer `path()` for continuous curves and repeated native nodes for discrete elements; keep node counts intentional.
-- Visual functions may call other visual functions, and page functions may combine them without a component runtime.
-- Keep generated IDs stable and derive them from content keys rather than randomness.
-- Do not introduce function registries, hidden context, lifecycles, or asynchronous visual functions.
+- **pixel-art** — Strict pixel grid, blocky forms, limited palette, flat. Chunky pixels, hard edges, retro palette, pixel icons, game-UI framing. Fit: games, retro tech, playful launches.
 
-## 6. Data and evidence
+## 3. Composition patterns
 
-- Choose a native chart for the relationship: comparison → column/bar, change → line, part-to-whole → pie/doughnut, correlation → scatter, magnitude → bubble, profile → radar, OHLC → candlestick, mixed marks → combo.
-- Combo charts share primary axes. Split differing units into aligned panels or normalize with labels.
-- Start magnitude axes at zero unless truncation is justified and labeled.
-- Label units, periods, sources, forecasts, and estimates.
-- Waterfall is a stacked-column approximation; make subtotal construction clear.
-- Treemap and sunburst use ChartEx and target modern desktop PowerPoint.
-- Use `chartArea` and `plotArea` to separate the chart frame from the plotting region; avoid styling both when a flat chart is clearer.
-- Keep grid and axis lines quiet. Use series stroke, marker, gap, and overlap choices to explain structure rather than decorate it.
-- Choose data-label positions by chart family. Do not set an explicit position on doughnut charts: PowerPoint rejects `c:dLblPos` together with visible doughnut labels, so use the default centered labels.
-- Use native tables for structured comparison. Right-align numeric values and state units once.
+Patterns are starting points, not a menu. Combine them; break them when the content calls for it. Every page must still name its subject and its reading path.
 
-## 7. Visual representation
+### 3.1 Image-led
 
-FaSlide combines native scene objects with picture assets. See [API Reference](api.md#8-pictures-and-equations) for exact picture fields and supported source formats.
+- **Full-bleed title field** — One canvas-filling photo with the title set directly over a quiet region; no card, no border. Add a translucent gradient scrim only where type needs contrast.
+- **Edge bleed** — Let a full-height subject run off one or two canvas edges, cutting the page asymmetrically; place copy in the remaining calm field.
+- **Sculptural aperture** — Reveal the photo through a circle, ellipse, preset shape (`clip`), or custom path. The opening is the composition; the frame carries meaning.
+- **Multi-window reveal** — One source image seen through 2–4 detached clipped windows (reuse the same `src`, different `clip` + crop). Keep the subject whole across gaps.
+- **Diagonal / slanted split** — An angled boundary between image and content that supports reading direction. Use a `path` clip or a slanted shape edge.
+- **Overview → detail** — Show the whole image on one side and a second, tighter crop of the same source as a detail lens, linked by a leader or callout.
 
-| Creative intent | Representation |
+### 3.2 Subject as geometry
+
+- **Subject as axis** — A timeline, road, river, or pipeline drawn as a native path; events, captions, and nodes attach along it.
+- **Center stage** — A hero object or diagram at center; leaders and labels radiate outward to both flanks.
+- **Arc / fan row** — Cards or photos arrayed along an arc or fan (see `recipes.md` §6.1); center items larger, outer items tilted or smaller.
+- **Photo wall / curved lattice** — A row or grid of clipped photos sharing one contour or curve; gutters even; every cell stays an independent clipped picture.
+- **Asymmetric collage** — One dominant image balanced by two or three smaller peers with consistent gaps; never equal-weight grid.
+- **Mosaic with text cell** — A tiled field of images with one cell reserved for the headline or key number.
+
+### 3.3 Evidence and comparison
+
+- **Diptych** — Two images sharing one argument, aligned to a common horizon or eye line; label each state explicitly.
+- **Before / after** — Twin frames with explicit state labels and one shared scale; highlight the changed region.
+- **Small multiples** — Identical frames and caption grammar for peer comparison; vary the data, not the frame.
+- **Annotated evidence** — A photo or chart as the base with native callouts, pins, and leader lines pointing to specific regions.
+- **Dense synthesis** — A high-density native chart, borderless table, or annotated map carries the page; keep chrome quiet.
+- **Monumental number** — One oversized numeral or short claim with deliberate emptiness around it; move the breakdown to a neighbouring page or notes.
+
+### 3.4 Transitions and pace
+
+- **Dramatic pivot** — Change ground polarity (dark page mid-deck) or go full-bleed atmospheric at a reversal or reveal; carry identity through type and accents.
+- **Section divider** — A full-bleed image, oversized numeral, or sculptural cutout marks a chapter; do not reuse the cover layout.
+- **Quiet breathing page** — A single quotation, claim, or image with generous space; low cognitive load between dense pages.
+- **Closing call** — End on the decision, ask, or takeaway. Never "Thank you" alone and never a cover reprise.
+
+## 4. Rhythm and narrative
+
+### 4.1 Page rhythm
+
+Tag every page before authoring: `anchor` (cover, section, TOC, closing), `dense` (synthesis, data, reference), or `breathing` (single-focus pause). Rhythm is a bias, not a quota — never add filler pages to manufacture pauses.
+
+- **Whole-deck check** — After the roster is set, look at the sequence: no more than two dense pages in a row without a visual reset; vary focal points and reading paths between adjacent pages; keep a shared axis only where comparison needs it.
+- **Cover impact** — The first page must land a concrete hook: a full-bleed photo with monumental type, a sculptural cutout, a sweeping clipped image wall, or an oversized numeral. Avoid timid side-by-side splits and generic card covers.
+- **Section dividers** — Reset the scene at chapter changes; use them to introduce a new visual world or tone, not as enlarged titles alone.
+- **Cross-slide continuity** — When adjacent pages share a scene or subject, plan the transition: same image pulling into a tighter frame, an overview that zooms into a detail, or a persistent diagram with advancing highlights.
+- **Closing** — End on the strongest takeaway or explicit ask; if the deck is a leave-behind, make the final page scannable on its own.
+
+### 4.2 Narrative skeletons
+
+Pick one per deck; it shapes page order and title voice, not visuals.
+
+- **Pyramid (conclusion first)** — Lead with the recommendation, then 2–4 structured arguments with evidence. Titles are claims. Fit: decisions, strategy, board reports.
+- **Narrative (story arc)** — Situation → tension → resolution; create suspense and turns, reveal data at the turning point. Fit: pitches, case studies, brand journeys.
+- **Instructional (step by step)** — Decompose the concept, then sequence steps with worked examples and checks. Fit: training, tutorials, explainers.
+- **Showcase (visual-led impact)** — Big imagery, big numbers, short copy, emotional rhythm; each page is one beat. Fit: launches, reveals, event decks.
+- **Briefing (neutral and complete)** — Topic titles, even weight, scannable structure, no thesis. Fit: status updates, research digests, reference packs.
+
+## 5. Images and native graphics
+
+### 5.1 When to use what
+
+| Creative intent | Use |
 |---|---|
-| Editable geometry, diagrams, parametric patterns | Shape / Path / Group |
-| Structured data and comparisons | Chart / Table |
-| Supplied logo, map, illustration, icon set | Picture |
-| Detailed vector artwork with an existing SVG source | Picture with SVG |
+| Editable geometry, diagrams, parametric patterns, connectors | `Shape` / `Path` / `presetShape` / `boolean` / `connector` |
+| Structured data and comparisons | `Chart` / `Table` |
+| Photograph, illustration, logo, screenshot, artwork as a unit | `Picture` (with `clip` when the frame is not a rectangle) |
+| Detailed vector artwork with an existing SVG source | `Picture` with SVG |
 
-Native objects keep parts individually editable. Picture assets keep a composed artwork as one scalable unit.
+- Use native objects when the parts, data, or behavior are the design; use picture assets when the artwork is the visual unit.
+- Real subjects — people, landmarks, products, artworks — need real photographs or official assets. Never fabricate a real person or product with generated imagery.
+- **Agent image capability**: if your environment provides image generation or image search tools, use them to create or source backgrounds, atmosphere, textures, illustrations, and spot imagery; save results under the deck's `assets/` folder and reference them from `picture(...)`. Deterministic processing (crop, blur, duotone, cutout) is outside FaSlide — prepare those assets with your own tools before authoring.
+- Decorative backgrounds: prefer a prepared soft texture, blurred photo, or restrained gradient over a flat solid fill when the deck's style calls for atmosphere; keep contrast under text intact.
 
-- Use native objects when the parts, data, or behavior are the design.
-- Use picture assets when the artwork is the visual unit.
-- Use `contain` for screenshots and logos; `cover` for decorative fills.
-- Add meaningful `alt` text.
-- Use icons as semantic support, not decoration for every bullet.
-- Preset shapes export as native `a:prstGeom`; custom paths export as `a:custGeom`.
-- Use block `equation(...)` for display math and `inlineMath(...)` inside sentences.
-- Inspect complex equations in PowerPoint when they matter.
+### 5.2 Shaping pictures
 
-## 8. Animation
+- `style.clip` masks a picture natively: `ellipse`, `roundRect`, any preset shape name, or a custom `path`. The mask and stroke outline share one contour in PowerPoint and the preview.
+- Use `objectFit: "cover"` with a mask so the photo fills the contour; use `contain` for logos and screenshots.
+- Same source, multiple windows: reuse one `src` across several clipped `picture` nodes (each with its own `clip` and crop) to build panoramas, arches, and photo walls.
+- To cut a real hole in a foreground panel, `boolean({ op: "subtract", ... })` the opening out of the panel and layer the picture beneath it.
+- Always give pictures meaningful `alt` text.
 
-- Animation should explain change or guide attention.
-- Attach `animation` inline to eligible nodes or whole native groups.
-- Avoid animating layout containers, equations, formula-bearing nodes, or children inside native groups.
-- Verify playback in desktop PowerPoint when it matters.
+### 5.3 Native graphic vocabulary
 
-## 9. Delivery review
+- **Boolean shapes** — `boolean({ op, shapes })` combines rect / roundRect / ellipse / path shapes into one editable freeform path. Use it for merged blobs, cut-out apertures, interlocking stage shapes, and glyph-like cutouts.
+- **Paint** — solid, linear and radial gradients, 54 preset patterns, per-node opacity. Radial gradients suit focal orbs, spotlights, and soft depth; patterns suit texture bands, dividers, and themed surfaces — use sparingly and never behind body copy.
+- **Effects** — outer shadow and glow (`style.glow`) for emphasis. One glow per focal object; do not outline everything.
+- **Connectors** — `connector()` binds endpoints to top-level `rect`, `roundRect`, and `ellipse` shapes with `{ node, side }` anchors (defaults `right` → `left`); `side` resolves to the shape's native connection site (`rect`/`roundRect`: 4 sites top/left/bottom/right; `ellipse`: 8 sites including the 45° diagonals, selectable with an explicit `site` index). Native `stCxn` / `endCxn` bindings keep lines attached when shapes move in PowerPoint. Use `elbow` for process flows, `curved` for organic links, `straight` for direct pointers; add `startArrow` / `endArrow` on strokes.
+- **Charts and tables** — native and editable; choose the chart by relationship (see `recipes.md` §5). Keep axes honest and label units.
+- **Equations** — native OMML; use block `equation(...)` for display math and `inlineMath(...)` inside sentences.
 
-- Every page makes one truthful point.
-- Every number, chart, table, and source is real and labeled.
-- Theme handles are explicit where intended.
-- Contrast is checked against actual backgrounds.
-- Hierarchy is clear at thumbnail size.
-- Margins and whitespace are consistent.
-- Charts use honest axes and label units.
-- Pictures have alt text; fonts and assets live in the deck folder.
-- Lists, equations, and animation are intentional.
-- Capability and font embedding reports were reviewed; approximations and version requirements are disclosed.
-- `faslide build` exits 0 and the PPTX exists.
-- State exactly whether desktop PowerPoint inspection occurred.
+## 6. Preset shapes
+
+Run `faslide shapes list` for the grouped English catalogue (name, purpose, adjustment hints). Prefer a fitting preset over a hand-built rectangle: PowerPoint users get adjustment handles and native editing.
+
+| Need | Shapes to reach for |
+|---|---|
+| Direction, growth, flow | `rightArrow`, `upArrow`, `chevron`, `circularArrow`, `uturnArrow`, `swooshArrow`, `curvedRightArrow` |
+| Sequence stages | `homePlate`, `chevron`, `pentagon`, `hexagon`, `parallelogram` |
+| Callouts and annotations | `wedgeRectCallout`, `wedgeRoundRectCallout`, `wedgeEllipseCallout`, `cloudCallout`, `callout1–3` |
+| Grouping and emphasis | `bracePair`, `bracketPair`, `leftBrace`, `rightBrace`, `frame`, `halfFrame` |
+| Badges and banners | `ribbon`, `ribbon2`, `ellipseRibbon`, `plaque`, `star5`, `irregularSeal1`, `horizontalScroll`, `verticalScroll` |
+| Rings and proportions | `blockArc`, `arc`, `donut`, `pie`, `pieWedge`, `chord` |
+| Mechanics and metaphor | `gear6`, `gear9`, `lightningBolt`, `funnel`, `cloud`, `teardrop`, `cube`, `can` |
+| Flowchart notation | `flowChartProcess`, `flowChartDecision`, `flowChartTerminator`, `flowChartDocument`, `flowChartInputOutput` |
+| Corners and frames | `round1Rect`, `round2DiagRect`, `snip1Rect`, `snip2SameRect`, `snipRoundRect` |
+
+- Adjustments are partial overrides; omitted guides inherit the official defaults. Query `shapes list` for which `adj*` knobs each shape exposes.
+- Preset shapes can carry text (`textFrame`), fills, strokes, shadows, and glow like any other shape.
+- Pictures can use any preset as a `clip` — the same vocabulary unifies shape and image language.
+
+## 7. Baselines
+
+- **Contrast** — Body text at least 4.5:1 against the actual ground; never rely on color alone for critical meaning. Recheck after scrims, gradients, and image crops.
+- **Type** — One or two families by role (heading/body, optional mono/emphasis). Titles noticeably larger than body; body large enough for the viewing distance (presentation decks: 16–22 px minimum for body, 28–48 px for titles on a 1280×720 canvas). Use weight, scale, color, and spacing before adding more fonts.
+- **Line length** — Keep prose columns to roughly 40–70 characters; break lines at phrase boundaries; avoid orphan words.
+- **Ground** — Unless the user asks for it, avoid pale-yellow, cream, or paper-toned warm backgrounds (for example `#F4F1EA`, beige, ivory). Derive the ground from the content or brand: white, a cool neutral, a dark ground, or a saturated brand color.
+- **Color** — One dominant ground, one primary, one restrained accent; semantic status colors only for status. Tints of the palette are fine; avoid unrelated hues.
+- **Spacing** — Reuse a small set of margins and gutters; align peer edges and baselines; keep related items closer than unrelated ones.
+- **Whitespace** — When a page feels crowded, split it or move detail to speaker notes rather than shrinking type.
+- **Motion** — Animate to explain change or guide attention; avoid animating layout containers, equations, or children of native groups.
+
+## 8. Pre-delivery checklist
+
+Run `faslide build`, then `faslide render`, then inspect **every page PNG in order**. Fix and re-render only the changed pages (`--pages`) until clean.
+
+1. **Subject and path** — Every page has an obvious focal subject and a reading path that leads through the claim. No page is a default split or a grid of equal cards.
+2. **Variety** — Adjacent pages differ in composition and focal point; the cover lands a hook; section pages reset the scene; the closing states the takeaway.
+3. **Identity** — One style, one palette, one type pairing, one shape language across all pages; accents used sparingly and consistently.
+4. **Imagery** — Real subjects use real assets; images are clipped/shaped intentionally, not boxed by default; `alt` text present; contrast over images verified.
+5. **Native quality** — Presets, connectors, boolean paths, gradients/patterns/glow, charts, and tables are used where they serve the content; no hand-drawn stand-ins for presets.
+6. **Truth** — Every number, label, unit, and source is real and consistent; no invented data or logos.
+7. **Legibility** — No overflow, no clipped text, no colliding labels; hierarchy clear at thumbnail size; contrast checked on the rendered PNGs.
+8. **Deliverables** — `faslide build` exits 0 and the PPTX exists; state which pages were inspected and any approximations (glow/pattern preview, connector routing).

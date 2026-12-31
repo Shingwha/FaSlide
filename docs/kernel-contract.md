@@ -10,6 +10,7 @@ Status: implemented in 0.1.1. This document is the source of truth for the kerne
 - `@faslide/compiler`: load, validate, resolve, lower, layout, capability checks.
 - `@faslide/pptx`: pure OOXML serializer. Consumes IR and resources only.
 - `@faslide/build`: compile/export orchestration, atomic output, build reports.
+- `@faslide/render`: Scene -> scene-web browser capture; never part of the PPTX path.
 - `@faslide/core`: low-level ZIP and MathML utilities only.
 
 No package may depend on a higher layer. In particular, contracts and IR must not depend on the SDK.
@@ -21,6 +22,10 @@ No package may depend on a higher layer. In particular, contracts and IR must no
 - Opacity is a number in `[0, 1]`.
 - The PPTX writer converts px to EMU/centipoints and px motion paths to OOXML slide fractions.
 - Scene must not contain OOXML-specific serialized data such as `pathData`.
+- Connector geometry is authored as anchors and resolved by the compiler into a frame,
+  direction flips, and optional native binding metadata (`bindFrom` / `bindTo`).
+- Paint is solid, linear gradient, radial gradient, or preset pattern; glow is a
+  separate shape effect.
 
 ## 3. Geometry
 

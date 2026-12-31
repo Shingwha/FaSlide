@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { CAPABILITIES, diagnostic, SCHEMA_VERSION, sortDiagnostics, type Capability, type CapabilityReport, type CapabilityUsage, type Crop, type Diagnostic, type Rect } from "@faslide/contracts";
-import { type AssetTable, type BackgroundDef, type ChartSpecDef, type ChartExSpecDef, type ChartNodeDef, type CompileResult, type DeckDoc, type DeckMeta, type DocNode, type EquationNodeDef, type GroupNodeDef, type HexColor, type PictureNodeDef, type LoadedAsset, type PaintDef, type ResolvedBackgroundLayer, type ResolvedPaint, type ResolvedShadow, type ResolvedStroke, type Scene, type SceneAssetManifest, type ScenePictureNode, type SceneEquationNode, type SceneGroupNode, type SceneNode, type ScenePage, type SceneShapeNode, type SceneTableNode, type ShadowDef, type ShapeNodeDef, type StrokeDef, type SlideTransitionType, type TableNodeDef, type Theme } from "@faslide/ir";
+import { type AssetTable, type BackgroundDef, type ChartSpecDef, type ChartExSpecDef, type ChartNodeDef, type CompileResult, type DeckDoc, type DeckMeta, type DocNode, type EquationNodeDef, type GroupNodeDef, type HexColor, type PictureNodeDef, type LoadedAsset, type PaintDef, type ResolvedBackgroundLayer, type ResolvedGlow, type ResolvedPaint, type ResolvedShadow, type ResolvedStroke, type Scene, type SceneAssetManifest, type SceneGeometryDef, type ScenePictureNode, type SceneEquationNode, type SceneGroupNode, type SceneNode, type ScenePage, type SceneShapeNode, type SceneTableNode, type ShadowDef, type ShapeNodeDef, type StrokeDef, type SlideTransitionType, type TableNodeDef, type Theme } from "@faslide/ir";
 
 import { resolveColor, getColorRole } from "@faslide/ir";
 
@@ -10,6 +10,7 @@ import { resolveChartExSpec } from "./charts/chartex";
 import { latexToMathml } from "./formula/index";
 import { resolveSlideMotion } from "./motion";
 import { normalizeAuthorDeck } from "./authoring/normalize";
+import { resolveConnectors } from "./connector";
 import type { Presentation } from "@faslide/sdk";
 import {
   layoutNodes,
@@ -37,6 +38,8 @@ export interface Compilation {
   capabilities: CapabilityReport;
   pageHashes: Record<string, string>;
   meta: DeckMeta;
+  /** Authored section ids in order (explicit ids or compiler defaults). */
+  sectionIds: string[];
   source?: {
     entryPath: string;
     rootDir: string;
@@ -295,14 +298,26 @@ function resolvePaint(paint: PaintDef | null | undefined, ctx: ResolveCtx): Reso
       ...(paint.opacity !== undefined ? { opacity: paint.opacity } : {}),
     };
   }
+  if (paint.kind === "pattern") {
+    return {
+      kind: "pattern",
+      pattern: paint.pattern,
+      foreground: colorRoleOrDiag(ctx, paint.foreground),
+      background: colorRoleOrDiag(ctx, paint.background),
+    };
+  }
+  const stops = paint.stops.map((stop) => ({
+    position: stop.position,
+    color: colorRoleOrDiag(ctx, stop.color),
+    ...(stop.opacity !== undefined ? { opacity: stop.opacity } : {}),
+  }));
+  if (paint.kind === "radialGradient") {
+    return { kind: "radialGradient", stops, ...(paint.focus ? { focus: { ...paint.focus } } : {}) };
+  }
   return {
     kind: "linearGradient",
     angle: paint.angle,
-    stops: paint.stops.map((stop) => ({
-      position: stop.position,
-      color: colorRoleOrDiag(ctx, stop.color),
-      ...(stop.opacity !== undefined ? { opacity: stop.opacity } : {}),
-    })),
+    stops,
   };
 }
 
@@ -341,6 +356,15 @@ function resolveShadow(shadow: ShapeNodeDef["shadow"], ctx: ResolveCtx): Resolve
     offsetX: def.offsetX,
     offsetY: def.offsetY,
     ...(def.opacity !== undefined ? { opacity: def.opacity } : {}),
+  };
+}
+
+function resolveGlow(glow: ShapeNodeDef["glow"], ctx: ResolveCtx): ResolvedGlow | undefined {
+  if (!glow) return undefined;
+  return {
+    color: colorRoleOrDiag(ctx, glow.color),
+    radius: glow.radius,
+    ...(glow.opacity !== undefined ? { opacity: glow.opacity } : {}),
   };
 }
 
@@ -426,8 +450,9 @@ function resolveShape(node: ShapeNodeDef & { frame: Rect }, ctx: ComposeContext,
     text = laid.body;
   }
   const fill = resolvePaint(node.fill, resolve);
-  const stroke = resolveStroke(node.stroke, resolve, node.geometry.kind === "line");
+  const stroke = resolveStroke(node.stroke, resolve, node.geometry.kind === "line" || node.geometry.kind === "connector");
   const shadow = resolveShadow(node.shadow, resolve);
+  const glow = resolveGlow(node.glow, resolve);
   return {
     kind: "shape",
     id: node.id ?? "shape",
@@ -437,10 +462,11 @@ function resolveShape(node: ShapeNodeDef & { frame: Rect }, ctx: ComposeContext,
     layer: node.layer ?? "content",
     opacity: node.opacity ?? 1,
     frame,
-    geometry: cloneJson(node.geometry),
+    geometry: cloneJson(node.geometry) as SceneGeometryDef,
     ...(fill ? { fill } : {}),
     ...(stroke ? { stroke } : {}),
     ...(shadow ? { shadow } : {}),
+    ...(glow ? { glow } : {}),
     ...(text ? { text } : {}),
   };
 }
@@ -753,16 +779,23 @@ export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOption
         pageId: slide.id,
       });
       const framed = layoutNodes(slide.nodes, ctx);
+      const connectors = resolveConnectors(framed, { pageId: slide.id, diagnostics: bag.items });
       const resolved: SceneNode[] = [];
       for (const node of framed) {
-        const ctxForNode = { ...ctx, nodeId: node.id };
-        const sceneNode = resolveVisualNode(node, ctxForNode, {
+        let current: FramedVisualNode = node;
+        if (node.kind === "shape" && node.geometry.kind === "connector") {
+          const connector = connectors.get(node.id ?? "");
+          if (!connector) continue;
+          current = { ...node, frame: connector.frame, geometry: connector.geometry } as unknown as FramedVisualNode;
+        }
+        const ctxForNode = { ...ctx, nodeId: current.id };
+        const sceneNode = resolveVisualNode(current, ctxForNode, {
           theme: doc.theme,
           schemeName,
           bag,
           assets,
           pageId: slide.id,
-          nodeId: node.id,
+          nodeId: current.id,
         });
         if (sceneNode) resolved.push(sceneNode);
       }
@@ -829,5 +862,6 @@ export async function compileDeck(source: Presentation, options: CompileOptions 
     diagnostics: sortDiagnostics([...normalized.diagnostics, ...result.diagnostics]),
     capabilities: collectCapabilityReport(result.scene),
     meta: normalized.doc.meta,
+    sectionIds: normalized.doc.sections.map((section) => section.id),
   };
 }

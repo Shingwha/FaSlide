@@ -1,4 +1,6 @@
-import type { ResolvedPaint, ResolvedShadow, ResolvedStroke } from "@faslide/ir";
+import type { ResolvedGlow, ResolvedPaint, ResolvedShadow, ResolvedStroke } from "@faslide/ir";
+
+import { patternDef } from "./patterns";
 
 
 export const SVG_NS = "http://www.w3.org/2000/svg";
@@ -61,13 +63,12 @@ export function paintToSvg(paint: ResolvedPaint | undefined, idPrefix: string): 
     const opacity = c.a * (paint.opacity ?? 1);
     return { defs: "", fill: rgbHex(paint.color), ...(opacity < 0.999 ? { fillOpacity: opacity } : {}) };
   }
+  if (paint.kind === "pattern") {
+    const id = `sfp-${idPrefix}`;
+    return { defs: patternDef(paint.pattern, rgbHex(paint.foreground), rgbHex(paint.background), id), fill: `url(#${id})` };
+  }
   const stops = [...paint.stops].sort((a, b) => a.position - b.position);
   if (!stops.length) return { defs: "", fill: "none" };
-  const v = directionVector(paint.angle);
-  const x1 = 0.5 - v.x * 0.5;
-  const y1 = 0.5 - v.y * 0.5;
-  const x2 = 0.5 + v.x * 0.5;
-  const y2 = 0.5 + v.y * 0.5;
   const id = `sfg-${idPrefix}`;
   const stopXml = stops
     .map((stop) => {
@@ -76,6 +77,18 @@ export function paintToSvg(paint: ResolvedPaint | undefined, idPrefix: string): 
       return `<stop offset="${Math.max(0, Math.min(1, stop.position)) * 100}%" stop-color="${rgbHex(stop.color)}"${opacity < 0.999 ? ` stop-opacity="${opacity.toFixed(4)}"` : ""}/>`;
     })
     .join("");
+  if (paint.kind === "radialGradient") {
+    const focus = paint.focus ?? { x: 0.5, y: 0.5 };
+    return {
+      defs: `<radialGradient id="${id}" cx="${focus.x.toFixed(4)}" cy="${focus.y.toFixed(4)}" r="0.5" fx="${focus.x.toFixed(4)}" fy="${focus.y.toFixed(4)}">${stopXml}</radialGradient>`,
+      fill: `url(#${id})`,
+    };
+  }
+  const v = directionVector(paint.angle);
+  const x1 = 0.5 - v.x * 0.5;
+  const y1 = 0.5 - v.y * 0.5;
+  const x2 = 0.5 + v.x * 0.5;
+  const y2 = 0.5 + v.y * 0.5;
   return {
     defs: `<linearGradient id="${id}" x1="${x1.toFixed(4)}" y1="${y1.toFixed(4)}" x2="${x2.toFixed(4)}" y2="${y2.toFixed(4)}">${stopXml}</linearGradient>`,
     fill: `url(#${id})`,
@@ -93,6 +106,12 @@ export function shadowFilterDef(shadow: ResolvedShadow | undefined, idPrefix: st
     `<feDropShadow dx="${shadow.offsetX}" dy="${shadow.offsetY}" stdDeviation="${std}" flood-color="${rgbHex(shadow.color)}" flood-opacity="${opacity.toFixed(4)}"/>` +
     `</filter>`;
   return { defs, filter: `url(#${id})` };
+}
+
+/** Approximate DrawingML glow with a CSS drop-shadow on the node wrapper. */
+export function glowCss(glow: ResolvedGlow | undefined): string | undefined {
+  if (!glow) return undefined;
+  return `drop-shadow(0 0 ${Math.max(0, glow.radius / 2)}px ${rgbaCss(glow.color, glow.opacity ?? 1)})`;
 }
 
 export function strokeAttributes(stroke: ResolvedStroke | undefined): Record<string, string | number> {

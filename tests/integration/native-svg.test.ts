@@ -40,4 +40,24 @@ describe("native SVG pictures", () => {
     expect(slide).toContain('<a:alphaModFix amt="50000"/>');
     expect(slide).not.toMatch(/<a:blip[^>]*r:embed=/);
   });
+
+  it("clips pictures with preset and custom-path geometry", async () => {
+    const assetId = "assets/vector.svg";
+    const asset = { id: assetId, kind: "image" as const, bytes: SVG, mime: "image/svg+xml", width: 320, height: 180, hash: "svg" };
+    const result = await compileOk(theme, [
+      SDK.picture({ id: "heart", src: assetId, frame: [40, 40, 320, 180], style: { clip: { kind: "preset", name: "heart" } } }),
+      SDK.picture({
+        id: "path", src: assetId, frame: [400, 40, 320, 180],
+        style: { clip: { kind: "path", viewBox: { width: 100, height: 100 }, commands: [{ type: "M", x: 0, y: 0 }, { type: "L", x: 100, y: 0 }, { type: "L", x: 50, y: 100 }, { type: "Z" }] } },
+      }),
+    ], { fonts, assets: new Map([[assetId, asset]]) });
+    const nodes = result.scene.pages[0]!.nodes as any[];
+    expect(nodes.find((node) => node.id === "heart").mask).toEqual({ kind: "preset", name: "heart" });
+    expect(nodes.find((node) => node.id === "path").mask).toMatchObject({ kind: "path", viewBox: { width: 100, height: 100 } });
+
+    const { bytes } = await writePptx({ scene: result.scene, assets: result.assets, fonts }, { deterministic: true });
+    const slide = strFromU8(unzipSync(bytes)["ppt/slides/slide1.xml"]!);
+    expect(slide).toContain('<a:prstGeom prst="heart"><a:avLst/></a:prstGeom>');
+    expect(slide).toContain("<a:custGeom>");
+  });
 });

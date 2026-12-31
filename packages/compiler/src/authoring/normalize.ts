@@ -1,5 +1,5 @@
 import { diagnostic, frameRuleForGeometry, isPresetShapeName, isValidFrame, PRESET_SHAPES, resolvePresetAdjustments, SCHEMA_VERSION, type Diagnostic, type FrameRule, type Rect } from "@faslide/contracts";
-import { type ArrowType, type BackgroundDef, type ChartExSpecDef, type ChartNodeDef, type ChartSeriesDef, type ChartSpecDef, type ChartYAxisDef, type ContainerNodeDef, type DeckDoc, type DocNode, type EquationNodeDef, type GeometryDef, type GroupNodeDef, type PictureNodeDef, type MarkStyleDef, type MotionSpec, type ParagraphDef, type ParagraphListDef, type PathCommand, type RunDef, type SectionDoc, type ShapeNodeDef, type SlideDoc, type TableCellDef, type TableColumnDef, type TableNodeDef, type TextBodyDef } from "@faslide/ir";
+import { type ArrowType, type BackgroundDef, type ChartExSpecDef, type ChartNodeDef, type ChartSeriesDef, type ChartSpecDef, type ChartYAxisDef, type ConnectorAnchorDef, type ConnectorRouting, type ConnectorSide, type ContainerNodeDef, type DeckDoc, type DocNode, type EquationNodeDef, type GeometryDef, type GroupNodeDef, type ImageMaskDef, type PictureNodeDef, type MarkStyleDef, type MotionSpec, type ParagraphDef, type ParagraphListDef, type PathCommand, type RunDef, type SectionDoc, type ShapeNodeDef, type SlideDoc, type TableCellDef, type TableColumnDef, type TableNodeDef, type TextBodyDef } from "@faslide/ir";
 
 import type {
   Presentation,
@@ -449,10 +449,60 @@ function normalizeGeometry(ctx: AuthorThemeContext, input: unknown, where: strin
       }
       return out;
     }
+    case "connector": {
+      reportUnknown(ctx, input, ["kind", "routing", "from", "to", "startArrow", "endArrow"], where, at);
+      const routing = input.routing === undefined
+        ? "straight"
+        : enumValue(ctx, input.routing, new Set(["straight", "elbow", "curved"]), `${where}.routing`, at);
+      if (!routing) return undefined;
+      const from = normalizeConnectorAnchor(ctx, input.from, `${where}.from`, at);
+      const to = normalizeConnectorAnchor(ctx, input.to, `${where}.to`, at);
+      if (!from || !to) return undefined;
+      const out: GeometryDef = { kind: "connector", routing: routing as ConnectorRouting, from, to };
+      for (const key of ["startArrow", "endArrow"] as const) {
+        if (input[key] === undefined) continue;
+        if (typeof input[key] !== "string" || !ARROW_VALUES.has(input[key])) {
+          ctx.diag("VALUE_INVALID", `${where}.${key} is not a supported arrow type.`, at);
+          continue;
+        }
+        out[key] = input[key] as ArrowType;
+      }
+      return out;
+    }
     default:
       ctx.diag("VALUE_INVALID", `${where}.kind is not supported.`, at);
       return undefined;
   }
+}
+
+function normalizeConnectorAnchor(ctx: AuthorThemeContext, input: unknown, where: string, at?: { pageId?: string; nodeId?: string }): ConnectorAnchorDef | undefined {
+  if (!isRecord(input)) {
+    ctx.diag("VALUE_INVALID", `${where} must be an anchor point or { node, side? } object.`, at);
+    return undefined;
+  }
+  if (typeof input.node === "string" && input.node) {
+    reportUnknown(ctx, input, ["node", "side", "site"], where, at);
+    const out: { node: string; side?: ConnectorSide; site?: number } = { node: input.node };
+    if (input.side !== undefined) {
+      const side = enumValue(ctx, input.side, new Set(["top", "right", "bottom", "left"]), `${where}.side`, at);
+      if (!side) return undefined;
+      out.side = side as ConnectorSide;
+    }
+    if (input.site !== undefined) {
+      if (!Number.isInteger(input.site) || input.site < 0) {
+        ctx.diag("VALUE_INVALID", `${where}.site must be a non-negative integer.`, at);
+        return undefined;
+      }
+      out.site = input.site;
+    }
+    return out;
+  }
+  reportUnknown(ctx, input, ["x", "y"], where, at);
+  if (!isFiniteNumber(input.x) || !isFiniteNumber(input.y)) {
+    ctx.diag("VALUE_INVALID", `${where} requires finite x and y.`, at);
+    return undefined;
+  }
+  return { x: input.x, y: input.y };
 }
 
 function applyCommon(ctx: AuthorThemeContext, input: Record<string, any>, out: Record<string, any>, where: string, at?: { pageId?: string; nodeId?: string }): void {
@@ -471,25 +521,52 @@ function normalizeShape(ctx: AuthorThemeContext, input: Record<string, any>, whe
   const geometry = normalizeGeometry(ctx, input.geometry, `${where}.geometry`, at);
   if (!geometry) return undefined;
   const out: Record<string, any> = { kind: "shape", geometry };
-  const frame = frameFromNode(ctx, input, where, at, frameRuleForGeometry(geometry.kind));
-  if ((input.frame !== undefined || input.size !== undefined) && !frame) return undefined;
-  if (frame) out.frame = frame;
+  if (geometry.kind === "connector") {
+    if (input.frame !== undefined || input.size !== undefined) {
+      ctx.diag("VALUE_INVALID", `${where}: connector frames are computed from their anchors; remove frame/size.`, at);
+    }
+    if (input.textFrame !== undefined) ctx.diag("VALUE_INVALID", `${where}: connectors cannot carry text.`, at);
+  } else {
+    const frame = frameFromNode(ctx, input, where, at, frameRuleForGeometry(geometry.kind));
+    if ((input.frame !== undefined || input.size !== undefined) && !frame) return undefined;
+    if (frame) out.frame = frame;
+  }
   applyCommon(ctx, input, out, where, at);
   const style = ctx.resolveShapeStyle(input.style, `${where}.style`, at) ?? {};
   if (style.fill !== undefined) out.fill = style.fill;
   if (style.stroke !== undefined) out.stroke = style.stroke;
-  if (geometry.kind === "line" && out.stroke === undefined) out.stroke = { color: "#111827", width: 1, dash: "solid" };
+  if ((geometry.kind === "line" || geometry.kind === "connector") && out.stroke === undefined) out.stroke = { color: "#111827", width: 1, dash: "solid" };
   if (style.boxShadow !== undefined) out.shadow = style.boxShadow;
+  if (style.glow !== undefined) out.glow = style.glow;
   if (geometry.kind === "roundRect") geometry.radius = style.borderRadius ?? 12;
-  if (geometry.kind === "line" && out.stroke) {
+  if ((geometry.kind === "line" || geometry.kind === "connector") && out.stroke) {
     if (geometry.startArrow && geometry.startArrow !== "none") out.stroke.startArrow = geometry.startArrow;
     if (geometry.endArrow && geometry.endArrow !== "none") out.stroke.endArrow = geometry.endArrow;
   }
-  if (input.textFrame !== undefined) {
+  if (input.textFrame !== undefined && geometry.kind !== "connector") {
     if (!isRecord(input.textFrame)) ctx.diag("VALUE_INVALID", `${where}.textFrame must be an object.`, at);
     else out.text = normalizeTextFrame(ctx, input.textFrame, `${where}.textFrame`, at, style.padding);
   }
   return out as ShapeNodeDef;
+}
+
+function normalizePictureClip(ctx: AuthorThemeContext, input: unknown, where: string, at?: { pageId?: string; nodeId?: string }): ImageMaskDef | undefined {
+  if (!isRecord(input) || typeof input.kind !== "string") {
+    ctx.diag("VALUE_INVALID", `${where} must be a clip geometry object.`, at);
+    return undefined;
+  }
+  if (input.kind === "roundRect") {
+    reportUnknown(ctx, input, ["kind", "radius"], where, at);
+    const radius = input.radius === undefined ? 12 : ctx.resolveNumber(input.radius, "radii", `${where}.radius`, "local", at);
+    return radius === undefined ? undefined : { kind: "roundRect", radius };
+  }
+  const geometry = normalizeGeometry(ctx, input, where, at);
+  if (!geometry) return undefined;
+  if (geometry.kind === "line" || geometry.kind === "connector") {
+    ctx.diag("VALUE_INVALID", `${where}.kind "${geometry.kind}" is not a picture clip.`, at);
+    return undefined;
+  }
+  return geometry;
 }
 
 function normalizePicture(ctx: AuthorThemeContext, input: Record<string, any>, where: string, at?: { pageId?: string; nodeId?: string }): PictureNodeDef | undefined {
@@ -514,7 +591,7 @@ function normalizePicture(ctx: AuthorThemeContext, input: Record<string, any>, w
   if (input.style !== undefined) {
     if (!isRecord(input.style)) ctx.diag("VALUE_INVALID", `${where}.style must be an object.`, at);
     else {
-      reportUnknown(ctx, input.style, ["stroke", "boxShadow", "borderRadius"], `${where}.style`, at);
+      reportUnknown(ctx, input.style, ["stroke", "boxShadow", "clip"], `${where}.style`, at);
       if (input.style.stroke !== undefined) {
         const stroke = ctx.normalizeStroke(input.style.stroke, `${where}.style.stroke`, "local", at);
         if (stroke !== undefined) out.border = stroke;
@@ -523,9 +600,9 @@ function normalizePicture(ctx: AuthorThemeContext, input: Record<string, any>, w
         const shadow = ctx.normalizeShadow(input.style.boxShadow, `${where}.style.boxShadow`, "local", at);
         if (shadow !== undefined) out.shadow = shadow;
       }
-      if (input.style.borderRadius !== undefined) {
-        const radius = ctx.resolveNumber(input.style.borderRadius, "radii", `${where}.style.borderRadius`, "local", at);
-        if (radius !== undefined) out.mask = { kind: "roundRect", radius };
+      if (input.style.clip !== undefined) {
+        const mask = normalizePictureClip(ctx, input.style.clip, `${where}.style.clip`, at);
+        if (mask !== undefined) out.mask = mask;
       }
     }
   }
@@ -953,7 +1030,9 @@ function normalizeBackground(ctx: AuthorThemeContext, input: unknown, where: str
   const fill = ctx.normalizeFill(input, where, "local", at);
   if (fill === undefined || fill === null) return undefined;
   if (fill.kind === "solid") return { layers: [{ kind: "solid", color: fill.color, ...(fill.opacity !== undefined ? { opacity: fill.opacity } : {}) }] };
-  return { layers: [{ kind: "linearGradient", angle: fill.angle, stops: fill.stops.map((stop) => ({ ...stop })) }] };
+  if (fill.kind === "linearGradient") return { layers: [{ kind: "linearGradient", angle: fill.angle, stops: fill.stops.map((stop) => ({ ...stop })) }] };
+  ctx.diag("VALUE_INVALID", `${where}: backgrounds support solid, linearGradient, or image fills only.`, at);
+  return undefined;
 }
 
 function assignIds(node: any, counter: { value: number }, pageId: string): void {

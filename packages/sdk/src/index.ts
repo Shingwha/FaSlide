@@ -1,4 +1,5 @@
 export { Theme } from "./theme";
+export { boolean, type BooleanInput, type BooleanOperation } from "./boolean";
 
 export type {
   HexColor,
@@ -21,6 +22,8 @@ export type {
   SolidFill,
   LinearGradientStop,
   LinearGradientFill,
+  RadialGradientFill,
+  PatternFill,
   FillValue,
   StrokeLinecap,
   StrokeLinejoin,
@@ -28,6 +31,8 @@ export type {
   StrokeValue,
   ShadowDescriptor,
   ShadowValue,
+  GlowDescriptor,
+  GlowValue,
   PaddingSide,
   Padding,
   TextStyleInput,
@@ -43,6 +48,10 @@ export type {
   ChartStyleLike,
   FontDefinitionInput,
   ShadowTokenInput,
+  ThemeRadialGradientFill,
+  ThemePatternFill,
+  ThemeGlowDescriptor,
+  ThemeGlowValue,
   ChartPalettesInput,
   ThemeDefinition,
   ThemeInput,
@@ -95,6 +104,7 @@ export {
   path,
   presetShape,
   line,
+  connector,
   picture,
   equation,
   cell,
@@ -166,6 +176,10 @@ export type {
   Presentation as PresentationType,
   PresentationInput,
   LineInput,
+  ConnectorInput,
+  ConnectorSide,
+  ConnectorRouting,
+  ConnectorAnchorInput,
   PresetShapeName,
   PresetAdjustmentName,
   PresetAdjustmentValues,

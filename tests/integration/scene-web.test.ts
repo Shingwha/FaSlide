@@ -155,6 +155,35 @@ describe("Scene Web renderer", () => {
     expect(page.querySelector('[data-node-id="vector"] img')?.getAttribute("src")).toBe("/images/vector.svg");
   });
 
+  it("clips pictures with preset and path masks", () => {
+    const masked = structuredClone(scene);
+    masked.pages[0]!.nodes.push(
+      { id: "masked-preset", kind: "picture", frame: { x: 80, y: 80, width: 240, height: 200 }, layer: "content", opacity: 1, asset: "orbit", fit: "cover", mask: { kind: "preset", name: "heart" } },
+      { id: "masked-path", kind: "picture", frame: { x: 360, y: 80, width: 240, height: 200 }, layer: "content", opacity: 1, asset: "orbit", fit: "cover", mask: { kind: "path", viewBox: { width: 100, height: 100 }, commands: [{ type: "M", x: 0, y: 0 }, { type: "L", x: 100, y: 0 }, { type: "L", x: 50, y: 100 }, { type: "Z" }] } },
+    );
+    const page = renderScenePage(masked, 0, resources);
+    const presetClip = (page.querySelector('[data-node-id="masked-preset"] .sf-image') as HTMLElement).style.clipPath;
+    const pathClip = (page.querySelector('[data-node-id="masked-path"] .sf-image') as HTMLElement).style.clipPath;
+    expect(presetClip).toContain("path(");
+    expect(pathClip).toContain("path(");
+  });
+
+  it("renders connectors, radial gradients, patterns, and glow", () => {
+    const decorated = structuredClone(scene);
+    decorated.pages[0]!.nodes.push(
+      { id: "wire", kind: "shape", frame: { x: 100, y: 100, width: 240, height: 160 }, layer: "content", opacity: 1, geometry: { kind: "connector", routing: "elbow" }, stroke: { color: "#111827", width: 2, dash: "solid", endArrow: "triangle" } },
+      { id: "wire-v", kind: "shape", frame: { x: 200, y: 300, width: 80, height: 120 }, layer: "content", opacity: 1, geometry: { kind: "connector", routing: "elbow", axis: "vertical" }, stroke: { color: "#111827", width: 2, dash: "solid", endArrow: "triangle" } },
+      { id: "orb", kind: "shape", frame: { x: 400, y: 100, width: 160, height: 160 }, layer: "content", opacity: 1, geometry: { kind: "ellipse" }, fill: { kind: "radialGradient", stops: [{ position: 0, color: "#ffffff" }, { position: 1, color: "#1f3a93" }], focus: { x: 0.4, y: 0.4 } }, glow: { color: "#f59e0b", radius: 18 } },
+      { id: "weave", kind: "shape", frame: { x: 600, y: 100, width: 160, height: 160 }, layer: "content", opacity: 1, geometry: { kind: "rect" }, fill: { kind: "pattern", pattern: "pct20", foreground: "#1f3a93", background: "#ffffff" } },
+    );
+    const page = renderScenePage(decorated, 0, resources);
+    expect(page.querySelector('[data-node-id="wire"] path')?.getAttribute("d")).toContain("L");
+    expect(page.querySelector('[data-node-id="wire-v"] path')?.getAttribute("d")).toBe("M0 0 L0 60 L80 60 L80 120");
+    expect(page.querySelector('[data-node-id="orb"] svg')?.innerHTML).toContain("radialGradient");
+    expect((page.querySelector('[data-node-id="orb"]') as HTMLElement).style.filter).toContain("drop-shadow");
+    expect(page.querySelector('[data-node-id="weave"] svg')?.innerHTML).toContain("<pattern");
+  });
+
   it("removes deleted page views and releases renderer DOM", () => {
     const renderer = new SceneRenderer(scene, resources, { loadFonts: false });
     const page = renderer.getPage("page");

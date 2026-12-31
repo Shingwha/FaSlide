@@ -117,7 +117,15 @@ export type GeometryInput =
   | { kind: "ellipse" }
   | { kind: "preset"; name: PresetShapeName; adjustments?: Readonly<Record<string, number>> }
   | { kind: "path"; viewBox: Size; commands: readonly PathCommand[] }
-  | { kind: "line"; flipH?: boolean; flipV?: boolean; startArrow?: ArrowType; endArrow?: ArrowType };
+  | { kind: "line"; flipH?: boolean; flipV?: boolean; startArrow?: ArrowType; endArrow?: ArrowType }
+  | { kind: "connector"; routing?: ConnectorRouting; from: ConnectorAnchorInput; to: ConnectorAnchorInput; startArrow?: ArrowType; endArrow?: ArrowType };
+
+export type ConnectorSide = "top" | "right" | "bottom" | "left";
+export type ConnectorRouting = "straight" | "elbow" | "curved";
+export type ConnectorAnchorInput =
+  | readonly [number, number]
+  | { x: number; y: number }
+  | { node: string; side?: ConnectorSide; site?: number };
 
 export interface Shape extends VisualProps {
   kind: "shape";
@@ -145,8 +153,14 @@ export type TextInput = Omit<Shape, "kind" | "geometry" | "style" | "textFrame" 
 export interface PictureStyle {
   stroke?: StrokeValue;
   boxShadow?: ShadowValue;
-  borderRadius?: RadiusValue;
+  clip?: PictureClip;
 }
+
+export type PictureClip =
+  | { kind: "ellipse" }
+  | { kind: "roundRect"; radius?: RadiusValue }
+  | { kind: "preset"; name: PresetShapeName; adjustments?: Readonly<Record<string, number>> }
+  | { kind: "path"; viewBox: Size; commands: readonly PathCommand[] };
 
 export interface Picture extends VisualProps {
   kind: "picture";
@@ -396,6 +410,15 @@ export type LineInput = Omit<ShapeInput, "geometry" | "textFrame" | "size" | "fr
   endArrow?: ArrowType;
 };
 
+export interface ConnectorInput extends VisualProps {
+  from: ConnectorAnchorInput;
+  to: ConnectorAnchorInput;
+  routing?: ConnectorRouting;
+  startArrow?: ArrowType;
+  endArrow?: ArrowType;
+  style?: ShapeStyleLike;
+}
+
 function toRect(input: FrameInput): Rect {
   if (Array.isArray(input)) {
     const tuple = input as readonly [number, number, number, number];
@@ -503,6 +526,29 @@ export function line(input: LineInput): Shape {
       ...(endArrow !== undefined ? { endArrow } : {}),
     },
     frame: { left: Math.min(a.x, b.x), top: Math.min(a.y, b.y), width: Math.abs(dx), height: Math.abs(dy) },
+  });
+}
+
+function connectorAnchor(anchor: ConnectorAnchorInput): { x: number; y: number } | { node: string; side?: ConnectorSide; site?: number } {
+  if (Array.isArray(anchor)) {
+    const tuple = anchor as readonly [number, number];
+    return { x: tuple[0], y: tuple[1] };
+  }
+  return { ...(anchor as object) } as { x: number; y: number } | { node: string; side?: ConnectorSide; site?: number };
+}
+
+export function connector(input: ConnectorInput): Shape {
+  const { from, to, routing = "straight", startArrow, endArrow, ...rest } = input;
+  return shape({
+    ...rest,
+    geometry: {
+      kind: "connector",
+      routing,
+      from: connectorAnchor(from),
+      to: connectorAnchor(to),
+      ...(startArrow !== undefined ? { startArrow } : {}),
+      ...(endArrow !== undefined ? { endArrow } : {}),
+    },
   });
 }
 

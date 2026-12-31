@@ -1,10 +1,10 @@
-import type { ArrowType, GeometryDef, SceneShapeNode } from "@faslide/ir";
+import type { ArrowType, SceneGeometryDef, SceneShapeNode } from "@faslide/ir";
 
-import { paintToSvg, parseColor, rgbaCss, setAttrs, shadowFilterDef, SVG_NS, strokeAttributes } from "./paint";
+import { glowCss, paintToSvg, parseColor, rgbaCss, setAttrs, shadowFilterDef, SVG_NS, strokeAttributes } from "./paint";
 import { shapePaths } from "./preset-geometry.js";
 import { renderTextBody } from "./text";
 
-function pathCommandsToD(geometry: Extract<GeometryDef, { kind: "path" }>): string {
+function pathCommandsToD(geometry: Extract<SceneGeometryDef, { kind: "path" }>): string {
   let d = "";
   for (const cmd of geometry.commands) {
     switch (cmd.type) {
@@ -28,7 +28,7 @@ function pathCommandsToD(geometry: Extract<GeometryDef, { kind: "path" }>): stri
   return d.trim();
 }
 
-export function scaledPathCommandsToD(commands: Extract<GeometryDef, { kind: "path" }>["commands"], sx: number, sy: number): string {
+export function scaledPathCommandsToD(commands: Extract<SceneGeometryDef, { kind: "path" }>["commands"], sx: number, sy: number): string {
   const n = (value: number) => Math.round(value * 1000) / 1000;
   let d = "";
   for (const cmd of commands) {
@@ -104,9 +104,10 @@ const nextId = (prefix: string) => `${prefix}-${++uid}`;
 function buildShapeSvg(node: SceneShapeNode): SVGSVGElement {
   const w = Math.max(0, node.frame.width);
   const h = Math.max(0, node.frame.height);
-  // Axis-aligned lines can collapse one axis; center them in a 1px viewport so the stroke is still painted.
-  const padX = node.geometry.kind === "line" && w === 0 ? 0.5 : 0;
-  const padY = node.geometry.kind === "line" && h === 0 ? 0.5 : 0;
+  // Axis-aligned lines and connectors can collapse one axis; center them in a 1px viewport so the stroke is still painted.
+  const isStrokeLine = node.geometry.kind === "line" || node.geometry.kind === "connector";
+  const padX = isStrokeLine && w === 0 ? 0.5 : 0;
+  const padY = isStrokeLine && h === 0 ? 0.5 : 0;
   const viewW = Math.max(1, w);
   const viewH = Math.max(1, h);
   const svg = document.createElementNS(SVG_NS, "svg");
@@ -129,7 +130,45 @@ function buildShapeSvg(node: SceneShapeNode): SVGSVGElement {
     ...(shadow.filter ? { filter: shadow.filter } : {}),
   };
   let arrowheads: SVGElement[] = [];
-  if (g.kind === "line") {
+  if (g.kind === "connector") {
+    const x1 = (g.flipH ? w : 0) + padX;
+    const y1 = (g.flipV ? h : 0) + padY;
+    const x2 = (g.flipH ? 0 : w) + padX;
+    const y2 = (g.flipV ? 0 : h) + padY;
+    const vertical = g.axis === "vertical";
+    const mid = vertical ? (y1 + y2) / 2 : (x1 + x2) / 2;
+    if (g.routing === "straight") {
+      geometryEl = document.createElementNS(SVG_NS, "line");
+      setAttrs(geometryEl, { x1, y1, x2, y2, fill: "none", ...stroke });
+    } else {
+      let d: string;
+      if (g.routing === "elbow") {
+        d = vertical
+          ? `M${x1} ${y1} L${x1} ${mid} L${x2} ${mid} L${x2} ${y2}`
+          : `M${x1} ${y1} L${mid} ${y1} L${mid} ${y2} L${x2} ${y2}`;
+      } else {
+        d = vertical
+          ? `M${x1} ${y1} C${x1} ${mid} ${x2} ${mid} ${x2} ${y2}`
+          : `M${x1} ${y1} C${mid} ${y1} ${mid} ${y2} ${x2} ${y2}`;
+      }
+      geometryEl = document.createElementNS(SVG_NS, "path");
+      setAttrs(geometryEl, { d, fill: "none", ...stroke });
+    }
+    if (node.stroke) {
+      const start = node.stroke.startArrow;
+      const end = node.stroke.endArrow;
+      if (g.routing === "straight") {
+        const angle = Math.atan2(y2 - y1, x2 - x1);
+        if (start && start !== "none") arrowheads.push(buildArrowHead(start, x1, y1, angle + Math.PI, node.stroke));
+        if (end && end !== "none") arrowheads.push(buildArrowHead(end, x2, y2, angle, node.stroke));
+      } else {
+        const startAngle = vertical ? Math.atan2(mid - y1, 0) : Math.atan2(0, mid - x1);
+        const endAngle = vertical ? Math.atan2(y2 - mid, 0) : Math.atan2(0, x2 - mid);
+        if (start && start !== "none") arrowheads.push(buildArrowHead(start, x1, y1, startAngle + Math.PI, node.stroke));
+        if (end && end !== "none") arrowheads.push(buildArrowHead(end, x2, y2, endAngle, node.stroke));
+      }
+    }
+  } else if (g.kind === "line") {
     const x1 = (g.flipH ? w : 0) + padX;
     const y1 = (g.flipV ? h : 0) + padY;
     const x2 = (g.flipH ? 0 : w) + padX;
@@ -193,6 +232,8 @@ export function renderShape(node: SceneShapeNode, selectable = false): HTMLEleme
   el.className = "sf-node sf-shape";
   el.dataset.nodeId = node.id;
   el.dataset.nodeKind = "shape";
+  const glow = glowCss(node.glow);
+  if (glow) el.style.filter = glow;
   el.appendChild(buildShapeSvg(node));
   if (node.text) el.appendChild(renderTextBody(node.text, selectable));
   return el;

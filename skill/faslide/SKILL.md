@@ -1,7 +1,7 @@
 ---
 name: faslide
 description: Create or revise native editable PowerPoint (.pptx) decks from TypeScript projects with FaSlide. Use when the user requests a presentation, slide deck, slides, or changes to an existing FaSlide deck, including design, build, rendered inspection, and delivery.
-version: 0.1.4
+version: 0.2.0
 ---
 
 # FaSlide
@@ -18,12 +18,12 @@ Start with the lightest document that answers the task:
 | Text inside shapes, mixed spans, lists | [recipes.md](references/recipes.md#2-text--shape) |
 | Tables, merged cells, cell patches | [recipes.md](references/recipes.md#4-tables) |
 | Charts, chart styles, and reusable chart cards | [recipes.md](references/recipes.md#5-charts) |
-| Layout, reusable functions, generative patterns | [recipes.md](references/recipes.md#6-layout--functions) |
+| Layout, reusable functions, parametric composition | [recipes.md](references/recipes.md#6-layout--functions) |
 | Animation | [recipes.md](references/recipes.md#7-animation) |
+| Picture clipping, boolean shapes, gradients/patterns/glow, connectors | [recipes.md](references/recipes.md#8-creative-capabilities) |
 | Exact type, default, or semantic | [api.md](references/api.md) |
 | Build error | [api.md](references/api.md#14-diagnostics) |
-| Choose between native graphics and picture assets | [design.md](references/design.md#7-visual-representation) |
-| Visual direction or delivery review | [design.md](references/design.md) |
+| Visual direction, style, composition, imagery, checklist | [design.md](references/design.md) |
 
 Do not read implementation files under `packages/**` to author a deck. If the recipes and API reference do not answer a question, a single source read is allowed to unblock the work, but report the missing documentation in the final delivery.
 
@@ -40,33 +40,17 @@ Run `faslide update check`. If a newer CLI or Skill is available, tell the user 
 - `faslide skill install` installs or updates this guide.
 - `faslide skill uninstall` removes this guide after confirmation.
 
-## Step 2 — One round of consultation
+## Step 2 — One round of consultation (optional)
 
-For a new deck or substantial redesign, ask one round of concrete questions with recommended defaults:
+Ask one round of concrete questions only when the request leaves material gaps:
 
 1. Audience, setting, and intended decision or takeaway.
-2. Visual direction, density, palette, and font pairing.
-3. Scope and page count.
-4. Evidence, sources, citations, and permission for external research.
-5. Brand assets, templates, images, and supplied material.
-6. Optional notes, charts, tables, equations, or animation.
+2. Scope, page count, and supplied material.
+3. Evidence, sources, citations, and permission for external research.
 
-Use the language of the presentation subject, not SDK jargon. Missing facts remain explicit placeholders or are requested; never invent them.
+Visual direction, palette, typography, and composition are the agent's job — decide them from the material and `design.md`, unless the user already specified them. Missing facts remain explicit placeholders or are requested; never invent them.
 
-## Step 3 — State the design contract
-
-Restate a short contract before writing code:
-
-- audience, purpose, page count, and content coverage;
-- visual direction, palette, density, and fonts by role;
-- evidence, assumptions, missing material, and citations;
-- optional notes, charts, tables, equations, or animation;
-- exact deck folder and output path;
-- defaults applied to unanswered topics.
-
-The user's reply authorizes the work under that contract. Do not ask for a second mechanical confirmation.
-
-## Step 4 — Choose the deck folder
+## Step 3 — Choose the deck folder
 
 Default layout:
 
@@ -91,7 +75,7 @@ Rules:
 - Keep each deck self-contained; assets are relative to that deck's entry directory.
 - Do not silently overwrite or rename an existing deck.
 
-## Step 5 — Discover resources
+## Step 4 — Discover resources
 
 ```text
 faslide fonts list
@@ -100,11 +84,11 @@ faslide icons list
 faslide shapes list
 ```
 
-Use exact canonical names. Library fonts are fetched explicitly; `build` is offline. Icons and preset shapes ship with the CLI.
+Use exact canonical names. Library fonts are fetched explicitly; `build` is offline. Icons and preset shapes ship with the CLI. `faslide shapes list` prints grouped English descriptions with adjustment hints — prefer fitting preset shapes over hand-built rectangles.
 
-## Step 6 — Author the deck
+## Step 5 — Read the design guide, then author the deck
 
-Use a recipe as the starting point, then adapt content and visual values.
+Read [design.md](references/design.md) before writing pages: it defines the design stance, style reference, composition patterns, rhythm, imagery, preset-shape guidance, baselines, and the pre-delivery checklist. Read only the recipes you need.
 
 Core rules:
 
@@ -116,37 +100,40 @@ Core rules:
   ```
 - Use `style` for shape/table/chart styling and `textFrame.style` for text.
 - Use `padding` for content insets.
-- Use `Container` for all flow layout. It supports a deterministic Flex/Grid subset.
+- Use `Container` for flow layout. It supports a deterministic Flex/Grid subset — do not let it dictate the page; compose deliberately.
 - Use `frame` on Slides and inside Groups. Use `size` only for direct `Container` children; the Container computes their positions.
 - `Group` children always use non-negative group-local `frame` coordinates.
 - Build nodes with SDK builders. Reusable UI helpers should compose built nodes such as `Chart` or `Shape`, not re-declare authoring input unions.
 - Use native objects for structured, editable, or parametric graphics; use picture assets for supplied or composed artwork.
+- Use `picture(...).style.clip` to shape photos; `boolean(...)` for merged/cut-out shapes; `connector({ from: { node, side }, to: { node, side }, routing })` for bound flow lines (side anchors resolve to native connection sites; see api.md for the ellipse 8-site table); `radialGradient` / `pattern` / `glow` sparingly for focal depth.
 - Use chart-type-safe data label positions. Invalid combinations produce capability diagnostics and fall back to the chart default.
 - Use ordinary synchronous TypeScript functions as the authoring layer: `lib/` for pure data transforms, `ui/` for reusable visuals, and `pages/` for slide factories. Returned arrays inline nodes; `false`, `null`, and `undefined` omit items.
-- Use functions for complex, repetitive, or parametric shapes. Generate native editable nodes with loops and math; prefer `path()` for curves and keep node counts intentional.
 - Keep functions deterministic. Use a seeded PRNG for variation; do not use network requests, `Date.now()`, `Math.random()`, hidden global state, or async authoring functions. Generate IDs from stable data keys or indices.
-- Pass theme and data explicitly. Do not add function registries, hidden context, or a special function runtime.
 - Use `"none"` to clear paint, stroke, shadow, or borders.
 - Fix structured diagnostics; invalid options are never silently dropped.
+- If your environment provides image generation or image search tools, you may use them for backgrounds, atmosphere, illustrations, and textures; keep real subjects as real photographs. Save generated or sourced files under the deck's `assets/`.
 
-## Step 7 — Build, deliver, and revise
+## Step 6 — Build, render, inspect, and deliver
 
 ```text
 faslide build <deck-folder>/deck.ts -o <deck-folder>/<deck-name>.pptx
+faslide render <deck-folder>/deck.ts
 ```
 
-Errors block output and leave an existing file untouched. Warnings such as `LAYOUT_OVERFLOW` do not block generation; review them before delivery. The CLI also prints font embedding and capability summaries.
+`build` errors block output and leave an existing file untouched. Warnings such as `LAYOUT_OVERFLOW` do not block generation; review them before delivery.
 
-Open the generated PPTX in local PowerPoint only when the user asks for rendered inspection or a concrete risk requires it, such as wrapping, native lists, equations, charts, embedded fonts, or animation. Report exactly what software and effects were observed. If no visual inspection was performed, say so.
+`render` compiles the same Scene through the web renderer in headless Chrome/Edge/Chromium and writes one PNG per page: `<deck-folder>/render/<pptx-name>-01.png`, `-02.png`, …. It prints the file paths. Use `--pages 1,3` to re-render only changed pages, `--name <stem>` to override the filename prefix, `--scale <n>` for higher-resolution output. No PowerPoint or LibreOffice is needed.
 
-Deliver absolute paths to the deck folder and PPTX. Revise the same named deck folder for follow-up changes.
+Then **inspect the rendered PNGs one page at a time, in order** (read each image file) against the pre-delivery checklist in `design.md` §8: subject and reading path, variety, identity, imagery, native quality, truth, legibility. Fix the page code and re-render only the changed pages until clean. Do not deliver a deck whose pages you have not looked at.
+
+Deliver absolute paths to the deck folder, the PPTX, and the rendered page PNGs. State which pages were inspected and any documented approximations (glow/pattern preview, connector routing). Revise the same named deck folder for follow-up changes.
 
 ## Hard rules
 
 - No invented facts, figures, dates, citations, logos, results, or sources.
-- Design the material, not a template dump.
+- Design the material, not a template dump: every page has a visual subject and a reading path; no default split layouts or card grids.
 - CLI resource names are canonical.
 - One entry, one self-contained deck, one PPTX.
 - Authoring functions must return plain data and must not perform network or write operations.
-- Automated compilation does not prove desktop PowerPoint rendering or playback.
+- Automated compilation does not prove desktop PowerPoint rendering or playback; the web renderer is the visual verification path.
 - Do not read `packages/**` implementation sources during normal authoring.

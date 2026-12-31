@@ -202,7 +202,8 @@ Before publishing a `vX.Y.Z` tag, verify independently:
 - `SHA256SUMS` matches every uploaded runtime ZIP;
 - a clean install can run `faslide --version` and `faslide --help`;
 - `faslide update check --json` reports CLI and Skill status, with a cached/offline fallback;
-- `fonts list`, `icons list`, and `shapes list` print canonical one-per-line names;
+- `fonts list` and `icons list` print canonical one-per-line names; `shapes list` prints grouped English descriptions;
+- `faslide render` writes per-page PNGs through headless Chrome/Edge and leaves no HTML artifacts;
 - an external self-contained project builds through the installed CLI;
 - `faslide skill install` atomically installs or updates the Skill;
 - `faslide skill status` detects missing, current, outdated, newer, and locally modified Skills;

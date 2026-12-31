@@ -22,6 +22,7 @@ export async function compileProject(
     diagnostics: sortDiagnostics([...normalized.diagnostics, ...compiled.result.diagnostics]),
     capabilities: collectCapabilityReport(compiled.result.scene),
     meta: doc.meta,
+    sectionIds: doc.sections.map((section) => section.id),
     source: { entryPath: loaded.entryPath, rootDir: loaded.rootDir },
   };
 }

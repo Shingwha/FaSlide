@@ -1,6 +1,7 @@
 import type { ImageMaskDef, ScenePictureNode } from "@faslide/ir";
 
 import { parseColor, rgbaCss, setAttrs, SVG_NS, strokeAttributes } from "./paint";
+import { shapePaths } from "./preset-geometry.js";
 import { scaledPathCommandsToD } from "./shape";
 import type { SceneResources } from "./fonts";
 
@@ -47,6 +48,10 @@ function imageMaskPathD(mask: Extract<ImageMaskDef, { kind: "path" }>, width: nu
   return scaledPathCommandsToD(mask.commands, width / mask.viewBox.width, height / mask.viewBox.height);
 }
 
+function presetMaskPaths(mask: Extract<ImageMaskDef, { kind: "preset" }>, width: number, height: number): string[] {
+  return (shapePaths(mask.name, width, height, mask.adjustments) ?? []).filter((path) => path.fill !== "none").map((path) => path.d);
+}
+
 function applyImageMaskCss(content: HTMLElement, mask: ImageMaskDef | undefined, frame: { width: number; height: number }): void {
   if (!mask || mask.kind === "rect") return;
   if (mask.kind === "roundRect") {
@@ -54,10 +59,43 @@ function applyImageMaskCss(content: HTMLElement, mask: ImageMaskDef | undefined,
     content.style.borderRadius = `${r}px`;
   } else if (mask.kind === "ellipse") {
     content.style.borderRadius = "50%";
+  } else if (mask.kind === "preset") {
+    const d = presetMaskPaths(mask, frame.width, frame.height).join(" ");
+    if (d) content.style.clipPath = `path('${d}')`;
   } else {
     const d = imageMaskPathD(mask, frame.width, frame.height);
     if (d) content.style.clipPath = `path('${d}')`;
   }
+}
+
+function imageMaskOutlineShapes(mask: ImageMaskDef | undefined, w: number, h: number, attrs: Record<string, string | number>): SVGElement[] | null {
+  const pathShape = (d: string): SVGElement => {
+    const el = document.createElementNS(SVG_NS, "path");
+    setAttrs(el, { d, ...attrs });
+    return el;
+  };
+  if (!mask || mask.kind === "rect") {
+    const el = document.createElementNS(SVG_NS, "rect");
+    setAttrs(el, { x: 0, y: 0, width: w, height: h, ...attrs });
+    return [el];
+  }
+  if (mask.kind === "roundRect") {
+    const r = Math.max(0, Math.min(mask.radius, w / 2, h / 2));
+    const el = document.createElementNS(SVG_NS, "rect");
+    setAttrs(el, { x: 0, y: 0, width: w, height: h, rx: r, ry: r, ...attrs });
+    return [el];
+  }
+  if (mask.kind === "ellipse") {
+    const el = document.createElementNS(SVG_NS, "ellipse");
+    setAttrs(el, { cx: w / 2, cy: h / 2, rx: w / 2, ry: h / 2, ...attrs });
+    return [el];
+  }
+  if (mask.kind === "preset") {
+    const shapes = presetMaskPaths(mask, w, h).map(pathShape);
+    return shapes.length ? shapes : null;
+  }
+  const d = imageMaskPathD(mask, w, h);
+  return d ? [pathShape(d)] : null;
 }
 
 function buildImageOutlineSvg(node: ScenePictureNode): SVGSVGElement | null {
@@ -71,25 +109,9 @@ function buildImageOutlineSvg(node: ScenePictureNode): SVGSVGElement | null {
   svg.setAttribute("viewBox", `0 0 ${Math.max(1, w)} ${Math.max(1, h)}`);
   svg.setAttribute("aria-hidden", "true");
   const attrs: Record<string, string | number> = { fill: "none", ...strokeAttributes(node.border) };
-  const mask = node.mask;
-  let shape: SVGElement;
-  if (!mask || mask.kind === "rect") {
-    shape = document.createElementNS(SVG_NS, "rect");
-    setAttrs(shape, { x: 0, y: 0, width: w, height: h, ...attrs });
-  } else if (mask.kind === "roundRect") {
-    const r = Math.max(0, Math.min(mask.radius, w / 2, h / 2));
-    shape = document.createElementNS(SVG_NS, "rect");
-    setAttrs(shape, { x: 0, y: 0, width: w, height: h, rx: r, ry: r, ...attrs });
-  } else if (mask.kind === "ellipse") {
-    shape = document.createElementNS(SVG_NS, "ellipse");
-    setAttrs(shape, { cx: w / 2, cy: h / 2, rx: w / 2, ry: h / 2, ...attrs });
-  } else {
-    const d = imageMaskPathD(mask, w, h);
-    if (!d) return null;
-    shape = document.createElementNS(SVG_NS, "path");
-    setAttrs(shape, { d, ...attrs });
-  }
-  svg.appendChild(shape);
+  const shapes = imageMaskOutlineShapes(node.mask, w, h, attrs);
+  if (!shapes) return null;
+  for (const shape of shapes) svg.appendChild(shape);
   return svg;
 }
 

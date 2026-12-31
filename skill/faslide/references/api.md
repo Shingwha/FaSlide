@@ -87,7 +87,18 @@ interface LinearGradientFill {
   angle: number;
   stops: readonly LinearGradientStop[];
 }
-type FillValue = ColorValue | SolidFill | LinearGradientFill | "none";
+interface RadialGradientFill {
+  kind: "radialGradient";
+  stops: readonly LinearGradientStop[];
+  focus?: { x: number; y: number };  // 0..1, defaults to the center
+}
+interface PatternFill {
+  kind: "pattern";
+  pattern: PatternPreset;             // 54 OOXML presets, e.g. "pct20", "diagCross", "horzBrick"
+  foreground: ColorValue;
+  background: ColorValue;
+}
+type FillValue = ColorValue | SolidFill | LinearGradientFill | RadialGradientFill | PatternFill | "none";
 
 interface StrokeDescriptor {
   color: ColorValue;
@@ -107,6 +118,13 @@ interface ShadowDescriptor {
   opacity?: number;
 }
 type ShadowValue = ShadowDescriptor | ThemeRef | "none";
+
+interface GlowDescriptor {
+  color: ColorValue;
+  radius: number;
+  opacity?: number;
+}
+type GlowValue = GlowDescriptor | "none";
 ```
 
 Rules:
@@ -114,6 +132,9 @@ Rules:
 - Colors are strict `#RRGGBB` or same-theme references.
 - Opacity is finite in `[0,1]`.
 - Gradients require at least two stops with positions in `[0,1]`.
+- Radial gradients use `focus` inside `[0,1]` on both axes; patterns use the 54 OOXML preset names (`pct5` … `zigZag`).
+- `glow` is a shape-style effect; the browser preview approximates it with `drop-shadow`.
+- Slide and section backgrounds accept solid, linear gradient, or image fills only.
 - `dasharray` accepts an OOXML preset, `"none"`, or numeric dash/gap lengths such as `"8 5"`; the writer emits `a:prstDash` or `a:custDash`.
 - `linecap` and `linejoin` map to native DrawingML line caps and joins.
 - `undefined` inherits; `"none"` clears the value.
@@ -384,7 +405,19 @@ type GeometryInput =
   | { kind: "ellipse" }
   | { kind: "preset"; name: PresetShapeName; adjustments?: Readonly<Record<string, number>> }
   | { kind: "path"; viewBox: Size; commands: readonly PathCommand[] }
-  | { kind: "line"; flipH?: boolean; flipV?: boolean; startArrow?: ArrowType; endArrow?: ArrowType };
+  | { kind: "line"; flipH?: boolean; flipV?: boolean; startArrow?: ArrowType; endArrow?: ArrowType }
+  | { kind: "connector"; routing?: "straight" | "elbow" | "curved"; from: ConnectorAnchor; to: ConnectorAnchor; startArrow?: ArrowType; endArrow?: ArrowType };
+
+type ConnectorAnchor =
+  | readonly [number, number]
+  | { x: number; y: number }
+  | {
+      node: string;
+      /** Cardinal side; defaults to "right" for from and "left" for to. */
+      side?: "top" | "right" | "bottom" | "left";
+      /** Explicit native connection-site index (see the site table below). */
+      site?: number;
+    };
 
 interface Shape {
   kind: "shape";
@@ -417,6 +450,7 @@ interface ShapeStyleInput {
   fill?: FillValue;
   stroke?: StrokeValue;
   boxShadow?: ShadowValue;
+  glow?: GlowValue;
   borderRadius?: RadiusValue;
   padding?: Padding;
 }
@@ -433,9 +467,52 @@ ellipse({ frame, style })
 path({ frame, viewBox, commands, style })
 presetShape({ name, frame, adjustments, style, textFrame })
 line({ from, to, startArrow?, endArrow?, style? })
+connector({ from, to, routing?, startArrow?, endArrow?, style? })
 ```
 
-`line` is straight only. The compiler derives its frame and direction flips. Use `style.stroke` for the line stroke.
+`line` is a straight free line; the compiler derives its frame and direction flips. Use `style.stroke` for the line stroke.
+
+`connector` accepts points (`[x, y]` / `{ x, y }`) or shape anchors (`{ node: "box-a", side: "right" }`). Connectors take no `frame`; the compiler derives it from the two anchor points.
+
+### Connectors and native binding
+
+A node anchor picks a native connection site on a top-level shape of the same slide:
+
+- `side` — one of the four cardinal sites: `"top" | "right" | "bottom" | "left"`. Defaults: `right` for `from`, `left` for `to`.
+- `site` — an explicit native connection-site index (0-based). It also fixes the anchor position from the shape's site table.
+
+**Connection-site tables** (DrawingML order: counter-clockwise from the top):
+
+| Shape | Sites |
+|---|---|
+| `rect`, `roundRect` | 4 sites: `0` top, `1` left, `2` bottom, `3` right |
+| `ellipse` | 8 sites: `0` top, `1` upper-left, `2` left, `3` lower-left, `4` bottom, `5` lower-right, `6` right, `7` upper-right |
+
+The diagonal ellipse sites sit on the ellipse at 45° (relative position `0.5 - √2/4 ≈ 0.1464` from the adjacent edges), so `side: "left"` on an ellipse binds site `2`, not site `1`.
+
+```ts
+connector({ from: { node: "step-a", side: "right" }, to: { node: "step-b", side: "left" }, routing: "elbow", endArrow: "triangle", style: { stroke: { color: "#111827", width: 2 } } })
+connector({ from: { node: "oval", side: "bottom" }, to: { node: "card", side: "top" }, routing: "elbow" })  // oval bottom = site 4, card top = site 0
+connector({ from: { node: "oval", site: 7 }, to: { node: "card", side: "left" }, routing: "curved" })      // oval upper-right 45° site
+connector({ from: [120, 300], to: [520, 300] })                                                            // free points, no binding
+```
+
+**Routing.** `straight` writes `straightConnector1`; `elbow` writes `bentConnector3` (vertical-first when both binding sides are top/bottom); `curved` writes `curvedConnector3`. The stroke defaults to 1px `#111827`; set `style.stroke` and `startArrow` / `endArrow` on the connector.
+
+**Binding.** Bound connectors write `a:stCxn` / `a:endCxn` with the target shape id and the resolved site index, so PowerPoint keeps both endpoints glued to those sites. Moving shapes in PowerPoint re-routes the connector natively (an elbow may switch to another bend count when the simple route becomes impossible); endpoints stay on the chosen sites.
+
+**Fallbacks.** Only top-level `rect`, `roundRect`, and `ellipse` shapes expose native connection sites; other targets anchor visually at the side midpoint with a `CONNECTOR_UNBOUND` warning. An explicit `site` outside a shape's table also warns and falls back to the side anchor. Missing nodes error with `CONNECTOR_ANCHOR`.
+
+Boolean helper — combines rect, roundRect, ellipse, and path shapes into one editable path shape (curves are flattened; holes keep opposite winding):
+
+```ts
+boolean({
+  op: "subtract",            // union | subtract | intersect | combine
+  shapes: [rect({ frame: [0, 0, 400, 300] }), ellipse({ frame: [200, 100, 300, 300] })],
+  style: { fill: "#111827" }, // defaults to the first shape's style
+  id: "cutout",
+})
+```
 
 Preset `adjustments` are partial overrides: omitted guides inherit the preset's official defaults, and values are rounded to integers. When any adjustment is authored, the generated OOXML contains the complete guide set in canonical order so PowerPoint accepts the geometry; when none are authored, `a:avLst` stays empty.
 
@@ -470,9 +547,15 @@ interface Picture {
   style?: {
     stroke?: StrokeValue;
     boxShadow?: ShadowValue;
-    borderRadius?: RadiusValue;
+    clip?: PictureClip;
   };
 }
+
+type PictureClip =
+  | { kind: "ellipse" }
+  | { kind: "roundRect"; radius?: RadiusValue }
+  | { kind: "preset"; name: PresetShapeName; adjustments?: Readonly<Record<string, number>> }
+  | { kind: "path"; viewBox: Size; commands: readonly PathCommand[] };
 
 interface Equation {
   kind: "equation";
@@ -486,7 +569,7 @@ interface Equation {
 }
 ```
 
-Pictures accept PNG, JPEG, GIF, and static SVG files.
+Pictures accept PNG, JPEG, GIF, and static SVG files. `style.clip` masks the picture with native geometry (`ellipse`, `roundRect`, any of the 177 presets, or a custom path); the mask and any stroke outline share the same contour in PowerPoint and the browser preview.
 
 | Source format | PPTX representation | Target |
 |---|---|---|
@@ -497,7 +580,7 @@ Pictures accept PNG, JPEG, GIF, and static SVG files.
 
 SVG dimensions are read from `width`/`height` or `viewBox`. SVG input uses a static, self-contained profile; unsupported content is reported as `ASSET_UNSUPPORTED`.
 
-For representation choices, see [Visual representation](design.md#7-visual-representation).
+For representation choices, see [Images and native graphics](design.md#5-images-and-native-graphics).
 
 Equations export as native OMML using Cambria Math. Equations do not support object animation.
 

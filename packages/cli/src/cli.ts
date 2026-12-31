@@ -1,4 +1,6 @@
 import { buildProject } from "@faslide/build";
+import { renderDeck } from "@faslide/render";
+import { PRESET_SHAPE_CATEGORY_ORDER, PRESET_SHAPE_DESCRIPTIONS, PRESET_SHAPE_NAMES } from "@faslide/contracts";
 import {
   libraryFontAvailability,
   loadFontLibraryRegistry,
@@ -6,7 +8,6 @@ import {
   type FontLibraryOptions,
 } from "@faslide/fonts";
 import { LIBRARY_ICON_NAMES } from "../../sdk/src/icon-library";
-import { PRESET_SHAPE_NAMES } from "../../sdk/src/presets";
 
 export interface BuildOptions {
   output?: string;
@@ -49,6 +50,55 @@ export async function buildDeck(entry: string, options: BuildOptions = {}): Prom
       stderr: warnings.length
         ? warnings.map((item) => `⚠ ${item.code}: ${item.message}`).join("\n") + "\n"
         : "",
+    };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export interface RenderCliOptions {
+  outDir?: string;
+  name?: string;
+  pages?: number[];
+  scale?: number;
+  browser?: string;
+  json?: boolean;
+}
+
+/** Render one deck to per-page PNGs through the web renderer. */
+export async function runRenderCli(entry: string, options: RenderCliOptions = {}): Promise<RunOutcome> {
+  try {
+    const result = await renderDeck(entry, {
+      ...(options.outDir !== undefined ? { outDir: options.outDir } : {}),
+      ...(options.name !== undefined ? { name: options.name } : {}),
+      ...(options.pages !== undefined ? { pages: options.pages } : {}),
+      ...(options.scale !== undefined ? { scale: options.scale } : {}),
+      ...(options.browser !== undefined ? { browser: options.browser } : {}),
+    });
+    const warnings = result.diagnostics
+      .filter((item) => item.severity === "warning")
+      .map((item) => `⚠ ${item.code}: ${item.message}`)
+      .join("\n");
+    if (!result.ok) {
+      const errors = result.diagnostics.filter((item) => item.severity === "error");
+      const lines = [
+        `render failed (${errors.length} errors)`,
+        ...errors.map((item) => `  ✗ ${item.code}: ${item.message}`),
+        ...(warnings ? [warnings] : []),
+      ];
+      return { exitCode: 1, stdout: "", stderr: lines.join("\n") + "\n" };
+    }
+    if (options.json) {
+      return {
+        exitCode: 0,
+        stdout: JSON.stringify({ ok: true, prefix: result.prefix, files: result.files }) + "\n",
+        stderr: warnings ? warnings + "\n" : "",
+      };
+    }
+    return {
+      exitCode: 0,
+      stdout: result.files.join("\n") + "\n",
+      stderr: warnings ? warnings + "\n" : "",
     };
   } catch (error) {
     return failure(error);
@@ -142,12 +192,25 @@ export async function runIconsCli(args: string[]): Promise<RunOutcome> {
 }
 
 /** List the built-in native preset shape names accepted by presetShape(). */
+function formatShapeList(): string {
+  const lines: string[] = [];
+  for (const category of PRESET_SHAPE_CATEGORY_ORDER) {
+    const names = PRESET_SHAPE_NAMES.filter((name) => PRESET_SHAPE_DESCRIPTIONS[name].category === category);
+    if (!names.length) continue;
+    if (lines.length) lines.push("");
+    lines.push(category);
+    const width = Math.max(...names.map((name) => name.length));
+    for (const name of names) lines.push(`  ${name.padEnd(width + 2)}${PRESET_SHAPE_DESCRIPTIONS[name].description}`);
+  }
+  return lines.join("\n") + "\n";
+}
+
 export function runShapesCli(args: string[]): RunOutcome {
   try {
     const [action, ...rest] = args;
     if (action === "list") {
       if (rest.length) throw new Error("Usage: faslide shapes list");
-      return plainList(PRESET_SHAPE_NAMES);
+      return { exitCode: 0, stdout: formatShapeList(), stderr: "" };
     }
     throw new Error(action ? `Unknown shapes operation: ${action}. Built-in shapes require no fetch.` : "Usage: faslide shapes list");
   } catch (error) {

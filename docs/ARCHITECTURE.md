@@ -9,6 +9,7 @@ project/deck.ts (+ theme.ts, data/*, lib/*, ui/*, pages/*)
   -> @faslide/ir           resolved, renderer-agnostic Scene
   -> @faslide/pptx         native OOXML package
   -> @faslide/build        compile + write + atomic output
+  -> @faslide/render       scene-web HTML in headless Chrome/Edge -> per-page PNG
   -> @faslide/cli          argument parsing and human-readable output
 ```
 
@@ -37,6 +38,7 @@ The public authoring contract is documented in the
 | `@faslide/pptx` | Pure OOXML serializer. Consumes IR and resources; returns bytes plus font embedding report. |
 | `@faslide/build` | Stable build facade: compile, write, atomic output, capability/font reports. |
 | `@faslide/scene-web` | Read-only browser projection of Scene into DOM and SVG. |
+| `@faslide/render` | Compiles a deck, renders the Scene through scene-web in a headless Chromium browser (CDP), and writes per-page PNGs. |
 | `@faslide/gallery` | Static gallery builder, source scanner, manifest/Scene Bundle output, and local server. |
 | `@faslide/fonts` | Font registry/cache, parsing, shaping, subsetting, and embedding. |
 | `@faslide/core` | Low-level ZIP and MathML utilities only. |
@@ -71,6 +73,14 @@ embedded fonts, relationships, and package parts. It does not re-layout or resol
 themes. Image format encoding is centralized in the PPTX image module; SVG pictures
 serialize through `asvg:svgBlip`.
 
+### Render
+
+`@faslide/render` compiles the same Scene, inlines Scene resources (images and fonts as
+data URLs) into one self-contained page, and captures each page with the headless
+Chrome/Edge/Chromium DevTools protocol. It writes `<deck>/render/<pptx-name>-NN.png`
+(no HTML deliverable). Every native capability must render in scene-web as well as in
+the PPTX writer; the browser preview is the single visual verification path.
+
 ## 4. Scene contract
 
 Scene is versioned and renderer-agnostic. It contains:
@@ -79,6 +89,8 @@ Scene is versioned and renderer-agnostic. It contains:
 - resolved theme and asset manifest;
 - pages with backgrounds, nodes, notes, transitions, and animation;
 - shapes, pictures, tables, charts, equations, and native groups;
+- resolved connector geometry (frame, flips, optional `stCxn` / `endCxn` binding);
+- resolved paints (solid, linear/radial gradient, pattern) and glow effects;
 - logical text runs and measurement lines;
 - numeric geometry and resolved paints.
 

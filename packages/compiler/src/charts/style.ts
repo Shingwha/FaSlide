@@ -22,11 +22,11 @@ import {
 function resolvePaint(paint: PaintDef | null | undefined): ResolvedPaint | null {
   if (!paint) return null;
   if (paint.kind === "solid") return { kind: "solid", color: paint.color, ...(paint.opacity !== undefined ? { opacity: paint.opacity } : {}) };
-  return {
-    kind: "linearGradient",
-    angle: paint.angle,
-    stops: paint.stops.map((stop) => ({ position: stop.position, color: stop.color, ...(stop.opacity !== undefined ? { opacity: stop.opacity } : {}) })),
-  };
+  if (paint.kind === "pattern") return { kind: "pattern", pattern: paint.pattern, foreground: paint.foreground, background: paint.background };
+  const stops = paint.stops.map((stop) => ({ position: stop.position, color: stop.color, ...(stop.opacity !== undefined ? { opacity: stop.opacity } : {}) }));
+  return paint.kind === "radialGradient"
+    ? { kind: "radialGradient", stops, ...(paint.focus ? { focus: { ...paint.focus } } : {}) }
+    : { kind: "linearGradient", angle: paint.angle, stops };
 }
 
 function resolveShadow(shadow: ShadowTokenDef | null | undefined): ResolvedShadow | null {

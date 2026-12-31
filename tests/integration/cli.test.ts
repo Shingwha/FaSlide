@@ -106,12 +106,17 @@ describe("CLI project pipeline", () => {
     }
   });
 
-  it("lists only canonical resource names, one per line", async () => {
+  it("lists canonical resources and grouped shape descriptions", async () => {
     const families = loadFontLibraryRegistry().fonts.map((entry) => entry.family);
     expect(PRESET_SHAPE_NAMES).toHaveLength(177);
     expect(await runFontsCli(["list"])).toEqual({ exitCode: 0, stdout: families.join("\n") + "\n", stderr: "" });
     expect(await runIconsCli(["list"])).toEqual({ exitCode: 0, stdout: [...LIBRARY_ICON_NAMES].join("\n") + "\n", stderr: "" });
-    expect(runShapesCli(["list"])).toEqual({ exitCode: 0, stdout: [...PRESET_SHAPE_NAMES].join("\n") + "\n", stderr: "" });
+    const shapes = runShapesCli(["list"]);
+    expect(shapes.exitCode).toBe(0);
+    expect(shapes.stderr).toBe("");
+    expect(shapes.stdout).toContain("Basic shapes\n");
+    expect(shapes.stdout).toMatch(/^\s+rightArrow\s+Right block arrow for direction or flow; adj1 shaft width, adj2 head length$/m);
+    for (const name of PRESET_SHAPE_NAMES) expect(shapes.stdout).toMatch(new RegExp(`^\\s+${name}\\s`, "m"));
   });
 
   it("ships the authoring skill metadata and reference files", () => {

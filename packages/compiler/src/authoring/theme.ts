@@ -1,5 +1,5 @@
-import { diagnostic, isValidDasharray, type Diagnostic, type Insets } from "@faslide/contracts";
-import { builtinFontFormat, defaultStateColors, deriveOnAccent, findBuiltinFontMeta, isStrictHex6, type ColorScheme, type FontFaceDef, type PaintDef, type ResolvedStroke, type ShadowTokenDef, type TableBorderDef, type Theme, type ThemeDataColors, type ThemePalette, type TypeStyleDef } from "@faslide/ir";
+import { diagnostic, isPatternPreset, isValidDasharray, type Diagnostic, type Insets } from "@faslide/contracts";
+import { builtinFontFormat, defaultStateColors, deriveOnAccent, findBuiltinFontMeta, isStrictHex6, type ColorScheme, type FontFaceDef, type GlowDef, type PaintDef, type ResolvedStroke, type ShadowTokenDef, type TableBorderDef, type Theme, type ThemeDataColors, type ThemePalette, type TypeStyleDef } from "@faslide/ir";
 
 import type {
   ThemeDefinition,
@@ -27,6 +27,7 @@ export interface NormalizedShapeStyle {
   fill?: PaintDef | null;
   stroke?: ResolvedStroke | null;
   boxShadow?: ShadowTokenDef | null;
+  glow?: GlowDef | null;
   borderRadius?: number;
   padding?: Insets;
 }
@@ -125,7 +126,7 @@ const THEME_ROOT_KEYS = new Set([
 ]);
 const TEXT_KEYS = ["base", "fontFamily", "fontSize", "fontWeight", "fontStyle", "lineHeight", "letterSpacing", "color", "textDecoration"] as const;
 const SHADOW_KEYS = ["color", "blur", "offsetX", "offsetY", "opacity"] as const;
-const SHAPE_KEYS = ["base", "fill", "stroke", "boxShadow", "borderRadius", "padding"] as const;
+const SHAPE_KEYS = ["base", "fill", "stroke", "boxShadow", "glow", "borderRadius", "padding"] as const;
 const TABLE_KEYS = ["base", "header", "body", "border", "padding"] as const;
 const CHART_KEYS = ["base", "palette", "fontFamily", "title", "label", "axis", "legend", "chartArea", "plotArea", "grid", "axes", "series", "dataLabels"] as const;
 const INSET_SIDES = ["top", "right", "bottom", "left"] as const;
@@ -353,6 +354,34 @@ function resolveInsetsIn(ctx: AuthorThemeContext, value: unknown, where: string,
   return out;
 }
 
+function parseGradientStops(ctx: AuthorThemeContext, value: unknown, where: string, mode: ValueMode, at?: StyleLocation): Array<{ position: number; color: string; opacity?: number }> | undefined {
+  if (!Array.isArray(value) || value.length < 2) {
+    ctx.diag("VALUE_INVALID", `${where} requires at least two gradient stops.`, at);
+    return undefined;
+  }
+  const stops: Array<{ position: number; color: string; opacity?: number }> = [];
+  for (let index = 0; index < value.length; index++) {
+    const stop = value[index];
+    if (!isRecord(stop)) {
+      ctx.diag("VALUE_INVALID", `${where}[${index}] must be an object.`, at);
+      return undefined;
+    }
+    reportUnknownKeys(ctx, stop, ["position", "color", "opacity"], `${where}[${index}]`, at);
+    if (!isFiniteNumber(stop.position) || stop.position < 0 || stop.position > 1) {
+      ctx.diag("VALUE_INVALID", `${where}[${index}].position must be between 0 and 1.`, at);
+      return undefined;
+    }
+    const color = resolveColorIn(ctx, stop.color, `${where}[${index}].color`, mode, at);
+    if (!color) return undefined;
+    if (stop.opacity !== undefined && (!isFiniteNumber(stop.opacity) || stop.opacity < 0 || stop.opacity > 1)) {
+      ctx.diag("VALUE_INVALID", `${where}[${index}].opacity must be between 0 and 1.`, at);
+      return undefined;
+    }
+    stops.push({ position: stop.position, color, ...(stop.opacity !== undefined ? { opacity: stop.opacity } : {}) });
+  }
+  return stops;
+}
+
 function normalizeFillIn(ctx: AuthorThemeContext, value: unknown, where: string, mode: ValueMode, at?: StyleLocation): PaintDef | null | undefined {
   if (value === "none") return null;
   if (value === undefined) return undefined;
@@ -361,36 +390,39 @@ function normalizeFillIn(ctx: AuthorThemeContext, value: unknown, where: string,
     return color ? { kind: "solid", color } : undefined;
   }
   if (!isRecord(value)) {
-    ctx.diag("VALUE_INVALID", `${where} must be a color, gradient, solid fill, or "none".`, at);
+    ctx.diag("VALUE_INVALID", `${where} must be a color, gradient, pattern, solid fill, or "none".`, at);
     return undefined;
   }
   if (value.kind === "linearGradient") {
     reportUnknownKeys(ctx, value, ["kind", "angle", "stops"], where, at);
-    if (!isFiniteNumber(value.angle) || !Array.isArray(value.stops) || value.stops.length < 2) {
-      ctx.diag("VALUE_INVALID", `${where} requires a finite angle and at least two gradient stops.`, at);
+    if (!isFiniteNumber(value.angle)) {
+      ctx.diag("VALUE_INVALID", `${where} requires a finite angle.`, at);
       return undefined;
     }
-    const stops: Array<{ position: number; color: string; opacity?: number }> = [];
-    for (let index = 0; index < value.stops.length; index++) {
-      const stop = value.stops[index];
-      if (!isRecord(stop)) {
-        ctx.diag("VALUE_INVALID", `${where}.stops[${index}] must be an object.`, at);
-        return undefined;
-      }
-      reportUnknownKeys(ctx, stop, ["position", "color", "opacity"], `${where}.stops[${index}]`, at);
-      if (!isFiniteNumber(stop.position) || stop.position < 0 || stop.position > 1) {
-        ctx.diag("VALUE_INVALID", `${where}.stops[${index}].position must be between 0 and 1.`, at);
-        return undefined;
-      }
-      const color = resolveColorIn(ctx, stop.color, `${where}.stops[${index}].color`, mode, at);
-      if (!color) return undefined;
-      if (stop.opacity !== undefined && (!isFiniteNumber(stop.opacity) || stop.opacity < 0 || stop.opacity > 1)) {
-        ctx.diag("VALUE_INVALID", `${where}.stops[${index}].opacity must be between 0 and 1.`, at);
-        return undefined;
-      }
-      stops.push({ position: stop.position, color, ...(stop.opacity !== undefined ? { opacity: stop.opacity } : {}) });
+    const stops = parseGradientStops(ctx, value.stops, `${where}.stops`, mode, at);
+    return stops ? { kind: "linearGradient", angle: value.angle, stops } : undefined;
+  }
+  if (value.kind === "radialGradient") {
+    reportUnknownKeys(ctx, value, ["kind", "stops", "focus"], where, at);
+    const stops = parseGradientStops(ctx, value.stops, `${where}.stops`, mode, at);
+    if (!stops) return undefined;
+    if (value.focus === undefined) return { kind: "radialGradient", stops };
+    if (!isRecord(value.focus) || !isFiniteNumber(value.focus.x) || !isFiniteNumber(value.focus.y) || value.focus.x < 0 || value.focus.x > 1 || value.focus.y < 0 || value.focus.y > 1) {
+      ctx.diag("VALUE_INVALID", `${where}.focus must provide x and y between 0 and 1.`, at);
+      return undefined;
     }
-    return { kind: "linearGradient", angle: value.angle, stops };
+    return { kind: "radialGradient", stops, focus: { x: value.focus.x, y: value.focus.y } };
+  }
+  if (value.kind === "pattern") {
+    reportUnknownKeys(ctx, value, ["kind", "pattern", "foreground", "background"], where, at);
+    if (typeof value.pattern !== "string" || !isPatternPreset(value.pattern)) {
+      ctx.diag("VALUE_INVALID", `${where}.pattern is not a supported preset pattern.`, at);
+      return undefined;
+    }
+    const foreground = resolveColorIn(ctx, value.foreground, `${where}.foreground`, mode, at);
+    const background = resolveColorIn(ctx, value.background, `${where}.background`, mode, at);
+    if (!foreground || !background) return undefined;
+    return { kind: "pattern", pattern: value.pattern, foreground, background };
   }
   reportUnknownKeys(ctx, value, ["color", "opacity"], where, at);
   const color = resolveColorIn(ctx, value.color, `${where}.color`, mode, at);
@@ -489,11 +521,31 @@ function normalizeShadowIn(ctx: AuthorThemeContext, value: unknown, where: strin
   return { color, blur: value.blur, offsetX, offsetY, ...(value.opacity !== undefined ? { opacity: value.opacity } : {}) };
 }
 
+function normalizeGlowIn(ctx: AuthorThemeContext, value: unknown, where: string, mode: ValueMode, at?: StyleLocation): GlowDef | null | undefined {
+  if (value === "none") return null;
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) {
+    ctx.diag("VALUE_INVALID", `${where} must be a glow descriptor or "none".`, at);
+    return undefined;
+  }
+  reportUnknownKeys(ctx, value, ["color", "radius", "opacity"], where, at);
+  const color = resolveColorIn(ctx, value.color, `${where}.color`, mode, at);
+  if (!color) return undefined;
+  if (!isFiniteNumber(value.radius) || value.radius < 0) {
+    ctx.diag("VALUE_INVALID", `${where}.radius must be a non-negative finite number.`, at);
+    return undefined;
+  }
+  if (value.opacity !== undefined && (!isFiniteNumber(value.opacity) || value.opacity < 0 || value.opacity > 1)) {
+    ctx.diag("VALUE_INVALID", `${where}.opacity must be between 0 and 1.`, at);
+    return undefined;
+  }
+  return { color, radius: value.radius, ...(value.opacity !== undefined ? { opacity: value.opacity } : {}) };
+}
+
 function clonePaint(paint: PaintDef | null | undefined): PaintDef | null | undefined {
   if (paint === undefined || paint === null) return paint;
-  return paint.kind === "solid"
-    ? { ...paint }
-    : { ...paint, stops: paint.stops.map((stop) => ({ ...stop })) };
+  if (paint.kind === "solid" || paint.kind === "pattern") return { ...paint };
+  return { ...paint, stops: paint.stops.map((stop) => ({ ...stop })) };
 }
 
 function cloneStroke(stroke: ResolvedStroke | null | undefined): ResolvedStroke | null | undefined {
@@ -509,6 +561,7 @@ function cloneShapeStyle(style: NormalizedShapeStyle): NormalizedShapeStyle {
     ...(style.fill !== undefined ? { fill: clonePaint(style.fill) } : {}),
     ...(style.stroke !== undefined ? { stroke: cloneStroke(style.stroke) } : {}),
     ...(style.boxShadow !== undefined ? { boxShadow: cloneShadow(style.boxShadow) } : {}),
+    ...(style.glow !== undefined ? { glow: style.glow === null ? null : { ...style.glow } } : {}),
     ...(style.borderRadius !== undefined ? { borderRadius: style.borderRadius } : {}),
     ...(style.padding !== undefined ? { padding: { ...style.padding } } : {}),
   };
@@ -674,6 +727,10 @@ function parseShapeStyle(ctx: AuthorThemeContext, input: Record<string, unknown>
   if (input.boxShadow !== undefined) {
     const shadow = normalizeShadowIn(ctx, input.boxShadow, `${where}.boxShadow`, mode, at);
     if (shadow !== undefined) out.boxShadow = shadow;
+  }
+  if (input.glow !== undefined) {
+    const glow = normalizeGlowIn(ctx, input.glow, `${where}.glow`, mode, at);
+    if (glow !== undefined) out.glow = glow;
   }
   if (input.borderRadius !== undefined) {
     const radius = resolveNumberIn(ctx, input.borderRadius, "radii", `${where}.borderRadius`, mode, at);
