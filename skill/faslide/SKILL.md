@@ -128,11 +128,11 @@ faslide render <deck-folder>/deck.ts
 
 `build` errors block output and leave an existing file untouched. Warnings such as `LAYOUT_OVERFLOW` do not block generation; review them before delivery.
 
-`render` compiles the same Scene through the web renderer in headless Chrome/Edge/Chromium and writes one PNG per page: `<deck-folder>/render/<pptx-name>-01.png`, `-02.png`, …. It prints the file paths. Use `--pages 1,3` to re-render only changed pages, `--name <stem>` to override the filename prefix, `--scale <n>` for higher-resolution output, and `-o <dir>` for another output directory. No PowerPoint or LibreOffice is needed. Pages that use glow or pattern fills report a `PREVIEW_APPROXIMATION` warning.
+`render` compiles the same Scene through the web renderer in headless Chrome/Edge/Chromium and writes one PNG per page: `<deck-folder>/render/<pptx-name>-01.png`, `-02.png`, …. It prints the file paths. Use `--pages 1,3` to re-render only changed pages, `--name <stem>` to override the filename prefix, `--scale <n>` for higher-resolution output, and `-o <dir>` for another output directory. No PowerPoint or LibreOffice is needed. Pages with preview-approximated features (charts, ChartEx, equations, glow, patterns, off-center radial gradients) report one aggregated `PREVIEW_APPROXIMATION` line; see `references/api.md` Preview fidelity. `build` never reports it.
 
 After rendering, **inspect the PNGs page by page, in order** (read each image file) against the pre-delivery checklist in `design.md` §8: subject and reading path, variety, identity, imagery, native quality, truth, legibility. Fix the page code and re-render only the changed pages until clean. Do not deliver a deck whose pages you have not looked at.
 
-Deliver absolute paths to the deck folder, the PPTX, and the rendered page PNGs. State which pages were inspected and any documented approximations (glow/pattern preview, connector routing). Revise the same named deck folder for follow-up changes.
+Deliver absolute paths to the deck folder, the PPTX, and the rendered page PNGs. State which pages were inspected and any documented approximations (`references/api.md` Preview fidelity, connector routing). Revise the same named deck folder for follow-up changes.
 
 ## Hard rules
 

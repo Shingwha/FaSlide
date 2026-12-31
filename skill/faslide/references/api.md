@@ -960,6 +960,27 @@ interface FontEmbeddingReport {
 
 `Compilation` includes `capabilities`. A successful `BuildResult` includes `outputPath`, `bytes`, `diagnostics`, `capabilities`, and `fontEmbedding`. The CLI prints a compact summary such as `Fonts: 2/2 embedded (subset) · Capabilities: 32`.
 
+### Preview fidelity
+
+`faslide render` (the web preview) matches PowerPoint for layout and paint: text baselines and anchors,
+paragraph spacing, lists, preset text rectangles, strokes/dashes/arrowheads, gradients, preset shading,
+tables, pictures and backgrounds. A small set of features is rendered by PowerPoint itself and only
+**approximated** in the preview; these are registered in `PREVIEW_FIDELITY` and reported by `render` as a
+single aggregated `PREVIEW_APPROXIMATION` line (full per-page details stay in `--json`):
+
+| Feature | Preview approximation |
+|---|---|
+| `chart layout` | PowerPoint auto-scales axes and lays out the plot area, legend and labels; the preview uses its own layout |
+| `ChartEx layout` | treemap / sunburst layout is native ChartEx in PowerPoint |
+| `equation typography` | browser MathML vs PowerPoint OMML / Cambria Math |
+| `pattern fill` | 8×8 tile approximation of OOXML preset patterns |
+| `glow` | SVG blur approximation of DrawingML glow |
+| `off-center radial gradient` | PowerPoint projects the focus radially; SVG interpolates circle centres |
+
+`faslide build` never emits `PREVIEW_APPROXIMATION` — the exported PPTX is always native and is the
+reference when preview and export differ. For the listed features, differences in the PNG preview are
+expected and do not indicate an export problem.
+
 ## 15. Diagnostics
 
 Diagnostics contain `code`, `severity`, `message`, and page/node context when available. Errors block output; warnings are reported without blocking and are printed by the CLI after a successful build.
@@ -1005,6 +1026,6 @@ Diagnostics contain `code`, `severity`, `message`, and page/node context when av
 | `OUTPUT_WRITE_FAILED` | The PPTX could not be written or replaced | Check permissions and close the file in PowerPoint, then retry |
 | `CONNECTOR_ANCHOR` | A connector references a missing node id | Use an id that exists on the same slide |
 | `CONNECTOR_UNBOUND` | Warning: a connector target has no native connection sites or the explicit site is invalid | Bind to a top-level rect/roundRect/ellipse/preset shape, or pass a valid `site` |
-| `PREVIEW_APPROXIMATION` | Warning (render only): the browser preview approximates glow or pattern fills on this page | Review the PNG; PowerPoint is the reference for these effects |
+| `PREVIEW_APPROXIMATION` | Warning (render only): the page uses preview approximations (see Preview fidelity) | Review the PNG; the exported PPTX is the reference for these features |
 
 Line stroke errors use `UNKNOWN_OPTION` with a `style.stroke` hint.

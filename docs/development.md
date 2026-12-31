@@ -17,7 +17,9 @@ npm run check:gallery
 ```
 
 `npm run check` runs strict typechecking, builds the CLI, and runs the full Vitest
-suite. `npm run check:gallery` builds the static gallery and validates its manifest,
+suite. `npm run parity -- <deck.ts>` is an optional local check (Windows + desktop
+PowerPoint) that builds a deck, renders it with scene-web, exports the PPTX through
+`scripts/verify-pptx.ps1`, and reports per-page pixel differences. `npm run check:gallery` builds the static gallery and validates its manifest,
 Scene Bundles, resources, Viewer pages, and PPTX ZIP files.
 
 ## 2. Package graph

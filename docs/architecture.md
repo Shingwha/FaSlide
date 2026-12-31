@@ -63,7 +63,37 @@ Consumers:
 - `ir` re-exports the shared enums and `PathCommand`; its types reference the shared primitives.
 - `compiler` calls `evaluatePreset` for text rects and connection sites, resolves boolean operands into `path` geometry during normalization, uses `pickConnectionSite` and `connectorRoute`, and shares one paint resolver (`compiler/src/resolve/values.ts`) across shapes, tables, and charts.
 - `pptx` and `scene-web` consume the same resolved Scene: colors come from `contracts` color parsing, preset paths from the contracts evaluator, connector geometry from the resolved `route`, and CSS/SVG paint conversion from `scene-web/src/paint.ts`.
-- `render` adds `PREVIEW_APPROXIMATION` warnings for pages whose browser preview approximates native effects (glow, pattern fills).
+- `render` adds `PREVIEW_APPROXIMATION` warnings for pages whose browser preview approximates native effects, driven by the `PREVIEW_FIDELITY` registry.
+
+### PowerPoint fidelity model (`contracts/src/powerpoint/`)
+
+PowerPoint's own layout and paint rules live once in `contracts`, are resolved into Scene by
+the compiler, and are only projected/serialized downstream:
+
+| Module | Owns |
+|---|---|
+| `text.ts` | whole-point quantization of `lnSpc`/`spcBef`/`spcAft`, exact-spacing baseline (0.75 × line height, narrow-band rule), block height (last baseline + 0.25 × last line font size), vertical anchors without clamping, first/last paragraph spacing rules, bullet glyphs |
+| `paint.ts` | preset/custom dash resolution (SVG px ↔ OOXML 1/1000 %), cap/join defaults, linear/radial gradient geometry, linear-RGB + smoothstep gradient resampling, preset shade (`lumMod`) colours |
+| `geometry.ts` | `rect`/`ellipse`/`roundRect`/`preset` → native preset mapping and native text rectangles |
+| `table.ts` | table borders centred on grid lines |
+| `chart.ts` | approximate PowerPoint-style value-axis domain (charts are a registered approximation) |
+| `fidelity.ts` | `PREVIEW_FIDELITY` registry of preview approximations consumed by `render` |
+
+Consequences for the other layers:
+
+- `compiler` resolves text lines (tops, baselines, list markers, preset text rectangles),
+  paragraph spacing, group opacity (distributed into descendants), background image
+  fit/crop, and table borders through these modules. Scene coordinates are final.
+- `scene-web` is a pure projection: it consumes `line.baseline`/`line.top`/`line.marker`,
+  the shared stroke/dash/gradient helpers, and canvas-measured font metrics
+  `(ascent − descent) / 2` only to translate the compiled baseline into a CSS `top`.
+- `pptx` serializes the same resolved values (quantized spacing, `custDash` percentages,
+  background opacity once) and relies on PowerPoint's native text/gradient engines.
+- Approximations (pattern fills, glow, classic charts, ChartEx, equation typography,
+  off-center radial gradients) are registered in `PREVIEW_FIDELITY` and reported as
+  `PREVIEW_APPROXIMATION`; everything else is expected to match pixel-for-pixel.
+- `scripts/ppt-parity.mjs` (optional, Windows + desktop PowerPoint) builds a deck, renders
+  it, exports the PPTX through `scripts/verify-pptx.ps1`, and reports per-page pixel diffs.
 
 ### Naming rules
 
@@ -79,7 +109,7 @@ Consumers:
 - `compiler/src/authoring/`: `context.ts` (types + shared value helpers), `values.ts` (paint/stroke/shadow/glow normalization), `styles.ts` (text/shape/table/chart styles), `theme.ts` (theme materialization), `normalize/` (`common`, `text`, `nodes`, `deck`).
 - `compiler/src/resolve/values.ts`: the only paint/shadow/glow resolver.
 - `ir/src/types/`: `values`, `theme`, `motion`, `deck`, `scene`, re-exported through `types.ts`.
-- `scene-web/src/`: `paint.ts` owns paint→SVG/CSS conversion; `shape.ts` only assembles SVG elements.
+- `scene-web/src/`: `paint.ts` owns paint→SVG/CSS conversion (shared stroke/gradient helpers from contracts); `shape.ts` only assembles SVG elements; `text.ts` positions spans on the compiled baseline with browser-measured font metrics.
 
 ## 4. Compiler stages
 
@@ -101,8 +131,11 @@ frames, flips, routes, and native bindings.
 
 ### Layout
 
-Expand `Container`, measure text, size tables, compute group-local coordinates, and
-produce Scene. Measured overflow is a warning; invalid geometry is an error.
+Expand `Container`, measure text with the PowerPoint text model (quantized line heights,
+PowerPoint baselines and block height, anchors, list markers/indents, preset text
+rectangles), size tables, distribute group opacity, resolve background image fit/crop,
+compute group-local coordinates, and produce Scene. Measured overflow is a warning;
+invalid geometry is an error.
 
 ### Export
 
@@ -218,7 +251,10 @@ Every feature has an explicit support level: `native`, `approximation`, or `unsu
 - Writer assumes valid IR and emits only serialization/internal errors.
 - The public authoring schema exposes only supported fields.
 - `PREVIEW_APPROXIMATION` is emitted by the renderer, not the compiler: it marks pages
-  whose PNG preview approximates native effects.
+  whose PNG preview approximates native effects, using the `PREVIEW_FIDELITY` registry
+  (`contracts/src/powerpoint/fidelity.ts`). New features must register their preview
+  fidelity; approximate items are pattern fills, glow, classic chart layout, ChartEx
+  layout, equation typography and off-center radial gradient focus.
 
 ### Fonts
 
