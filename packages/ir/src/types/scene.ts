@@ -79,21 +79,41 @@ export interface ResolvedLine {
   /** Top edge relative to the owning text container's outer box. */
   top: number;
   width: number;
+  /** Line height (quantized to whole points; matches the paragraph's a:lnSpc). */
   height: number;
-  /** Baseline offset from the line top. */
+  /** PowerPoint baseline offset from the line top (0.75 × height, narrow-band rule applied). */
   baseline: number;
+  /** Max run font size on this line in px; empty lines carry the paragraph role size. */
+  fontSize: number;
   spans: ResolvedTextSpan[];
+}
+
+export interface ResolvedListMarker {
+  /** Bullet glyph or number text (e.g. "•", "◦", "▪", "–", "1."). */
+  text: string;
+  /** Marker left edge relative to the owning text container's outer box. */
+  x: number;
+  /** Marker baseline relative to the owning text container's outer box. */
+  baseline: number;
+  fontFamily: string;
+  fontSize: number;
+  fontWeight: number;
+  italic: boolean;
+  color: HexColor;
 }
 
 export interface ResolvedParagraph {
   role: string;
   align: TextAlign;
+  /** Quantized paragraph spacing (whole points) written to a:spcBef / a:spcAft. */
   spaceBefore: number;
   spaceAfter: number;
   lines: ResolvedLine[];
   /** Complete logical content including whitespace omitted at visual wrap boundaries. */
   logicalRuns: ResolvedTextSpan[];
   list?: ResolvedListDef;
+  /** Bullet/number marker geometry resolved for non-PowerPoint renderers. */
+  marker?: ResolvedListMarker;
 }
 
 export interface ResolvedListDef {
@@ -123,7 +143,7 @@ export interface ResolvedTextBody {
   verticalAlign: TextVerticalAlign;
   inset: Insets;
   fit: "fixed" | "growShape";
-  /** Total laid-out line block height, excluding box inset. */
+  /** PowerPoint text block height (first line top → last baseline + 0.25 × last line font size), excluding inset. */
   contentHeight: number;
   paragraphs: ResolvedParagraph[];
 }
@@ -372,7 +392,7 @@ export type SceneNode = SceneShapeNode | ScenePictureNode | SceneTableNode | Sce
 export type ResolvedBackgroundLayer =
   | { kind: "solid"; color: HexColor; opacity?: number }
   | { kind: "linearGradient"; angle: number; stops: ResolvedGradientStop[] }
-  | { kind: "image"; asset: string; fit: "cover" | "contain"; crop?: Crop; opacity?: number };
+  | { kind: "image"; asset: string; fit: "cover" | "contain"; crop?: Crop; opacity?: number; frame?: Rect };
 
 export interface ScenePage {
   id: string;

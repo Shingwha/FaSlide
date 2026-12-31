@@ -276,6 +276,8 @@ interface ResolveCtx {
   assets: AssetTable;
   pageId: string;
   nodeId?: string;
+  /** Slide box used to resolve background image fit/crop once for every renderer. */
+  slideSize?: { width: number; height: number };
 }
 
 function colorRoleOrDiag(ctx: ResolveCtx, role: string): string {
@@ -358,11 +360,23 @@ function resolveBackground(
         ctx.bag.error("ASSET_MISSING", `Missing background image asset: ${layer.asset}.`, { pageId: ctx.pageId });
         continue;
       }
+      const dims = asset.width && asset.height ? { width: asset.width, height: asset.height } : null;
+      let frame = ctx.slideSize ? { x: 0, y: 0, width: ctx.slideSize.width, height: ctx.slideSize.height } : undefined;
+      let crop = layer.crop ? { ...layer.crop } : undefined;
+      if (frame && dims) {
+        if (layer.fit === "contain") {
+          frame = fitContainFrame(frame, dims);
+          crop = crop ?? { left: 0, top: 0, right: 0, bottom: 0 };
+        } else if (!crop) {
+          crop = computeCoverCrop(dims, frame);
+        }
+      }
       layers.push({
         kind: "image",
         asset: layer.asset,
         fit: layer.fit,
-        ...(layer.crop ? { crop: { ...layer.crop } } : {}),
+        ...(frame ? { frame } : {}),
+        ...(crop ? { crop } : {}),
         ...(layer.opacity !== undefined ? { opacity: layer.opacity } : {}),
       });
     }
@@ -375,11 +389,11 @@ function resolveShape(node: ShapeNodeDef & { frame: Rect }, ctx: ComposeContext,
   let text = undefined;
   if (node.text) {
     let textFrame = shapeTextFrame(node.geometry, frame);
-    let laid = layoutTextBody(node.text, textFrame, ctx);
+    let laid = layoutTextBody(node.text, textFrame, ctx, { x: textFrame.x - frame.x, y: textFrame.y - frame.y });
     if (node.text.fit === "growShape" && laid.requiredHeight > textFrame.height + 0.5) {
       frame = growShapeFrame(node.geometry, frame, laid.requiredHeight);
       textFrame = shapeTextFrame(node.geometry, frame);
-      laid = layoutTextBody(node.text, textFrame, ctx);
+      laid = layoutTextBody(node.text, textFrame, ctx, { x: textFrame.x - frame.x, y: textFrame.y - frame.y });
     } else if (node.text.fit !== "growShape") {
       if (laid.requiredHeight > textFrame.height + 0.5) {
         ctx.diagnostics.push(
@@ -526,6 +540,15 @@ function resolveEquation(node: EquationNodeDef & { frame: Rect }, ctx: ComposeCo
 }
 
 /** Resolve native groups; child frames are already group-local. */
+/** Multiply a group's opacity into its descendants (PowerPoint has no group alpha; it fades each child). */
+function applyOpacityToNode(node: SceneNode, multiplier: number): void {
+  if (node.kind === "group") {
+    for (const child of node.children) applyOpacityToNode(child, multiplier);
+    return;
+  }
+  node.opacity = Math.max(0, Math.min(1, (node.opacity ?? 1) * multiplier));
+}
+
 function resolveGroup(node: GroupNodeDef & { frame: Rect }, ctx: ComposeContext, resolve: ResolveCtx): SceneGroupNode | null {
   const resolveChild = (child: FramedVisualNode): SceneNode | null => {
     if (child.kind === "group") {
@@ -556,6 +579,10 @@ function resolveGroup(node: GroupNodeDef & { frame: Rect }, ctx: ComposeContext,
       const resolved = resolveChild(raw);
       if (resolved) children.push(resolved);
     }
+    const groupOpacity = Math.max(0, Math.min(1, absNode.opacity ?? 1));
+    if (groupOpacity < 0.9995) {
+      for (const child of children) applyOpacityToNode(child, groupOpacity);
+    }
     return {
       kind: "group",
       id: absNode.id ?? "group",
@@ -563,7 +590,7 @@ function resolveGroup(node: GroupNodeDef & { frame: Rect }, ctx: ComposeContext,
       ...(absNode.tags ? { tags: [...absNode.tags] } : {}),
       ...(absNode.locked !== undefined ? { locked: absNode.locked } : {}),
       layer: absNode.layer ?? "content",
-      opacity: absNode.opacity ?? 1,
+      opacity: 1,
       frame: { ...sceneFrame },
       children,
     };
@@ -740,6 +767,7 @@ export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOption
         bag,
         assets,
         pageId: slide.id,
+        slideSize: doc.size,
       });
       const framed = layoutNodes(slide.nodes, ctx);
       const connectors = resolveConnectors(framed, { pageId: slide.id, diagnostics: bag.items });

@@ -1,4 +1,4 @@
-import { diagnostic, normalizeInsets, type Diagnostic, type Insets, type Rect } from "@faslide/contracts";
+import { diagnostic, layoutTextBlock, LIST_BULLET_CHARS, normalizeInsets, powerPointBaseline, quantizePoints, type Diagnostic, type Insets, type Rect } from "@faslide/contracts";
 import { type FontStackDef, type HexColor, type MarkStyleDef, type ParagraphDef, type ResolvedGlyph, type ResolvedLine, type ResolvedParagraph, type ResolvedTextBody, type ResolvedTextSpan, type RunDef, type TextAlign, type TextBodyDef, type Theme, type TypeStyleDef } from "@faslide/ir";
 
 import { getColorRole } from "@faslide/ir";
@@ -499,9 +499,17 @@ function wrapTokens(tokens: Token[], maxWidth: number): Token[][] {
 
 /**
  * Shape, wrap and position a TextBody inside a concrete outer box.
- * Lines in the result use coordinates relative to the outer box's top-left corner.
+ * Lines in the result use coordinates relative to the owning container's outer box;
+ * `origin` shifts them into a shape frame (preset text rectangles).
+ * Vertical metrics (quantized line heights, PowerPoint baselines, block height, anchors,
+ * paragraph spacing and list indents) come from the shared PowerPoint text model in contracts.
  */
-export function layoutTextBody(body: TextBodyDef, frame: Rect, ctx: TextLayoutContext): TextLayoutResult {
+export function layoutTextBody(
+  body: TextBodyDef,
+  frame: Rect,
+  ctx: TextLayoutContext,
+  origin: { x: number; y: number } = { x: 0, y: 0 },
+): TextLayoutResult {
   const inset: Insets = normalizeInsets(body.inset);
   const innerWidth = Math.max(0, frame.width - inset.left - inset.right);
   const innerHeight = Math.max(0, frame.height - inset.top - inset.bottom);
@@ -510,24 +518,22 @@ export function layoutTextBody(body: TextBodyDef, frame: Rect, ctx: TextLayoutCo
   const verticalAlign = body.verticalAlign ?? "top";
   const fit = body.fit ?? "fixed";
   const resolvedParagraphs: ResolvedParagraph[] = [];
-  let cursorY = 0;
   let maxLineWidth = 0;
-  let first = true;
   let previousList: { kind: "bullet" | "number"; level: number } | undefined;
   let activeNumberStart = 1;
+  let activeNumberValue = 1;
   let activeNativeLevel = 0;
   let previousEmittedNumber: { nativeLevel: number; startAt?: number } | undefined;
 
   for (const paragraphDef of body.paragraphs) {
     const role = paragraphDef.role ?? baseRole;
-    const typeStyle: TypeStyleDef | undefined = ctx.theme.type[role];
-    if (!typeStyle) {
+    const style: TypeStyleDef | undefined = ctx.theme.type[role];
+    if (!style) {
       failStyle(ctx, "THEME_UNKNOWN_TYPE", `Unknown text style role: ${role}.`);
       continue;
     }
     const align = paragraphDef.align ?? baseAlign;
-    const spaceBefore = Math.max(0, paragraphDef.spaceBefore ?? 0);
-    const spaceAfter = Math.max(0, paragraphDef.spaceAfter ?? 0);
+    const fontSize = style.size;
     const rawTokens = splitIntoRawTokens(paragraphDef, body.color, baseRole, ctx);
     const tokens: Token[] = [];
     for (const raw of rawTokens) {
@@ -538,78 +544,16 @@ export function layoutTextBody(body: TextBodyDef, frame: Rect, ctx: TextLayoutCo
         if (token) tokens.push(token);
       }
     }
-    // Break slightly before the hard edge: Office's native text layout and CJK punctuation
-    // spacing need a little breathing room. Lines authored at 100% width otherwise wrap one
-    // orphan character in PowerPoint even when the measured advance fits exactly.
-    const wrapWidth = Math.max(1, innerWidth * 0.97);
-    const wrapped = wrapTokens(tokens, wrapWidth);
-    // Logical content keeps every authored run and whitespace character. PowerPoint performs the
-    // native wrapping; measured lines below are only used for overflow diagnostics and geometry.
-    const logicalWidth = tokens.reduce((sum, token) => sum + token.width, 0);
-    const logicalRuns = tokens.length ? lineFromTokens(tokens, logicalWidth).spans : [];
-    const style = ctx.theme.type[role]!;
-    const stack = ctx.theme.fontStacks[style.font] ?? ctx.theme.fontStacks[ctx.theme.type[baseRole]?.font ?? "sans"];
-    const baseFaceId = stack?.cjk ?? stack?.latin ?? ctx.fonts.faceIds()[0];
-    let font: FontFaceRuntime | undefined = baseFaceId && ctx.fonts.has(baseFaceId) ? ctx.fonts.get(baseFaceId) : undefined;
-    if (!font) {
-      failStyle(ctx, "FONT_MISSING", `No font face is available for text role ${role}.`);
-      font = ctx.fonts.has(ctx.theme.fontStacks[Object.keys(ctx.theme.fontStacks)[0]!]!.latin)
-        ? ctx.fonts.get(ctx.theme.fontStacks[Object.keys(ctx.theme.fontStacks)[0]!]!.latin)
-        : undefined;
-    }
-    const fontSize = style.size;
-    const baseLineHeightPx = Math.max(1, fontSize * style.lineHeight);
-    const lines: ResolvedLine[] = [];
-    if (!first) cursorY += spaceBefore;
-    else if (spaceBefore > 0) cursorY += spaceBefore;
-    for (const lineTokens of wrapped) {
-      const lineWidth = lineTokens.reduce((sum, token) => sum + token.width, 0);
-      maxLineWidth = Math.max(maxLineWidth, lineWidth);
-      const { spans } = lineFromTokens(lineTokens, lineWidth);
-      const lineFontSize = lineTokens.reduce(
-        (max, token) => token.kind === "formula" ? max : Math.max(max, token.style.fontSize),
-        fontSize,
-      );
-      const lineAscent = font ? (font.ascent / font.unitsPerEm) * lineFontSize : lineFontSize * 0.8;
-      const lineDescent = font ? (-font.descent / font.unitsPerEm) * lineFontSize : lineFontSize * 0.2;
-      const lineNaturalHeight = lineAscent + lineDescent;
-      // 含分式/根号/矩阵/大型运算符的行内公式比正文基线上下更高：按公式估算的
-      // ascent/descent 对称扩展该行行盒，并同步下移基线，避免固定行距裁切公式或压住相邻行。
-      let lineHeightPx = Math.max(baseLineHeightPx, lineFontSize * style.lineHeight);
-      let baselineFromLineTop = (lineHeightPx - lineNaturalHeight) / 2 + lineAscent;
-      const formulas = lineTokens.filter((token) => token.kind === "formula");
-      if (formulas.length) {
-        const formulaAscent = Math.max(...formulas.map((token) => token.ascent));
-        const formulaDescent = Math.max(...formulas.map((token) => token.descent));
-        const pad = Math.max(1, fontSize * 0.06);
-        const topRequirement = 2 * (formulaAscent + pad - lineAscent) + lineNaturalHeight;
-        const bottomRequirement = 2 * (formulaDescent + pad + lineAscent) - lineNaturalHeight;
-        const needed = Math.max(lineHeightPx, topRequirement, bottomRequirement);
-        if (needed > lineHeightPx) {
-          lineHeightPx = Math.round(needed * 100) / 100;
-          baselineFromLineTop = (lineHeightPx - lineNaturalHeight) / 2 + lineAscent;
-        }
-      }
-      const offset = align === "center" ? (innerWidth - lineWidth) / 2 : align === "end" ? innerWidth - lineWidth : 0;
-      lines.push({
-        x: inset.left + offset,
-        top: cursorY,
-        width: lineWidth,
-        height: lineHeightPx,
-        baseline: baselineFromLineTop,
-        spans,
-      });
-      cursorY += lineHeightPx;
-    }
-    cursorY += spaceAfter;
-    first = false;
+
     let resolvedList: ResolvedParagraph["list"];
+    let markerText: string | undefined;
     if (paragraphDef.list) {
       const level = paragraphDef.list.level;
       const hanging = Math.round(fontSize * 1.5 * 100) / 100;
       const indent = Math.round(hanging * (level + 1) * 100) / 100;
       if (paragraphDef.list.kind === "bullet") {
         resolvedList = { kind: "bullet", level, start: 1, hanging, indent };
+        markerText = LIST_BULLET_CHARS[level % LIST_BULLET_CHARS.length];
         previousList = { kind: "bullet", level };
         previousEmittedNumber = undefined;
       } else {
@@ -622,9 +566,11 @@ export function layoutTextBody(body: TextBodyDef, frame: Rect, ctx: TextLayoutCo
         let nativeLevel: number;
         if (continues) {
           nativeLevel = activeNativeLevel;
+          activeNumberValue += 1;
         } else {
           startsRun = true;
           activeNumberStart = explicit ?? 1;
+          activeNumberValue = activeNumberStart;
           nativeLevel = level;
           const emittedStartAt = activeNumberStart === 1 ? undefined : activeNumberStart;
           if (previousEmittedNumber && previousEmittedNumber.nativeLevel === nativeLevel && previousEmittedNumber.startAt === emittedStartAt) {
@@ -641,6 +587,7 @@ export function layoutTextBody(body: TextBodyDef, frame: Rect, ctx: TextLayoutCo
           ...(nativeLevel !== level ? { nativeLevel } : {}),
           ...(emittedStartAt !== undefined ? { startAt: emittedStartAt } : {}),
         };
+        markerText = `${activeNumberValue}.`;
         previousEmittedNumber = { nativeLevel, ...(emittedStartAt !== undefined ? { startAt: emittedStartAt } : {}) };
         previousList = { kind: "number", level };
       }
@@ -648,16 +595,108 @@ export function layoutTextBody(body: TextBodyDef, frame: Rect, ctx: TextLayoutCo
       previousList = undefined;
       previousEmittedNumber = undefined;
     }
-    resolvedParagraphs.push({ role, align, spaceBefore, spaceAfter, lines, logicalRuns, ...(resolvedList ? { list: resolvedList } : {}) });
+
+    const listIndent = resolvedList ? resolvedList.indent : 0;
+    // Break slightly before the hard edge: Office's native text layout and CJK punctuation
+    // spacing need a little breathing room. Lines authored at 100% width otherwise wrap one
+    // orphan character in PowerPoint even when the measured advance fits exactly.
+    const wrapWidth = Math.max(1, Math.max(1, innerWidth - listIndent) * 0.97);
+    const wrapped = wrapTokens(tokens, wrapWidth);
+    // Logical content keeps every authored run and whitespace character. PowerPoint performs the
+    // native wrapping; measured lines below are only used for overflow diagnostics and geometry.
+    const logicalWidth = tokens.reduce((sum, token) => sum + token.width, 0);
+    const logicalRuns = tokens.length ? lineFromTokens(tokens, logicalWidth).spans : [];
+    const paragraphMaxFontSize = tokens.reduce((max, token) => Math.max(max, token.style.fontSize), fontSize);
+    const paragraphLineHeight = quantizePoints(Math.max(1, paragraphMaxFontSize * style.lineHeight));
+    const lines: ResolvedLine[] = [];
+    for (let lineIndex = 0; lineIndex < wrapped.length; lineIndex++) {
+      const lineTokens = wrapped[lineIndex]!;
+      const lineWidth = lineTokens.reduce((sum, token) => sum + token.width, 0);
+      maxLineWidth = Math.max(maxLineWidth, lineWidth);
+      const { spans } = lineFromTokens(lineTokens, lineWidth);
+      const lineFontSize = lineTokens.length ? lineTokens.reduce((max, token) => Math.max(max, token.style.fontSize), 0) : fontSize;
+      // 含分式/根号/矩阵/大型运算符的行内公式比正文基线上下更高：按公式估算的 ascent/descent
+      // 扩展该行行盒，保证公式完全落在行盒内（基线固定在 0.75 × 行高）。
+      let lineHeightPx = paragraphLineHeight;
+      const formulas = lineTokens.filter((token): token is FormulaToken => token.kind === "formula");
+      if (formulas.length) {
+        const formulaAscent = Math.max(...formulas.map((token) => token.ascent));
+        const formulaDescent = Math.max(...formulas.map((token) => token.descent));
+        const pad = Math.max(1, fontSize * 0.06);
+        const needed = Math.max(paragraphLineHeight, (formulaAscent + pad) / 0.75, (formulaDescent + pad) / 0.25);
+        if (needed > paragraphLineHeight) lineHeightPx = Math.round(needed * 100) / 100;
+      }
+      const available = innerWidth - listIndent;
+      const offset = align === "center" ? (available - lineWidth) / 2 : align === "end" ? available - lineWidth : 0;
+      lines.push({
+        x: inset.left + listIndent + offset,
+        top: 0,
+        width: lineWidth,
+        height: lineHeightPx,
+        baseline: powerPointBaseline(lineHeightPx, lineFontSize),
+        fontSize: lineFontSize,
+        spans,
+      });
+    }
+
+    let marker: ResolvedParagraph["marker"];
+    if (resolvedList && markerText && lines.length > 0) {
+      const firstSpan = lines[0]!.spans.find((span) => !span.formula) ?? lines[0]!.spans[0];
+      let fontFamily = firstSpan?.fontFamily;
+      let color = firstSpan?.color;
+      if (!fontFamily || !color) {
+        const fallback = resolveRoleStyle(ctx, role, undefined, body.color, paragraphDef.color);
+        fontFamily ??= fallback?.fontFamily ?? "";
+        color ??= fallback?.color ?? "#000000";
+      }
+      marker = {
+        text: markerText,
+        x: inset.left + origin.x + resolvedList.hanging * resolvedList.level,
+        baseline: 0,
+        fontFamily,
+        fontSize: firstSpan?.fontSize ?? fontSize,
+        fontWeight: firstSpan?.fontWeight ?? style.fontWeight ?? 400,
+        italic: firstSpan?.italic ?? style.italic ?? false,
+        color,
+      };
+    }
+
+    resolvedParagraphs.push({
+      role,
+      align,
+      spaceBefore: Math.max(0, paragraphDef.spaceBefore ?? 0),
+      spaceAfter: Math.max(0, paragraphDef.spaceAfter ?? 0),
+      lines,
+      logicalRuns,
+      ...(resolvedList ? { list: resolvedList } : {}),
+      ...(marker ? { marker } : {}),
+    });
   }
 
-  const contentHeight = cursorY;
-  const extra = Math.max(0, innerHeight - contentHeight);
-  const dy = verticalAlign === "middle" ? extra / 2 : verticalAlign === "bottom" ? extra : 0;
-  for (const paragraph of resolvedParagraphs) {
-    for (const line of paragraph.lines) {
-      line.top += inset.top + dy;
-      line.x = line.x; // x already includes horizontal inset + alignment
+  const layout = layoutTextBlock(
+    resolvedParagraphs.map((paragraph) => ({
+      lineHeights: paragraph.lines.map((line) => line.height),
+      lineFontSizes: paragraph.lines.map((line) => line.fontSize),
+      spaceBefore: paragraph.spaceBefore,
+      spaceAfter: paragraph.spaceAfter,
+    })),
+    innerHeight,
+    verticalAlign,
+  );
+  for (let paragraphIndex = 0; paragraphIndex < resolvedParagraphs.length; paragraphIndex++) {
+    const paragraph = resolvedParagraphs[paragraphIndex]!;
+    paragraph.spaceBefore = layout.spaceBefore[paragraphIndex] ?? 0;
+    paragraph.spaceAfter = layout.spaceAfter[paragraphIndex] ?? 0;
+    const tops = layout.paragraphLineTops[paragraphIndex] ?? [];
+    for (let lineIndex = 0; lineIndex < paragraph.lines.length; lineIndex++) {
+      const line = paragraph.lines[lineIndex]!;
+      line.top = inset.top + (tops[lineIndex] ?? 0) + origin.y;
+      line.x += origin.x;
+    }
+    if (paragraph.marker) {
+      const firstLine = paragraph.lines[0];
+      if (firstLine) paragraph.marker.baseline = firstLine.top + firstLine.baseline;
+      else delete paragraph.marker;
     }
   }
   const resolvedBody: ResolvedTextBody = {
@@ -666,12 +705,12 @@ export function layoutTextBody(body: TextBodyDef, frame: Rect, ctx: TextLayoutCo
     verticalAlign,
     inset,
     fit,
-    contentHeight,
+    contentHeight: layout.blockHeight,
     paragraphs: resolvedParagraphs,
   };
   return {
     body: resolvedBody,
-    requiredHeight: contentHeight + inset.top + inset.bottom,
+    requiredHeight: layout.blockHeight + inset.top + inset.bottom,
     innerWidth,
     maxLineWidth,
     horizontalOverflow: maxLineWidth > innerWidth + 0.5,

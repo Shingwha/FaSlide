@@ -57,6 +57,7 @@ const textBody: ResolvedTextBody = {
       width: 120,
       height: 24,
       baseline: 18,
+      fontSize: 16,
       spans: [
         { text: "plain ", fontFaceId: "body", fontFamily: "Test Sans", fontSize: 16, fontWeight: 400, italic: false, underline: false, strike: false, color: "#111111", tracking: 0, x: 0, width: 50, glyphs: [] },
         { text: "strike", fontFaceId: "body", fontFamily: "Test Sans", fontSize: 16, fontWeight: 400, italic: false, underline: false, strike: true, color: "#111111", tracking: 0, x: 50, width: 70, glyphs: [] },
@@ -178,7 +179,8 @@ describe("Scene Web renderer", () => {
     );
     const page = renderScenePage(decorated, 0, resources);
     expect(page.querySelector('[data-node-id="wire"] path')?.getAttribute("d")).toContain("L");
-    expect(page.querySelector('[data-node-id="wire-v"] path')?.getAttribute("d")).toBe("M0 0 L0 60 L80 60 L80 120");
+    // End arrow (triangle, width 2) trims the shaft by 3 × width = 6 px at the tip.
+    expect(page.querySelector('[data-node-id="wire-v"] path')?.getAttribute("d")).toBe("M0 0 L0 60 L80 60 L80 114");
     expect(page.querySelector('[data-node-id="orb"] svg')?.innerHTML).toContain("radialGradient");
     expect(page.querySelector('[data-node-id="orb"] svg')?.innerHTML).toContain("feGaussianBlur");
     expect(page.querySelector('[data-node-id="orb"] ellipse')?.getAttribute("filter")).toContain("sfglow-");

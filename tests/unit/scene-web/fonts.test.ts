@@ -79,6 +79,7 @@ function fontScene(hash = "a".repeat(64)): Scene {
               width: 200,
               height: 24,
               baseline: 18,
+              fontSize: 16,
               spans: [{
                 text: "Isolated",
                 fontFaceId: "body",
