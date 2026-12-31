@@ -20,7 +20,9 @@ import {
 } from "@faslide/ir";
 
 import { fontFamilyCss } from "./fonts";
-import { paintToSvg, parseColor, rgbHex, shadowFilterDef, setAttrs, SVG_NS } from "./paint";
+import { niceChartDomain } from "@faslide/contracts";
+
+import { paintToSvg, rgbHex, shadowFilterDef, setAttrs, strokeAttributes, SVG_NS, type PaintBox } from "./paint";
 
 type Attrs = Record<string, string | number | null | undefined>;
 
@@ -121,51 +123,32 @@ export function roleText(
 
 /* --------------------------------- 填充与描边 -------------------------------- */
 
-export function fillAttrs(ctx: ChartSvgContext, paint: ResolvedPaint | null): Attrs {
+export function fillAttrs(ctx: ChartSvgContext, paint: ResolvedPaint | null, box: PaintBox): Attrs {
   if (!paint) return { fill: "none" };
-  const result = paintToSvg(paint, `p${++ctx.seq}`);
+  const result = paintToSvg(paint, `p${++ctx.seq}`, box);
   if (result.defs) ctx.defs.push(result.defs);
   return { fill: result.fill, "fill-opacity": result.fillOpacity };
 }
 
-const DASH_PRESETS: Record<string, readonly number[]> = {
-  dot: [1, 3],
-  dash: [4, 3],
-  lgDash: [8, 3],
-  dashDot: [4, 3, 1, 3],
-  lgDashDot: [8, 3, 1, 3],
-  lgDashDotDot: [8, 3, 1, 3, 1, 3],
-  sysDot: [1, 1],
-  sysDash: [3, 1],
-  sysDashDot: [3, 1, 1, 1],
-  sysDashDotDot: [3, 1, 1, 1, 1, 1],
-};
-
-function dashArray(dasharray: string | undefined, dash: ResolvedStroke["dash"], width: number): string | undefined {
-  if (dasharray !== undefined) {
-    if (dasharray === "none" || dasharray === "solid") return undefined;
-    const preset = DASH_PRESETS[dasharray];
-    if (preset) return preset.map((part) => Math.max(0.5, part * width)).join(" ");
-    return dasharray;
+/** Bounding box of a point set in chart user space (for gradient fitting). */
+export function pointsBox(points: ReadonlyArray<readonly [number, number]>): PaintBox {
+  if (!points.length) return { x: 0, y: 0, width: 1, height: 1 };
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const [x, y] of points) {
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
   }
-  if (dash === "dash") return `${width * 4} ${width * 3}`;
-  if (dash === "dot") return `${width} ${width * 2}`;
-  return undefined;
+  return { x: minX, y: minY, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY) };
 }
 
 export function strokeAttrs(stroke: ResolvedStroke | null | undefined, dasharray?: string): Attrs {
   if (!stroke) return { stroke: "none" };
-  const c = parseColor(stroke.color);
-  const opacity = Math.max(0, Math.min(1, c.a * (stroke.opacity ?? 1)));
-  const width = Math.max(0.25, stroke.width);
-  return {
-    stroke: rgbHex(stroke.color),
-    "stroke-width": width,
-    "stroke-linecap": stroke.linecap ?? "butt",
-    "stroke-linejoin": stroke.linejoin ?? "miter",
-    "stroke-opacity": opacity < 0.999 ? opacity : undefined,
-    "stroke-dasharray": dashArray(dasharray, stroke.dash, width),
-  };
+  return strokeAttributes({ ...stroke, width: Math.max(0.25, stroke.width) }, 1, dasharray);
 }
 
 /** Chart area / plot area rectangle (fill, stroke and shadow), skipped when the surface is empty. */
@@ -183,7 +166,7 @@ export function drawSurface(ctx: ChartSvgContext, surface: ResolvedChartSurface,
     width,
     height,
     filter,
-    ...fillAttrs(ctx, surface.fill),
+    ...fillAttrs(ctx, surface.fill, { x, y, width, height }),
     ...strokeAttrs(surface.stroke),
   }));
 }
@@ -316,45 +299,12 @@ interface Domain {
   ticks: number[];
 }
 
-function niceStep(raw: number): number {
-  if (!(raw > 0) || !Number.isFinite(raw)) return 1;
-  const exp = Math.floor(Math.log10(raw));
-  const base = 10 ** exp;
-  const fraction = raw / base;
-  const candidates = [1, 2, 2.5, 4, 5, 10];
-  const pick = candidates.find((c) => fraction <= c + 1e-9) ?? 10;
-  return pick * base;
-}
-
 export function niceDomainOf(
   values: readonly number[],
   axis: { min?: number; max?: number } | undefined,
   includeZero: boolean,
 ): Domain {
-  const finite = values.filter((value) => Number.isFinite(value));
-  const dataMin = finite.length ? Math.min(...finite) : 0;
-  const dataMax = finite.length ? Math.max(...finite) : 1;
-  let lower = axis?.min ?? (includeZero ? Math.min(0, dataMin) : dataMin);
-  let upper = axis?.max ?? (includeZero ? Math.max(0, dataMax) : dataMax);
-  if (!(upper > lower)) {
-    const pad = Math.abs(lower) > 0 ? Math.abs(lower) * 0.1 : 1;
-    if (axis?.min == null) lower -= pad;
-    if (axis?.max == null) upper += pad;
-    if (!(upper > lower)) upper = lower + 1;
-  }
-  let step = niceStep((upper - lower) / 7);
-  if (axis?.min == null) lower = Math.floor(lower / step) * step;
-  if (axis?.max == null) upper = Math.ceil(upper / step) * step;
-  if (!(upper > lower)) upper = lower + step;
-  step = niceStep((upper - lower) / 7);
-  const ticks: number[] = [];
-  const start = Math.ceil(lower / step - 1e-9) * step;
-  for (let v = start; v <= upper + step * 1e-7; v += step) {
-    const rounded = Number(v.toPrecision(12));
-    if (rounded >= lower - 1e-9) ticks.push(rounded);
-  }
-  if (!ticks.length) ticks.push(lower, upper);
-  return { min: lower, max: upper, step, ticks };
+  return niceChartDomain(values, axis, includeZero);
 }
 
 export function domainOf(chart: ResolvedChartSpec): Domain {

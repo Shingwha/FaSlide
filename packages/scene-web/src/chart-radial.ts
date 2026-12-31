@@ -11,6 +11,7 @@ import {
   layoutChrome,
   markerRadius,
   niceDomainOf,
+  pointsBox,
   roleText,
   strokeAttrs,
   svg,
@@ -71,7 +72,7 @@ export function renderRadar(chart: ResolvedChartSpec, dim: Dim, ctx: ChartSvgCon
     const coords = series.values.map((value, index) => point(index, (value - domain.min) / (domain.max - domain.min)));
     ctx.root.appendChild(svg("polygon", {
       points: polygonPoints(coords),
-      ...(radarStyle === "filled" ? fillAttrs(ctx, chartSeriesFill(chart, series, "tint")) : { fill: "none" }),
+      ...(radarStyle === "filled" ? fillAttrs(ctx, chartSeriesFill(chart, series, "tint"), pointsBox(coords)) : { fill: "none" }),
       ...strokeAttrs(chartSeriesStroke(chart, series), style.series.dasharray),
       "stroke-linejoin": "round",
     }));

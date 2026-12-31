@@ -8,7 +8,7 @@
   font-family: var(--font-deck, "Microsoft YaHei", system-ui, sans-serif);
   text-rendering: geometricPrecision;
   -webkit-font-smoothing: antialiased;
-  font-synthesis: style;
+  font-synthesis: weight style;
   isolation: isolate;
   user-select: none;
 }
@@ -63,7 +63,8 @@
 }
 .sf-line {
   display: block;
-  position: relative;
+  position: absolute;
+  left: 0;
   pointer-events: none;
 }
 .sf-span {
@@ -152,6 +153,13 @@
   position: absolute;
   overflow: hidden;
   display: block;
+}
+.sf-table-borders {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
 }
 .sf-chart {
   pointer-events: none;

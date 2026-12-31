@@ -1,8 +1,17 @@
 import type { ResolvedGlow, ResolvedPaint, ResolvedShadow, ResolvedStroke } from "@faslide/ir";
-import { parseHex, type RGBA } from "@faslide/contracts";
+import {
+  dashArrayPx,
+  linearGradientLine,
+  parseHex,
+  radialGradientCircle,
+  resampleGradient,
+  resolveStrokeDash,
+  strokeCap,
+  strokeJoin,
+  type RGBA,
+} from "@faslide/contracts";
 
 import { patternDef } from "./patterns";
-
 
 export const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -25,21 +34,23 @@ export function rgbaCss(value: string, alphaMultiplier = 1): string {
   return `rgba(${c.r}, ${c.g}, ${c.b}, ${Math.max(0, Math.min(1, c.a * alphaMultiplier))})`;
 }
 
-/** Canonical gradient angle: clockwise from left→right in screen coordinates (DrawingML-style). */
-function directionVector(angleDeg: number): { x: number; y: number } {
-  const rad = (angleDeg * Math.PI) / 180;
-  return { x: Math.cos(rad), y: Math.sin(rad) };
+interface StopLike {
+  position: number;
+  color: string;
+  opacity?: number;
 }
 
-export function cssGradient(angleDeg: number, stops: Array<{ position: number; color: string; opacity?: number }>): string {
-  // CSS angles: 0deg = up, 90deg = right, clockwise.
-  const rad = (angleDeg * Math.PI) / 180;
-  const cssAngle = ((Math.atan2(Math.cos(rad), -Math.sin(rad)) * 180) / Math.PI + 360) % 360;
-  const sorted = [...stops].sort((a, b) => a.position - b.position);
-  const colorStops = sorted
-    .map((stop) => `${rgbaCss(stop.color, stop.opacity ?? 1)} ${Math.max(0, Math.min(1, stop.position)) * 100}%`)
+/** Dense sRGB stops reproducing PowerPoint's linear-RGB + smoothstep gradient ramp. */
+function gradientStopsCss(stops: readonly StopLike[]): string {
+  return resampleGradient(stops, 24)
+    .map((stop) => `${rgbaCss(stop.color, stop.opacity)} ${Math.round(stop.position * 10000) / 100}%`)
     .join(", ");
-  return `linear-gradient(${cssAngle.toFixed(3)}deg, ${colorStops})`;
+}
+
+/** CSS linear gradient: DrawingML angles (0° = left→right, clockwise) → CSS (0deg = up, clockwise). */
+export function cssGradient(angleDeg: number, stops: ReadonlyArray<StopLike>): string {
+  const cssAngle = (((90 + angleDeg) % 360) + 360) % 360;
+  return `linear-gradient(${cssAngle.toFixed(3)}deg, ${gradientStopsCss(stops)})`;
 }
 
 function patternCss(pattern: ResolvedPaint & { kind: "pattern" }): string {
@@ -49,64 +60,79 @@ function patternCss(pattern: ResolvedPaint & { kind: "pattern" }): string {
 }
 
 /** CSS background value for a resolved paint (solid, gradients, or an approximate pattern tile). */
-export function paintToCss(paint: ResolvedPaint | undefined): string {
+export function paintToCss(paint: ResolvedPaint | undefined, width: number, height: number): string {
   if (!paint) return "transparent";
   if (paint.kind === "solid") return rgbaCss(paint.color, paint.opacity ?? 1);
   if (paint.kind === "linearGradient") return cssGradient(paint.angle, paint.stops);
   if (paint.kind === "radialGradient") {
-    const focus = paint.focus ?? { x: 0.5, y: 0.5 };
-    const stops = [...paint.stops]
-      .sort((left, right) => left.position - right.position)
-      .map((stop) => `${rgbaCss(stop.color, stop.opacity ?? 1)} ${Math.max(0, Math.min(1, stop.position)) * 100}%`)
-      .join(", ");
-    return `radial-gradient(circle at ${focus.x * 100}% ${focus.y * 100}%, ${stops})`;
+    const circle = radialGradientCircle(paint.focus, width, height);
+    return `radial-gradient(circle ${circle.r}px at ${circle.fx}px ${circle.fy}px, ${gradientStopsCss(paint.stops)})`;
   }
   return patternCss(paint);
 }
 
-export function paintToSvg(paint: ResolvedPaint | undefined, idPrefix: string): { defs: string; fill: string; fillOpacity?: number; url?: string } {
+export interface SvgPaint {
+  defs: string;
+  fill: string;
+  fillOpacity?: number;
+}
+
+/** Box in the SVG user space the gradient is fitted to (shape frame or chart element). */
+export interface PaintBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export function paintToSvg(paint: ResolvedPaint | undefined, idPrefix: string, box: PaintBox, alphaMultiplier = 1): SvgPaint {
   if (!paint) return { defs: "", fill: "none" };
   if (paint.kind === "solid") {
     const c = parseColor(paint.color);
-    const opacity = c.a * (paint.opacity ?? 1);
+    const opacity = Math.max(0, Math.min(1, c.a * (paint.opacity ?? 1) * alphaMultiplier));
     return { defs: "", fill: rgbHex(paint.color), ...(opacity < 0.999 ? { fillOpacity: opacity } : {}) };
   }
   if (paint.kind === "pattern") {
     const id = `sfp-${idPrefix}`;
-    return { defs: patternDef(paint.pattern, rgbHex(paint.foreground), rgbHex(paint.background), id), fill: `url(#${id})` };
+    const opacity = Math.max(0, Math.min(1, alphaMultiplier));
+    return {
+      defs: patternDef(paint.pattern, rgbHex(paint.foreground), rgbHex(paint.background), id),
+      fill: `url(#${id})`,
+      ...(opacity < 0.999 ? { fillOpacity: opacity } : {}),
+    };
   }
-  const stops = [...paint.stops].sort((a, b) => a.position - b.position);
-  if (!stops.length) return { defs: "", fill: "none" };
-  const id = `sfg-${idPrefix}`;
-  const stopXml = stops
+  const ramp = resampleGradient(paint.stops, 24);
+  const stopXml = ramp
     .map((stop) => {
       const c = parseColor(stop.color);
-      const opacity = c.a * (stop.opacity ?? 1);
-      return `<stop offset="${Math.max(0, Math.min(1, stop.position)) * 100}%" stop-color="${rgbHex(stop.color)}"${opacity < 0.999 ? ` stop-opacity="${opacity.toFixed(4)}"` : ""}/>`;
+      const opacity = Math.max(0, Math.min(1, c.a * stop.opacity * alphaMultiplier));
+      return `<stop offset="${Math.round(stop.position * 10000) / 100}%" stop-color="${rgbHex(stop.color)}"${opacity < 0.999 ? ` stop-opacity="${opacity.toFixed(4)}"` : ""}/>`;
     })
     .join("");
+  const id = `sfg-${idPrefix}`;
+  const coord = (value: number) => Math.round(value * 10000) / 10000;
   if (paint.kind === "radialGradient") {
-    const focus = paint.focus ?? { x: 0.5, y: 0.5 };
+    const circle = radialGradientCircle(paint.focus, box.width, box.height);
     return {
-      defs: `<radialGradient id="${id}" cx="${focus.x.toFixed(4)}" cy="${focus.y.toFixed(4)}" r="0.5" fx="${focus.x.toFixed(4)}" fy="${focus.y.toFixed(4)}">${stopXml}</radialGradient>`,
+      defs:
+        `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${coord(box.x + circle.cx)}" cy="${coord(box.y + circle.cy)}" r="${coord(circle.r)}" ` +
+        `fx="${coord(box.x + circle.fx)}" fy="${coord(box.y + circle.fy)}">${stopXml}</radialGradient>`,
       fill: `url(#${id})`,
     };
   }
-  const v = directionVector(paint.angle);
-  const x1 = 0.5 - v.x * 0.5;
-  const y1 = 0.5 - v.y * 0.5;
-  const x2 = 0.5 + v.x * 0.5;
-  const y2 = 0.5 + v.y * 0.5;
+  const line = linearGradientLine(paint.angle, box.width, box.height);
   return {
-    defs: `<linearGradient id="${id}" x1="${x1.toFixed(4)}" y1="${y1.toFixed(4)}" x2="${x2.toFixed(4)}" y2="${y2.toFixed(4)}">${stopXml}</linearGradient>`,
+    defs:
+      `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${coord(box.x + line.x1)}" y1="${coord(box.y + line.y1)}" ` +
+      `x2="${coord(box.x + line.x2)}" y2="${coord(box.y + line.y2)}">${stopXml}</linearGradient>`,
     fill: `url(#${id})`,
   };
 }
 
-export function shadowFilterDef(shadow: ResolvedShadow | undefined, idPrefix: string): { defs: string; filter?: string } {
+export function shadowFilterDef(shadow: ResolvedShadow | undefined, idPrefix: string, alphaMultiplier = 1): { defs: string; filter?: string } {
   if (!shadow) return { defs: "" };
   const c = parseColor(shadow.color);
-  const opacity = Math.max(0, Math.min(1, c.a * (shadow.opacity ?? 1)));
+  const opacity = Math.max(0, Math.min(1, c.a * (shadow.opacity ?? 1) * alphaMultiplier));
   const id = `sfs-${idPrefix}`;
   const std = Math.max(0, shadow.blur / 2);
   const defs =
@@ -117,10 +143,10 @@ export function shadowFilterDef(shadow: ResolvedShadow | undefined, idPrefix: st
 }
 
 /** Approximate DrawingML glow with an SVG blur/merge filter behind the shape. */
-export function glowFilterDef(glow: ResolvedGlow | undefined, idPrefix: string): { defs: string; filter?: string } {
+export function glowFilterDef(glow: ResolvedGlow | undefined, idPrefix: string, alphaMultiplier = 1): { defs: string; filter?: string } {
   if (!glow) return { defs: "" };
   const c = parseColor(glow.color);
-  const opacity = Math.max(0, Math.min(1, c.a * (glow.opacity ?? 1)));
+  const opacity = Math.max(0, Math.min(1, c.a * (glow.opacity ?? 1) * alphaMultiplier));
   const id = `sfglow-${idPrefix}`;
   const std = Math.max(0, glow.radius / 2);
   const defs =
@@ -133,19 +159,24 @@ export function glowFilterDef(glow: ResolvedGlow | undefined, idPrefix: string):
   return { defs, filter: `url(#${id})` };
 }
 
-export function strokeAttributes(stroke: ResolvedStroke | undefined): Record<string, string | number> {
+export function strokeAttributes(
+  stroke: ResolvedStroke | undefined,
+  alphaMultiplier = 1,
+  dashOverride?: string,
+): Record<string, string | number> {
   if (!stroke) return { stroke: "none" };
   const c = parseColor(stroke.color);
-  const opacity = Math.max(0, Math.min(1, c.a * (stroke.opacity ?? 1)));
+  const opacity = Math.max(0, Math.min(1, c.a * (stroke.opacity ?? 1) * alphaMultiplier));
   const attrs: Record<string, string | number> = {
     stroke: rgbHex(stroke.color),
     "stroke-width": stroke.width,
-    "stroke-linejoin": "round",
-    "stroke-linecap": "butt",
+    "stroke-linejoin": strokeJoin(stroke),
+    "stroke-linecap": strokeCap(stroke),
   };
   if (opacity < 0.999) attrs["stroke-opacity"] = opacity;
-  if (stroke.dash === "dash") attrs["stroke-dasharray"] = `${stroke.width * 4} ${stroke.width * 3}`;
-  else if (stroke.dash === "dot") attrs["stroke-dasharray"] = `${stroke.width} ${stroke.width * 2}`;
+  const dash = resolveStrokeDash({ dash: stroke.dash, dasharray: dashOverride !== undefined ? dashOverride : stroke.dasharray });
+  const pattern = dashArrayPx(dash, stroke.width);
+  if (pattern) attrs["stroke-dasharray"] = pattern;
   return attrs;
 }
 

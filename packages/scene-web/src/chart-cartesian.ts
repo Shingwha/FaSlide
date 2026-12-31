@@ -22,6 +22,7 @@ import {
   layoutChrome,
   markerRadius,
   niceDomainOf,
+  pointsBox,
   roleText,
   strokeAttrs,
   svg,
@@ -116,7 +117,6 @@ function drawColumns(
   const outline = style.series.stroke ? strokeAttrs(style.series.stroke) : {};
   seriesIndices.forEach((seriesIndex, slot) => {
     const series = chart.series[seriesIndex]!;
-    const fill = fillAttrs(ctx, chartSeriesFill(chart, series));
     series.values.forEach((value, categoryIndex) => {
       const span = spans ? spans[seriesIndex]![categoryIndex]! : { base: baseline, top: value };
       const yBase = valueToY(span.base, frame, domain);
@@ -125,6 +125,7 @@ function drawColumns(
       const height = Math.max(1, Math.abs(yBase - yTip));
       const clusterLeft = frame.left + band * categoryIndex + (band - geometry.clusterWidth) / 2;
       const x = clusterLeft + slot * geometry.step;
+      const fill = fillAttrs(ctx, chartSeriesFill(chart, series), { x, y: top, width: geometry.barWidth, height });
       ctx.root.appendChild(svg("rect", {
         x,
         y: top,
@@ -169,7 +170,6 @@ function drawBars(
   const outline = style.series.stroke ? strokeAttrs(style.series.stroke) : {};
   seriesIndices.forEach((seriesIndex, slot) => {
     const series = chart.series[seriesIndex]!;
-    const fill = fillAttrs(ctx, chartSeriesFill(chart, series));
     series.values.forEach((value, categoryIndex) => {
       const span = spans ? spans[seriesIndex]![categoryIndex]! : { base: baseline, top: value };
       const xBase = valueToX(span.base, frame, domain);
@@ -178,6 +178,7 @@ function drawBars(
       const width = Math.max(1, Math.abs(xTip - xBase));
       const clusterTop = frame.bottom - band * (categoryIndex + 1) + (band - geometry.clusterWidth) / 2;
       const y = clusterTop + (seriesIndices.length - 1 - slot) * geometry.step;
+      const fill = fillAttrs(ctx, chartSeriesFill(chart, series), { x: left, y, width, height: geometry.barWidth });
       ctx.root.appendChild(svg("rect", {
         x: left,
         y,
@@ -256,7 +257,8 @@ export function renderLine(chart: ResolvedChartSpec, dim: Dim, ctx: ChartSvgCont
       const first = points[0]!;
       const last = points[points.length - 1]!;
       const area = `${line} L${last.x.toFixed(2)} ${frame.bottom.toFixed(2)} L${first.x.toFixed(2)} ${frame.bottom.toFixed(2)} Z`;
-      ctx.root.appendChild(svg("path", { d: area, ...fillAttrs(ctx, chartSeriesFill(chart, series, "tint")) }));
+      const areaBox = pointsBox([...points.map((point) => [point.x, point.y] as const), [first.x, frame.bottom] as const, [last.x, frame.bottom] as const]);
+      ctx.root.appendChild(svg("path", { d: area, ...fillAttrs(ctx, chartSeriesFill(chart, series, "tint"), areaBox) }));
     }
     ctx.root.appendChild(svg("path", {
       d: line,
@@ -304,9 +306,10 @@ export function renderCombo(chart: ResolvedChartSpec, dim: Dim, ctx: ChartSvgCon
     const line = pathOf(points);
     const first = points[0]!;
     const last = points[points.length - 1]!;
+    const comboAreaBox = pointsBox([...points.map((point) => [point.x, point.y] as const), [first.x, frame.bottom] as const, [last.x, frame.bottom] as const]);
     ctx.root.appendChild(svg("path", {
       d: `${line} L${last.x.toFixed(2)} ${frame.bottom.toFixed(2)} L${first.x.toFixed(2)} ${frame.bottom.toFixed(2)} Z`,
-      ...fillAttrs(ctx, chartSeriesFill(chart, series, "tint")),
+      ...fillAttrs(ctx, chartSeriesFill(chart, series, "tint"), comboAreaBox),
     }));
     ctx.root.appendChild(svg("path", { d: line, fill: "none", ...strokeAttrs(chartSeriesStroke(chart, series), style.series.dasharray), "stroke-linecap": "round", "stroke-linejoin": "round" }));
     const position = chartLabelPosition(chart, "area") ?? "center";

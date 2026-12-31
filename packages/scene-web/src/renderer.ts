@@ -39,7 +39,7 @@ function buildBackgroundLayer(layer: ResolvedBackgroundLayer, scene: Scene, reso
     el.style.backgroundImage = cssGradient(layer.angle, layer.stops);
   } else {
     if (layer.opacity !== undefined && layer.opacity < 1) el.style.opacity = String(layer.opacity);
-    el.appendChild(renderImageContent(scene.size, layer.asset, layer.crop, undefined, layer.fit, resources));
+    el.appendChild(renderImageContent(layer.frame ?? scene.size, layer.asset, layer.crop, undefined, layer.fit, resources));
   }
   return el;
 }
@@ -63,6 +63,7 @@ function renderEquation(node: SceneEquationNode): HTMLElement {
   el.style.overflow = "visible";
   const holder = document.createElement("div");
   holder.style.maxWidth = "100%";
+  holder.style.fontFamily = "'Cambria Math','STIX Two Math','Latin Modern Math',math";
   holder.innerHTML = node.mathml;
   el.appendChild(holder);
   return el;
@@ -101,7 +102,11 @@ function buildNode(node: SceneNode, resources: SceneResources, selectable: boole
   el.style.top = `${node.frame.y}px`;
   el.style.width = `${node.frame.width}px`;
   el.style.height = `${node.frame.height}px`;
-  if (node.opacity !== undefined && node.opacity < 1) el.style.opacity = String(node.opacity);
+  // Shapes and pictures apply their opacity to each paint/effect (like PowerPoint); groups are
+  // resolved into their children by the compiler, so only native non-paint nodes keep CSS opacity.
+  if (node.opacity !== undefined && node.opacity < 1 && node.kind !== "shape" && node.kind !== "picture" && node.kind !== "group") {
+    el.style.opacity = String(node.opacity);
+  }
   el.dataset.nodeLayer = node.layer ?? "content";
   return el;
 }

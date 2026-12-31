@@ -105,7 +105,7 @@ function imageMaskOutlineShapes(mask: ImageMaskDef | undefined, w: number, h: nu
   return d ? [pathShape(d)] : null;
 }
 
-function buildImageOutlineSvg(node: ScenePictureNode): SVGSVGElement | null {
+function buildImageOutlineSvg(node: ScenePictureNode, opacityMultiplier = 1): SVGSVGElement | null {
   if (!node.border) return null;
   const w = Math.max(0, node.frame.width);
   const h = Math.max(0, node.frame.height);
@@ -115,7 +115,7 @@ function buildImageOutlineSvg(node: ScenePictureNode): SVGSVGElement | null {
   svg.setAttribute("height", String(h));
   svg.setAttribute("viewBox", `0 0 ${Math.max(1, w)} ${Math.max(1, h)}`);
   svg.setAttribute("aria-hidden", "true");
-  const attrs: Record<string, string | number> = { fill: "none", ...strokeAttributes(node.border) };
+  const attrs: Record<string, string | number> = { fill: "none", ...strokeAttributes(node.border, opacityMultiplier) };
   const shapes = imageMaskOutlineShapes(node.mask, w, h, attrs);
   if (!shapes) return null;
   for (const shape of shapes) svg.appendChild(shape);
@@ -129,15 +129,18 @@ export function renderImage(node: ScenePictureNode, resources: SceneResources): 
   el.dataset.nodeKind = "image";
   const frame = document.createElement("div");
   frame.className = "sf-image-frame";
+  const opacity = Math.max(0, Math.min(1, node.opacity ?? 1));
   if (node.shadow) {
-    const { offsetX, offsetY, blur, color, opacity } = node.shadow;
-    const alpha = parseColor(color).a * (opacity ?? 1);
-    frame.style.filter = `drop-shadow(${offsetX}px ${offsetY}px ${Math.max(0, blur / 2)}px ${rgbaCss(color, alpha / Math.max(0.0001, parseColor(color).a))})`;
+    const { offsetX, offsetY, blur, color, opacity: shadowOpacity } = node.shadow;
+    const alpha = parseColor(color).a * (shadowOpacity ?? 1) * opacity;
+    // CSS drop-shadow blur radius is 2 × standard deviation, matching the shape filter's blur / 2.
+    frame.style.filter = `drop-shadow(${offsetX}px ${offsetY}px ${Math.max(0, blur)}px ${rgbaCss(color, alpha / Math.max(0.0001, parseColor(color).a))})`;
   }
   const content = renderImageContent(node.frame, node.asset, node.crop, node.alt, node.fit, resources);
+  if (opacity < 1) content.style.opacity = String(opacity);
   applyImageMaskCss(content, node.mask, node.frame);
   frame.appendChild(content);
-  const outline = buildImageOutlineSvg(node);
+  const outline = buildImageOutlineSvg(node, opacity);
   if (outline) frame.appendChild(outline);
   el.appendChild(frame);
   return el;
