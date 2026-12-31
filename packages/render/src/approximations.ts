@@ -1,47 +1,43 @@
-import { diagnostic, type Diagnostic } from "@faslide/contracts";
+import { diagnostic, PREVIEW_FIDELITY, type Diagnostic } from "@faslide/contracts";
 import type { Scene } from "@faslide/ir";
 
-interface Approximations {
-  pattern: boolean;
-  glow: boolean;
-}
+type FidelityKey = keyof typeof PREVIEW_FIDELITY;
 
-function scan(value: unknown): Approximations {
-  if (!value || typeof value !== "object") return { pattern: false, glow: false };
+function scan(value: unknown, found: Set<FidelityKey>): void {
+  if (!value || typeof value !== "object") return;
   if (Array.isArray(value)) {
-    let pattern = false;
-    let glow = false;
-    for (const item of value) {
-      const nested = scan(item);
-      pattern ||= nested.pattern;
-      glow ||= nested.glow;
-    }
-    return { pattern, glow };
+    for (const item of value) scan(item, found);
+    return;
   }
   const record = value as Record<string, unknown>;
-  let pattern = record.kind === "pattern";
-  let glow = !!record.glow && typeof record.glow === "object";
-  for (const child of Object.values(record)) {
-    const nested = scan(child);
-    pattern ||= nested.pattern;
-    glow ||= nested.glow;
+  if (record.kind === "pattern") found.add("pattern");
+  if (record.glow && typeof record.glow === "object") found.add("glow");
+  if (record.kind === "chart") found.add("chart");
+  if (record.kind === "chartex") found.add("chartex");
+  if (record.kind === "equation") found.add("equation");
+  if (record.kind === "radialGradient") {
+    const focus = record.focus as { x?: number; y?: number } | undefined;
+    if (focus && ((focus.x ?? 0.5) !== 0.5 || (focus.y ?? 0.5) !== 0.5)) found.add("radialFocus");
   }
-  return { pattern, glow };
+  for (const child of Object.values(record)) scan(child, found);
 }
 
-/** Warn on pages whose browser preview approximates native DrawingML effects. */
+/** Warn on pages whose browser preview approximates native DrawingML effects (see PREVIEW_FIDELITY). */
 export function previewApproximationDiagnostics(scene: Scene, pageIds?: ReadonlySet<string>): Diagnostic[] {
   const out: Diagnostic[] = [];
   for (const page of scene.pages) {
     if (pageIds && !pageIds.has(page.id)) continue;
-    const { pattern, glow } = scan(page.nodes);
-    if (!pattern && !glow) continue;
-    const features = [glow ? "glow" : null, pattern ? "pattern fill" : null].filter(Boolean).join(" and ");
+    const found = new Set<FidelityKey>();
+    scan(page, found);
+    if (!found.size) continue;
+    const keys = [...found];
+    const labels = keys.map((key) => PREVIEW_FIDELITY[key].label);
+    const notes = keys.map((key) => `${PREVIEW_FIDELITY[key].label}: ${PREVIEW_FIDELITY[key].note}`);
     out.push(diagnostic(
       "warning",
       "PREVIEW_APPROXIMATION",
-      `Page ${page.id} uses ${features}; the PNG preview approximates these effects and may differ from PowerPoint.`,
-      { pageId: page.id },
+      `Page ${page.id} preview approximates ${labels.join(", ")}.`,
+      { pageId: page.id, details: { features: keys.map((key) => PREVIEW_FIDELITY[key].id), labels, notes } },
     ));
   }
   return out;

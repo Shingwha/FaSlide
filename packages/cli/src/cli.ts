@@ -27,20 +27,37 @@ function failure(error: unknown): RunOutcome {
   return { exitCode: 1, stdout: "", stderr: `Error: ${errorMessage(error)}\n` };
 }
 
+const PREVIEW_FIDELITY_REF = "skill/faslide/references/api.md#preview-fidelity";
+
+/** One aggregated line for all preview-approximation warnings of a run (details stay in --json). */
+function formatPreviewApproximation(warnings: readonly Diagnostic[]): string {
+  const labels = new Set<string>();
+  for (const item of warnings) {
+    const details = item.details as { labels?: string[] } | undefined;
+    for (const label of details?.labels ?? []) labels.add(label);
+  }
+  const pages = warnings.length;
+  const features = labels.size ? ` (${[...labels].join(", ")})` : "";
+  return `⚠ PREVIEW_APPROXIMATION: ${pages} page${pages === 1 ? " uses" : "s use"} approximate preview${pages === 1 ? "" : "s"}${features}; the exported PPTX is native. See ${PREVIEW_FIDELITY_REF}.`;
+}
+
 function formatWarnings(diagnostics: readonly Diagnostic[]): string {
-  return diagnostics
-    .filter((item) => item.severity === "warning")
-    .map((item) => `⚠ ${item.code}: ${item.message}`)
-    .join("\n");
+  const warnings = diagnostics.filter((item) => item.severity === "warning");
+  const preview = warnings.filter((item) => item.code === "PREVIEW_APPROXIMATION");
+  const lines = warnings
+    .filter((item) => item.code !== "PREVIEW_APPROXIMATION")
+    .map((item) => `⚠ ${item.code}: ${item.message}`);
+  if (preview.length) lines.push(formatPreviewApproximation(preview));
+  return lines.join("\n");
 }
 
 function formatFailure(action: string, diagnostics: readonly Diagnostic[]): string {
   const errors = diagnostics.filter((item) => item.severity === "error");
-  const warnings = diagnostics.filter((item) => item.severity === "warning");
+  const warningLines = formatWarnings(diagnostics).split("\n").filter(Boolean);
   const lines = [
-    `${action} failed (${errors.length} errors${warnings.length ? ` · ${warnings.length} warnings` : ""})`,
+    `${action} failed (${errors.length} errors${warningLines.length ? ` · ${warningLines.length} warnings` : ""})`,
     ...errors.map((item) => `  ✗ ${item.code}: ${item.message}`),
-    ...warnings.map((item) => `  ⚠ ${item.code}: ${item.message}`),
+    ...warningLines.map((line) => `  ${line}`),
   ];
   return lines.join("\n") + "\n";
 }
@@ -91,7 +108,7 @@ export async function runRenderCli(entry: string, options: RenderCliOptions = {}
     if (options.json) {
       return {
         exitCode: 0,
-        stdout: JSON.stringify({ ok: true, prefix: result.prefix, files: result.files }) + "\n",
+        stdout: JSON.stringify({ ok: true, prefix: result.prefix, files: result.files, diagnostics: result.diagnostics }) + "\n",
         stderr: warnings ? warnings + "\n" : "",
       };
     }
