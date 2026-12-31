@@ -179,7 +179,7 @@ Run `faslide shapes list` for the grouped English catalogue (name, purpose, adju
 
 ## 8. Pre-delivery checklist
 
-Run `faslide build`, then `faslide render`, then inspect **every page PNG in order**. Fix and re-render only the changed pages (`--pages`) until clean.
+After the whole deck is authored, run `faslide build`, then `faslide render`, and inspect **every page PNG in order**. Fix and re-render only the changed pages (`--pages`) until clean.
 
 1. **Subject and path** — Every page has an obvious focal subject and a reading path that leads through the claim. No page is a default split or a grid of equal cards.
 2. **Variety** — Adjacent pages differ in composition and focal point; the cover lands a hook; section pages reset the scene; the closing states the takeaway.

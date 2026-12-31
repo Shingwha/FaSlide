@@ -164,9 +164,9 @@ LibreOffice. Useful options:
     --browser <path>  Explicit Chrome/Edge/Chromium executable (or FASLIDE_BROWSER)
 ```
 
-Inspect the rendered PNGs before delivery. The browser preview approximates a few
-native effects (glow, pattern fills); `render` reports `PREVIEW_APPROXIMATION` warnings
-for pages that use them.
+Author the whole deck before building and rendering. Inspect the rendered PNGs before
+delivery. The browser preview approximates a few native effects (glow, pattern fills);
+`render` reports `PREVIEW_APPROXIMATION` warnings for pages that use them.
 
 ## Project layout
 
