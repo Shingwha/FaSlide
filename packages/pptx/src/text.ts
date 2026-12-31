@@ -1,4 +1,4 @@
-import { centipointsFromPx, emuFromPx } from "@faslide/contracts";
+import { centipointsFromPx, emuFromPx, LIST_BULLET_CHARS } from "@faslide/contracts";
 import { type ResolvedParagraph, type ResolvedTextBody, type ResolvedTextSpan } from "@faslide/ir";
 
 import { mathmlToOmml } from "./formula/index";
@@ -137,8 +137,6 @@ function displayFormulaXml(span: ResolvedTextSpan, paragraph: ResolvedParagraph,
   );
 }
 
-const BULLET_CHARS = ["•", "◦", "▪", "–"] as const;
-
 function logicalSpansOf(paragraph: ResolvedParagraph): ResolvedTextSpan[] {
   if (paragraph.logicalRuns) return paragraph.logicalRuns;
   return paragraph.lines.flatMap((line) => line.spans);
@@ -156,7 +154,7 @@ function paragraphPropertiesXml(paragraph: ResolvedParagraph, fallbackHeight: nu
     `<a:spcAft><a:spcPts val="${Math.max(0, Math.round(paragraph.spaceAfter * 75))}"/></a:spcAft>`;
   let bullet = "<a:buNone/>";
   if (list?.kind === "bullet") {
-    bullet = `<a:buFont typeface="Arial"/><a:buChar char="${BULLET_CHARS[list.level % BULLET_CHARS.length]}"/>`;
+    bullet = `<a:buFont typeface="Arial"/><a:buChar char="${LIST_BULLET_CHARS[list.level % LIST_BULLET_CHARS.length]}"/>`;
   } else if (list?.kind === "number") {
     bullet = `<a:buFont typeface="Arial"/><a:buAutoNum type="arabicPeriod"${list.startAt !== undefined ? ` startAt="${list.startAt}"` : ""}/>`;
   }
@@ -188,7 +186,9 @@ function paragraphXml(paragraph: ResolvedParagraph, lang: string, opacityMultipl
   }
   const lastSpan = spans[spans.length - 1];
   const lastLine = paragraph.lines[paragraph.lines.length - 1];
-  const endSize = lastSpan ? centipointsFromPx(lastSpan.fontSize) : Math.max(100, Math.round((lastLine?.height ?? 18 * 1.4) * 75));
+  // Empty paragraphs carry the role font size (not the line height) so PowerPoint's last-line
+  // descent (0.25 × endParaRPr size) matches the compiler's text block model.
+  const endSize = lastSpan ? centipointsFromPx(lastSpan.fontSize) : centipointsFromPx(lastLine?.fontSize ?? 18);
   const endContent = onlyFormula && !formulaFallback
     ? solidFill(formulaSpans[0]!.color, opacityMultiplier) + MATH_FONT
     : '<a:solidFill><a:schemeClr val="tx1"/></a:solidFill>';

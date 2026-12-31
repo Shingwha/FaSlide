@@ -91,7 +91,7 @@ describe("kernel contract", () => {
     const slide = strFromU8(zip["ppt/slides/slide1.xml"]!);
     expect(chart).toContain('cap="rnd"');
     expect(chart).toContain('<a:bevel/>');
-    expect(chart).toContain('<a:custDash><a:ds d="76200" sp="47625"/></a:custDash>');
+    expect(chart).toContain('<a:custDash><a:ds d="800000" sp="500000"/></a:custDash>');
     expect(chart).toContain('cap="sq"');
     expect(chart).toContain('<a:miter/>');
     expect(chart).toContain('<a:prstDash val="sysDot"/>');
@@ -99,7 +99,7 @@ describe("kernel contract", () => {
     expect(chart).toContain('<a:prstDash val="solid"/>');
     expect(slide).toContain('cap="rnd"');
     expect(slide).toContain('<a:bevel/>');
-    expect(slide).toContain('<a:custDash><a:ds d="76200" sp="47625"/></a:custDash>');
+    expect(slide).toContain('<a:custDash><a:ds d="400000" sp="250000"/></a:custDash>');
   });
 
   it("rejects invalid chart dasharrays", async () => {

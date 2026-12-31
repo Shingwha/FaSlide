@@ -1,4 +1,4 @@
-import { emuFromPx, isValidDasharray, OOXML_DASH_PRESETS, PRESET_SHAPES, resolvePresetAdjustments, type Crop, type Rect } from "@faslide/contracts";
+import { customDashToOoxml, emuFromPx, PRESET_SHAPES, resolvePresetAdjustments, resolveStrokeDash, type Crop, type Rect } from "@faslide/contracts";
 import { type ImageMaskDef, type ResolvedGlow, type ResolvedPaint, type ResolvedShadow, type ResolvedStroke, type SceneGeometryDef } from "@faslide/ir";
 
 import { PptxUnsupportedError } from "./errors";
@@ -141,28 +141,14 @@ export function fillXml(paint: ResolvedPaint | undefined, opacityMultiplier = 1)
   return `<a:gradFill rotWithShape="1"><a:gsLst>${gs}</a:gsLst><a:lin ang="${angle}" scaled="1"/></a:gradFill>`;
 }
 
-const DASH_VALUES: Record<ResolvedStroke["dash"], string> = {
-  solid: "solid",
-  dash: "dash",
-  dot: "sysDot",
-};
-
-const DASH_PRESET_SET: ReadonlySet<string> = new Set(OOXML_DASH_PRESETS);
-
-function dashXml(dasharray: string | undefined, fallback: ResolvedStroke["dash"]): string {
-  const value = dasharray?.trim();
-  if (!value || value === "none") return `<a:prstDash val="${DASH_VALUES[fallback]}"/>`;
-  if (DASH_PRESET_SET.has(value)) return `<a:prstDash val="${value}"/>`;
-  if (!isValidDasharray(value)) throw new PptxUnsupportedError(`Invalid stroke dasharray: ${value}`);
-  const parts = value.split(/[\s,]+/).filter(Boolean).map(Number);
-  const children: string[] = [];
-  for (let index = 0; index < parts.length; index += 2) {
-    const dash = Math.max(0, Math.round(parts[index]! * 9525));
-    const space = Math.max(0, Math.round(parts[index + 1]! * 9525));
-    children.push(`<a:ds d="${dash}" sp="${space}"/>`);
-  }
-  const body = children.join("");
-  return `<a:custDash>${body}</a:custDash>`;
+function dashXml(stroke: ResolvedStroke): string {
+  const spec = resolveStrokeDash(stroke);
+  if (spec.kind === "none") return '<a:prstDash val="solid"/>';
+  if (spec.kind === "preset") return `<a:prstDash val="${spec.preset}"/>`;
+  const children = customDashToOoxml(spec.pattern, stroke.width)
+    .map(({ d, sp }) => `<a:ds d="${d}" sp="${sp}"/>`)
+    .join("");
+  return `<a:custDash>${children}</a:custDash>`;
 }
 
 function lineCapXml(linecap: ResolvedStroke["linecap"]): string {
@@ -183,7 +169,7 @@ export function lineXml(stroke: ResolvedStroke | undefined, opacityMultiplier = 
   return (
     `<a:ln w="${width}" cap="${lineCapXml(stroke.linecap)}">` +
     solidFill(stroke.color, opacityMultiplier * (stroke.opacity ?? 1)) +
-    dashXml(stroke.dasharray, stroke.dash) +
+    dashXml(stroke) +
     lineJoinXml(stroke.linejoin) +
     startArrow +
     endArrow +

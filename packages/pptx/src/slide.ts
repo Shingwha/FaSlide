@@ -59,28 +59,6 @@ export interface SlideBuildResult {
   notesXml?: string;
 }
 
-function cropForCover(assetW: number, assetH: number, boxW: number, boxH: number): Crop {
-  const a = assetW / assetH;
-  const b = boxW / boxH;
-  if (a > b) {
-    const total = 1 - b / a;
-    return { left: total / 2, top: 0, right: total / 2, bottom: 0 };
-  }
-  const total = 1 - a / b;
-  return { left: 0, top: total / 2, right: 0, bottom: total / 2 };
-}
-
-function containFrame(frame: { x: number; y: number; width: number; height: number }, assetW: number, assetH: number) {
-  const a = assetW / assetH;
-  const b = frame.width / frame.height;
-  if (a > b) {
-    const h = frame.width / a;
-    return { x: frame.x, y: frame.y + (frame.height - h) / 2, width: frame.width, height: h };
-  }
-  const w = frame.height * a;
-  return { x: frame.x + (frame.width - w) / 2, y: frame.y, width: w, height: frame.height };
-}
-
 function pictureXml(
   id: number,
   name: string,
@@ -334,14 +312,10 @@ class SlideEmitter {
     const info = this.ctx.scene.assets.images[layer.asset];
     const asset = this.ctx.resources.images.get(layer.asset);
     if (!info || !asset) throw new PptxUnsupportedError(`背景图片资源缺失：${layer.asset}`);
-    const slideBox = { x: 0, y: 0, width: this.ctx.scene.size.width, height: this.ctx.scene.size.height };
-    let frame = slideBox;
-    let crop: Crop | undefined = layer.crop;
-    if (layer.fit === "contain") frame = containFrame(slideBox, info.width, info.height);
-    else crop = crop ?? cropForCover(info.width, info.height, slideBox.width, slideBox.height);
+    const frame = layer.frame ?? { x: 0, y: 0, width: this.ctx.scene.size.width, height: this.ctx.scene.size.height };
     const rel = this.imageRel(layer.asset);
     const blip = imageBlipXml(rel, info.mime, layer.opacity ?? 1);
-    return pictureXml(this.eid(), "Background image", undefined, frame, blip, crop, layer.opacity ?? 1);
+    return pictureXml(this.eid(), "Background image", undefined, frame, blip, layer.crop, layer.opacity ?? 1);
   }
 
   /**
@@ -355,7 +329,8 @@ class SlideEmitter {
     let start = 0;
     const first = layers[0]!;
     if (first.kind === "solid" || first.kind === "linearGradient") {
-      bgXml = `<p:bg><p:bgPr>${fillXml(first, first.kind === "solid" ? first.opacity ?? 1 : 1)}<a:effectLst/></p:bgPr></p:bg>`;
+      // fillXml already applies a solid paint's own opacity; pass 1 to avoid squaring it.
+      bgXml = `<p:bg><p:bgPr>${fillXml(first, 1)}<a:effectLst/></p:bgPr></p:bg>`;
       start = 1;
     }
     let underlay = "";
