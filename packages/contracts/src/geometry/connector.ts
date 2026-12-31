@@ -49,6 +49,21 @@ const SIDE_DIRECTIONS: Record<ConnectorSide, { x: number; y: number }> = {
 };
 
 /**
+ * Direction of a site from the shape centre. Sites that sit exactly at the centre
+ * (for example the chevron notch) fall back to their native connection angle.
+ */
+function siteDirection(site: PresetConnectionSite): { x: number; y: number } {
+  let dx = site.x - 0.5;
+  let dy = site.y - 0.5;
+  if (Math.hypot(dx, dy) < 1e-6) {
+    const radians = (site.angle / 60000) * (Math.PI / 180);
+    dx = Math.cos(radians);
+    dy = Math.sin(radians);
+  }
+  return { x: dx, y: dy };
+}
+
+/**
  * Pick a connection site by explicit index or by the side whose direction best matches the
  * site's position relative to the shape centre. Ties keep the lower (native) index.
  */
@@ -62,10 +77,9 @@ export function pickConnectionSite(
   let best: PresetConnectionSite | undefined;
   let bestScore = -Infinity;
   for (const site of sites) {
-    const dx = site.x - 0.5;
-    const dy = site.y - 0.5;
-    const length = Math.hypot(dx, dy);
-    const score = length < 1e-9 ? 0 : (dx * direction.x + dy * direction.y) / length;
+    const vector = siteDirection(site);
+    const length = Math.hypot(vector.x, vector.y);
+    const score = length < 1e-9 ? 0 : (vector.x * direction.x + vector.y * direction.y) / length;
     if (score > bestScore + 1e-9) {
       best = site;
       bestScore = score;

@@ -26,6 +26,11 @@ describe("preset data and evaluator", () => {
     expect(resolveConnectionSites("star5")).toHaveLength(5);
     expect(resolveConnectionSites("upArrow")).toHaveLength(4);
     expect(resolveConnectionSites("chartPlus")).toHaveLength(0);
+    const chevron = resolveConnectionSites("chevron");
+    expect(pickConnectionSite(chevron, "top")?.index).toBe(0);
+    expect(pickConnectionSite(chevron, "left")?.index).toBe(1);
+    expect(pickConnectionSite(chevron, "bottom")?.index).toBe(2);
+    expect(pickConnectionSite(chevron, "right")?.index).toBe(3);
     for (const name of PRESET_SHAPE_NAMES) {
       expect(Array.isArray(PRESET_SHAPES[name].connectionSites), name).toBe(true);
       expect(PRESET_SHAPES[name].paths.length, name).toBeGreaterThan(0);
