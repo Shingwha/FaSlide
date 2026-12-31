@@ -105,3 +105,44 @@ export function scaledPathCommandsToD(commands: readonly PathCommand[], sx: numb
   }
   return d.trim();
 }
+
+/** Flatten path commands into polygon rings, optionally mapping each point (for example into frame space). */
+export function flattenCommands(commands: readonly PathCommand[], map: (point: PathPoint) => PathPoint = (point) => point): Ring[] {
+  const rings: Ring[] = [];
+  let current: Ring = [];
+  let cursor: PathPoint = { x: 0, y: 0 };
+  const flush = (): void => {
+    if (current.length >= 3) rings.push(current);
+    current = [];
+  };
+  for (const command of commands) {
+    switch (command.type) {
+      case "M":
+        flush();
+        cursor = map({ x: command.x, y: command.y });
+        current.push(cursor);
+        break;
+      case "L":
+        cursor = map({ x: command.x, y: command.y });
+        current.push(cursor);
+        break;
+      case "Q": {
+        const end = map({ x: command.x, y: command.y });
+        flattenQuad(cursor, map({ x: command.cx, y: command.cy }), end, current);
+        cursor = end;
+        break;
+      }
+      case "C": {
+        const end = map({ x: command.x, y: command.y });
+        flattenCubic(cursor, map({ x: command.c1x, y: command.c1y }), map({ x: command.c2x, y: command.c2y }), end, current);
+        cursor = end;
+        break;
+      }
+      case "Z":
+        flush();
+        break;
+    }
+  }
+  flush();
+  return rings;
+}

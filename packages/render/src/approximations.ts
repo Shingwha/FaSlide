@@ -30,9 +30,10 @@ function scan(value: unknown): Approximations {
 }
 
 /** Warn on pages whose browser preview approximates native DrawingML effects. */
-export function previewApproximationDiagnostics(scene: Scene): Diagnostic[] {
+export function previewApproximationDiagnostics(scene: Scene, pageIds?: ReadonlySet<string>): Diagnostic[] {
   const out: Diagnostic[] = [];
   for (const page of scene.pages) {
+    if (pageIds && !pageIds.has(page.id)) continue;
     const { pattern, glow } = scan(page.nodes);
     if (!pattern && !glow) continue;
     const features = [glow ? "glow" : null, pattern ? "pattern fill" : null].filter(Boolean).join(" and ");

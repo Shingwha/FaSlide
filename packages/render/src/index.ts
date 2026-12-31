@@ -68,7 +68,6 @@ export async function renderDeck(entry: string, options: RenderOptions = {}): Pr
   const compilation = await compileProject(entry, { allowFontDownload: false });
   const errors = compilation.diagnostics.filter((item) => item.severity === "error");
   if (errors.length) return { ok: false, diagnostics: compilation.diagnostics };
-  const diagnostics = [...compilation.diagnostics, ...previewApproximationDiagnostics(compilation.scene)];
   const pages = compilation.scene.pages;
   if (pages.length === 0) {
     return { ok: false, diagnostics: [diagnostic("error", "RENDER_FAILED", "Presentation has no pages to render.")] };
@@ -77,6 +76,8 @@ export async function renderDeck(entry: string, options: RenderOptions = {}): Pr
   if (!indexes) {
     return { ok: false, diagnostics: [diagnostic("error", "RENDER_FAILED", `--pages must list page numbers between 1 and ${pages.length}.`)] };
   }
+  const renderedPageIds = new Set(indexes.map((index) => pages[index]!.id));
+  const diagnostics = [...compilation.diagnostics, ...previewApproximationDiagnostics(compilation.scene, renderedPageIds)];
   const scale = options.scale ?? 1;
   if (!Number.isFinite(scale) || scale <= 0) {
     return { ok: false, diagnostics: [diagnostic("error", "RENDER_FAILED", "--scale must be a positive number.")] };

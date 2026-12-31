@@ -1,22 +1,30 @@
-import { resolvePresetTextRect, type Rect } from "@faslide/contracts";
+import { evaluatePreset, type Rect } from "@faslide/contracts";
 import { type GeometryDef } from "@faslide/ir";
 
+function presetTextRect(geometry: Extract<GeometryDef, { kind: "preset" }>, frame: Rect) {
+  return evaluatePreset(geometry.name, {
+    width: frame.width,
+    height: frame.height,
+    ...(geometry.adjustments ? { adjustments: geometry.adjustments } : {}),
+  }).textRect;
+}
 
-/** The native preset text rectangle, converted from OOXML guide space to pixels. */
+/** The native preset text rectangle, in pixels relative to the frame origin. */
 export function shapeTextFrame(geometry: GeometryDef, frame: Rect): Rect {
   if (geometry.kind !== "preset") return frame;
-  const rect = resolvePresetTextRect(geometry.name, geometry.adjustments);
+  const rect = presetTextRect(geometry, frame);
   return {
-    x: frame.x + (frame.width * rect.left) / 100000,
-    y: frame.y + (frame.height * rect.top) / 100000,
-    width: Math.max(0, (frame.width * (rect.right - rect.left)) / 100000),
-    height: Math.max(0, (frame.height * (rect.bottom - rect.top)) / 100000),
+    x: frame.x + rect.left,
+    y: frame.y + rect.top,
+    width: Math.max(0, rect.right - rect.left),
+    height: Math.max(0, rect.bottom - rect.top),
   };
 }
 
 /** Grow the outer shape until its native text rectangle can contain the measured text. */
 export function growShapeFrame(geometry: GeometryDef, frame: Rect, requiredHeight: number): Rect {
-  const rect = geometry.kind === "preset" ? resolvePresetTextRect(geometry.name, geometry.adjustments) : null;
-  const ratio = rect ? Math.max(0.000001, (rect.bottom - rect.top) / 100000) : 1;
+  if (geometry.kind !== "preset") return { ...frame, height: Math.max(frame.height, requiredHeight) };
+  const rect = presetTextRect(geometry, frame);
+  const ratio = Math.max(0.000001, (rect.bottom - rect.top) / frame.height);
   return { ...frame, height: Math.max(frame.height, requiredHeight / ratio) };
 }

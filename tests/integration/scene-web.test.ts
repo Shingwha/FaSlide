@@ -185,6 +185,18 @@ describe("Scene Web renderer", () => {
     expect(page.querySelector('[data-node-id="weave"] svg')?.innerHTML).toContain("<pattern");
   });
 
+  it("paints table pattern fills and resolved connector routes", () => {
+    const decorated = structuredClone(scene);
+    decorated.pages[0]!.nodes.push(
+      { id: "pattern-table", kind: "table", frame: { x: 400, y: 400, width: 160, height: 50 }, layer: "content", opacity: 1, columnWidths: [160], rowHeights: [50], cells: [{ row: 0, col: 0, colSpan: 1, rowSpan: 1, fill: { kind: "pattern", pattern: "pct20", foreground: "#1f3a93", background: "#ffffff" } }], borderColor: "#cccccc", borderWidth: 1 },
+      { id: "routed", kind: "shape", frame: { x: 100, y: 100, width: 200, height: 120 }, layer: "content", opacity: 1, geometry: { kind: "connector", routing: "elbow", axis: "horizontal", route: { kind: "elbow", points: [{ x: 0, y: 0 }, { x: 120, y: 0 }, { x: 120, y: 120 }, { x: 200, y: 120 }] } }, stroke: { color: "#111827", width: 2, dash: "solid" } },
+    );
+    const page = renderScenePage(decorated, 0, resources);
+    const cell = page.querySelector('[data-node-id="pattern-table"] .sf-table-cell') as HTMLElement;
+    expect(cell.style.background).toContain("data:image/svg+xml");
+    expect(page.querySelector('[data-node-id="routed"] path')?.getAttribute("d")).toBe("M0 0 L120 0 L120 120 L200 120");
+  });
+
   it("removes deleted page views and releases renderer DOM", () => {
     const renderer = new SceneRenderer(scene, resources, { loadFonts: false });
     const page = renderer.getPage("page");

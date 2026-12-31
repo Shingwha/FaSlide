@@ -1,12 +1,29 @@
 import { existsSync, statSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { build } from "esbuild";
+import { build, type Plugin } from "esbuild";
 import type { Presentation } from "@faslide/sdk";
 
 declare const __FASLIDE_BUNDLE__: boolean;
+
+const requireFromCompiler = createRequire(import.meta.url);
+
+/** In source/dev builds, resolve @faslide/* from the compiler's own workspace so decks can live anywhere. */
+const faslideSdkPlugin: Plugin = {
+  name: "faslide-sdk-resolve",
+  setup(buildApi) {
+    buildApi.onResolve({ filter: /^@faslide\// }, (args) => {
+      try {
+        return { path: requireFromCompiler.resolve(args.path) };
+      } catch {
+        return undefined;
+      }
+    });
+  },
+};
 
 interface LoadedAuthorDeck {
   source: Presentation;
@@ -53,6 +70,7 @@ export async function loadDeckEntry(entry: string): Promise<LoadedAuthorDeck> {
         platform: "node",
         target: "node22",
         external,
+        plugins: bundleMode ? [] : [faslideSdkPlugin],
         sourcemap: "inline",
         logLevel: "silent",
         banner: { js: "import { createRequire as __faslideCreateRequire } from 'node:module'; const require = __faslideCreateRequire(import.meta.url);" },

@@ -1,5 +1,6 @@
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { strFromU8, unzipSync } from "@faslide/core/zip";
 import { buildGallery, serveGallery, validateGalleryOutput, type GalleryServer } from "@faslide/gallery";
@@ -14,7 +15,7 @@ let server: GalleryServer | undefined;
 
 beforeAll(async () => {
   restoreFontCache = useTinyFontCache();
-  temp = mkdtempSync(join(resolve("."), "tmp", "faslide-gallery-"));
+  temp = mkdtempSync(join(tmpdir(), "faslide-gallery-"));
   const root = join(temp, "examples");
   const deck = join(root, "sample");
   cpSync(FIXTURE, deck, { recursive: true });

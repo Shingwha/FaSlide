@@ -22,8 +22,7 @@
     "gallery:build": "npm run gallery:app && tsx scripts/gallery-build.mjs",
     "gallery:dev": "npm run gallery:build && tsx scripts/gallery-dev.mjs",
     "gallery:check": "tsx scripts/gallery-check.mjs",
-    "check:gallery": "npm run gallery:build && npm run gallery:check",
-    "verify:render": "node scripts/verify-render.mjs"
+    "check:gallery": "npm run gallery:build && npm run gallery:check"
   },
   "dependencies": {
     "esbuild": "0.28.2",

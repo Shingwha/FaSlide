@@ -1,5 +1,5 @@
 import type { ImageMaskDef, ScenePictureNode } from "@faslide/ir";
-import { scaledPathCommandsToD, shapePaths } from "@faslide/contracts";
+import { evaluatePreset, pathCommandsToD, scaledPathCommandsToD } from "@faslide/contracts";
 
 import { parseColor, rgbaCss, setAttrs, SVG_NS, strokeAttributes } from "./paint";
 import type { SceneResources } from "./fonts";
@@ -47,8 +47,16 @@ function imageMaskPathD(mask: Extract<ImageMaskDef, { kind: "path" }>, width: nu
   return scaledPathCommandsToD(mask.commands, width / mask.viewBox.width, height / mask.viewBox.height);
 }
 
+function presetPaths(mask: Extract<ImageMaskDef, { kind: "preset" }>, width: number, height: number) {
+  return evaluatePreset(mask.name, { width, height, ...(mask.adjustments ? { adjustments: mask.adjustments } : {}) }).paths;
+}
+
 function presetMaskPaths(mask: Extract<ImageMaskDef, { kind: "preset" }>, width: number, height: number): string[] {
-  return (shapePaths(mask.name, width, height, mask.adjustments) ?? []).filter((path) => path.fill !== "none").map((path) => path.d);
+  return presetPaths(mask, width, height).filter((path) => path.role !== "detail").map((path) => pathCommandsToD(path.commands));
+}
+
+function presetOutlinePaths(mask: Extract<ImageMaskDef, { kind: "preset" }>, width: number, height: number): string[] {
+  return presetPaths(mask, width, height).filter((path) => path.stroke || path.role === "detail").map((path) => pathCommandsToD(path.commands));
 }
 
 function applyImageMaskCss(content: HTMLElement, mask: ImageMaskDef | undefined, frame: { width: number; height: number }): void {
@@ -90,7 +98,7 @@ function imageMaskOutlineShapes(mask: ImageMaskDef | undefined, w: number, h: nu
     return [el];
   }
   if (mask.kind === "preset") {
-    const shapes = presetMaskPaths(mask, w, h).map(pathShape);
+    const shapes = presetOutlinePaths(mask, w, h).map(pathShape);
     return shapes.length ? shapes : null;
   }
   const d = imageMaskPathD(mask, w, h);

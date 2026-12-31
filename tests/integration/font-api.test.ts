@@ -1,5 +1,6 @@
-import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as S from "@faslide/sdk";
 import { compileDeck, compileProject } from "@faslide/compiler";
@@ -36,8 +37,7 @@ describe("public font contract", () => {
   });
 
   it("reads local font family metadata from the file bytes", async () => {
-    const dir = join(resolve("."), "tmp", `local-font-v3-${process.pid}`);
-    rmSync(dir, { recursive: true, force: true });
+    const dir = mkdtempSync(join(tmpdir(), "faslide-local-font-"));
     try {
       cpSync(FIXTURE, dir, { recursive: true });
       mkdirSync(join(dir, "assets", "fonts"), { recursive: true });

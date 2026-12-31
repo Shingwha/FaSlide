@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import * as SDK from "@faslide/sdk";
 import { compileDeck } from "@faslide/compiler";
-import { PRESET_SHAPE_NAMES, PRESET_SHAPES, resolvePresetAdjustments, resolvePresetTextRect } from "@faslide/contracts";
+import { evaluatePreset, PRESET_SHAPE_NAMES, PRESET_SHAPES, resolvePresetAdjustments } from "@faslide/contracts";
 
 import { strFromU8, unzipSync } from "@faslide/core/zip";
 import type { FontRegistry } from "@faslide/fonts";
@@ -33,9 +33,10 @@ describe("native preset shape contract", () => {
       expect(Object.keys(def.adjustmentDefaults), name).toEqual(def.adjustmentNames);
       expect(Array.isArray(def.guides), name).toBe(true);
       expect(Object.values(def.textRectFormula).every((value) => typeof value === "string"), name).toBe(true);
-      for (const value of Object.values(def.textRect)) expect(Number.isFinite(value), name).toBe(true);
-      expect(def.textRect.right, name).toBeGreaterThanOrEqual(def.textRect.left);
-      expect(def.textRect.bottom, name).toBeGreaterThanOrEqual(def.textRect.top);
+      const textRect = evaluatePreset(name, { width: 100000, height: 100000 }).textRect;
+      for (const value of Object.values(textRect)) expect(Number.isFinite(value), name).toBe(true);
+      expect(textRect.right, name).toBeGreaterThanOrEqual(textRect.left);
+      expect(textRect.bottom, name).toBeGreaterThanOrEqual(textRect.top);
     }
   });
 
@@ -239,8 +240,8 @@ describe("native preset shape contract", () => {
   });
 
   it("recomputes the native text rectangle from effective adjustments", () => {
-    const base = resolvePresetTextRect("arc");
-    const adjusted = resolvePresetTextRect("arc", { adj1: 16210000 });
+    const base = evaluatePreset("arc", { width: 100000, height: 100000 }).textRect;
+    const adjusted = evaluatePreset("arc", { width: 100000, height: 100000, adjustments: { adj1: 16210000 } }).textRect;
     expect(adjusted).not.toEqual(base);
     expect(adjusted.left).toBeGreaterThan(base.left);
   });

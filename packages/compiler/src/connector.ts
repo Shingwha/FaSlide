@@ -1,8 +1,8 @@
 import {
   connectorRoute,
   diagnostic,
+  evaluatePreset,
   pickConnectionSite,
-  resolveConnectionSites,
   type ConnectorSide,
   type Diagnostic,
   type PresetShapeName,
@@ -68,7 +68,7 @@ function resolveEndpoint(anchor: ConnectorAnchorDef, defaultSide: ConnectorSide,
   const requestedSide = anchor.side ?? defaultSide;
   const nodeId = target.id ?? anchor.node;
   const preset = presetForShape(target);
-  const sites = preset ? resolveConnectionSites(preset.name, preset.adjustments) : [];
+  const sites = preset ? evaluatePreset(preset.name, { width: target.frame.width, height: target.frame.height, ...(preset.adjustments ? { adjustments: preset.adjustments } : {}) }).connectionSites : [];
   if (sites.length > 0) {
     const site = pickConnectionSite(sites, requestedSide, anchor.site);
     if (site) {

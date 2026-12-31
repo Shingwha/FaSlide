@@ -406,7 +406,8 @@ type GeometryInput =
   | { kind: "preset"; name: PresetShapeName; adjustments?: Readonly<Record<string, number>> }
   | { kind: "path"; viewBox: Size; commands: readonly PathCommand[] }
   | { kind: "line"; flipH?: boolean; flipV?: boolean; startArrow?: ArrowType; endArrow?: ArrowType }
-  | { kind: "connector"; routing?: "straight" | "elbow" | "curved"; from: ConnectorAnchor; to: ConnectorAnchor; startArrow?: ArrowType; endArrow?: ArrowType };
+  | { kind: "connector"; routing?: "straight" | "elbow" | "curved"; from: ConnectorAnchor; to: ConnectorAnchor; startArrow?: ArrowType; endArrow?: ArrowType }
+  | { kind: "boolean"; op: BooleanOperation; shapes: readonly Shape[] };
 
 type ConnectorAnchor =
   | readonly [number, number]
@@ -415,7 +416,7 @@ type ConnectorAnchor =
       node: string;
       /** Cardinal side; defaults to "right" for from and "left" for to. */
       side?: "top" | "right" | "bottom" | "left";
-      /** Explicit native connection-site index (see the site table below). */
+      /** Explicit native connection-site index (see §8 Connectors). */
       site?: number;
     };
 
@@ -474,7 +475,7 @@ connector({ from, to, routing?, startArrow?, endArrow?, style? })
 
 `connector` draws a bound native connector; anchors, connection sites, routing, and fallbacks are documented in §8 Connectors.
 
-Boolean helper — combines rect, roundRect, ellipse, preset, and path shapes into one editable path shape (curves and preset outlines are flattened; holes keep opposite winding):
+Boolean helper — `boolean({ op, shapes })` returns a plain authoring geometry; the compiler resolves it into one editable path shape. Operands must be shape nodes with explicit `frame` and `rect`, `roundRect`, `ellipse`, `preset`, or `path` geometry (curves and preset outlines are flattened; holes keep opposite winding; invalid operands report `VALUE_INVALID`). The resulting frame is computed from the operands:
 
 ```ts
 boolean({
@@ -515,7 +516,7 @@ A node anchor picks a native connection site on a top-level shape of the same sl
 - `side` — `"top" | "right" | "bottom" | "left"`. Picks the native site whose direction best matches the side. Defaults: `right` for `from`, `left` for `to`.
 - `site` — an explicit native connection-site index (0-based), in the preset's DrawingML `cxnLst` order.
 
-**Connection sites.** Every top-level preset shape exposes its native connection sites, resolved from ECMA-376 `cxnLst` and evaluated with the shape's adjustments. `rect` and `roundRect` have 4 sites (`0` top, `1` left, `2` bottom, `3` right); `ellipse` has 8 (the four cardinals plus the four 45° points: `0` top, `1` upper-left, `2` left, `3` lower-left, `4` bottom, `5` lower-right, `6` right, `7` upper-right). Other presets follow their native site list — `flowChartProcess` mirrors `rect`, `star5` has 5 sites, and `chartPlus` / `chartStar` / `chartX` / `funnel` have none. The diagonal ellipse sites sit at 45° (relative position `0.5 - √2/4 ≈ 0.1464`), so `side: "left"` on an ellipse binds site `2`, not site `1`.
+**Connection sites.** Every top-level preset shape exposes its native connection sites, resolved from ECMA-376 `cxnLst` and evaluated with the shape's adjustments and frame proportions (guides that use `min(w, h)` or `max(w, h)` follow the shape's aspect ratio). `side` matches the native connection angle first and uses the site's position relative to the centre as a tie-breaker. `rect` and `roundRect` have 4 sites (`0` top, `1` left, `2` bottom, `3` right); `ellipse` has 8 (the four cardinals plus the four 45° points: `0` top, `1` upper-left, `2` left, `3` lower-left, `4` bottom, `5` lower-right, `6` right, `7` upper-right). Other presets follow their native site list — `flowChartProcess` mirrors `rect`, `star5` has 5 sites, and `chartPlus` / `chartStar` / `chartX` / `funnel` have none. The diagonal ellipse sites sit at 45° (relative position `0.5 - √2/4 ≈ 0.1464`), so `side: "left"` on an ellipse binds site `2`, not site `1`.
 
 ```ts
 connector({ from: { node: "step-a", side: "right" }, to: { node: "step-b", side: "left" }, routing: "elbow", endArrow: "triangle", style: { stroke: { color: "#111827", width: 2 } } })

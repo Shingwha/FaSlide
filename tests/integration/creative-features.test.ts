@@ -99,17 +99,27 @@ describe("radial gradients, patterns, and glow", () => {
   });
 });
 
-describe("boolean shapes in a deck", () => {
-  it("compiles a boolean result into a native freeform path", async () => {
-    const shape = SDK.boolean({
-      op: "subtract",
-      id: "cut",
-      shapes: [SDK.rect({ frame: [40, 40, 240, 160] }), SDK.ellipse({ frame: [100, 80, 120, 120] })],
-      style: { fill: "#1F3A93" },
-    });
-    const { xml, nodes } = await slideXml([shape]);
-    expect(nodes[0].geometry.kind).toBe("path");
-    expect(nodes[0].frame).toEqual({ x: 40, y: 40, width: 240, height: 160 });
+describe("boolean shapes", () => {
+  it("resolves every operation into an editable path", async () => {
+    const { xml, nodes } = await slideXml([
+      SDK.boolean({ op: "union", id: "union", shapes: [SDK.rect({ frame: [0, 0, 100, 100] }), SDK.ellipse({ frame: [50, 50, 100, 100] })] }),
+      SDK.boolean({ op: "subtract", id: "cut", shapes: [SDK.rect({ frame: [40, 40, 240, 160] }), SDK.ellipse({ frame: [100, 80, 120, 120] })], style: { fill: "#1F3A93" } }),
+      SDK.boolean({ op: "intersect", id: "both", shapes: [SDK.presetShape({ name: "heart", frame: [300, 40, 120, 120] }), SDK.roundRect({ frame: [340, 40, 120, 120], style: { borderRadius: theme.radii.lg } })] }),
+      SDK.boolean({ op: "combine", id: "xor", shapes: [SDK.rect({ frame: [0, 220, 120, 100] }), SDK.rect({ frame: [60, 260, 120, 100] })] }),
+    ]);
+    for (const id of ["union", "cut", "both", "xor"]) {
+      expect(nodes.find((node) => node.id === id)?.geometry.kind, id).toBe("path");
+    }
+    expect(nodes.find((node) => node.id === "cut")?.frame).toEqual({ x: 40, y: 40, width: 240, height: 160 });
     expect(xml).toContain("<a:custGeom>");
+  });
+
+  it("reports invalid operands as diagnostics", async () => {
+    const result = await compileDeck(deckOf(theme, [
+      SDK.boolean({ op: "union", shapes: [SDK.rect({}), SDK.rect({ frame: [0, 0, 100, 100] })] }),
+      SDK.boolean({ op: "union", shapes: [SDK.line({ from: [0, 0], to: [100, 100] }), SDK.rect({ frame: [0, 0, 100, 100] })] }),
+    ]), { fonts });
+    const errors = result.diagnostics.filter((item) => item.severity === "error").map((item) => item.code);
+    expect(errors).toContain("VALUE_INVALID");
   });
 });

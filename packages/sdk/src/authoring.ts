@@ -31,6 +31,7 @@ import type {
 } from "./primitives";
 import {
   isPresetShapeName,
+  type BooleanOperation,
   type ConnectorRouting,
   type ConnectorSide,
   type PresetAdjustmentValues,
@@ -121,7 +122,8 @@ export type GeometryInput =
   | { kind: "preset"; name: PresetShapeName; adjustments?: Readonly<Record<string, number>> }
   | { kind: "path"; viewBox: Size; commands: readonly PathCommand[] }
   | { kind: "line"; flipH?: boolean; flipV?: boolean; startArrow?: ArrowType; endArrow?: ArrowType }
-  | { kind: "connector"; routing?: ConnectorRouting; from: ConnectorAnchorInput; to: ConnectorAnchorInput; startArrow?: ArrowType; endArrow?: ArrowType };
+  | { kind: "connector"; routing?: ConnectorRouting; from: ConnectorAnchorInput; to: ConnectorAnchorInput; startArrow?: ArrowType; endArrow?: ArrowType }
+  | { kind: "boolean"; op: BooleanOperation; shapes: readonly Shape[] };
 
 export type ConnectorAnchorInput =
   | readonly [number, number]

@@ -1,5 +1,5 @@
 import type { ArrowType, SceneShapeNode } from "@faslide/ir";
-import { connectorRoute, pathCommandsToD, shapePaths } from "@faslide/contracts";
+import { connectorRoute, evaluatePreset, pathCommandsToD } from "@faslide/contracts";
 
 import { glowFilterDef, paintToSvg, parseColor, rgbaCss, setAttrs, shadowFilterDef, SVG_NS, strokeAttributes } from "./paint";
 import { renderTextBody } from "./text";
@@ -143,17 +143,17 @@ function buildShapeSvg(node: SceneShapeNode): SVGSVGElement {
   } else if (g.kind === "preset") {
     const group = document.createElementNS(SVG_NS, "g");
     if (filterAttr) group.setAttribute("filter", filterAttr);
-    const paths = shapePaths(g.name, w, h, g.adjustments) ?? [];
-    for (const presetPath of paths) {
+    const preset = evaluatePreset(g.name, { width: w, height: h, ...(g.adjustments ? { adjustments: g.adjustments } : {}) });
+    for (const presetPath of preset.paths) {
       const path = document.createElementNS(SVG_NS, "path");
       let pathFill = fill.fill;
-      if (presetPath.fill === "none") pathFill = "none";
-      else if (presetPath.fill && presetPath.fill !== "null" && /^#[0-9a-f]{6}$/i.test(pathFill)) pathFill = shadeColor(pathFill, presetPath.fill);
-      const pathStroke = presetPath.stroke || presetPath.fill === "none" ? stroke : { stroke: "none" };
+      if (presetPath.role === "detail") pathFill = "none";
+      else if (presetPath.role === "shade" && presetPath.shade && /^#[0-9a-f]{6}$/i.test(pathFill)) pathFill = shadeColor(pathFill, presetPath.shade);
+      const pathStroke = presetPath.stroke || presetPath.role === "detail" ? stroke : { stroke: "none" };
       setAttrs(path, {
-        d: presetPath.d,
+        d: pathCommandsToD(presetPath.commands),
         fill: pathFill,
-        ...(fill.fillOpacity !== undefined && presetPath.fill !== "none" ? { "fill-opacity": fill.fillOpacity } : {}),
+        ...(fill.fillOpacity !== undefined && presetPath.role !== "detail" ? { "fill-opacity": fill.fillOpacity } : {}),
         ...pathStroke,
       });
       group.appendChild(path);

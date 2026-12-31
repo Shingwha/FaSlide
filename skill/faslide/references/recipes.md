@@ -97,7 +97,7 @@ Build, render, and inspect:
 faslide build my-deck/deck.ts -o my-deck/my-deck.pptx
 faslide render my-deck/deck.ts                 # writes my-deck/render/<pptx-name>-01.png, -02.png, ...
 faslide render my-deck/deck.ts --pages 3       # re-render only page 3
-faslide render my-deck/deck.ts --out tmp/pngs  # custom output directory
+faslide render my-deck/deck.ts --out my-deck/pngs  # custom output directory
 ```
 
 

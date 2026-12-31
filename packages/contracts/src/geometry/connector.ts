@@ -41,6 +41,13 @@ export function connectorRoute(
   };
 }
 
+const SIDE_ANGLES: Record<ConnectorSide, number> = {
+  right: 0,
+  bottom: 5400000,
+  left: 10800000,
+  top: 16200000,
+};
+
 const SIDE_DIRECTIONS: Record<ConnectorSide, { x: number; y: number }> = {
   top: { x: 0, y: -1 },
   bottom: { x: 0, y: 1 },
@@ -48,24 +55,25 @@ const SIDE_DIRECTIONS: Record<ConnectorSide, { x: number; y: number }> = {
   right: { x: 1, y: 0 },
 };
 
-/**
- * Direction of a site from the shape centre. Sites that sit exactly at the centre
- * (for example the chevron notch) fall back to their native connection angle.
- */
-function siteDirection(site: PresetConnectionSite): { x: number; y: number } {
-  let dx = site.x - 0.5;
-  let dy = site.y - 0.5;
-  if (Math.hypot(dx, dy) < 1e-6) {
-    const radians = (site.angle / 60000) * (Math.PI / 180);
-    dx = Math.cos(radians);
-    dy = Math.sin(radians);
-  }
-  return { x: dx, y: dy };
+function angleMatch(siteAngle: number, sideAngle: number): number {
+  return Math.cos(((siteAngle - sideAngle) / 60000) * (Math.PI / 180));
+}
+
+function positionMatch(site: PresetConnectionSite, side: ConnectorSide): number {
+  const dx = site.x - 0.5;
+  const dy = site.y - 0.5;
+  const length = Math.hypot(dx, dy);
+  if (length < 1e-9) return 0;
+  const direction = SIDE_DIRECTIONS[side];
+  return (dx * direction.x + dy * direction.y) / length;
 }
 
 /**
- * Pick a connection site by explicit index or by the side whose direction best matches the
- * site's position relative to the shape centre. Ties keep the lower (native) index.
+ * Pick a connection site by explicit index or by side.
+ *
+ * Side matching uses the native connection angle first (ECMA-376 `cxn/@ang`), then the site's
+ * position relative to the shape centre as a tie-breaker (for example the three down-facing
+ * ellipse sites resolve to the bottom cardinal site). Ties keep the lower native index.
  */
 export function pickConnectionSite(
   sites: readonly PresetConnectionSite[],
@@ -73,16 +81,18 @@ export function pickConnectionSite(
   siteIndex?: number,
 ): PresetConnectionSite | undefined {
   if (siteIndex !== undefined) return sites[siteIndex];
-  const direction = SIDE_DIRECTIONS[side];
   let best: PresetConnectionSite | undefined;
-  let bestScore = -Infinity;
+  let bestAngle = -Infinity;
+  let bestPosition = -Infinity;
   for (const site of sites) {
-    const vector = siteDirection(site);
-    const length = Math.hypot(vector.x, vector.y);
-    const score = length < 1e-9 ? 0 : (vector.x * direction.x + vector.y * direction.y) / length;
-    if (score > bestScore + 1e-9) {
+    const angle = angleMatch(site.angle, SIDE_ANGLES[side]);
+    const position = positionMatch(site, side);
+    const betterAngle = angle > bestAngle + 1e-6;
+    const tiedAngle = Math.abs(angle - bestAngle) <= 1e-6;
+    if (betterAngle || (tiedAngle && position > bestPosition + 1e-6)) {
       best = site;
-      bestScore = score;
+      bestAngle = angle;
+      bestPosition = position;
     }
   }
   return best;

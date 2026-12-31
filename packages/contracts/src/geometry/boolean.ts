@@ -1,5 +1,5 @@
-import { flattenCubic, flattenQuad, midpoint, type PathCommand, type PathPoint, type Ring } from "./path";
-import { presetRings } from "../presets/evaluate";
+import { flattenCommands, midpoint, type PathCommand, type PathPoint, type Ring } from "./path";
+import { evaluatePreset } from "../presets/evaluate";
 import type { PresetShapeName } from "../presets/data.generated";
 import type { Rect, Size } from "../units";
 
@@ -75,49 +75,6 @@ function roundRectRing(rect: Rect, radius: number): Ring {
   return ring;
 }
 
-function pathRings(commands: readonly PathCommand[], viewBox: Size, frame: Rect): Ring[] {
-  const sx = frame.width / viewBox.width;
-  const sy = frame.height / viewBox.height;
-  const toPoint = (x: number, y: number): PathPoint => ({ x: frame.x + x * sx, y: frame.y + y * sy });
-  const rings: Ring[] = [];
-  let current: Ring = [];
-  let cursor: PathPoint = { x: 0, y: 0 };
-  const flush = (): void => {
-    if (current.length >= 3) rings.push(current);
-    current = [];
-  };
-  for (const command of commands) {
-    switch (command.type) {
-      case "M":
-        flush();
-        cursor = toPoint(command.x, command.y);
-        current.push(cursor);
-        break;
-      case "L":
-        cursor = toPoint(command.x, command.y);
-        current.push(cursor);
-        break;
-      case "Q": {
-        const end = toPoint(command.x, command.y);
-        flattenQuad(cursor, toPoint(command.cx, command.cy), end, current);
-        cursor = end;
-        break;
-      }
-      case "C": {
-        const end = toPoint(command.x, command.y);
-        flattenCubic(cursor, toPoint(command.c1x, command.c1y), toPoint(command.c2x, command.c2y), end, current);
-        cursor = end;
-        break;
-      }
-      case "Z":
-        flush();
-        break;
-    }
-  }
-  flush();
-  return rings;
-}
-
 function operandRings(operand: BooleanOperand): Ring[] {
   const { frame, geometry } = operand;
   if (![frame.x, frame.y, frame.width, frame.height].every(Number.isFinite) || frame.width < 0 || frame.height < 0) {
@@ -130,29 +87,47 @@ function operandRings(operand: BooleanOperand): Ring[] {
       return [roundRectRing(frame, geometry.radius)];
     case "ellipse":
       return [arcRing(frame.x + frame.width / 2, frame.y + frame.height / 2, frame.width / 2, frame.height / 2)];
-    case "preset":
-      return presetRings(geometry.name, frame.width, frame.height, geometry.adjustments).map((ring) =>
-        ring.map((point) => ({ x: frame.x + point.x, y: frame.y + point.y })),
-      );
-    case "path":
-      return pathRings(geometry.commands, geometry.viewBox, frame);
+    case "preset": {
+      const preset = evaluatePreset(geometry.name, {
+        width: frame.width,
+        height: frame.height,
+        ...(geometry.adjustments ? { adjustments: geometry.adjustments } : {}),
+      });
+      const rings: Ring[] = [];
+      for (const path of preset.paths) {
+        if (path.role !== "main") continue;
+        rings.push(...flattenCommands(path.commands, (point) => ({ x: frame.x + point.x, y: frame.y + point.y })));
+      }
+      return rings;
+    }
+    case "path": {
+      const sx = frame.width / geometry.viewBox.width;
+      const sy = frame.height / geometry.viewBox.height;
+      return flattenCommands(geometry.commands, (point) => ({ x: frame.x + point.x * sx, y: frame.y + point.y * sy }));
+    }
   }
 }
 
-function pointInRings(rings: readonly Ring[], point: PathPoint): boolean {
-  let inside = false;
+/** Non-zero winding rule: overlapping same-direction rings form a union, opposite rings form holes. */
+function windingNumber(rings: readonly Ring[], point: PathPoint): number {
+  let winding = 0;
   for (const ring of rings) {
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
       const a = ring[i]!;
       const b = ring[j]!;
-      if ((a.y > point.y) !== (b.y > point.y) && point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+      const cross = (b.x - a.x) * (point.y - a.y) - (point.x - a.x) * (b.y - a.y);
+      if (a.y <= point.y) {
+        if (b.y > point.y && cross > 0) winding++;
+      } else if (b.y <= point.y && cross < 0) {
+        winding--;
+      }
     }
   }
-  return inside;
+  return winding;
 }
 
 function resultInside(op: BooleanOperation, operands: readonly Ring[][], point: PathPoint): boolean {
-  const inside = operands.map((rings) => pointInRings(rings, point));
+  const inside = operands.map((rings) => windingNumber(rings, point) !== 0);
   switch (op) {
     case "union":
       return inside.some(Boolean);
@@ -165,7 +140,7 @@ function resultInside(op: BooleanOperation, operands: readonly Ring[][], point: 
   }
 }
 
-function splitAtIntersections(edges: Edge[], operandOf: number[]): Map<number, number[]> {
+function splitAtIntersections(edges: Edge[]): Map<number, number[]> {
   const params = new Map<number, number[]>();
   const add = (edgeIndex: number, value: number): void => {
     const list = params.get(edgeIndex);
@@ -177,7 +152,6 @@ function splitAtIntersections(edges: Edge[], operandOf: number[]): Map<number, n
     const adx = a.b.x - a.a.x;
     const ady = a.b.y - a.a.y;
     for (let j = i + 1; j < edges.length; j++) {
-      if (operandOf[i] === operandOf[j]) continue;
       const b = edges[j]!;
       const bdx = b.b.x - b.a.x;
       const bdy = b.b.y - b.a.y;
@@ -246,19 +220,17 @@ export function booleanPath(op: BooleanOperation, operands: readonly BooleanOper
   if (operands.length < 2) throw new TypeError("Boolean operations require at least two operands.");
   const ringsByOperand = operands.map(operandRings);
   const edges: Edge[] = [];
-  const operandOf: number[] = [];
-  ringsByOperand.forEach((rings, operandIndex) => {
+  ringsByOperand.forEach((rings) => {
     for (const ring of rings) {
       for (let index = 0; index < ring.length; index++) {
         const a = ring[index]!;
         const b = ring[(index + 1) % ring.length]!;
         if (Math.hypot(b.x - a.x, b.y - a.y) < 1e-9) continue;
         edges.push({ a, b });
-        operandOf.push(operandIndex);
       }
     }
   });
-  const splits = splitAtIntersections(edges, operandOf);
+  const splits = splitAtIntersections(edges);
   const kept = new Map<string, Segment>();
   for (let edgeIndex = 0; edgeIndex < edges.length; edgeIndex++) {
     const edge = edges[edgeIndex]!;

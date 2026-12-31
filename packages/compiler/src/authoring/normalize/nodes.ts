@@ -1,4 +1,14 @@
-import { frameRuleForGeometry, isPresetShapeName, PRESET_SHAPES, resolvePresetAdjustments, type Rect } from "@faslide/contracts";
+import {
+  booleanPath,
+  frameRuleForGeometry,
+  isPresetShapeName,
+  PRESET_SHAPES,
+  resolvePresetAdjustments,
+  type BooleanGeometry,
+  type BooleanOperand,
+  type BooleanOperation,
+  type Rect,
+} from "@faslide/contracts";
 import type { ArrowType, BackgroundDef, ChartExSpecDef, ChartNodeDef, ChartSeriesDef, ChartSpecDef, ChartYAxisDef, ConnectorAnchorDef, ConnectorRouting, ConnectorSide, ContainerNodeDef, DocNode, EquationNodeDef, GeometryDef, GroupNodeDef, ImageMaskDef, PictureNodeDef, PathCommand, ShapeNodeDef, TableCellDef, TableColumnDef, TableNodeDef } from "@faslide/ir";
 import { applyRolePatch, completeRole, neutralBaseline, neutralTableStyle, type AuthorThemeContext, type CompleteTypeStyle } from "../theme";
 import {
@@ -196,17 +206,88 @@ function applyCommon(ctx: AuthorThemeContext, input: Record<string, any>, out: R
   storeAnimations(input, out);
 }
 
+function booleanOperandGeometry(shape: ShapeNodeDef, ctx: AuthorThemeContext, where: string, at?: { pageId?: string; nodeId?: string }): BooleanGeometry | undefined {
+  const geometry = shape.geometry;
+  switch (geometry.kind) {
+    case "rect": return { kind: "rect" };
+    case "roundRect": return { kind: "roundRect", radius: geometry.radius };
+    case "ellipse": return { kind: "ellipse" };
+    case "preset": return { kind: "preset", name: geometry.name, ...(geometry.adjustments ? { adjustments: geometry.adjustments } : {}) };
+    case "path": return { kind: "path", viewBox: geometry.viewBox, commands: geometry.commands };
+    default:
+      ctx.diag("VALUE_INVALID", `${where} cannot be used in a boolean operation: ${geometry.kind} geometry is not a closed shape.`, at);
+      return undefined;
+  }
+}
+
+function normalizeBooleanGeometry(ctx: AuthorThemeContext, input: Record<string, any>, where: string, at?: { pageId?: string; nodeId?: string }): { geometry: GeometryDef; frame: Rect } | undefined {
+  reportUnknown(ctx, input, ["kind", "op", "shapes"], where, at);
+  const op = enumValue(ctx, input.op, new Set(["union", "subtract", "intersect", "combine"]), `${where}.op`, at);
+  if (!op) return undefined;
+  if (!Array.isArray(input.shapes) || input.shapes.length < 2) {
+    ctx.diag("VALUE_INVALID", `${where}.shapes must contain at least two shapes.`, at);
+    return undefined;
+  }
+  const operands: BooleanOperand[] = [];
+  for (let index = 0; index < input.shapes.length; index++) {
+    const operandInput = input.shapes[index];
+    const operandWhere = `${where}.shapes[${index}]`;
+    if (!isRecord(operandInput) || operandInput.kind !== "shape") {
+      ctx.diag("VALUE_INVALID", `${operandWhere} must be a shape node.`, at);
+      return undefined;
+    }
+    const nested = isRecord(operandInput.geometry) && operandInput.geometry.kind === "boolean";
+    if (operandInput.frame === undefined && !nested) {
+      ctx.diag("VALUE_INVALID", `${operandWhere} requires an explicit frame for boolean operations.`, at);
+      return undefined;
+    }
+    const operand = normalizeShape(ctx, operandInput, operandWhere, at);
+    if (!operand) return undefined;
+    if (!operand.frame) {
+      ctx.diag("VALUE_INVALID", `${operandWhere} requires an explicit frame for boolean operations.`, at);
+      return undefined;
+    }
+    const geometry = booleanOperandGeometry(operand, ctx, operandWhere, at);
+    if (!geometry) return undefined;
+    operands.push({ frame: operand.frame, geometry });
+  }
+  try {
+    const result = booleanPath(op as BooleanOperation, operands);
+    return {
+      geometry: { kind: "path", viewBox: result.viewBox, commands: result.commands },
+      frame: result.frame,
+    };
+  } catch (error) {
+    ctx.diag("VALUE_INVALID", `${where}: ${error instanceof Error ? error.message : String(error)}`, at);
+    return undefined;
+  }
+}
+
 function normalizeShape(ctx: AuthorThemeContext, input: Record<string, any>, where: string, at?: { pageId?: string; nodeId?: string }): ShapeNodeDef | undefined {
   reportUnknown(ctx, input, ["kind", "frame", "size", "geometry", "style", "textFrame", "id", "name", "animation", "opacity", "stroke"], where, at);
   if (input.stroke !== undefined) ctx.diag("UNKNOWN_OPTION", `${where}.stroke is not supported; use ${where}.style.stroke.`, at);
-  const geometry = normalizeGeometry(ctx, input.geometry, `${where}.geometry`, at);
-  if (!geometry) return undefined;
+  let geometry: GeometryDef | undefined;
+  let computedFrame: Rect | undefined;
+  if (isRecord(input.geometry) && input.geometry.kind === "boolean") {
+    const result = normalizeBooleanGeometry(ctx, input.geometry, `${where}.geometry`, at);
+    if (!result) return undefined;
+    geometry = result.geometry;
+    computedFrame = result.frame;
+  } else {
+    geometry = normalizeGeometry(ctx, input.geometry, `${where}.geometry`, at);
+    if (!geometry) return undefined;
+  }
   const out: Record<string, any> = { kind: "shape", geometry };
   if (geometry.kind === "connector") {
     if (input.frame !== undefined || input.size !== undefined) {
       ctx.diag("VALUE_INVALID", `${where}: connector frames are computed from their anchors; remove frame/size.`, at);
     }
     if (input.textFrame !== undefined) ctx.diag("VALUE_INVALID", `${where}: connectors cannot carry text.`, at);
+  } else if (computedFrame) {
+    if (input.frame !== undefined || input.size !== undefined) {
+      ctx.diag("VALUE_INVALID", `${where}: boolean frames are computed from their shapes; remove frame/size.`, at);
+    }
+    out.frame = computedFrame;
   } else {
     const frame = frameFromNode(ctx, input, where, at, frameRuleForGeometry(geometry.kind));
     if ((input.frame !== undefined || input.size !== undefined) && !frame) return undefined;

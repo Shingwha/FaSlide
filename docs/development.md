@@ -11,7 +11,6 @@ npm run build:cli
 npm test
 npm run test:watch
 npm run check
-npm run verify:render
 npm run package:runtime
 npm run gallery:build
 npm run check:gallery
@@ -20,10 +19,6 @@ npm run check:gallery
 `npm run check` runs strict typechecking, builds the CLI, and runs the full Vitest
 suite. `npm run check:gallery` builds the static gallery and validates its manifest,
 Scene Bundles, resources, Viewer pages, and PPTX ZIP files.
-
-`npm run verify:render` is a **manual** smoke check: it renders a small deck through
-the built CLI and verifies non-empty PNGs. It needs a local Chrome/Edge/Chromium and
-cached fonts. It is intentionally not part of `npm run check` or CI.
 
 ## 2. Package graph
 
@@ -57,7 +52,7 @@ contracts modules, and the compiler pipeline.
 
 ## 4. Compiler rules
 
-- Normalize authoring input once.
+- Normalize authoring input once; geometry that depends on resolved values (connector anchors, boolean operands) is lowered to IR here.
 - Keep normalized IR, resolved document, and Scene separate.
 - Do not pass authoring handles into the PPTX writer.
 - Centralize defaults and role materialization.
@@ -118,7 +113,7 @@ contracts modules, and the compiler pipeline.
   `.github/workflows/pages.yml` and `release.yml`).
 - `render` is not part of CI: it needs a local browser and cached fonts, and slows the
   pipeline. Do not add browser-dependent tests to Vitest; verify rendering locally with
-  `npm run verify:render` or `faslide render`.
+  `faslide render`.
 
 ### Gallery
 
@@ -141,7 +136,7 @@ contracts modules, and the compiler pipeline.
 Tests are contract-oriented and compact:
 
 - `tests/integration/authoring-contract.test.ts` — schema roundtrip, theme references, style patches, Container, authoring functions, IDs, animation, diagnostics, and fresh project evaluation.
-- `tests/integration/creative-features.test.ts` — picture clips, boolean shapes, radial gradients, patterns, glow, and bound connectors.
+- `tests/integration/creative-features.test.ts` — picture clips, boolean shapes (all operations and diagnostics), radial gradients, patterns, glow, and bound connectors.
 - `tests/integration/native-shapes.test.ts` — preset geometry, adjustments, custom paths, and text rectangles.
 - `tests/integration/native-lists.test.ts` — logical paragraphs, native bullets/numbering, restarts, and OMML.
 - `tests/integration/native-charts.test.ts` — palettes, text roles, ChartML/ChartEx, workbooks, hierarchy, and determinism.
@@ -151,8 +146,7 @@ Tests are contract-oriented and compact:
 - `tests/integration/cli-lifecycle.test.ts` — version metadata, Release checks, and Skill install/status/uninstall behavior.
 - `tests/integration/scene-web.test.ts` — browser projection of preset shapes, text, equations, charts, tables, pictures, connectors, gradients, patterns, and glow.
 - `tests/integration/gallery-build.test.ts` — Scene Bundle, resource, PPTX, manifest, and static-server contracts.
-- `tests/unit/boolean.test.ts` — boolean authoring helper (rect/roundRect/ellipse/preset/path).
-- `tests/unit/contracts/presets.test.ts` — preset data, connection sites, flattened rings, and boolean paths.
+- `tests/unit/contracts/presets.test.ts` — preset evaluation at frame size (paths, text rect, sites), side matching, and non-zero winding boolean.
 - `tests/unit/**` — fonts, formula conversion, project assets, and compiler units.
 
 Avoid micro-tests for every field and large snapshots. Prefer behavior assertions
@@ -177,7 +171,7 @@ particular PowerPoint build lays out or rasterizes a file.
 
 ### Manual render check
 
-`npm run verify:render` (or `faslide render <deck>`) renders per-page PNGs through
+`faslide render <deck>` renders per-page PNGs through
 scene-web in headless Chrome/Edge/Chromium. Inspect the PNGs one page at a time in
 order. The renderer reports `PREVIEW_APPROXIMATION` warnings for pages using glow or
 pattern fills; those previews approximate native DrawingML output.
@@ -245,7 +239,6 @@ For a release candidate:
 ```powershell
 npm run check
 npm run check:gallery
-npm run verify:render
 npm run package:runtime
 ```
 
@@ -273,6 +266,10 @@ Before publishing a `vX.Y.Z` tag, verify independently:
 - Chart specs are discriminated by data family; scatter/bubble do not use categories.
 - Instant animations forbid duration; motion paths use pixel offsets.
 - Writer code must not resolve themes, re-layout, or silently degrade authoring features.
+- Temp files use `os.tmpdir()` with `mkdtemp(join(tmpdir(), "faslide-<purpose>-"))` and are
+  cleaned up in `finally` / `afterAll`; persistent caches live under `~/.faslide`; build
+  outputs go to explicit output directories. Never create a project-local `tmp/` or rely
+  on fixed/pid-only temp names.
 - Keep README, architecture docs, tests, and implementation consistent.
 - Run `npm run check` before commits.
 - For authoring changes, verify a real SDK export and inspect target PowerPoint output when native rendering behavior is in scope.

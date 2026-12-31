@@ -1,5 +1,6 @@
-import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import * as SDK from "@faslide/sdk";
 import { libraryIcon } from "@faslide/sdk/icons";
@@ -157,8 +158,7 @@ describe("v3 authoring schema and compilation", () => {
 
   it("builds data-driven function projects with conditional pages and stable IDs", async () => {
     const restoreFontCache = useTinyFontCache();
-    const dir = join(resolve("."), "tmp", `function-conditional-${process.pid}`);
-    rmSync(dir, { recursive: true, force: true });
+    const dir = mkdtempSync(join(tmpdir(), "faslide-function-conditional-"));
     try {
       const first = await compileProject(FUNCTION_FIXTURE);
       expect(first.diagnostics).toEqual([]);
@@ -190,8 +190,7 @@ describe("v3 authoring schema and compilation", () => {
   });
 
   it("fails project loading when an authoring function throws", async () => {
-    const dir = join(resolve("."), "tmp", `function-error-${process.pid}`);
-    rmSync(dir, { recursive: true, force: true });
+    const dir = mkdtempSync(join(tmpdir(), "faslide-function-error-"));
     try {
       cpSync(FUNCTION_FIXTURE, dir, { recursive: true });
       writeFileSync(join(dir, "deck.ts"), [
@@ -227,8 +226,7 @@ describe("v3 authoring schema and compilation", () => {
   });
 
   it("re-evaluates imported project modules on every compile", async () => {
-    const dir = join(resolve("."), "tmp", `multifile-hot-v3-${process.pid}`);
-    rmSync(dir, { recursive: true, force: true });
+    const dir = mkdtempSync(join(tmpdir(), "faslide-multifile-hot-"));
     const restoreFontCache = useTinyFontCache();
     try {
       cpSync(FIXTURE, dir, { recursive: true });
