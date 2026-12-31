@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { CAPABILITIES, diagnostic, SCHEMA_VERSION, sortDiagnostics, type Capability, type CapabilityReport, type CapabilityUsage, type Crop, type Diagnostic, type Rect } from "@faslide/contracts";
-import { type AssetTable, type BackgroundDef, type ChartSpecDef, type ChartExSpecDef, type ChartNodeDef, type CompileResult, type DeckDoc, type DeckMeta, type DocNode, type EquationNodeDef, type GroupNodeDef, type HexColor, type PictureNodeDef, type LoadedAsset, type PaintDef, type ResolvedBackgroundLayer, type ResolvedGlow, type ResolvedPaint, type ResolvedShadow, type ResolvedStroke, type Scene, type SceneAssetManifest, type SceneGeometryDef, type ScenePictureNode, type SceneEquationNode, type SceneGroupNode, type SceneNode, type ScenePage, type SceneShapeNode, type SceneTableNode, type ShadowDef, type ShapeNodeDef, type StrokeDef, type SlideTransitionType, type TableNodeDef, type Theme } from "@faslide/ir";
+import { CAPABILITIES, diagnostic, SCHEMA_VERSION, sortDiagnostics, transitionEffectDef, type Capability, type CapabilityReport, type CapabilityUsage, type Crop, type Diagnostic, type Rect } from "@faslide/contracts";
+import { type AssetTable, type BackgroundDef, type ChartSpecDef, type ChartExSpecDef, type ChartNodeDef, type CompileResult, type DeckDoc, type DeckMeta, type DocNode, type EquationNodeDef, type GroupNodeDef, type HexColor, type PictureNodeDef, type LoadedAsset, type MotionSpec, type PaintDef, type ResolvedBackgroundLayer, type ResolvedGlow, type ResolvedPaint, type ResolvedShadow, type ResolvedStroke, type Scene, type SceneAssetManifest, type SceneGeometryDef, type ScenePictureNode, type SceneEquationNode, type SceneGroupNode, type SceneNode, type ScenePage, type SceneShapeNode, type SceneTableNode, type ShadowDef, type ShapeNodeDef, type StrokeDef, type TableNodeDef, type Theme } from "@faslide/ir";
 
 import { resolveColor, getColorRole } from "@faslide/ir";
 
@@ -8,7 +8,7 @@ import { loadFontRegistry, resolveLibraryFontBytes, type FontRegistry } from "@f
 import { resolveChartSpec } from "./charts/index";
 import { resolveChartExSpec } from "./charts/chartex";
 import { latexToMathml } from "./formula/index";
-import { resolveSlideMotion } from "./motion";
+import { resolveSlideMotion, type MotionTargetInfo } from "./motion";
 import { normalizeAuthorDeck } from "./authoring/normalize";
 import { resolveConnectors } from "./connector";
 import { resolveGlowValue, resolvePaintValue, resolveShadowValue } from "./resolve/values";
@@ -46,10 +46,6 @@ export interface Compilation {
     rootDir: string;
   };
 }
-
-/** Native full-page transitions accepted by SlideDoc.transition and written as p:transition. */
-export const SLIDE_TRANSITIONS: readonly SlideTransitionType[] = ["fade", "push", "wipe", "cover", "dissolve", "zoom"];
-const SLIDE_TRANSITION_SET = new Set<string>(SLIDE_TRANSITIONS);
 
 /**
  * Load all theme font faces through one location-independent path.
@@ -227,7 +223,10 @@ export function collectCapabilityReport(scene: Scene): CapabilityReport {
   for (const page of scene.pages) {
     page.nodes.forEach((node) => visit(node, page.id));
     if (page.motion) add(CAPABILITIES.objectAnimation, page.id);
-    if (page.transition) add(CAPABILITIES.slideTransition, page.id);
+    if (page.transition) {
+      add(CAPABILITIES.slideTransition, page.id);
+      if (page.transition.effect === "morph") add(CAPABILITIES.morphTransition, page.id);
+    }
   }
   add(CAPABILITIES.fontEmbedding);
   return { items };
@@ -804,22 +803,33 @@ export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOption
         ...(slide.notes ? { notes: slide.notes } : {}),
       };
       if (slide.transition !== undefined) {
-        if (typeof slide.transition === "string" && SLIDE_TRANSITION_SET.has(slide.transition)) {
-          page.transition = slide.transition as SlideTransitionType;
-        } else {
-          bag.error("TRANSITION_UNSUPPORTED", `Unsupported slide transition ${JSON.stringify(slide.transition)}; use one of ${SLIDE_TRANSITIONS.join(", ")}.`, { pageId: slide.id });
-        }
+        const def = transitionEffectDef(slide.transition.effect);
+        page.transition = {
+          effect: slide.transition.effect,
+          duration: slide.transition.duration ?? def.defaultDuration,
+          ...(slide.transition.advanceAfter !== undefined ? { advanceAfter: slide.transition.advanceAfter } : {}),
+          ...(slide.transition.by !== undefined ? { by: slide.transition.by } : {}),
+        };
       }
       const containerIds = new Set<string>();
+      const groupChildIds = new Set<string>();
+      const markGroupChildren = (nodes: readonly DocNode[]): void => {
+        for (const node of nodes) {
+          if (node.kind === "group") walkDocNodes(node.children, (child) => { if (child.id) groupChildIds.add(child.id); });
+          else if (node.kind === "container") markGroupChildren(node.children);
+        }
+      };
+      markGroupChildren(slide.nodes);
       walkDocNodes(slide.nodes, (node) => {
         if (node.id && isLayoutKind(node.kind)) containerIds.add(node.id);
       });
-      // Normalization already rejects unsupported motion targets with structured diagnostics.
-      const authorAnimations: unknown[] = slide.animations ?? [];
+      const authorAnimations: MotionSpec[] = slide.animations ?? [];
       if (authorAnimations.length > 0) {
-        const motionResult = resolveSlideMotion(authorAnimations, { pageId: slide.id, slideSize: doc.size, nodeIds: new Set(ordered.map((node) => node.id)), containerIds });
+        const targets = new Map<string, MotionTargetInfo>();
+        for (const node of ordered) targets.set(node.id, { kind: node.kind, hasText: node.kind === "shape" && node.text !== undefined });
+        const motionResult = resolveSlideMotion(authorAnimations, { pageId: slide.id, targets, containerIds, groupChildIds });
         for (const item of motionResult.diagnostics) bag.add(item);
-        if (motionResult.animations.length > 0) page.motion = { animations: motionResult.animations };
+        if (motionResult.motion) page.motion = motionResult.motion;
       }
       pages.push(page);
       pageHashes[page.id] = hashString(JSON.stringify(page), 24);

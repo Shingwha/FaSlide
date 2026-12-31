@@ -29,7 +29,7 @@ class MockFontFace {
 
 function fontScene(hash = "a".repeat(64)): Scene {
   return {
-    schema: 1,
+    schema: 2,
     name: "Font isolation",
     size: { width: 1280, height: 720 },
     meta: { title: "Font isolation" },

@@ -14,7 +14,7 @@ export function adSlide(): Slide {
 
   return Slide({
     id: "back-page",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: C.midnight!,
     notes: "Back page — a fictional full-page advertisement for Nocturne night trains. Sun, rings, stars and ticket are all native shapes and paths.",
     children: [

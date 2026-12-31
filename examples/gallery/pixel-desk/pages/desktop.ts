@@ -29,7 +29,7 @@ function cursorGroup(id: string, x: number, y: number, animation?: AnimationSpec
 export function desktopSlide(): Slide {
   return Slide({
     id: "desktop",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.teal,
     notes: [
       "Desktop. Click to move the cursor toward PIXEL PAINT.",
@@ -49,7 +49,7 @@ export function desktopSlide(): Slide {
       cursorGroup("desktop-cursor", 420, 420, {
         effect: "motionPath",
         start: "onClick",
-        path: { segments: [{ type: "L", x: -328, y: -216 }] },
+        path: { type: "custom", segments: [{ type: "L", x: -328, y: -216 }] },
         duration: 900,
       }),
       pageMark({ id: "desktop-page", index: "03", color: theme.colors.white! }),
@@ -107,7 +107,7 @@ export function startMenuSlide(): Slide {
 
   return Slide({
     id: "start-menu",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.teal,
     notes: [
       "Start menu open. Click to open the Programs submenu.",
@@ -173,7 +173,7 @@ export function saveDialogSlide(): Slide {
 
   return Slide({
     id: "save-dialog",
-    transition: "zoom",
+    transition: { effect: "zoom" },
     background: theme.colors.teal,
     notes: [
       "Modal dialog over a dimmed desktop. Click to pop the dialog in.",
@@ -276,7 +276,7 @@ export function fileManagerSlide(): Slide {
 
   return Slide({
     id: "file-manager",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.teal,
     notes: [
       "File manager window with a tree panel and a two-column icon grid.",
@@ -296,7 +296,7 @@ export function fileManagerSlide(): Slide {
       logicalGroup({
         id: "files-popover",
         frame: [712, 236, 200, 164],
-        animation: { effect: "fadeIn", start: "onClick", duration: 240 },
+        animation: { effect: "fade", start: "onClick", duration: 240 },
         children: properties,
       }),
       cursorGroup("files-cursor", 448, 312),

@@ -29,7 +29,7 @@ export function harmonicsSlide() {
       ...HARMONICS.flatMap((harmonic, index) => {
         const cy = 196 + index * 72;
         const color = HARMONIC_COLORS[index]!;
-        const animation: AnimationSpec = { effect: "fadeIn", start: index === 0 ? "onClick" : "withPrevious", delay: index * 160, duration: 340 };
+        const animation: AnimationSpec = { effect: "fade", start: index === 0 ? "onClick" : "withPrevious", delay: index * 160, duration: 340 };
         return [
           text({ id: `harm-${harmonic.n}-mult`, frame: [56, cy - 18, 70, 38], text: `×${harmonic.n}`, style: { fontFamily: theme.fonts.display, fontSize: 25, color }, textAlign: "end" }),
           path({
@@ -204,7 +204,7 @@ export function bluesSlide() {
         id: "blues-playhead",
         frame: [gridX - 8, gridY, 6, gridH],
         style: { fill: theme.colors.paper!, stroke: "none", borderRadius: 3 },
-        animation: { effect: "motionPath", path: { segments }, duration: 6000, start: "onClick" },
+        animation: { effect: "motionPath", path: { type: "custom", segments }, duration: 6000, start: "onClick" },
       }),
       text({ id: "blues-copy", frame: [91, 450, 660, 60], text: "12 小节、3 个和弦：I–I–I–I / IV–IV–I–I / V–IV–I–V。第一拍重音，后三拍轻——这是布鲁斯的呼吸。点击画面，播放头会走完一整轮。", style: theme.textStyles.body }),
       ...([

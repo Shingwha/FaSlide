@@ -63,7 +63,7 @@ export function paintSlide(): Slide {
 
   return Slide({
     id: "paint",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.teal,
     notes: [
       "PIXEL PAINT window. Click to draw the flower with a wipe reveal.",
@@ -80,7 +80,7 @@ export function paintSlide(): Slide {
       group({
         id: "paint-flower",
         frame: [268, 186, 384, 384],
-        animation: { effect: "wipe", start: "onClick", direction: "right", duration: 900 },
+        animation: { effect: "wipe", from: "right", start: "onClick", duration: 900 },
         children: pixelArt({ id: "paint-flower-px", rows: flower, palette: PIXEL_PALETTE, x: 0, y: 0, cell: 16 }),
       }),
 
@@ -181,18 +181,18 @@ export function terminalSlide(): Slide {
 
   const entries: { id: string; y: number; text: string; animation?: AnimationSpec; color?: ColorValue }[] = [
     { id: "term-head", y: 128, text: "PIXEL TERM 1.0 — native shapes only", color: dim },
-    { id: "term-cmd-1", y: 176, text: "C:\\> hello world", animation: { effect: "fadeIn", start: "onClick", duration: 140 } },
-    { id: "term-out-1", y: 220, text: "Hello, world!", animation: { effect: "fadeIn", start: "withPrevious", delay: 380, duration: 140 } },
-    { id: "term-cmd-2", y: 276, text: "C:\\> draw --shapes 1024x768", animation: { effect: "fadeIn", start: "onClick", duration: 140 } },
-    { id: "term-out-2", y: 320, text: "drawing... done. 0 images used.", animation: { effect: "fadeIn", start: "withPrevious", delay: 520, duration: 140 } },
-    { id: "term-cmd-3", y: 376, text: "C:\\> open pixel-garden.px", animation: { effect: "fadeIn", start: "onClick", duration: 140 } },
-    { id: "term-out-3", y: 420, text: "[ok] 24 x 24 cells, all rectangles", animation: { effect: "fadeIn", start: "withPrevious", delay: 380, duration: 140 } },
-    { id: "term-prompt", y: 480, text: "C:\\>", animation: { effect: "fadeIn", start: "onClick", duration: 140 } },
+    { id: "term-cmd-1", y: 176, text: "C:\\> hello world", animation: { effect: "fade", start: "onClick", duration: 140 } },
+    { id: "term-out-1", y: 220, text: "Hello, world!", animation: { effect: "fade", start: "withPrevious", delay: 380, duration: 140 } },
+    { id: "term-cmd-2", y: 276, text: "C:\\> draw --shapes 1024x768", animation: { effect: "fade", start: "onClick", duration: 140 } },
+    { id: "term-out-2", y: 320, text: "drawing... done. 0 images used.", animation: { effect: "fade", start: "withPrevious", delay: 520, duration: 140 } },
+    { id: "term-cmd-3", y: 376, text: "C:\\> open pixel-garden.px", animation: { effect: "fade", start: "onClick", duration: 140 } },
+    { id: "term-out-3", y: 420, text: "[ok] 24 x 24 cells, all rectangles", animation: { effect: "fade", start: "withPrevious", delay: 380, duration: 140 } },
+    { id: "term-prompt", y: 480, text: "C:\\>", animation: { effect: "fade", start: "onClick", duration: 140 } },
   ];
 
   return Slide({
     id: "terminal",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.teal,
     notes: [
       "PIXEL TERM. Click to type each command and print its response.",
@@ -342,7 +342,7 @@ export function puzzleSlide(): Slide {
 
   return Slide({
     id: "puzzle",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.teal,
     notes: [
       "PIXEL PUZZLE — a minesweeper-style board. Click to reveal three safe tiles under the covers.",

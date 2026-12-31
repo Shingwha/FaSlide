@@ -1,4 +1,4 @@
-import { line, Slide, text, type AuthorChildren } from "@faslide/sdk";
+import { line, Slide, text, type AuthorChildren, type TransitionSpec } from "@faslide/sdk";
 import { sourceShort } from "../lib/data";
 import theme from "../theme";
 
@@ -25,7 +25,7 @@ export function dispatchSlide({
   children,
   notes,
   source,
-  transition = "fade",
+  transition = { effect: "fade" },
 }: {
   id: string;
   index: string;
@@ -33,7 +33,7 @@ export function dispatchSlide({
   children: AuthorChildren;
   notes?: string;
   source?: string;
-  transition?: "fade" | "push" | "wipe" | "cover" | "dissolve" | "zoom";
+  transition?: TransitionSpec;
 }): Slide {
   return Slide({
     id,

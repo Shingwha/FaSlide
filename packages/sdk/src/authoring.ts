@@ -24,9 +24,9 @@ import type {
   PointInput,
   Rect,
   Size,
-  SlideTransition,
   TextAlign,
   TextAutoSize,
+  TransitionSpec,
   VerticalAnchor,
 } from "./primitives";
 import {
@@ -379,7 +379,7 @@ export interface Slide {
   id?: string;
   background?: BackgroundInput;
   notes?: string;
-  transition?: SlideTransition;
+  transition?: TransitionSpec;
   children: AuthorChildren;
 }
 

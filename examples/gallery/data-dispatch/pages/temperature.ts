@@ -40,7 +40,7 @@ export function temperatureSlide() {
         frame: [944, 548, 232, 50],
         style: { fill: theme.colors.surface, stroke: { color: theme.colors.ink, width: 1 }, borderRadius: 0, padding: 10 },
         textFrame: { text: "距离不是唯一变量", style: { base: theme.textStyles.small, color: theme.colors.ink, fontWeight: "bold" }, textAlign: "center", verticalAnchor: "middle" },
-        animation: { effect: "fadeIn", start: "afterPrevious", duration: 300 },
+        animation: { effect: "fade", start: "afterPrevious", duration: 300 },
       }),
     ],
   });

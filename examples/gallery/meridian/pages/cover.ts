@@ -13,7 +13,7 @@ const COVER_LINES = [
 export function coverSlide(): Slide {
   return Slide({
     id: "cover",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.paper!,
     notes: "Cover — MERIDIAN Issue 12, The Night Train Issue. All artwork is native vector; all figures in this issue are illustrative.",
     children: [

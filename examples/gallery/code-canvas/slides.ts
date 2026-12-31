@@ -118,7 +118,7 @@ const patterns: PatternSpec[] = [
 
 export const patternSlides = patterns.map((pattern, index) => Slide({
   id: pattern.id,
-  transition: "fade",
+  transition: { effect: "fade" },
   background: theme.colors.background,
   children: [
     pattern.render(palette, pattern.seed),

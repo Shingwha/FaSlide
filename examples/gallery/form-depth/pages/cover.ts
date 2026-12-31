@@ -23,35 +23,35 @@ export function coverSlide(): Slide {
 
   return Slide({
     id: "cover",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.inverse,
     children: [
       renderPolyline({ id: "cover-halo", points: halo, camera, color: "#333333", width: 0.8, opacity: 0.8, closed: true }),
       group({
         id: "cover-object",
         children: renderFaces({ id: "cover-ribbon", faces: ribbon, camera, toneRange: [0.58, 1], outline: true, outlineColor: "#444444", outlineWidth: 0.55 }),
-        animation: { effect: "fadeIn", duration: 900 },
+        animation: { effect: "fade", duration: 900 },
       }),
       text({
         id: "cover-kicker",
         frame: [72, 72, 520, 24],
         text: "SPATIAL STUDIES / 2026",
         style: { base: theme.textStyles.label, color: theme.colors.inverseMuted },
-        animation: { effect: "fadeIn", duration: 500, delay: 120 },
+        animation: { effect: "fade", duration: 500, delay: 120 },
       }),
       text({
         id: "cover-title",
         frame: [68, 166, 540, 220],
         text: "FORM\nDEPTH",
         style: { base: theme.textStyles.display, fontSize: 86, lineHeight: 0.96, color: theme.colors.onInverse, letterSpacing: -1.8 },
-        animation: { effect: "fadeIn", duration: 700, delay: 180 },
+        animation: { effect: "fade", duration: 700, delay: 180 },
       }),
       text({
         id: "cover-subtitle",
         frame: [72, 414, 500, 58],
         text: "A study in form, light, and space.",
         style: { base: theme.textStyles.body, color: theme.colors.onInverse },
-        animation: { effect: "fadeIn", duration: 600, delay: 320 },
+        animation: { effect: "fade", duration: 600, delay: 320 },
       }),
       text({
         id: "cover-cn",
@@ -83,7 +83,7 @@ export function finaleSlide(): Slide {
   });
   return Slide({
     id: "finale",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.background,
     children: [
       renderFaces({ id: "finale-ribbon", faces: ribbon, camera, toneRange: [0.08, 0.72], outline: true, outlineColor: "#555555", outlineWidth: 0.5 }),

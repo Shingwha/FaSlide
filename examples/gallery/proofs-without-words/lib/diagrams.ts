@@ -53,8 +53,8 @@ export function oddNumbersDiagram(): AuthorChild[] {
     const animation: AnimationSpec | undefined = k === 1
       ? undefined
       : k === 2
-        ? { effect: "fadeIn", start: "onClick", duration: 220 }
-        : { effect: "fadeIn", start: "withPrevious", delay: (k - 2) * 260, duration: 220 };
+        ? { effect: "fade", start: "onClick", duration: 220 }
+        : { effect: "fade", start: "withPrevious", delay: (k - 2) * 260, duration: 220 };
     const children: AuthorChild[] = [
       rect({ id: `odd-ring-${k}-bottom`, frame: [0, (k - 1) * cell, size, cell], style: { fill: colors[k - 1]!, stroke: "none" } }),
       ...(k > 1 ? [rect({ id: `odd-ring-${k}-side`, frame: [(k - 1) * cell, 0, cell, (k - 1) * cell], style: { fill: colors[k - 1]!, stroke: "none" } })] : []),
@@ -104,7 +104,7 @@ export function arithmeticDiagram(): AuthorChild[] {
   nodes.push(group({
     id: "arith-complement",
     frame: [x0 + cell, y0, 6 * cell, 6 * cell],
-    animation: { effect: "fadeIn", start: "onClick", duration: 320 },
+    animation: { effect: "fade", start: "onClick", duration: 320 },
     children: complement,
   }));
   nodes.push(caption("arith-width", x0, y0 + 6 * cell + 14, 7 * cell, "n + 1 = 7"));
@@ -121,11 +121,11 @@ export function geometricSeriesDiagram(): AuthorChild[] {
     num("geo-half-label", x0, y0 + 148, 160, "1/2", K.white, 24),
   ];
   const pieces: { id: string; x: number; y: number; w: number; h: number; color: ColorValue; label: string; labelColor: ColorValue; size: number; animation: AnimationSpec }[] = [
-    { id: "quarter", x: 160, y: 0, w: 160, h: 160, color: K.coral, label: "1/4", labelColor: K.white, size: 20, animation: { effect: "fadeIn", start: "onClick", duration: 200 } },
-    { id: "eighth", x: 240, y: 160, w: 80, h: 160, color: K.ochre, label: "1/8", labelColor: K.ink, size: 17, animation: { effect: "fadeIn", start: "withPrevious", delay: 240, duration: 200 } },
-    { id: "sixteenth", x: 160, y: 160, w: 80, h: 80, color: K.sage, label: "1/16", labelColor: K.white, size: 15, animation: { effect: "fadeIn", start: "withPrevious", delay: 480, duration: 200 } },
-    { id: "thirty-second", x: 200, y: 240, w: 40, h: 80, color: K.violet, label: "1/32", labelColor: K.white, size: 12, animation: { effect: "fadeIn", start: "withPrevious", delay: 720, duration: 200 } },
-    { id: "sixty-fourth", x: 160, y: 240, w: 40, h: 40, color: K.ink, label: "1/64", labelColor: K.white, size: 12, animation: { effect: "fadeIn", start: "withPrevious", delay: 960, duration: 200 } },
+    { id: "quarter", x: 160, y: 0, w: 160, h: 160, color: K.coral, label: "1/4", labelColor: K.white, size: 20, animation: { effect: "fade", start: "onClick", duration: 200 } },
+    { id: "eighth", x: 240, y: 160, w: 80, h: 160, color: K.ochre, label: "1/8", labelColor: K.ink, size: 17, animation: { effect: "fade", start: "withPrevious", delay: 240, duration: 200 } },
+    { id: "sixteenth", x: 160, y: 160, w: 80, h: 80, color: K.sage, label: "1/16", labelColor: K.white, size: 15, animation: { effect: "fade", start: "withPrevious", delay: 480, duration: 200 } },
+    { id: "thirty-second", x: 200, y: 240, w: 40, h: 80, color: K.violet, label: "1/32", labelColor: K.white, size: 12, animation: { effect: "fade", start: "withPrevious", delay: 720, duration: 200 } },
+    { id: "sixty-fourth", x: 160, y: 240, w: 40, h: 40, color: K.ink, label: "1/64", labelColor: K.white, size: 12, animation: { effect: "fade", start: "withPrevious", delay: 960, duration: 200 } },
   ];
   for (const piece of pieces) {
     nodes.push(group({
@@ -183,7 +183,7 @@ export function differenceSquaresDiagram(): AuthorChild[] {
   nodes.push(group({
     id: "diff-after",
     frame: [OX + ax, OY + ay, 400, 240],
-    animation: { effect: "fadeIn", start: "onClick", duration: 320 },
+    animation: { effect: "fade", start: "onClick", duration: 320 },
     children: after,
   }));
   return nodes;
@@ -218,7 +218,7 @@ export function pythagorasDiagram(): AuthorChild[] {
   nodes.push(group({
     id: "pyth-right",
     frame: [rx, y0, 280, 280],
-    animation: { effect: "fadeIn", start: "onClick", duration: 380 },
+    animation: { effect: "fade", start: "onClick", duration: 380 },
     children: right,
   }));
   nodes.push(text({ id: "pyth-side-a", frame: [rx + 36, y0 - 26, 48, 22], text: "a", style: { fontFamily: theme.fonts.heading, fontSize: 18, fontStyle: "italic", lineHeight: 1.1, color: K.muted }, textAlign: "center" }));
@@ -259,8 +259,8 @@ export function circleAreaDiagram(): AuthorChild[] {
       style: { fill: K.cobalt, stroke: "none" },
       opacity: 0.96 - index * 0.055,
       animation: index === 0
-        ? { effect: "fadeIn", start: "onClick", duration: 140 }
-        : { effect: "fadeIn", start: "withPrevious", delay: index * 85, duration: 140 },
+        ? { effect: "fade", start: "onClick", duration: 140 }
+        : { effect: "fade", start: "withPrevious", delay: index * 85, duration: 140 },
     }));
   }
   nodes.push(line({

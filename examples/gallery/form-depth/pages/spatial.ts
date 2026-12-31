@@ -22,7 +22,7 @@ export function structureSlide(): Slide {
   const camera = { yaw: -0.62, pitch: 0.3, scale: 1.02, centerX: 850, centerY: 356, distance: 1050, perspective: true };
   return Slide({
     id: "structure",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.inverse,
     children: [
       StudyTitle({ id: "structure-heading", title: "Structure", subtitle: "体量、空隙与平衡。", inverse: true }),
@@ -38,7 +38,7 @@ export function terrainSlide(): Slide {
   const faces = terrainFaces({ center: { x: 0, y: 0, z: 0 }, width: 900, depth: 520, columns: 26, rows: 18, height: 80 });
   return Slide({
     id: "terrain",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.background,
     children: [
       StudyTitle({ id: "terrain-heading", title: "Terrain", subtitle: "地貌成为一张可阅读的深度图。" }),
@@ -54,7 +54,7 @@ export function orbitSlide(): Slide {
   const sphereCamera = { yaw: -0.42, pitch: 0.28, scale: 0.9, centerX: 800, centerY: 390 };
   return Slide({
     id: "orbit",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.background,
     children: [
       StudyTitle({ id: "orbit-heading", title: "Orbit", subtitle: "粒子沿看不见的轨迹运行。" }),

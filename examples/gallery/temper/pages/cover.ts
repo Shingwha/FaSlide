@@ -18,7 +18,7 @@ export function coverSlide(): Slide {
   });
   return Slide({
     id: "cover",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.ground!,
     notes: "封面：TEMPER / 十二平均律。黑胶唱片与底部键盘上高亮的是 C 大三和弦（C E G）。",
     children: [

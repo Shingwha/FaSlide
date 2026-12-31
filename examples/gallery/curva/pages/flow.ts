@@ -34,11 +34,11 @@ function streamPaths() {
     let animation: AnimationSpec;
     if (group.batch === 0) {
       animation = firstOfBatchZero
-        ? { effect: "fadeIn", start: "onClick", duration: 420 }
-        : { effect: "fadeIn", start: "withPrevious", duration: 420 };
+        ? { effect: "fade", start: "onClick", duration: 420 }
+        : { effect: "fade", start: "withPrevious", duration: 420 };
       firstOfBatchZero = false;
     } else {
-      animation = { effect: "fadeIn", start: "withPrevious", delay: group.batch * 340, duration: 420 };
+      animation = { effect: "fade", start: "withPrevious", delay: group.batch * 340, duration: 420 };
     }
     const color: ColorValue = TONE_COLORS[group.tone];
     return path({

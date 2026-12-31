@@ -1,4 +1,4 @@
-import type { ArrowType, ConnectorAxis, ConnectorRoute, ConnectorRouting, ConnectorSide, Crop, HexColor, Insets, PathCommand, PresetShapeName, Rect, SchemaVersion, Size } from "@faslide/contracts";
+import type { ArrowType, ConnectorAxis, ConnectorRoute, ConnectorRouting, ConnectorSide, Crop, HexColor, Insets, PathCommand, PresetShapeName, Rect, SchemaVersion, Size, TransitionSpec } from "@faslide/contracts";
 import type { MotionSpec } from "./motion";
 import type { ShadowTokenDef, Theme, TypeStyleDef } from "./theme";
 import type { ColorRole, GlowDef, GradientStopDef, PaintDef, ResolvedStroke, ShadowDef, StrokeDef } from "./values";
@@ -416,16 +416,13 @@ export type DocNode = ShapeNodeDef | PictureNodeDef | TableNodeDef | ChartNodeDe
 export type LayoutNode = ContainerNodeDef;
 export type VisualNodeDef = ShapeNodeDef | PictureNodeDef | TableNodeDef | ChartNodeDef | EquationNodeDef | GroupNodeDef;
 
-/** Native full-page transition effects supported by PPTX export. */
-export type SlideTransitionType = "fade" | "push" | "wipe" | "cover" | "dissolve" | "zoom";
-
 export interface SlideDoc {
   id: string;
   name?: string;
   background?: BackgroundDef;
   notes?: string;
   /** Optional page transition exported as native p:transition. */
-  transition?: SlideTransitionType;
+  transition?: TransitionSpec;
   /** Object-level animations in playback order; validated by the compiler into ScenePage.motion. */
   animations: MotionSpec[];
   nodes: DocNode[];

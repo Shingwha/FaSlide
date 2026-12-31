@@ -8,7 +8,7 @@ const DOT_COLORS = [theme.colors.red!, theme.colors.yellow!, theme.colors.blue!]
 export function coverSlide(): Slide {
   return Slide({
     id: "cover",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.paper!,
     notes: "封面：ILLUSION / 视错觉实验室。九张经典视错觉图版，放映时点击可揭晓机关。",
     children: [
@@ -40,7 +40,7 @@ const STEPS = [
 export function indexSlide(): Slide {
   return Slide({
     id: "index",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.paper!,
     notes: "目录与玩法：先看、再点、读机关。九张图版分别对应九种视觉机制。",
     children: [

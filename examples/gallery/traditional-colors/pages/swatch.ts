@@ -16,7 +16,7 @@ export function swatchSlide(entry: ColorEntry, index: number): Slide {
   const micro = { base: theme.textStyles.micro!, color: fg };
   return Slide({
     id,
-    transition: "fade",
+    transition: { effect: "fade" },
     background: entry.hex,
     notes: [
       `${entry.name}（${entry.latin}）— ${entry.note}`,
@@ -46,7 +46,7 @@ export function swatchSlide(entry: ColorEntry, index: number): Slide {
             id: `${id}-tone-${step}`,
             frame: [x, TONE_Y, TONE_W, 112],
             style: { fill: tone, stroke: { color: fg, width: 1, opacity: 0.35 } },
-            animation: { effect: "fadeIn", start: "withPrevious", delay: step * 90, duration: 500 },
+            animation: { effect: "fade", start: "withPrevious", delay: step * 90, duration: 500 },
           }),
           text({ id: `${id}-tone-hex-${step}`, frame: [x, TONE_Y + 122, TONE_W, 20], text: tone, style: { base: theme.textStyles.micro!, fontSize: 13, color: fg }, opacity: 0.66 }),
         ];

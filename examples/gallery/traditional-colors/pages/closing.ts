@@ -28,7 +28,7 @@ export function closingSlide(): Slide {
 
   return Slide({
     id: "colophon",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.paper,
     notes: [
       "卷尾：传统色 · 十二色。",

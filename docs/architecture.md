@@ -233,15 +233,19 @@ Data-label positions are chart-type specific. The compiler validates each combin
 
 The same semantic style is projected to ChartML and ChartEx.
 
-### Animation
+### Animation and transitions
 
-Animation specs are split into:
+Object animation is data-driven from one registry in `@faslide/contracts` (`motion/`):
 
-- instant: `appear`, `disappear`; `duration` is forbidden
-- timed: fade/fly/wipe/zoom/pulse/grow/spin/motionPath
-- path: motion paths use pixel offsets in authoring and IR
+- Effect ids are PowerPoint gallery names: `appear`, `disappear`, `fade`, `flyIn`, `flyOut`, `floatIn`, `floatOut`, `split`, `wipe`, `wheel`, `zoom`, `pulse`, `teeter`, `spin`, `growShrink`, `transparency`, `fillColor`, `fontColor`, `blink`, `motionPath`.
+- Presets PowerPoint names identically in the entrance and exit galleries (`fade`, `split`, `wipe`, `wheel`, `zoom`) pick the gallery with `category: "entrance" | "exit"`; every other effect implies its gallery.
+- Each registry entry declares its parameter schema (defaults and ranges), PowerPoint preset metadata (`presetID` / `presetClass` / `presetSubtype`) and its composition of the closed primitive set (`set`, `filter`, `animate`, `scale`, `rotate`, `color`, `motion`).
+- Timing options (`start`, `delay`, `duration`, `repeat`, `autoReverse`, `rewind`, `easing`) are orthogonal to the effect. Instant effects (`appear`, `disappear`) only accept `start` and `delay`; `pulse` and `teeter` declare intrinsic auto-reverse.
+- Motion paths accept preset generators (`line`, `arc`, `turn`, `circle`) or `custom` L/C segments; the compiler expands presets into pixel offsets so IR only stores resolved segments.
+- The compiler resolves colors and defaults during normalization, validates animation targets, computes each effect's `span` once and schedules click groups / beats with `scheduleMotion()`; `ScenePage.motion` stores the resolved timeline.
+- The PPTX writer is a pure serializer: one emitter per primitive plus preset metadata from the registry.
 
-`delay` is valid for all effects.
+Slide transitions are objects as well: `{ effect, duration?, advanceAfter?, by? }` with `fade`, `push`, `wipe`, `cover`, `dissolve`, `zoom`, `morph`. `morph` is written as the Office 2015 `p159:morph` extension inside `mc:AlternateContent` with a `fade` fallback; `advanceAfter` maps to `advTm`. The compiler resolves defaults (500 ms classic, 2000 ms morph) into `ScenePage.transition`.
 
 ### Capabilities and diagnostics
 

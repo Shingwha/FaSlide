@@ -23,7 +23,7 @@ export function bootSlide(): Slide {
 
   return Slide({
     id: "boot",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.terminal,
     notes: [
       "Boot sequence. Click to advance each POST line, then fill the progress bar.",
@@ -40,21 +40,21 @@ export function bootSlide(): Slide {
         frame: [48, 176, 900, 44],
         text: "Detecting native shapes ............ 128 found",
         style: { base: theme.textStyles.terminal, color: GREEN },
-        animation: { effect: "fadeIn", start: "onClick", duration: 180 },
+        animation: { effect: "fade", start: "onClick", duration: 180 },
       }),
       text({
         id: "boot-line-3",
         frame: [48, 228, 900, 44],
         text: "Loading pixel fonts ................ OK",
         style: { base: theme.textStyles.terminal, color: GREEN },
-        animation: { effect: "fadeIn", start: "onClick", duration: 180 },
+        animation: { effect: "fade", start: "onClick", duration: 180 },
       }),
       text({
         id: "boot-line-4",
         frame: [48, 280, 900, 44],
         text: "Mounting C:\\PIXEL_DESK ............ OK",
         style: { base: theme.textStyles.terminal, color: GREEN },
-        animation: { effect: "fadeIn", start: "onClick", duration: 180 },
+        animation: { effect: "fade", start: "onClick", duration: 180 },
       }),
 
       rect({ id: "boot-bar-frame", frame: [48, 366, 928, 44], style: { fill: "none", stroke: { color: GREEN, width: 3 } } }),
@@ -69,14 +69,14 @@ export function bootSlide(): Slide {
         frame: [48, 434, 900, 44],
         text: "Starting PIXEL DESK ...",
         style: { base: theme.textStyles.terminal, color: GREEN },
-        animation: { effect: "fadeIn", start: "withPrevious", delay: 1100, duration: 220 },
+        animation: { effect: "fade", start: "withPrevious", delay: 1100, duration: 220 },
       }),
       text({
         id: "boot-prompt",
         frame: [48, 486, 700, 44],
         text: "Press any key to continue",
         style: { base: theme.textStyles.terminal, color: theme.colors.yellow! },
-        animation: { effect: "fadeIn", start: "onClick", duration: 180 },
+        animation: { effect: "fade", start: "onClick", duration: 180 },
       }),
       rect({
         id: "boot-caret",
@@ -94,7 +94,7 @@ export function bootSlide(): Slide {
 export function bsodSlide(): Slide {
   return Slide({
     id: "bsod",
-    transition: "zoom",
+    transition: { effect: "zoom" },
     background: theme.colors.bsod,
     notes: [
       "Blue screen. A playful fictional crash caused by too many native shapes.",
@@ -109,35 +109,35 @@ export function bsodSlide(): Slide {
         frame: [64, 256, 900, 44],
         text: "A fatal exception 0x00 has occurred at 0028:C0011E36.",
         style: { base: theme.textStyles.terminal, fontSize: 24, color: theme.colors.white! },
-        animation: { effect: "fadeIn", start: "onClick", duration: 200 },
+        animation: { effect: "fade", start: "onClick", duration: 200 },
       }),
       text({
         id: "bsod-line-2",
         frame: [64, 308, 900, 44],
         text: "The current application will be terminated.",
         style: { base: theme.textStyles.terminal, fontSize: 24, color: theme.colors.white! },
-        animation: { effect: "fadeIn", start: "onClick", duration: 200 },
+        animation: { effect: "fade", start: "onClick", duration: 200 },
       }),
       text({
         id: "bsod-line-3",
         frame: [64, 392, 920, 44],
         text: "* Too many native shapes. Please reduce the node count.",
         style: { base: theme.textStyles.terminal, fontSize: 24, color: theme.colors.white! },
-        animation: { effect: "fadeIn", start: "onClick", duration: 200 },
+        animation: { effect: "fade", start: "onClick", duration: 200 },
       }),
       text({
         id: "bsod-line-4",
         frame: [64, 444, 920, 44],
         text: "* Press any key to restart your presentation.",
         style: { base: theme.textStyles.terminal, fontSize: 24, color: theme.colors.white! },
-        animation: { effect: "fadeIn", start: "onClick", duration: 200 },
+        animation: { effect: "fade", start: "onClick", duration: 200 },
       }),
       text({
         id: "bsod-line-5",
         frame: [64, 496, 920, 44],
         text: "* Press CTRL+ALT+DEL to lose unsaved work.",
         style: { base: theme.textStyles.terminal, fontSize: 24, color: theme.colors.white! },
-        animation: { effect: "fadeIn", start: "onClick", duration: 200 },
+        animation: { effect: "fade", start: "onClick", duration: 200 },
       }),
       text({ id: "bsod-hint", frame: [64, 632, 700, 24], text: "CLICK TO REBOOT", style: { base: theme.textStyles.uiSmall, color: theme.colors.yellow! } }),
       rect({ id: "bsod-caret", frame: [228, 628, 14, 24], style: { fill: theme.colors.yellow!, stroke: "none" } }),
@@ -163,7 +163,7 @@ export function shutdownSlide(): Slide {
 
   return Slide({
     id: "shutdown",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: "#0A0D0C",
     notes: "Shutdown screen. Text fades in on click; the power glyph pulses.",
     children: [
@@ -200,7 +200,7 @@ export function shutdownSlide(): Slide {
         text: "It is now safe to turn off",
         style: { base: theme.textStyles.title, fontSize: 48, color: theme.colors.yellow! },
         textAlign: "center",
-        animation: { effect: "fadeIn", start: "onClick", duration: 700 },
+        animation: { effect: "fade", start: "onClick", duration: 700 },
       }),
       text({
         id: "shutdown-line-2",
@@ -208,7 +208,7 @@ export function shutdownSlide(): Slide {
         text: "your computer.",
         style: { base: theme.textStyles.title, fontSize: 48, color: theme.colors.yellow! },
         textAlign: "center",
-        animation: { effect: "fadeIn", start: "withPrevious", delay: 450, duration: 700 },
+        animation: { effect: "fade", start: "withPrevious", delay: 450, duration: 700 },
       }),
       text({ id: "shutdown-sub", frame: [64, 452, 896, 24], text: "PIXEL DESK HAS SHUT DOWN", style: { base: theme.textStyles.uiSmall, color: theme.colors.greyDark! }, textAlign: "center" }),
       ellipse({

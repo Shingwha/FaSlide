@@ -25,7 +25,7 @@ export function coverSlide(): Slide {
 
   return Slide({
     id: "cover",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.paper,
     notes: [
       "传统色 — 十二种中国传统色：月白、柳色、翠色、碧色、苍色、黛色、玄色、胭脂、朱红、橙黄、鹅黄、松花。",

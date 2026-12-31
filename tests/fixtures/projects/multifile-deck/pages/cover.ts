@@ -4,7 +4,7 @@ import theme from "../theme";
 export default Slide({
   id: "cover",
   notes: "Opening page",
-  transition: "fade",
+  transition: { effect: "fade" },
   children: [
     text({ id: "title", frame: [88, 144, 880, 180], text: "Make the complex\nfeel clear.", style: theme.textStyles.cover }),
     text({ id: "lead", frame: [88, 350, 760, 72], text: "One judgment per page. Evidence serves the judgment.", style: theme.textStyles.note }),

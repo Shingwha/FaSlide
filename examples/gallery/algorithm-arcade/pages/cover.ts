@@ -16,7 +16,7 @@ const mosaic = [
 export function coverSlide(): Slide {
   return Slide({
     id: "cover",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.background,
     notes: "封面：ALGORITHM ARCADE / 算法街机。所有图形均为原生可编辑 PowerPoint 对象。",
     children: [
@@ -32,7 +32,7 @@ export function coverSlide(): Slide {
         frame: [72, 122, 720, 210],
         text: "ALGORITHM\nARCADE",
         style: theme.textStyles.display,
-        animation: { effect: "fadeIn", duration: 500 },
+        animation: { effect: "fade", duration: 500 },
       }),
       text({ id: "cover-subtitle", frame: [72, 366, 650, 74], text: config.subtitle, style: theme.textStyles.body }),
       container({
@@ -71,7 +71,7 @@ export function coverSlide(): Slide {
           fill: cell === "0" ? theme.colors.ink : cell === "1" ? theme.colors.red : theme.colors.blue,
           stroke: "none",
         },
-        animation: { effect: "fadeIn", duration: 180, delay: 80 + (x + y) * 18 },
+        animation: { effect: "fade", duration: 180, delay: 80 + (x + y) * 18 },
       }))),
       text({ id: "cover-screen-label", frame: [792, 374, 384, 22], text: "NATIVE SHAPES / LIVE LOGIC", style: { base: theme.textStyles.code, color: theme.colors.surface } }),
         ],

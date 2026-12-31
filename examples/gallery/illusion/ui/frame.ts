@@ -14,7 +14,7 @@ export function revealStrip(id: string, answer: RevealAnswer): AuthorNode[] {
   const answerGroup = group({
     id: `${id}-answer`,
     frame: [STRIP.x, STRIP.y, STRIP.width, STRIP.height],
-    animation: { effect: "fadeIn", start: "onClick", duration: 420 },
+    animation: { effect: "fade", start: "onClick", duration: 420 },
     children: [
       roundRect({ id: `${id}-answer-bg`, frame: [0, 0, STRIP.width, STRIP.height], style: { fill: theme.colors.white!, stroke: { color: theme.colors.ink!, width: 2.5 }, borderRadius: 14 } }),
       ellipse({
@@ -48,7 +48,7 @@ export function plateSlide(input: {
   const { id } = input;
   return Slide({
     id,
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.paper!,
     notes: input.notes,
     children: [

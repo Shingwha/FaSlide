@@ -41,7 +41,7 @@ function field(id: string, x: number, y: number, label: string, value: string, v
 function passSlide(): Slide {
   return Slide({
     id: "boarding-pass-card",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.desk,
     notes: "BOARDING PASS — card 01 / 02. Flight NY2027, one way, from 2026 to 2027: date 31 DEC 2026, boarding 23:50, gate 00:00, seat 2027. The pass, notches, dashed tear line and barcodes are native shapes.",
     children: [
@@ -100,7 +100,7 @@ function passSlide(): Slide {
 function tagSlide(): Slide {
   return Slide({
     id: "baggage-tag-card",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.desk,
     notes: "BOARDING PASS — card 02 / 02, the baggage tag. Destination 2027, from 2026 on flight NY2027: contents are memories, wishes and a little courage; one piece, 365 days; handle with care.",
     children: [

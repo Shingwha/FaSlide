@@ -19,24 +19,8 @@ import {
 import { shapeTxBodyXml, styleOmml, textHasFormula } from "./text";
 import { tableXml } from "./table";
 import { NS, esc, escAttr, xmlHeader } from "./xml";
-import { timingXml, type MotionTargetInfo } from "./motion";
-
-/** Native slide transition effect fragments (ECMA-376 p:transition children). */
-const TRANSITION_EFFECT: Record<string, string> = {
-  fade: "<p:fade/>",
-  push: '<p:push dir="l"/>',
-  wipe: '<p:wipe dir="l"/>',
-  cover: '<p:cover dir="l"/>',
-  dissolve: "<p:dissolve/>",
-  zoom: '<p:zoom dir="in"/>',
-};
-
-function transitionXml(type: ScenePage["transition"]): string {
-  if (type === undefined) return "";
-  const effect = TRANSITION_EFFECT[type];
-  if (!effect) throw new PptxUnsupportedError(`不支持的页面切换效果：${String(type)}`);
-  return `<p:transition spd="med">${effect}</p:transition>`;
-}
+import { timingXml, type MotionTargetInfo } from "./motion/index";
+import { transitionXml } from "./transition";
 
 export interface SlideContext {
   scene: Scene;
@@ -363,13 +347,12 @@ class SlideEmitter {
     for (const node of this.page.nodes) nodesXml += this.nodeXml(node);
     const transition = transitionXml(this.page.transition);
     let motionXml = "";
-    const animations = this.page.motion?.animations ?? [];
-    if (animations.length) {
+    if (this.page.motion?.groups.length) {
       const targets = new Map<string, MotionTargetInfo>();
       for (const [nodeId, shapeId] of this.nodeShapeIds) {
         targets.set(nodeId, { shapeId, buildable: this.buildableShapes.has(nodeId) });
       }
-      motionXml = timingXml(animations, targets, this.ctx.scene.size);
+      motionXml = timingXml(this.page.motion, targets, this.ctx.scene.size);
     }
     const xml =
       xmlHeader() +

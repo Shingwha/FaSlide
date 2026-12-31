@@ -1,9 +1,11 @@
-import { diagnostic, SCHEMA_VERSION, type Diagnostic } from "@faslide/contracts";
+import { diagnostic, SCHEMA_VERSION, type Diagnostic, type Size } from "@faslide/contracts";
 import type { DeckDoc, MotionSpec, SectionDoc, SlideDoc } from "@faslide/ir";
 import type { Presentation } from "@faslide/sdk";
-import { materializeTheme } from "../theme";
-import { TRANSITIONS, isFiniteNumber, isRecord, reportUnknown } from "./common";
+import { materializeTheme, type AuthorThemeContext } from "../theme";
+import { isFiniteNumber, isRecord, reportUnknown } from "./common";
+import { normalizeMotionSpec } from "./motion";
 import { normalizeBackground, normalizeChildren } from "./nodes";
+import { normalizeTransition } from "./transition";
 
 export interface NormalizeResult {
   doc: DeckDoc;
@@ -14,15 +16,16 @@ function assignIds(node: any, counter: { value: number }, pageId: string): void 
   if (Array.isArray(node.children)) for (const child of node.children) assignIds(child, counter, pageId);
 }
 
-function collectAnimations(node: any, pageId: string, sink: MotionSpec[]): void {
+function collectAnimations(ctx: AuthorThemeContext, node: any, pageId: string, slideSize: Size, sink: MotionSpec[]): void {
   if (Array.isArray(node.animations)) {
-    for (const animation of node.animations) {
-      if (isRecord(animation)) sink.push({ ...animation, target: node.id } as MotionSpec);
-      else sink.push(animation);
-    }
+    const target = node.id as string;
+    node.animations.forEach((raw: unknown, index: number) => {
+      const spec = normalizeMotionSpec(ctx, raw, target, `slide ${pageId} node ${target} animation[${index}]`, { pageId, nodeId: target }, slideSize);
+      if (spec) sink.push(spec);
+    });
     delete node.animations;
   }
-  if (Array.isArray(node.children)) for (const child of node.children) collectAnimations(child, pageId, sink);
+  if (Array.isArray(node.children)) for (const child of node.children) collectAnimations(ctx, child, pageId, slideSize, sink);
 }
 
 function emptyDoc(): DeckDoc {
@@ -109,13 +112,13 @@ function normalizeAuthorDeckUnsafe(source: Presentation): NormalizeResult {
         else if (rawSlide.notes) slide.notes = rawSlide.notes;
       }
       if (rawSlide.transition !== undefined) {
-        if (typeof rawSlide.transition === "string" && TRANSITIONS.has(rawSlide.transition)) slide.transition = rawSlide.transition as SlideDoc["transition"];
-        else themeCtx.diag("TRANSITION_UNSUPPORTED", `${slideWhere}.transition is not supported.`, pageAt);
+        const transition = normalizeTransition(themeCtx, rawSlide.transition, `${slideWhere}.transition`, pageAt);
+        if (transition) slide.transition = transition;
       }
-        slide.nodes = normalizeChildren(themeCtx, rawSlide.children, `${slideWhere}.children`, pageAt, "slide");
+      slide.nodes = normalizeChildren(themeCtx, rawSlide.children, `${slideWhere}.children`, pageAt, "slide");
       const counter = { value: 0 };
       for (const node of slide.nodes) assignIds(node, counter, pageId);
-      for (const node of slide.nodes) collectAnimations(node, pageId, slide.animations);
+      for (const node of slide.nodes) collectAnimations(themeCtx, node, pageId, size, slide.animations);
       section.slides.push(slide);
     }
     sections.push(section);

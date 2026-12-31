@@ -26,7 +26,7 @@ export function overviewSlide(): Slide {
 
   return Slide({
     id: "overview",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.paper,
     notes: "卷首索引：十二种传统色按色系排列，每色一页（P.03–P.14）。",
     children: [

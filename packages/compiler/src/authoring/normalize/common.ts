@@ -8,7 +8,6 @@ export const ALIGN_VALUES = new Set(["start", "center", "end", "justify"]);
 export const VERTICAL_VALUES = new Set(["top", "middle", "bottom"]);
 export const FIT_VALUES = new Set(["none", "shapeToFitText", "textToFitShape"]);
 export const ARROW_VALUES = new Set(["none", "triangle", "stealth", "diamond", "oval"]);
-export const TRANSITIONS = new Set(["fade", "push", "wipe", "cover", "dissolve", "zoom"]);
 
 export function isRecord(value: unknown): value is Record<string, any> {
   return !!value && typeof value === "object" && !Array.isArray(value);

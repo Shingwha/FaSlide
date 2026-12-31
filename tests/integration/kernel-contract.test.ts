@@ -112,7 +112,7 @@ describe("kernel contract", () => {
 
   it("converts pixel motion paths to OOXML slide fractions", async () => {
     const result = await compileOk(theme, [
-      S.rect({ id: "mover", frame: [100, 100, 80, 80], style: { fill: theme.colors.primary }, animation: { effect: "motionPath", path: { segments: [{ type: "L", x: 320, y: 0 }] }, duration: 800 } }),
+      S.rect({ id: "mover", frame: [100, 100, 80, 80], style: { fill: theme.colors.primary }, animation: { effect: "motionPath", path: { type: "custom", segments: [{ type: "L", x: 320, y: 0 }] }, duration: 800 } }),
     ], { fonts });
     const { bytes } = await writePptx({ scene: result.scene, assets: result.assets, fonts }, { deterministic: true });
     const xml = strFromU8(unzipSync(bytes)["ppt/slides/slide1.xml"]!);

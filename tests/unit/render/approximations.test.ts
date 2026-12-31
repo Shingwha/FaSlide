@@ -4,7 +4,7 @@ import { previewApproximationDiagnostics } from "../../../packages/render/src/ap
 
 function sceneWith(node: Record<string, unknown>, background: Scene["pages"][number]["background"] = [{ kind: "solid", color: "#ffffff" }]): Scene {
   return {
-    schema: 1,
+    schema: 2,
     name: "approx",
     size: { width: 400, height: 300 },
     meta: { title: "approx" },

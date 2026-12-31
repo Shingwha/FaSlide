@@ -20,7 +20,7 @@ export function lightSlide(): Slide {
   const labels = ["KEY", "TOP", "RIM"];
   return Slide({
     id: "light",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.background,
     children: [
       StudyTitle({ id: "light-heading", title: "Light", subtitle: "光决定我们看到的体积。" }),
@@ -44,7 +44,7 @@ export function materialSlide(): Slide {
   const glassCamera = cameras[2]!;
   return Slide({
     id: "material",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.background,
     children: [
       StudyTitle({ id: "material-heading", title: "Material", subtitle: "同一种形体，三种材料语言。" }),
@@ -76,7 +76,7 @@ export function motionSlide(): Slide {
   const yaws = [-0.95, -0.32, 0.32, 0.95];
   return Slide({
     id: "motion",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.background,
     children: [
       StudyTitle({ id: "motion-heading", title: "Motion", subtitle: "旋转被拆成四个可阅读的瞬间。" }),
@@ -86,7 +86,7 @@ export function motionSlide(): Slide {
           group({
             id: `motion-object-${index}`,
             children: renderFaces({ id: `motion-torus-${index}`, faces, camera, toneRange: [0.08, 0.76], outline: true, outlineColor: "#777777", outlineWidth: 0.5 }),
-            animation: { effect: "fadeIn", duration: 420, delay: index * 140 },
+            animation: { effect: "fade", duration: 420, delay: index * 140 },
           }),
           ObjectLabel({ id: `motion-label-${index}`, x: centerX, y: 562, text: `0${index + 1}` }),
           index < centers.length - 1
@@ -115,7 +115,7 @@ export function compositionSlide(): Slide {
   const camera = { yaw: -0.55, pitch: 0.28, scale: 0.95, centerX: 835, centerY: 360, distance: 1050, perspective: true };
   return Slide({
     id: "composition",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.inverse,
     children: [
       StudyTitle({ id: "composition-heading", title: "Composition", subtitle: "形体之间，空间开始生长。", inverse: true }),

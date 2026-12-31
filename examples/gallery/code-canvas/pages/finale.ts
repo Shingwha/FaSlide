@@ -7,7 +7,7 @@ import { SlideFrame } from "../ui/frame";
 export function finaleSlide(): Slide {
   return Slide({
     id: "finale",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: {
       kind: "linearGradient",
       angle: 135,

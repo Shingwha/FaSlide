@@ -42,7 +42,7 @@ export function coverSlide(): Slide {
 
   return Slide({
     id: "cover",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.background,
     notes: [
       "PIXEL DESK — cover.",

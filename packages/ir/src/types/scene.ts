@@ -1,5 +1,5 @@
-import type { Crop, Diagnostic, HexColor, Insets, Rect, SchemaVersion, Size } from "@faslide/contracts";
-import type { ClassicChartType, ChartYAxisDef, DeckMeta, FontEmbeddingMode, ImageMaskDef, ResolvedTableCellBorders, SceneGeometryDef, SlideTransitionType, TextAlign, TextVerticalAlign } from "./deck";
+import type { Crop, Diagnostic, HexColor, Insets, Rect, ResolvedTransition, SchemaVersion, Size } from "@faslide/contracts";
+import type { ClassicChartType, ChartYAxisDef, DeckMeta, FontEmbeddingMode, ImageMaskDef, ResolvedTableCellBorders, SceneGeometryDef, TextAlign, TextVerticalAlign } from "./deck";
 import type { SceneMotion } from "./motion";
 import type { ResolvedGlow, ResolvedGradientStop, ResolvedPaint, ResolvedShadow, ResolvedStroke } from "./values";
 
@@ -401,8 +401,8 @@ export interface ScenePage {
   background: ResolvedBackgroundLayer[];
   nodes: SceneNode[];
   notes?: string;
-  transition?: SlideTransitionType;
-  /** Resolved object-level animations, in playback order. Absent when the page is static. */
+  transition?: ResolvedTransition;
+  /** Scheduled object-level animations. Absent when the page is static. */
   motion?: SceneMotion;
 }
 

@@ -5,7 +5,7 @@ import { renderScenePage } from "@faslide/scene-web";
 
 function shapeScene(node: Record<string, unknown>): Scene {
   return {
-    schema: 1, name: "paint", size: { width: 400, height: 300 }, meta: { title: "paint" }, fontEmbedding: "subset",
+    schema: 2, name: "paint", size: { width: 400, height: 300 }, meta: { title: "paint" }, fontEmbedding: "subset",
     assets: { fonts: {}, images: {} },
     pages: [{ id: "page", index: 0, background: [{ kind: "solid", color: "#ffffff" }], nodes: [{ id: "n", kind: "shape", frame: { x: 0, y: 0, width: 200, height: 100 }, layer: "content", opacity: 1, geometry: { kind: "rect" }, ...node } as any] }],
   };
@@ -71,7 +71,7 @@ describe("PowerPoint paint / geometry parity (web projection)", () => {
 
   it("draws PowerPoint medium line-end arrowheads at 3x the line width", () => {
     const arrowScene = (kind: "triangle" | "stealth" | "diamond" | "oval", width: number): Scene => ({
-      schema: 1, name: "arrow", size: { width: 400, height: 200 }, meta: { title: "arrow" }, fontEmbedding: "subset",
+      schema: 2, name: "arrow", size: { width: 400, height: 200 }, meta: { title: "arrow" }, fontEmbedding: "subset",
       assets: { fonts: {}, images: {} },
       pages: [{
         id: "page", index: 0, background: [{ kind: "solid", color: "#ffffff" }],
@@ -106,7 +106,7 @@ describe("PowerPoint paint / geometry parity (web projection)", () => {
   it("draws table borders as a centred overlay and keeps cell text unshifted", () => {
     const border = { color: "#111827", width: 4, dash: "solid" as const, opacity: 0.5 };
     const scene: Scene = {
-      schema: 1, name: "table", size: { width: 400, height: 300 }, meta: { title: "table" }, fontEmbedding: "subset",
+      schema: 2, name: "table", size: { width: 400, height: 300 }, meta: { title: "table" }, fontEmbedding: "subset",
       assets: { fonts: {}, images: {} },
       pages: [{
         id: "page", index: 0, background: [{ kind: "solid", color: "#ffffff" }],

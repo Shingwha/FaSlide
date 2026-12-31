@@ -1,4 +1,4 @@
-import { equation, paragraph, rect, Slide, text, type AuthorChild } from "@faslide/sdk";
+import { equation, paragraph, rect, Slide, text, type AuthorChild, type TransitionSpec } from "@faslide/sdk";
 import theme from "../theme";
 
 export const PAGE = { width: 1200, height: 800, margin: 56, contentWidth: 1088 };
@@ -13,7 +13,7 @@ export function bookSlide({
   notes,
   footerLeft = "A PICTURE YOU CAN CHECK BY MOVING THE PIECES",
   footerRight = "FASLIDE / PROOFS WITHOUT WORDS",
-  transition = "fade",
+  transition = { effect: "fade" },
 }: {
   id: string;
   label: string;
@@ -22,7 +22,7 @@ export function bookSlide({
   notes?: string;
   footerLeft?: string;
   footerRight?: string;
-  transition?: "fade" | "push" | "wipe" | "cover" | "dissolve" | "zoom";
+  transition?: TransitionSpec;
 }): Slide {
   return Slide({
     id,

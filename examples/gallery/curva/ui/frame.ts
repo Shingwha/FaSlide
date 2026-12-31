@@ -66,7 +66,7 @@ export function plateSlide({
 
   return Slide({
     id,
-    transition: "fade",
+    transition: { effect: "fade" },
     background: background ?? (tone === "night" ? theme.colors.night : theme.colors.ground),
     notes,
     children: [

@@ -6,7 +6,7 @@ import theme from "../theme";
 export function coverSlide(): Slide {
   return Slide({
     id: "cover",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: {
       kind: "linearGradient",
       angle: 135,

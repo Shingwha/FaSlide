@@ -43,7 +43,7 @@ export function StudySlide({
 }): Slide {
   return Slide({
     id,
-    transition: "fade",
+    transition: { effect: "fade" },
     background,
     notes,
     children: [

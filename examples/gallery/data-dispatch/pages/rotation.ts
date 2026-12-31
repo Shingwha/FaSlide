@@ -33,7 +33,7 @@ export function rotationSlide() {
         frame: [868, 548, 304, 48],
         style: { fill: theme.colors.red, stroke: { color: theme.colors.surface, width: 1 }, borderRadius: 0, padding: 10 },
         textFrame: { text: "逆行自转：金星 / 天王星", style: { base: theme.textStyles.small, color: theme.colors.white, fontWeight: "bold" }, textAlign: "center", verticalAnchor: "middle" },
-        animation: { effect: "fadeIn", start: "afterPrevious", duration: 300 },
+        animation: { effect: "fade", start: "afterPrevious", duration: 300 },
       }),
       text({ id: "rotation-note", frame: [48, 636, 1152, 20], text: `换算：地球日 = |自转小时| ÷ 24。水星约 ${formatNumber(rotationDays(1407.6), 1)} 个地球日。`, style: theme.textStyles.code }),
     ],

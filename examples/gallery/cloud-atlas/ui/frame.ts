@@ -1,4 +1,4 @@
-import { rect, Slide, text, type AuthorChild } from "@faslide/sdk";
+import { rect, Slide, text, type AuthorChild, type TransitionSpec } from "@faslide/sdk";
 import type { Band } from "../data/genera";
 import theme from "../theme";
 
@@ -10,7 +10,7 @@ export function atlasSlide({
   page,
   children,
   notes,
-  transition = "fade",
+  transition = { effect: "fade" },
   footerLeft = "ILLUSTRATIONS ARE STYLIZED NATIVE SHAPES · NOT PHOTOGRAPHS",
   footerRight = "FASLIDE / CLOUD ATLAS",
 }: {
@@ -19,7 +19,7 @@ export function atlasSlide({
   page: string;
   children: readonly AuthorChild[];
   notes?: string;
-  transition?: "fade" | "push" | "wipe" | "cover" | "dissolve" | "zoom";
+  transition?: TransitionSpec;
   footerLeft?: string;
   footerRight?: string;
 }): Slide {

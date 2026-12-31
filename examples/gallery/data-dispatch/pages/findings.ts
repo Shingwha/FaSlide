@@ -33,7 +33,7 @@ export function findingsSlide() {
             frame: [1136, y + 18, 40, 32],
             style: { fill: finding.color, stroke: "none", borderRadius: 0, padding: 4 },
             textFrame: { text: `0${index + 1}`, style: { base: theme.textStyles.code, color: theme.colors.white, fontWeight: "bold" }, textAlign: "center", verticalAnchor: "middle" },
-            animation: { effect: "fadeIn", duration: 220, delay: index * 120 },
+            animation: { effect: "fade", duration: 220, delay: index * 120 },
           }),
         ];
       }),

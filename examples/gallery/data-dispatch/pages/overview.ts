@@ -26,7 +26,7 @@ export function overviewSlide() {
           id: `overview-card-${index}`,
           frame: [48 + index * 288, 194, 264, 208],
           style: { fill: theme.colors.surface, stroke: { color: theme.colors.ink, width: 1.5 }, borderRadius: 0, padding: 18 },
-          animation: { effect: "fadeIn", duration: 260, delay: index * 90 },
+          animation: { effect: "fade", duration: 260, delay: index * 90 },
         }),
         text({ id: `overview-card-label-${index}`, frame: [66 + index * 288, 212, 228, 22], text: metric.label, style: theme.textStyles.label }),
         text({ id: `overview-card-value-${index}`, frame: [66 + index * 288, 252, 228, 66], text: metric.value, style: { base: theme.textStyles.metric, color: metric.color, fontSize: metric.value.length > 6 ? 38 : 48 } }),

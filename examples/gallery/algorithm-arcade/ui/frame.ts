@@ -1,4 +1,4 @@
-import { group, line, rect, roundRect, Slide, text, type AuthorChildren, type AuthorNode } from "@faslide/sdk";
+import { group, line, rect, roundRect, Slide, text, type AuthorChildren, type AuthorNode, type TransitionSpec } from "@faslide/sdk";
 import theme from "../theme";
 
 function stripAnimations(value: unknown): unknown {
@@ -17,7 +17,7 @@ export function pageGroup({ id, children }: { id: string; children: AuthorChildr
   return group({
     id,
     frame: [0, 0, 1280, 720],
-    animation: { effect: "fadeIn", start: "withPrevious", duration: 450 },
+    animation: { effect: "fade", start: "withPrevious", duration: 450 },
     children: stripAnimations(children) as AuthorChildren,
   });
 }
@@ -68,7 +68,7 @@ export function logicalGroup({
   id: string;
   frame: [number, number, number, number];
   children: AuthorChildren;
-  animation: { effect: "fadeIn" | "wipe" | "zoom"; start?: "onClick" | "withPrevious" | "afterPrevious"; duration?: number; delay?: number };
+  animation: { effect: "fade" | "wipe" | "zoom"; start?: "onClick" | "withPrevious" | "afterPrevious"; duration?: number; delay?: number };
 }): AuthorNode {
   const [x, y, width, height] = frame;
   return group({
@@ -80,7 +80,7 @@ export function logicalGroup({
 }
 
 export function stagger(_index: number, _step = 120, duration = 350) {
-  return { effect: "fadeIn" as const, start: "onClick" as const, duration };
+  return { effect: "fade" as const, start: "onClick" as const, duration };
 }
 
 export function ArcadeHeader({ index, label }: { index: string; label: string }): AuthorChildren {
@@ -106,7 +106,7 @@ export function arcadeSlide({
   code,
   children,
   notes,
-  transition = "fade",
+  transition = { effect: "fade" },
 }: {
   id: string;
   index: string;
@@ -114,7 +114,7 @@ export function arcadeSlide({
   code: string;
   children: AuthorChildren;
   notes?: string;
-  transition?: "fade" | "push" | "wipe" | "cover" | "dissolve" | "zoom";
+  transition?: TransitionSpec;
 }): Slide {
   return Slide({
     id,
@@ -142,7 +142,7 @@ export function PixelButton({
   label: string;
   fill?: "red" | "blue" | "yellow" | "ink";
   textColor?: "white" | "ink";
-  animation?: { effect: "fadeIn" | "pulse" | "zoom"; start?: "onClick" | "withPrevious" | "afterPrevious"; duration?: number; delay?: number };
+  animation?: { effect: "fade" | "pulse" | "zoom"; start?: "onClick" | "withPrevious" | "afterPrevious"; duration?: number; delay?: number };
 }): AuthorChildren {
   const [x, y, width, height] = frame;
   const color = theme.colors[fill];

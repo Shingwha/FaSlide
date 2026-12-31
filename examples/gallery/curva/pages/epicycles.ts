@@ -76,7 +76,7 @@ export function epicyclesSlide() {
     baselineY: WAVE.baselineY,
     width: WAVE.width,
   });
-  const stepAnimation = { effect: "fadeIn" as const, start: "onClick" as const, duration: 460 };
+  const stepAnimation = { effect: "fade" as const, start: "onClick" as const, duration: 460 };
 
   return plateSlide({
     id: "epicycles",

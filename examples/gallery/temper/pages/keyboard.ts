@@ -29,7 +29,7 @@ export function keyboardSlide() {
       const order = scaleKeys.indexOf(index);
       if (order < 0) return undefined;
       const spec: AnimationSpec = {
-        effect: "fadeIn",
+        effect: "fade",
         start: order === 0 ? "onClick" : "withPrevious",
         delay: order * 110,
         duration: 320,

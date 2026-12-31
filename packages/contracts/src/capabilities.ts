@@ -51,6 +51,7 @@ export const CAPABILITIES = {
   svgImage: { id: "image.svg", level: "native", minimumPowerPoint: "2019", note: "SVG-only embedding; no raster fallback." },
   objectAnimation: { id: "animation.object", level: "native" },
   slideTransition: { id: "animation.transition", level: "native" },
+  morphTransition: { id: "transition.morph", level: "native", minimumPowerPoint: "2019", fallback: "fade" },
   fontEmbedding: { id: "font.embedding", level: "native" },
 } as const satisfies Record<string, Capability>;
 

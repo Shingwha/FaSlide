@@ -52,7 +52,7 @@ describe("project assets", () => {
     writeFileSync(join(root, "outside.gif"), GIF);
     const assets = ["assets/inside.gif", "../outside.gif", join(root, "outside.gif")];
     const doc = {
-      schema: 1,
+      schema: 2,
       meta: { title: "asset test" },
       size: { width: 1280, height: 720 },
       theme: { name: "test", fontFaces: {} },
@@ -83,7 +83,7 @@ describe("project assets", () => {
 
   function imageDoc(assets: string[]): DeckDoc {
     return {
-      schema: 1,
+      schema: 2,
       meta: { title: "asset test" },
       size: { width: 1280, height: 720 },
       theme: { name: "test", fontFaces: {} },

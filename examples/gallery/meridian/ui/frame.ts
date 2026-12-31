@@ -1,11 +1,10 @@
-import { rect, Slide, text, type AuthorChild, type BackgroundInput, type ColorValue } from "@faslide/sdk";
+import { rect, Slide, text, type AuthorChild, type BackgroundInput, type ColorValue, type TransitionSpec } from "@faslide/sdk";
 import { theme } from "../theme";
 
 export const PAGE = { w: 1280, h: 720, m: 64, cw: 1152 };
 const HEADER = { labelY: 25, ruleY: 47, footerRuleY: 678, footerY: 688 };
 
 export type Tone = "light" | "dark";
-export type SlideTransition = "fade" | "push" | "wipe" | "cover" | "dissolve" | "zoom";
 
 export function hRule(id: string, x: number, y: number, w: number, color: ColorValue, thickness = 1) {
   return rect({ id, frame: [x, y, w, thickness], style: { fill: color, stroke: "none" } });
@@ -23,7 +22,7 @@ export function editorialSlide({
   children,
   notes,
   background,
-  transition = "fade",
+  transition = { effect: "fade" },
   contentRight = PAGE.m + PAGE.cw,
 }: {
   id: string;
@@ -33,7 +32,7 @@ export function editorialSlide({
   children: readonly AuthorChild[];
   notes?: string;
   background?: BackgroundInput;
-  transition?: SlideTransition;
+  transition?: TransitionSpec;
   contentRight?: number;
 }): Slide {
   const dark = tone === "dark";

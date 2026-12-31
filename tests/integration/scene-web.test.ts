@@ -67,7 +67,7 @@ const textBody: ResolvedTextBody = {
 };
 
 const scene: Scene = {
-  schema: 1,
+  schema: 2,
   name: "Renderer Test",
   size: { width: 1280, height: 720 },
   meta: { title: "Renderer Test" },

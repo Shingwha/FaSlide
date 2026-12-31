@@ -209,7 +209,7 @@ function receiptSlide(v: ReceiptVariant): Slide {
 
   return Slide({
     id: v.id,
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.desk,
     notes: v.notes,
     children,

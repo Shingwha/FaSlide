@@ -155,7 +155,7 @@ function stepsSlide(): Slide {
   nodes.push(...footer());
   return Slide({
     id: "manual-steps",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.paper,
     notes: "USER MANUAL 2027 — card 01 / 02. Four illustrated steps: open the package on 1 January 00:00, use once a day for 24 hours, do not fold, expires after 365 days on 31 December. Icons are native lines, paths, ellipses and text.",
     children: nodes,
@@ -207,7 +207,7 @@ function packSlide(): Slide {
 
   return Slide({
     id: "manual-contents",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.paper,
     notes: "USER MANUAL 2027 — card 02 / 02, package contents: one 2027, 365 days, 12 months, 104 weekend days (52 Saturdays + 52 Sundays — verified for 2027), one fresh start and zero regret pills.",
     children: nodes,

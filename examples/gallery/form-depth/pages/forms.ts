@@ -11,7 +11,7 @@ export function volumeSlide(): Slide {
   const sphereCamera = { yaw: -0.45, pitch: 0.25, scale: 1, centerX: 1002, centerY: 372 };
   return Slide({
     id: "volume",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.background,
     children: [
       StudyTitle({ id: "volume-heading", title: "Volume", subtitle: "体量，是空间的起点。" }),
@@ -39,7 +39,7 @@ export function viewpointSlide(): Slide {
   const labels = ["OBLIQUE", "PERSPECTIVE", "TOP"];
   return Slide({
     id: "viewpoint",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.background,
     children: [
       StudyTitle({ id: "viewpoint-heading", title: "Viewpoint", subtitle: "同一个形体，不同的空间读法。" }),
@@ -65,7 +65,7 @@ export function surfaceSlide(): Slide {
   });
   return Slide({
     id: "surface",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.background,
     children: [
       StudyTitle({ id: "surface-heading", title: "Surface", subtitle: "曲面在扭转中显露出结构。" }),

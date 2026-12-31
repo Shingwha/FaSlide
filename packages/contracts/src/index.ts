@@ -9,3 +9,5 @@ export * from "./values";
 export * from "./presets";
 export * from "./geometry";
 export * from "./powerpoint";
+export * from "./motion";
+export * from "./transition";

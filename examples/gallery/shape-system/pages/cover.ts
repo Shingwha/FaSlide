@@ -20,7 +20,7 @@ function pill(id: string, x: number, label: string, width: number) {
 export function coverSlide(): Slide {
   return Slide({
     id: "cover",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.background,
     notes: [
       "SHAPE SYSTEM — cover.",

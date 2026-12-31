@@ -25,7 +25,7 @@ export function formulaSlide() {
             id: `formula-card-${card.id}`,
             frame: [x, 194, 368, 400],
             style: { fill: card.fill, stroke: { color: theme.colors.ink, width: 1.5 }, borderRadius: 0, padding: 22 },
-            animation: { effect: "fadeIn", duration: 260, delay: index * 100 },
+            animation: { effect: "fade", duration: 260, delay: index * 100 },
           }),
           text({ id: `formula-label-${card.id}`, frame: [x + 24, 218, 320, 22], text: card.label, style: { base: theme.textStyles.label, color: card.accent } }),
           equation({ id: `formula-equation-${card.id}`, frame: [x + 24, 270, 320, 84], latex: card.formula, fontSize: 36, color: card.ink }),

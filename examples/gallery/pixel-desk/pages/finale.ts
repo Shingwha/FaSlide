@@ -28,7 +28,7 @@ export function finaleSlide(): Slide {
 
   return Slide({
     id: "finale",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.background,
     notes: [
       "Colophon. All artwork is native shapes and text; no screenshots or bitmaps.",

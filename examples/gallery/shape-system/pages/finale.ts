@@ -32,7 +32,7 @@ export function finaleSlide(): Slide {
 
   return Slide({
     id: "finale",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.ink,
     notes: [
       "Colophon. Twelve shots, zero images: every icon, illustration, app UI and component is made from native PowerPoint shapes and text.",

@@ -52,7 +52,7 @@ function bandNodes(band: RibbonBand): AuthorChild[] {
 
 export function ribbonSlide() {
   const bands = ribbonBands({ x: PLATE.x, y: PLATE.y, width: PLATE.width, height: PLATE.height });
-  const layerAnimation = { effect: "fadeIn" as const, start: "onClick" as const, duration: 520 };
+  const layerAnimation = { effect: "fade" as const, start: "onClick" as const, duration: 520 };
   const layers: readonly (readonly RibbonBand[])[] = [0, 1, 2].map((layer) =>
     bands.filter((band) => band.layer === layer).sort((left, right) => (left.scheme === "paper" ? 1 : 0) - (right.scheme === "paper" ? 1 : 0) || left.index - right.index),
   );

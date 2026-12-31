@@ -149,6 +149,9 @@ Tests are contract-oriented and compact:
 - `tests/integration/scene-web.test.ts` — browser projection of preset shapes, text, equations, charts, tables, pictures, connectors, gradients, patterns, and glow.
 - `tests/integration/gallery-build.test.ts` — Scene Bundle, resource, PPTX, manifest, and static-server contracts.
 - `tests/unit/contracts/presets.test.ts` — preset evaluation at frame size (paths, text rect, sites), side matching, and non-zero winding boolean.
+- `tests/unit/contracts/motion.test.ts` — motion effect registry, parameter validation, timeline scheduler, and path presets.
+- `tests/integration/motion-pptx.test.ts` — object animation preset metadata, behavior XML, timing options, and animation diagnostics.
+- `tests/integration/transition-pptx.test.ts` — classic transitions, Morph `mc:AlternateContent` output, and transition diagnostics.
 - `tests/unit/**` — fonts, formula conversion, project assets, and compiler units.
 
 Avoid micro-tests for every field and large snapshots. Prefer behavior assertions

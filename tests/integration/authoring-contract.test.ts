@@ -139,7 +139,7 @@ describe("v3 authoring schema and compilation", () => {
       children: [
         StatCard({ label: "A" }),
         StatCard({ label: "B" }),
-        SDK.group({ id: "g", frame: [300, 200, 100, 80], animation: { effect: "fadeIn" }, children: [SDK.rect({ frame: [0, 0, 20, 20], style: { fill: theme.colors.primary } })] }),
+        SDK.group({ id: "g", frame: [300, 200, 100, 80], animation: { effect: "fade" }, children: [SDK.rect({ frame: [0, 0, 20, 20], style: { fill: theme.colors.primary } })] }),
         SDK.container({ id: "row", frame: [50, 320, 300, 80], display: "flex", flexDirection: "row", gap: 16, children: [SDK.rect({ size: { width: 40, height: 40 }, style: { fill: theme.colors.accent } }), SDK.rect({ size: { width: 40, height: 40 }, style: { fill: theme.colors.primary } })] }),
         SDK.container({ id: "grid", frame: [50, 420, 300, 100], display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, children: [SDK.rect({ size: { width: 40, height: 40 }, style: { fill: theme.colors.accent } }), SDK.rect({ size: { width: 40, height: 40 }, style: { fill: theme.colors.primary } })] }),
       ],
@@ -150,7 +150,7 @@ describe("v3 authoring schema and compilation", () => {
     expect(first.diagnostics).toEqual([]);
     expect(JSON.stringify(first.scene)).toBe(JSON.stringify(second.scene));
     expect(first.scene.pages[0]!.nodes.map((node) => node.id)).toEqual(["p:n0", "p:n1", "g", "p:n3", "p:n4", "p:n5", "p:n6"]);
-    expect(first.scene.pages[0]!.motion?.animations.map((item) => [item.target, item.effect])).toEqual([["g", "fadeIn"]]);
+    expect(first.scene.pages[0]!.motion?.groups[0]!.beats[0]!.effects.map((item) => [item.motion.target, item.motion.effect])).toEqual([["g", "fade"]]);
 
     const duplicate = await compileDeck(SDK.Presentation({ title: "Duplicate", theme, sections: [SDK.Section({ slides: [SDK.Slide({ id: "p", children: [StatCard({ id: "same", label: "A" }), StatCard({ id: "same", label: "B" })] })] })] }), { fonts });
     expect(duplicate.diagnostics.map((item) => item.code)).toContain("DOC_DUPLICATE_ID");
@@ -214,8 +214,8 @@ describe("v3 authoring schema and compilation", () => {
       ["negative radius", () => [SDK.roundRect({ frame: [0, 0, 100, 60], style: { borderRadius: -1 } })], "VALUE_INVALID"],
       ["table opacity", () => [SDK.table({ frame: [0, 0, 100, 80], columns: [100], rows: [[SDK.cell({ text: "x" })]], opacity: 0.5 } as any)], "OPACITY_UNSUPPORTED"],
       ["chart opacity", () => [SDK.chart({ frame: [0, 0, 200, 120], type: "column", categories: ["A"], series: [{ name: "s", values: [1] }], opacity: 0.5 } as any)], "OPACITY_UNSUPPORTED"],
-      ["equation animation", () => [SDK.equation({ frame: [0, 0, 160, 60], latex: "x^2", animation: { effect: "fadeIn" } } as any)], "MOTION_TARGET_UNSUPPORTED"],
-      ["container animation", () => [SDK.container({ frame: [0, 0, 100, 80], display: "flex", animation: { effect: "fadeIn" }, children: [] } as any)], "MOTION_TARGET_UNSUPPORTED"],
+      ["equation animation", () => [SDK.equation({ frame: [0, 0, 160, 60], latex: "x^2", animation: { effect: "fade" } } as any)], "MOTION_TARGET_UNSUPPORTED"],
+      ["container animation", () => [SDK.container({ frame: [0, 0, 100, 80], display: "flex", animation: { effect: "fade" }, children: [] } as any)], "MOTION_TARGET_UNSUPPORTED"],
       ["group opacity with equation", () => [SDK.group({ opacity: 0.5, children: [SDK.rect({ frame: [0, 0, 10, 10], style: { fill: "#000000" } }), SDK.equation({ frame: [20, 0, 50, 30], latex: "x" })] })], "OPACITY_UNSUPPORTED"],
     ];
     for (const [name, children, code] of cases) {

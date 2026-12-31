@@ -63,7 +63,7 @@ function chart(overrides: Partial<ResolvedChartSpec> = {}, styleOverrides: Parti
 
 function renderChart(chartSpec: ResolvedChartSpec, size = { width: 400, height: 280 }) {
   const scene: Scene = {
-    schema: 1,
+    schema: 2,
     name: "Chart Test",
     size,
     meta: { title: "Chart Test" },

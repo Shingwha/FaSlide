@@ -11,7 +11,7 @@ const PRINCIPLES = [
 export function finaleSlide(): Slide {
   return Slide({
     id: "finale",
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.paper!,
     notes: "终页：视错觉不是眼睛的故障，而是大脑预测机制的副产品。表格汇总九张图版的机制与启示。",
     children: [

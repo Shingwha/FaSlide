@@ -55,7 +55,7 @@ export function confettiCard(card: ConfettiCard): Slide {
 
   return Slide({
     id: card.id,
-    transition: "fade",
+    transition: { effect: "fade" },
     background: theme.colors.paper,
     notes: card.notes,
     children: [

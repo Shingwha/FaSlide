@@ -1,4 +1,4 @@
-import { rect, Slide, text, type AuthorChild } from "@faslide/sdk";
+import { rect, Slide, text, type AuthorChild, type TransitionSpec } from "@faslide/sdk";
 import theme from "../theme";
 
 export const PAGE = { width: 1080, height: 1080, margin: 64, contentWidth: 952 };
@@ -30,7 +30,7 @@ export function shotSlide({
   subtitle,
   children,
   notes,
-  transition = "fade",
+  transition = { effect: "fade" },
 }: {
   id: string;
   index: string;
@@ -39,7 +39,7 @@ export function shotSlide({
   subtitle: string;
   children: readonly AuthorChild[];
   notes: string;
-  transition?: "fade" | "push" | "wipe" | "cover" | "dissolve" | "zoom";
+  transition?: TransitionSpec;
 }): Slide {
   return Slide({
     id,
