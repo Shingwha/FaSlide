@@ -3,6 +3,7 @@ import { type PaintDef, type ResolvedPaint, type ResolvedTableCellBorder, type R
 
 import { resolveColor } from "@faslide/ir";
 
+import { resolvePaintValue } from "../resolve/values";
 import { layoutTextBody, type TextLayoutContext, type TextLayoutResult } from "./text";
 
 export interface TableLayoutResult {
@@ -26,34 +27,8 @@ interface Placement {
   columnIndex: number;
 }
 
-function resolvePaintDef(theme: TextLayoutContext["theme"], scheme: string, paint: PaintDef): ResolvedPaint {
-  if (paint.kind === "solid") {
-    return {
-      kind: "solid",
-      color: resolveColor(theme, scheme, paint.color),
-      ...(paint.opacity !== undefined ? { opacity: paint.opacity } : {}),
-    };
-  }
-  if (paint.kind === "pattern") {
-    return {
-      kind: "pattern",
-      pattern: paint.pattern,
-      foreground: resolveColor(theme, scheme, paint.foreground),
-      background: resolveColor(theme, scheme, paint.background),
-    };
-  }
-  const stops = paint.stops.map((stop) => ({
-    position: stop.position,
-    color: resolveColor(theme, scheme, stop.color),
-    ...(stop.opacity !== undefined ? { opacity: stop.opacity } : {}),
-  }));
-  return paint.kind === "radialGradient"
-    ? { kind: "radialGradient", stops, ...(paint.focus ? { focus: { ...paint.focus } } : {}) }
-    : { kind: "linearGradient", angle: paint.angle, stops };
-}
-
-export function resolvePaint(theme: TextLayoutContext["theme"], scheme: string, paint: PaintDef): ResolvedPaint {
-  return resolvePaintDef(theme, scheme, paint);
+function resolvePaint(theme: TextLayoutContext["theme"], scheme: string, paint: PaintDef): ResolvedPaint {
+  return resolvePaintValue(paint, (role) => resolveColor(theme, scheme, role))!;
 }
 
 function cellPlainText(cell: TableCellDef): string {

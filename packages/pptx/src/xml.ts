@@ -1,4 +1,5 @@
 /** Shared XML builders, escaping and DrawingML color helpers for the whole PPTX package. */
+import { parseHex } from "@faslide/contracts";
 
 export const XML_DECL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 
@@ -88,11 +89,14 @@ export interface ParsedHexColor {
 }
 
 export function parseHexColor(color: string): ParsedHexColor {
-  const raw = color.trim();
-  const match = /^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$/.exec(raw);
-  if (!match) throw new Error(`颜色必须是 #RRGGBB 或 #RRGGBBAA，收到 ${color}`);
-  const rgb = match[1]!.toUpperCase();
-  return { rgb, alpha: match[2] ? Number.parseInt(match[2], 16) / 255 : 1 };
+  let rgba;
+  try {
+    rgba = parseHex(color.trim());
+  } catch {
+    throw new Error(`颜色必须是 #RRGGBB 或 #RRGGBBAA，收到 ${color}`);
+  }
+  const hex = (value: number) => Math.round(value).toString(16).padStart(2, "0");
+  return { rgb: `${hex(rgba.r)}${hex(rgba.g)}${hex(rgba.b)}`.toUpperCase(), alpha: rgba.a };
 }
 
 /** DrawingML sRGB color with optional alpha. */

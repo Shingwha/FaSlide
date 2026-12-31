@@ -125,12 +125,6 @@ export interface ShapeStyleInput {
 
 export type ShapeStyleLike = ShapeStyleInput | ShapeStyleRef;
 
-export interface PictureStyleInput {
-  stroke?: StrokeValue;
-  boxShadow?: ShadowValue;
-  borderRadius?: RadiusValue;
-}
-
 export interface TableHeaderStyleInput {
   fill?: FillValue;
   text?: TextStyleLike;

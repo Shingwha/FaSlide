@@ -12,3 +12,6 @@ __pycache__/
 /projects/
 .faslide/
 /specs/
+
+examples/gallery/**/*.pptx
+examples/gallery/**/render/

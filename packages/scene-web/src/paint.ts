@@ -1,32 +1,20 @@
 import type { ResolvedGlow, ResolvedPaint, ResolvedShadow, ResolvedStroke } from "@faslide/ir";
+import { parseHex, type RGBA } from "@faslide/contracts";
 
 import { patternDef } from "./patterns";
 
 
 export const SVG_NS = "http://www.w3.org/2000/svg";
 
-interface Rgba {
-  r: number;
-  g: number;
-  b: number;
-  a: number;
+export function parseColor(value: string): RGBA {
+  try {
+    return parseHex(value.trim());
+  } catch {
+    return { r: 0, g: 0, b: 0, a: 1 };
+  }
 }
 
-const HEX_RE = /^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$/;
-
-export function parseColor(value: string): Rgba {
-  const match = HEX_RE.exec(value.trim());
-  if (!match) return { r: 0, g: 0, b: 0, a: 1 };
-  const hex = match[1]!;
-  return {
-    r: Number.parseInt(hex.slice(0, 2), 16),
-    g: Number.parseInt(hex.slice(2, 4), 16),
-    b: Number.parseInt(hex.slice(4, 6), 16),
-    a: match[2] ? Number.parseInt(match[2], 16) / 255 : 1,
-  };
-}
-
-function rgbHex(value: string): string {
+export function rgbHex(value: string): string {
   const c = parseColor(value);
   const h = (n: number) => Math.round(n).toString(16).padStart(2, "0");
   return `#${h(c.r)}${h(c.g)}${h(c.b)}`;
@@ -38,11 +26,9 @@ export function rgbaCss(value: string, alphaMultiplier = 1): string {
 }
 
 /** Canonical gradient angle: clockwise from left→right in screen coordinates (DrawingML-style). */
-function directionVector(angleDeg: number): { x: number; y: number; cx: number; cy: number; nx: number; ny: number } {
+function directionVector(angleDeg: number): { x: number; y: number } {
   const rad = (angleDeg * Math.PI) / 180;
-  const dx = Math.cos(rad);
-  const dy = Math.sin(rad);
-  return { x: dx, y: dy, cx: 0.5, cy: 0.5, nx: -dy, ny: dx };
+  return { x: Math.cos(rad), y: Math.sin(rad) };
 }
 
 export function cssGradient(angleDeg: number, stops: Array<{ position: number; color: string; opacity?: number }>): string {
@@ -54,6 +40,28 @@ export function cssGradient(angleDeg: number, stops: Array<{ position: number; c
     .map((stop) => `${rgbaCss(stop.color, stop.opacity ?? 1)} ${Math.max(0, Math.min(1, stop.position)) * 100}%`)
     .join(", ");
   return `linear-gradient(${cssAngle.toFixed(3)}deg, ${colorStops})`;
+}
+
+function patternCss(pattern: ResolvedPaint & { kind: "pattern" }): string {
+  const tile = patternDef(pattern.pattern, rgbHex(pattern.foreground), rgbHex(pattern.background), "sf-tile");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8">${tile}<rect width="8" height="8" fill="url(#sf-tile)"/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
+/** CSS background value for a resolved paint (solid, gradients, or an approximate pattern tile). */
+export function paintToCss(paint: ResolvedPaint | undefined): string {
+  if (!paint) return "transparent";
+  if (paint.kind === "solid") return rgbaCss(paint.color, paint.opacity ?? 1);
+  if (paint.kind === "linearGradient") return cssGradient(paint.angle, paint.stops);
+  if (paint.kind === "radialGradient") {
+    const focus = paint.focus ?? { x: 0.5, y: 0.5 };
+    const stops = [...paint.stops]
+      .sort((left, right) => left.position - right.position)
+      .map((stop) => `${rgbaCss(stop.color, stop.opacity ?? 1)} ${Math.max(0, Math.min(1, stop.position)) * 100}%`)
+      .join(", ");
+    return `radial-gradient(circle at ${focus.x * 100}% ${focus.y * 100}%, ${stops})`;
+  }
+  return patternCss(paint);
 }
 
 export function paintToSvg(paint: ResolvedPaint | undefined, idPrefix: string): { defs: string; fill: string; fillOpacity?: number; url?: string } {
@@ -108,10 +116,21 @@ export function shadowFilterDef(shadow: ResolvedShadow | undefined, idPrefix: st
   return { defs, filter: `url(#${id})` };
 }
 
-/** Approximate DrawingML glow with a CSS drop-shadow on the node wrapper. */
-export function glowCss(glow: ResolvedGlow | undefined): string | undefined {
-  if (!glow) return undefined;
-  return `drop-shadow(0 0 ${Math.max(0, glow.radius / 2)}px ${rgbaCss(glow.color, glow.opacity ?? 1)})`;
+/** Approximate DrawingML glow with an SVG blur/merge filter behind the shape. */
+export function glowFilterDef(glow: ResolvedGlow | undefined, idPrefix: string): { defs: string; filter?: string } {
+  if (!glow) return { defs: "" };
+  const c = parseColor(glow.color);
+  const opacity = Math.max(0, Math.min(1, c.a * (glow.opacity ?? 1)));
+  const id = `sfglow-${idPrefix}`;
+  const std = Math.max(0, glow.radius / 2);
+  const defs =
+    `<filter id="${id}" x="-60%" y="-60%" width="220%" height="220%" color-interpolation-filters="sRGB">` +
+    `<feGaussianBlur in="SourceAlpha" stdDeviation="${std}" result="blur"/>` +
+    `<feFlood flood-color="${rgbHex(glow.color)}" flood-opacity="${opacity.toFixed(4)}" result="color"/>` +
+    `<feComposite in="color" in2="blur" operator="in" result="glow"/>` +
+    `<feMerge><feMergeNode in="glow"/><feMergeNode in="SourceGraphic"/></feMerge>` +
+    `</filter>`;
+  return { defs, filter: `url(#${id})` };
 }
 
 export function strokeAttributes(stroke: ResolvedStroke | undefined): Record<string, string | number> {

@@ -1,8 +1,7 @@
 import type { ImageMaskDef, ScenePictureNode } from "@faslide/ir";
+import { scaledPathCommandsToD, shapePaths } from "@faslide/contracts";
 
 import { parseColor, rgbaCss, setAttrs, SVG_NS, strokeAttributes } from "./paint";
-import { shapePaths } from "./preset-geometry.js";
-import { scaledPathCommandsToD } from "./shape";
 import type { SceneResources } from "./fonts";
 
 export function renderImageContent(

@@ -91,6 +91,16 @@ export default Presentation({
 });
 ```
 
+Build, render, and inspect:
+
+```text
+faslide build my-deck/deck.ts -o my-deck/my-deck.pptx
+faslide render my-deck/deck.ts                 # writes my-deck/render/<pptx-name>-01.png, -02.png, ...
+faslide render my-deck/deck.ts --pages 3       # re-render only page 3
+faslide render my-deck/deck.ts --out tmp/pngs  # custom output directory
+```
+
+
 ## 2. Text + shape
 
 Put text inside a shape with `textFrame`. Use `padding`, `textAlign`, and `verticalAnchor` together.
@@ -141,6 +151,44 @@ roundRect({
 });
 ```
 
+### Fills and effects
+
+Radial gradients, preset patterns, and glow:
+
+```ts
+import { ellipse, rect } from "@faslide/sdk";
+import theme from "./theme";
+
+ellipse({
+  frame: [80, 120, 220, 220],
+  style: {
+    fill: { kind: "radialGradient", focus: { x: 0.4, y: 0.35 }, stops: [{ position: 0, color: "#FFFFFF" }, { position: 1, color: theme.colors.primary }] },
+    glow: { color: "#F59E0B", radius: 18, opacity: 0.8 },
+  },
+});
+
+rect({
+  frame: [360, 120, 260, 160],
+  style: { fill: { kind: "pattern", pattern: "pct20", foreground: theme.colors.primary, background: "#FFFFFF" } },
+});
+```
+
+### Boolean shapes
+
+Combine rect, roundRect, ellipse, preset, or path shapes into one editable freeform path:
+
+```ts
+import { boolean, rect, ellipse } from "@faslide/sdk";
+import theme from "./theme";
+
+boolean({
+  op: "subtract",
+  shapes: [rect({ frame: [80, 120, 360, 240] }), ellipse({ frame: [200, 180, 240, 240] })],
+  style: { fill: theme.colors.primary },
+});
+```
+
+
 ## 3. Inline text styles
 
 Mix normal text, color, italic, underline, strike, bold, size, tracking, and a different font in one paragraph.
@@ -186,7 +234,31 @@ text({
 });
 ```
 
-## 4. Tables
+## 4. Pictures
+
+Native masks for photos — ellipse, rounded rect, any preset shape, or a custom path:
+
+```ts
+import { picture, type PictureClip } from "@faslide/sdk";
+
+picture({ src: "assets/hero.jpg", frame: [0, 0, 560, 720], objectFit: "cover", style: { clip: { kind: "preset", name: "plaque" } } });
+picture({ src: "assets/hero.jpg", frame: [40, 40, 320, 320], style: { clip: { kind: "ellipse" } } });
+picture({ src: "assets/hero.jpg", frame: [400, 40, 320, 320], style: { clip: { kind: "roundRect", radius: 28 } } });
+picture({
+  src: "assets/hero.jpg", frame: [40, 400, 320, 320],
+  style: { clip: { kind: "path", viewBox: { width: 100, height: 100 }, commands: [
+    { type: "M", x: 0, y: 0 }, { type: "L", x: 100, y: 0 }, { type: "L", x: 100, y: 60 }, { type: "C", c1x: 60, c1y: 100, c2x: 40, c2y: 60, x: 0, y: 100 }, { type: "Z" },
+  ] } },
+});
+
+// One source image across detached windows: reuse the same src with different clips.
+export function photoWindows(src: string, windows: Array<{ frame: [number, number, number, number]; clip: PictureClip }>) {
+  return windows.map(({ frame, clip }) => picture({ src, frame, objectFit: "cover", style: { clip } }));
+}
+```
+
+
+## 5. Tables
 
 Basic table with a theme style:
 
@@ -222,7 +294,7 @@ table({
 });
 ```
 
-## 5. Charts
+## 6. Charts
 
 Column chart with a theme chart style:
 
@@ -337,7 +409,7 @@ ChartCard({
 });
 ```
 
-## 6. Layout + functions
+## 7. Layout + functions
 
 Flex row and Grid:
 
@@ -494,14 +566,11 @@ group({
 });
 ```
 
-### 6.1 Parametric composition helpers
-
-Reusable layout functions are ordinary TS — put them in `ui/` and return plain nodes. Example: an arc of picture cards (fan/arch row), and a clipped photo wall:
+Parametric composition helpers — reusable layout functions are ordinary TS; put them in `ui/` and return plain nodes:
 
 ```ts
-import { picture, roundRect, text, type PictureClip } from "@faslide/sdk";
+import { picture, text } from "@faslide/sdk";
 
-// Place cards along an arc; the center rises and outer cards tilt slightly.
 export function arcRow(centerX: number, baseY: number, radius: number, items: { src: string; caption: string }[]) {
   return items.map((item, index) => {
     const angle = -Math.PI / 3 + (index / Math.max(1, items.length - 1)) * (Math.PI * 2) / 3;
@@ -514,14 +583,40 @@ export function arcRow(centerX: number, baseY: number, radius: number, items: { 
     ];
   });
 }
-
-// One source image across detached windows: reuse the same src with different path clips.
-export function photoWindows(src: string, windows: Array<{ frame: [number, number, number, number]; clip: PictureClip }>) {
-  return windows.map(({ frame, clip }) => picture({ src, frame, objectFit: "cover", style: { clip } }));
-}
 ```
 
-## 7. Animation
+
+## 8. Connectors
+
+Bound flow lines — `side` anchors resolve to native connection sites on top-level shapes (see [api.md §8](api.md#8-connectors) for connection-site order):
+
+```ts
+import { connector, ellipse, roundRect } from "@faslide/sdk";
+import theme from "./theme";
+
+const a = roundRect({ id: "step-a", frame: [80, 160, 200, 96], style: theme.shapeStyles.card, textFrame: { text: "Input" } });
+const b = roundRect({ id: "step-b", frame: [520, 320, 200, 96], style: theme.shapeStyles.card, textFrame: { text: "Output" } });
+const wire = connector({
+  from: { node: "step-a", side: "right" },     // roundRect right = site 3
+  to: { node: "step-b", side: "left" },        // roundRect left = site 1
+  routing: "elbow",
+  endArrow: "triangle",
+  style: { stroke: { color: theme.colors.primary, width: 2 } },
+});
+
+const oval = ellipse({ id: "oval", frame: [80, 460, 180, 96], style: theme.shapeStyles.card });
+// Ellipse has 8 sites (0 top, 1 upper-left, 2 left, 3 lower-left, 4 bottom, 5 lower-right, 6 right, 7 upper-right).
+const back = connector({ from: { node: "oval", side: "right" }, to: { node: "step-b", side: "bottom" }, routing: "curved" });
+const diagonal = connector({ from: { node: "oval", site: 7 }, to: { node: "step-a", side: "bottom" }, routing: "straight" });
+
+// Free points, no binding:
+connector({ from: [120, 600], to: [520, 600] });
+```
+
+Use `side` anchors (defaults `right` → `left`) for ordinary flows; use `site` for the extra 45° points on ellipses (1/3/5/7) or a known native index on another preset shape. Bound endpoints stay glued when shapes move in PowerPoint, and elbow/curved geometry is re-routed natively when the layout changes. Non-preset targets (paths, lines, groups, tables, charts, pictures) anchor visually with `CONNECTOR_UNBOUND`.
+
+
+## 9. Animation
 
 ```ts
 import { rect, roundRect, text } from "@faslide/sdk";
@@ -578,83 +673,7 @@ ellipse({
 });
 ```
 
-## 8. Creative capabilities
-
-Picture clipping — native masks for photos:
-
-```ts
-picture({ src: "assets/hero.jpg", frame: [0, 0, 560, 720], objectFit: "cover", style: { clip: { kind: "preset", name: "plaque" } } });
-picture({ src: "assets/hero.jpg", frame: [40, 40, 320, 320], style: { clip: { kind: "ellipse" } } });
-picture({ src: "assets/hero.jpg", frame: [400, 40, 320, 320], style: { clip: { kind: "roundRect", radius: 28 } } });
-picture({
-  src: "assets/hero.jpg", frame: [40, 400, 320, 320],
-  style: { clip: { kind: "path", viewBox: { width: 100, height: 100 }, commands: [
-    { type: "M", x: 0, y: 0 }, { type: "L", x: 100, y: 0 }, { type: "L", x: 100, y: 60 }, { type: "C", c1x: 60, c1y: 100, c2x: 40, c2y: 60, x: 0, y: 100 }, { type: "Z" },
-  ] } },
-});
-```
-
-Boolean shapes — combine geometry into one editable freeform path:
-
-```ts
-import { boolean, rect, ellipse } from "@faslide/sdk";
-
-boolean({
-  op: "subtract",
-  shapes: [rect({ frame: [80, 120, 360, 240] }), ellipse({ frame: [200, 180, 240, 240] })],
-  style: { fill: theme.colors.primary },
-});
-```
-
-Radial gradient, pattern fill, and glow:
-
-```ts
-ellipse({
-  frame: [80, 120, 220, 220],
-  style: {
-    fill: { kind: "radialGradient", focus: { x: 0.4, y: 0.35 }, stops: [{ position: 0, color: "#FFFFFF" }, { position: 1, color: theme.colors.primary }] },
-    glow: { color: "#F59E0B", radius: 18, opacity: 0.8 },
-  },
-});
-
-rect({
-  frame: [360, 120, 260, 160],
-  style: { fill: { kind: "pattern", pattern: "pct20", foreground: theme.colors.primary, background: "#FFFFFF" } },
-});
-```
-
-Connectors with native bindings — `side` anchors use the shape's native connection sites (see [api.md](api.md#connectors-and-native-binding) for the site tables):
-
-```ts
-import { connector, ellipse, roundRect } from "@faslide/sdk";
-
-const a = roundRect({ id: "step-a", frame: [80, 160, 200, 96], style: theme.shapeStyles.card, textFrame: { text: "Input" } });
-const b = roundRect({ id: "step-b", frame: [520, 320, 200, 96], style: theme.shapeStyles.card, textFrame: { text: "Output" } });
-const wire = connector({
-  from: { node: "step-a", side: "right" },     // roundRect right = site 3
-  to: { node: "step-b", side: "left" },        // roundRect left = site 1
-  routing: "elbow",
-  endArrow: "triangle",
-  style: { stroke: { color: theme.colors.primary, width: 2 } },
-});
-
-const oval = ellipse({ id: "oval", frame: [80, 460, 180, 96], style: theme.shapeStyles.card });
-// Ellipse has 8 sites (0 top, 1 upper-left, 2 left, 3 lower-left, 4 bottom, 5 lower-right, 6 right, 7 upper-right).
-const back = connector({ from: { node: "oval", side: "right" }, to: { node: "step-b", side: "bottom" }, routing: "curved" });
-const diagonal = connector({ from: { node: "oval", site: 7 }, to: { node: "step-a", side: "bottom" }, routing: "straight" });
-```
-
-Use `side` anchors (defaults `right` → `left`) for ordinary flows; use `site` for the extra 45° points on ellipses (1/3/5/7) or a known native index on another shape. Bound endpoints stay glued when shapes move in PowerPoint, and elbow/curved geometry is re-routed natively when the layout changes.
-
-Render and inspect (CLI):
-
-```text
-faslide render <deck-folder>/deck.ts            # writes <deck-folder>/render/<pptx-name>-01.png, -02.png, ...
-faslide render <deck-folder> --pages 3          # re-render only page 3
-faslide render <deck-folder> --name math --scale 2
-```
-
-## 9. Common errors
+## 10. Common errors
 
 | Error | Typical fix |
 |---|---|
@@ -672,4 +691,5 @@ faslide render <deck-folder> --name math --scale 2
 | `CAPABILITY_VERSION` | Use a target version that supports the feature, such as modern PowerPoint for ChartEx |
 | `MOTION_PARAM_INVALID` | Remove `duration` from instant effects or use the documented parameter range |
 | `CONNECTOR_ANCHOR` | The connector references a node id that is missing on the same slide |
-| `CONNECTOR_UNBOUND` | Warning only; bind to a top-level rect, roundRect, or ellipse, or pass an explicit `site` |
+| `CONNECTOR_UNBOUND` | Warning only; bind to a top-level rect, roundRect, ellipse, or preset shape, or pass a valid `site` |
+| `PREVIEW_APPROXIMATION` | Warning (render only): the PNG preview approximates glow or pattern fills; PowerPoint is the reference |

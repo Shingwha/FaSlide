@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { compileProject, type Compilation } from "@faslide/compiler";
 import { diagnostic, type Diagnostic } from "@faslide/contracts";
@@ -6,6 +6,7 @@ import { diagnostic, type Diagnostic } from "@faslide/contracts";
 import { capturePages, findBrowser } from "./browser";
 import { getBrowserRuntime } from "./browser-runtime";
 import { renderHtml, type RenderResources } from "./html";
+import { previewApproximationDiagnostics } from "./approximations";
 
 export interface RenderOptions {
   outDir?: string;
@@ -40,23 +41,16 @@ function buildResources(compilation: Compilation): RenderResources {
   return { fonts, images };
 }
 
-function deckDirOf(entry: string): string {
-  const absolute = resolve(entry);
-  return statSync(absolute).isDirectory() ? absolute : dirname(absolute);
-}
-
-function resolvePrefix(entry: string, sectionIds: readonly string[], explicit?: string): string {
+function resolvePrefix(rootDir: string, entry: string, sectionIds: readonly string[], explicit?: string): string {
   const requested = explicit?.trim();
   if (requested) return requested;
   const absolute = resolve(entry);
-  const dir = deckDirOf(entry);
-  const pptx = readdirSync(dir).filter((file) => file.toLowerCase().endsWith(".pptx"));
+  const pptx = readdirSync(rootDir).filter((file) => file.toLowerCase().endsWith(".pptx") && !file.startsWith("~$"));
   if (pptx.length === 1) return basename(pptx[0]!, extname(pptx[0]!));
   const sectionId = sectionIds.find((id) => !/^section-\d+$/.test(id));
   if (sectionId) return sectionId;
-  if (statSync(absolute).isDirectory()) return basename(absolute);
   const stem = basename(absolute, extname(absolute));
-  return /^(?:deck|index)$/i.test(stem) ? basename(dir) : stem;
+  return /^(?:deck|index)$/i.test(stem) ? basename(rootDir) : stem;
 }
 
 function resolvePageIndexes(requested: readonly number[] | undefined, count: number): number[] | undefined {
@@ -74,6 +68,7 @@ export async function renderDeck(entry: string, options: RenderOptions = {}): Pr
   const compilation = await compileProject(entry, { allowFontDownload: false });
   const errors = compilation.diagnostics.filter((item) => item.severity === "error");
   if (errors.length) return { ok: false, diagnostics: compilation.diagnostics };
+  const diagnostics = [...compilation.diagnostics, ...previewApproximationDiagnostics(compilation.scene)];
   const pages = compilation.scene.pages;
   if (pages.length === 0) {
     return { ok: false, diagnostics: [diagnostic("error", "RENDER_FAILED", "Presentation has no pages to render.")] };
@@ -86,8 +81,9 @@ export async function renderDeck(entry: string, options: RenderOptions = {}): Pr
   if (!Number.isFinite(scale) || scale <= 0) {
     return { ok: false, diagnostics: [diagnostic("error", "RENDER_FAILED", "--scale must be a positive number.")] };
   }
-  const prefix = resolvePrefix(entry, compilation.sectionIds, options.name);
-  const outDir = options.outDir ? resolve(options.outDir) : join(deckDirOf(entry), "render");
+  const rootDir = compilation.source?.rootDir ?? dirname(resolve(entry));
+  const prefix = resolvePrefix(rootDir, entry, compilation.sectionIds, options.name);
+  const outDir = options.outDir ? resolve(options.outDir) : join(rootDir, "render");
   const runtime = await getBrowserRuntime();
   const html = renderHtml(compilation.scene, buildResources(compilation), runtime);
   const browser = findBrowser(options.browser);
@@ -107,5 +103,5 @@ export async function renderDeck(entry: string, options: RenderOptions = {}): Pr
     writeFileSync(file, shots.get(index)!);
     files.push(file);
   }
-  return { ok: true, prefix, files, diagnostics: compilation.diagnostics };
+  return { ok: true, prefix, files, diagnostics };
 }

@@ -9,7 +9,8 @@ FaSlide 将一个自包含的 TypeScript 项目转换为原生、可编辑的 Po
 ## 功能
 
 - 原生可编辑文字、列表、形状、路径、表格、图表和公式。
-- 统一的图片资产管线，支持 PNG、JPEG、GIF 和 SVG 素材。
+- 原生图片裁剪（椭圆、圆角矩形、预设形状、自定义路径），支持 PNG、JPEG、GIF 和 SVG 素材。
+- 布尔形状、径向渐变、54 种预设图案填充、发光效果，以及绑定到形状的连接线。
 - 基于 TypeScript 函数的确定性 Flex/Grid 布局。
 - 字体嵌入、幻灯片切换和对象动画。
 - 跨平台 CLI，支持离线构建、显式字体下载和逐页 Web 预览。
@@ -58,11 +59,10 @@ faslide render deck.ts
 
 ## 文档
 
-- [快速开始](docs/GETTING_STARTED.md)
+- [快速开始](docs/getting-started.md)
 - [Authoring Skill](skill/faslide/SKILL.md)
 - [API 参考](skill/faslide/references/api.md)
 - [示例配方](skill/faslide/references/recipes.md)
 - [设计指南](skill/faslide/references/design.md)
-- [架构](docs/ARCHITECTURE.md)
-- [内核契约](docs/kernel-contract.md)
-- [开发指南](docs/DEVELOPMENT.md)
+- [架构](docs/architecture.md)
+- [开发指南](docs/development.md)

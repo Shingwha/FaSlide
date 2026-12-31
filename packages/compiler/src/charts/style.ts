@@ -5,46 +5,24 @@ import {
   normalizeHex,
   type ChartSurfaceStyleDef,
   type ChartThemeDef,
-  type PaintDef,
   type ResolvedChartAxisStyle,
   type ResolvedChartDataLabels,
   type ResolvedChartRoleStyle,
   type ResolvedChartSeriesStyle,
   type ResolvedChartStyle,
   type ResolvedChartSurface,
-  type ResolvedPaint,
-  type ResolvedShadow,
   type ResolvedStroke,
-  type ShadowTokenDef,
   type Theme,
 } from "@faslide/ir";
+import { resolvePaintValue, resolveShadowValue } from "../resolve/values";
 
-function resolvePaint(paint: PaintDef | null | undefined): ResolvedPaint | null {
-  if (!paint) return null;
-  if (paint.kind === "solid") return { kind: "solid", color: paint.color, ...(paint.opacity !== undefined ? { opacity: paint.opacity } : {}) };
-  if (paint.kind === "pattern") return { kind: "pattern", pattern: paint.pattern, foreground: paint.foreground, background: paint.background };
-  const stops = paint.stops.map((stop) => ({ position: stop.position, color: stop.color, ...(stop.opacity !== undefined ? { opacity: stop.opacity } : {}) }));
-  return paint.kind === "radialGradient"
-    ? { kind: "radialGradient", stops, ...(paint.focus ? { focus: { ...paint.focus } } : {}) }
-    : { kind: "linearGradient", angle: paint.angle, stops };
-}
-
-function resolveShadow(shadow: ShadowTokenDef | null | undefined): ResolvedShadow | null {
-  if (!shadow) return null;
-  return {
-    color: shadow.color,
-    blur: shadow.blur,
-    offsetX: shadow.offsetX,
-    offsetY: shadow.offsetY,
-    ...(shadow.opacity !== undefined ? { opacity: shadow.opacity } : {}),
-  };
-}
+const chartColor = (role: string): string => role;
 
 function resolveSurface(surface: ChartSurfaceStyleDef | undefined): ResolvedChartSurface {
   return {
-    fill: resolvePaint(surface?.fill),
+    fill: resolvePaintValue(surface?.fill, chartColor),
     stroke: surface?.stroke ?? null,
-    shadow: resolveShadow(surface?.boxShadow),
+    shadow: surface?.boxShadow ? resolveShadowValue(surface.boxShadow, chartColor) : null,
   };
 }
 
@@ -119,7 +97,7 @@ export function resolveChartStyle(
   const series = chartTheme.series;
   const dataLabels = chartTheme.dataLabels;
   const resolvedSeries: ResolvedChartSeriesStyle = {
-    fill: resolvePaint(series?.fill),
+    fill: resolvePaintValue(series?.fill, chartColor),
     stroke: series?.stroke ?? null,
     lineWidth: series?.lineWidth ?? 2,
     ...(series?.dasharray !== undefined ? { dasharray: series.dasharray } : {}),

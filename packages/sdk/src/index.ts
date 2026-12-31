@@ -39,7 +39,6 @@ export type {
   TextStyleLike,
   ShapeStyleInput,
   ShapeStyleLike,
-  PictureStyleInput,
   TableHeaderStyleInput,
   TableBodyStyleInput,
   TableStyleInput,

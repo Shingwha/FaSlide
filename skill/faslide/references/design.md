@@ -16,6 +16,8 @@ Design judgment for decks built with FaSlide. This is the single design referenc
 
 **The catalog is reference, not a whitelist.** Decide the visual direction freely from the content, audience, and medium first — invent a direction when the material calls for one. Borrow from this list only when it genuinely fits, and never default to these looks, or every deck converges on the same few styles.
 
+In the consultation, offer 2–3 named candidates — from this catalog or invented for the material — each with a one-line impression and why it fits, and mark one as recommended. When you invent a direction, define its shape language, typography, color use, imagery, and texture so it is as concrete and repeatable as a catalog entry.
+
 Choose one style per deck and state it in the theme. Mix at most two, with one clearly dominant. Each style shapes shape language, typography, color use, imagery, and texture — not only the palette.
 
 ### 2.1 Corporate / product
@@ -68,7 +70,7 @@ Patterns are starting points, not a menu. Combine them; break them when the cont
 
 - **Subject as axis** — A timeline, road, river, or pipeline drawn as a native path; events, captions, and nodes attach along it.
 - **Center stage** — A hero object or diagram at center; leaders and labels radiate outward to both flanks.
-- **Arc / fan row** — Cards or photos arrayed along an arc or fan (see `recipes.md` §6.1); center items larger, outer items tilted or smaller.
+- **Arc / fan row** — Cards or photos arrayed along an arc or fan (see `recipes.md` §7); center items larger, outer items tilted or smaller.
 - **Photo wall / curved lattice** — A row or grid of clipped photos sharing one contour or curve; gutters even; every cell stays an independent clipped picture.
 - **Asymmetric collage** — One dominant image balanced by two or three smaller peers with consistent gaps; never equal-weight grid.
 - **Mosaic with text cell** — A tiled field of images with one cell reserved for the headline or key number.
@@ -137,11 +139,11 @@ Pick one per deck; it shapes page order and title voice, not visuals.
 
 ### 5.3 Native graphic vocabulary
 
-- **Boolean shapes** — `boolean({ op, shapes })` combines rect / roundRect / ellipse / path shapes into one editable freeform path. Use it for merged blobs, cut-out apertures, interlocking stage shapes, and glyph-like cutouts.
+- **Boolean shapes** — `boolean({ op, shapes })` combines rect / roundRect / ellipse / preset / path shapes into one editable freeform path. Use it for merged blobs, cut-out apertures, interlocking stage shapes, and glyph-like cutouts.
 - **Paint** — solid, linear and radial gradients, 54 preset patterns, per-node opacity. Radial gradients suit focal orbs, spotlights, and soft depth; patterns suit texture bands, dividers, and themed surfaces — use sparingly and never behind body copy.
 - **Effects** — outer shadow and glow (`style.glow`) for emphasis. One glow per focal object; do not outline everything.
-- **Connectors** — `connector()` binds endpoints to top-level `rect`, `roundRect`, and `ellipse` shapes with `{ node, side }` anchors (defaults `right` → `left`); `side` resolves to the shape's native connection site (`rect`/`roundRect`: 4 sites top/left/bottom/right; `ellipse`: 8 sites including the 45° diagonals, selectable with an explicit `site` index). Native `stCxn` / `endCxn` bindings keep lines attached when shapes move in PowerPoint. Use `elbow` for process flows, `curved` for organic links, `straight` for direct pointers; add `startArrow` / `endArrow` on strokes.
-- **Charts and tables** — native and editable; choose the chart by relationship (see `recipes.md` §5). Keep axes honest and label units.
+- **Connectors** — `connector()` binds endpoints to top-level preset shapes with `{ node, side }` anchors (defaults `right` → `left`) and keeps lines attached when shapes move in PowerPoint. Use `elbow` for process flows, `curved` for organic links, `straight` for direct pointers; add `startArrow` / `endArrow` on strokes. Connection sites, explicit `site` indices, and fallbacks live in [api.md §8](api.md#8-connectors).
+- **Charts and tables** — native and editable; choose the chart by relationship (see `recipes.md` §6). Keep axes honest and label units.
 - **Equations** — native OMML; use block `equation(...)` for display math and `inlineMath(...)` inside sentences.
 
 ## 6. Preset shapes
@@ -186,4 +188,4 @@ Run `faslide build`, then `faslide render`, then inspect **every page PNG in ord
 5. **Native quality** — Presets, connectors, boolean paths, gradients/patterns/glow, charts, and tables are used where they serve the content; no hand-drawn stand-ins for presets.
 6. **Truth** — Every number, label, unit, and source is real and consistent; no invented data or logos.
 7. **Legibility** — No overflow, no clipped text, no colliding labels; hierarchy clear at thumbnail size; contrast checked on the rendered PNGs.
-8. **Deliverables** — `faslide build` exits 0 and the PPTX exists; state which pages were inspected and any approximations (glow/pattern preview, connector routing).
+8. **Deliverables** — `faslide build` exits 0 and the PPTX exists; state which pages were inspected and any approximations. `render` reports `PREVIEW_APPROXIMATION` for pages whose glow or pattern fills the preview approximates; PowerPoint is the reference for those effects.

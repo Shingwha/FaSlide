@@ -6,9 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./icons": "./src/icons-api.ts",
-    "./theme-defaults": "./src/theme-defaults.ts",
-    "./preset-shapes.generated": "./src/preset-shapes.generated.ts",
-    "./preset-shapes": "./src/preset-shapes.ts"
+    "./theme-defaults": "./src/theme-defaults.ts"
   },
   "dependencies": {
     "@faslide/contracts": "0.2.0"

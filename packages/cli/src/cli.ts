@@ -1,6 +1,6 @@
 import { buildProject } from "@faslide/build";
 import { renderDeck } from "@faslide/render";
-import { PRESET_SHAPE_CATEGORY_ORDER, PRESET_SHAPE_DESCRIPTIONS, PRESET_SHAPE_NAMES } from "@faslide/contracts";
+import { PRESET_SHAPE_CATEGORY_ORDER, PRESET_SHAPE_DESCRIPTIONS, PRESET_SHAPE_NAMES, type Diagnostic } from "@faslide/contracts";
 import {
   libraryFontAvailability,
   loadFontLibraryRegistry,
@@ -27,29 +27,38 @@ function failure(error: unknown): RunOutcome {
   return { exitCode: 1, stdout: "", stderr: `Error: ${errorMessage(error)}\n` };
 }
 
+function formatWarnings(diagnostics: readonly Diagnostic[]): string {
+  return diagnostics
+    .filter((item) => item.severity === "warning")
+    .map((item) => `⚠ ${item.code}: ${item.message}`)
+    .join("\n");
+}
+
+function formatFailure(action: string, diagnostics: readonly Diagnostic[]): string {
+  const errors = diagnostics.filter((item) => item.severity === "error");
+  const warnings = diagnostics.filter((item) => item.severity === "warning");
+  const lines = [
+    `${action} failed (${errors.length} errors${warnings.length ? ` · ${warnings.length} warnings` : ""})`,
+    ...errors.map((item) => `  ✗ ${item.code}: ${item.message}`),
+    ...warnings.map((item) => `  ⚠ ${item.code}: ${item.message}`),
+  ];
+  return lines.join("\n") + "\n";
+}
+
 /** Build one native PPTX through the stable build API. */
 export async function buildDeck(entry: string, options: BuildOptions = {}): Promise<RunOutcome> {
   try {
     const result = await buildProject(entry, { output: options.output, deterministic: true, allowFontDownload: false });
     if (!result.ok) {
-      const errors = result.diagnostics.filter((item) => item.severity === "error");
-      const warnings = result.diagnostics.filter((item) => item.severity === "warning");
-      const lines = [
-        `build failed (${errors.length} errors${warnings.length ? ` · ${warnings.length} warnings` : ""})`,
-        ...errors.map((item) => `  ✗ ${item.code}: ${item.message}`),
-        ...warnings.map((item) => `  ⚠ ${item.code}: ${item.message}`),
-      ];
-      return { exitCode: 1, stdout: "", stderr: lines.join("\n") + "\n" };
+      return { exitCode: 1, stdout: "", stderr: formatFailure("build", result.diagnostics) };
     }
-    const warnings = result.diagnostics.filter((item) => item.severity === "warning");
+    const warnings = formatWarnings(result.diagnostics);
     const usedFonts = result.fontEmbedding.faces.filter((face) => face.used).length;
     const embeddedFonts = result.fontEmbedding.faces.filter((face) => face.embedded).length;
     return {
       exitCode: 0,
       stdout: `✓ Generated ${result.outputPath} · ${(result.bytes.byteLength / 1024).toFixed(1)} KB\nFonts: ${embeddedFonts}/${usedFonts} embedded (${result.fontEmbedding.mode}) · Capabilities: ${result.capabilities.items.length}\n`,
-      stderr: warnings.length
-        ? warnings.map((item) => `⚠ ${item.code}: ${item.message}`).join("\n") + "\n"
-        : "",
+      stderr: warnings ? warnings + "\n" : "",
     };
   } catch (error) {
     return failure(error);
@@ -75,18 +84,9 @@ export async function runRenderCli(entry: string, options: RenderCliOptions = {}
       ...(options.scale !== undefined ? { scale: options.scale } : {}),
       ...(options.browser !== undefined ? { browser: options.browser } : {}),
     });
-    const warnings = result.diagnostics
-      .filter((item) => item.severity === "warning")
-      .map((item) => `⚠ ${item.code}: ${item.message}`)
-      .join("\n");
+    const warnings = formatWarnings(result.diagnostics);
     if (!result.ok) {
-      const errors = result.diagnostics.filter((item) => item.severity === "error");
-      const lines = [
-        `render failed (${errors.length} errors)`,
-        ...errors.map((item) => `  ✗ ${item.code}: ${item.message}`),
-        ...(warnings ? [warnings] : []),
-      ];
-      return { exitCode: 1, stdout: "", stderr: lines.join("\n") + "\n" };
+      return { exitCode: 1, stdout: "", stderr: formatFailure("render", result.diagnostics) };
     }
     if (options.json) {
       return {

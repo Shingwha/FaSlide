@@ -8,7 +8,7 @@
 // @faslide/sdk
 Theme, Presentation, Section, Slide
 paragraph, span, inlineMath
-text, shape, rect, roundRect, ellipse, path, presetShape, line
+text, shape, rect, roundRect, ellipse, path, presetShape, line, connector, boolean
 picture, equation, cell, table, chart, group, container
 
 // @faslide/sdk/icons
@@ -133,7 +133,7 @@ Rules:
 - Opacity is finite in `[0,1]`.
 - Gradients require at least two stops with positions in `[0,1]`.
 - Radial gradients use `focus` inside `[0,1]` on both axes; patterns use the 54 OOXML preset names (`pct5` … `zigZag`).
-- `glow` is a shape-style effect; the browser preview approximates it with `drop-shadow`.
+- `glow` is a shape-style effect; the browser preview approximates it with an SVG blur/merge filter and `render` reports `PREVIEW_APPROXIMATION`.
 - Slide and section backgrounds accept solid, linear gradient, or image fills only.
 - `dasharray` accepts an OOXML preset, `"none"`, or numeric dash/gap lengths such as `"8 5"`; the writer emits `a:prstDash` or `a:custDash`.
 - `linecap` and `linejoin` map to native DrawingML line caps and joins.
@@ -472,38 +472,9 @@ connector({ from, to, routing?, startArrow?, endArrow?, style? })
 
 `line` is a straight free line; the compiler derives its frame and direction flips. Use `style.stroke` for the line stroke.
 
-`connector` accepts points (`[x, y]` / `{ x, y }`) or shape anchors (`{ node: "box-a", side: "right" }`). Connectors take no `frame`; the compiler derives it from the two anchor points.
+`connector` draws a bound native connector; anchors, connection sites, routing, and fallbacks are documented in §8 Connectors.
 
-### Connectors and native binding
-
-A node anchor picks a native connection site on a top-level shape of the same slide:
-
-- `side` — one of the four cardinal sites: `"top" | "right" | "bottom" | "left"`. Defaults: `right` for `from`, `left` for `to`.
-- `site` — an explicit native connection-site index (0-based). It also fixes the anchor position from the shape's site table.
-
-**Connection-site tables** (DrawingML order: counter-clockwise from the top):
-
-| Shape | Sites |
-|---|---|
-| `rect`, `roundRect` | 4 sites: `0` top, `1` left, `2` bottom, `3` right |
-| `ellipse` | 8 sites: `0` top, `1` upper-left, `2` left, `3` lower-left, `4` bottom, `5` lower-right, `6` right, `7` upper-right |
-
-The diagonal ellipse sites sit on the ellipse at 45° (relative position `0.5 - √2/4 ≈ 0.1464` from the adjacent edges), so `side: "left"` on an ellipse binds site `2`, not site `1`.
-
-```ts
-connector({ from: { node: "step-a", side: "right" }, to: { node: "step-b", side: "left" }, routing: "elbow", endArrow: "triangle", style: { stroke: { color: "#111827", width: 2 } } })
-connector({ from: { node: "oval", side: "bottom" }, to: { node: "card", side: "top" }, routing: "elbow" })  // oval bottom = site 4, card top = site 0
-connector({ from: { node: "oval", site: 7 }, to: { node: "card", side: "left" }, routing: "curved" })      // oval upper-right 45° site
-connector({ from: [120, 300], to: [520, 300] })                                                            // free points, no binding
-```
-
-**Routing.** `straight` writes `straightConnector1`; `elbow` writes `bentConnector3` (vertical-first when both binding sides are top/bottom); `curved` writes `curvedConnector3`. The stroke defaults to 1px `#111827`; set `style.stroke` and `startArrow` / `endArrow` on the connector.
-
-**Binding.** Bound connectors write `a:stCxn` / `a:endCxn` with the target shape id and the resolved site index, so PowerPoint keeps both endpoints glued to those sites. Moving shapes in PowerPoint re-routes the connector natively (an elbow may switch to another bend count when the simple route becomes impossible); endpoints stay on the chosen sites.
-
-**Fallbacks.** Only top-level `rect`, `roundRect`, and `ellipse` shapes expose native connection sites; other targets anchor visually at the side midpoint with a `CONNECTOR_UNBOUND` warning. An explicit `site` outside a shape's table also warns and falls back to the side anchor. Missing nodes error with `CONNECTOR_ANCHOR`.
-
-Boolean helper — combines rect, roundRect, ellipse, and path shapes into one editable path shape (curves are flattened; holes keep opposite winding):
+Boolean helper — combines rect, roundRect, ellipse, preset, and path shapes into one editable path shape (curves and preset outlines are flattened; holes keep opposite winding):
 
 ```ts
 boolean({
@@ -533,7 +504,33 @@ libraryIcon({ icon: "house", size: { width: 96, height: 96 } });
 
 Icons compile to native editable path geometry. They follow the same geometry context rules as other nodes and do not implicit-default to `28×28`.
 
-## 8. Pictures and equations
+## 8. Connectors
+
+`connector({ from, to, routing?, startArrow?, endArrow?, style? })` draws a native connector line. Endpoints accept points (`[x, y]` / `{ x, y }`) or shape anchors (`{ node: "box-a", side: "right" }`). Connectors take no `frame`; the compiler derives the frame, direction flips, and route from the two endpoints.
+
+### Native binding
+
+A node anchor picks a native connection site on a top-level shape of the same slide:
+
+- `side` — `"top" | "right" | "bottom" | "left"`. Picks the native site whose direction best matches the side. Defaults: `right` for `from`, `left` for `to`.
+- `site` — an explicit native connection-site index (0-based), in the preset's DrawingML `cxnLst` order.
+
+**Connection sites.** Every top-level preset shape exposes its native connection sites, resolved from ECMA-376 `cxnLst` and evaluated with the shape's adjustments. `rect` and `roundRect` have 4 sites (`0` top, `1` left, `2` bottom, `3` right); `ellipse` has 8 (the four cardinals plus the four 45° points: `0` top, `1` upper-left, `2` left, `3` lower-left, `4` bottom, `5` lower-right, `6` right, `7` upper-right). Other presets follow their native site list — `flowChartProcess` mirrors `rect`, `star5` has 5 sites, and `chartPlus` / `chartStar` / `chartX` / `funnel` have none. The diagonal ellipse sites sit at 45° (relative position `0.5 - √2/4 ≈ 0.1464`), so `side: "left"` on an ellipse binds site `2`, not site `1`.
+
+```ts
+connector({ from: { node: "step-a", side: "right" }, to: { node: "step-b", side: "left" }, routing: "elbow", endArrow: "triangle", style: { stroke: { color: "#111827", width: 2 } } })
+connector({ from: { node: "oval", side: "bottom" }, to: { node: "card", side: "top" }, routing: "elbow" })  // oval bottom = site 4, card top = site 0
+connector({ from: { node: "oval", site: 7 }, to: { node: "card", side: "left" }, routing: "curved" })      // oval upper-right 45° site
+connector({ from: [120, 300], to: [520, 300] })                                                            // free points, no binding
+```
+
+**Routing.** `straight` writes `straightConnector1`; `elbow` writes `bentConnector3` (vertical-first when the `from` side is top/bottom); `curved` writes `curvedConnector3`. The compiler resolves the route points into Scene (`route`), and the browser preview paints those points. The stroke defaults to 1px `#111827`; set `style.stroke` and `startArrow` / `endArrow` on the connector.
+
+**Binding.** Bound connectors write `a:stCxn` / `a:endCxn` with the target shape id and the resolved site index, so PowerPoint keeps both endpoints glued to those sites. Moving shapes in PowerPoint re-routes the connector natively (an elbow may switch to another bend count when the simple route becomes impossible); endpoints stay on the chosen sites.
+
+**Fallbacks.** Top-level `rect`, `roundRect`, `ellipse`, and `preset` shapes expose native connection sites. Other targets (paths, lines, connectors, groups, tables, charts, pictures) anchor visually at the side midpoint with a `CONNECTOR_UNBOUND` warning. An explicit `site` outside the shape's site list also warns and falls back to the side anchor. Missing nodes error with `CONNECTOR_ANCHOR`.
+
+## 9. Pictures and equations
 
 ```ts
 interface Picture {
@@ -584,7 +581,7 @@ For representation choices, see [Images and native graphics](design.md#5-images-
 
 Equations export as native OMML using Cambria Math. Equations do not support object animation.
 
-## 9. Container, Group, and authoring functions
+## 10. Container, Group, and authoring functions
 
 `Container` is the only layout node.
 
@@ -637,7 +634,7 @@ ui/     reusable visual functions
 pages/  slide factories
 ```
 
-## 10. Tables
+## 11. Tables
 
 ```ts
 interface TableStyleInput {
@@ -682,7 +679,7 @@ interface Table {
 
 `TableStyleInput` groups `header`, `body`, `border`, and `padding`. Cell text styles patch the inherited header/body role.
 
-## 11. Charts
+## 12. Charts
 
 ```ts
 interface Chart {
@@ -828,7 +825,7 @@ Use the nested `title`, `label`, `axis`, and `legend` roles for chart text styli
 
 Supported families: column, bar, line, area, pie, doughnut, scatter, bubble, radar, candlestick, waterfall, combo, treemap, and sunburst.
 
-## 12. Presentation, slides, backgrounds, and animation
+## 13. Presentation, slides, backgrounds, and animation
 
 ```ts
 type BackgroundInput = Exclude<FillValue, "none"> | {
@@ -920,7 +917,7 @@ rect({
 
 Layout containers, equations, formula-bearing nodes, and children inside native groups cannot be individual animation targets.
 
-## 13. Build and diagnostics
+## 14. Build and diagnostics
 
 ```ts
 compileDeck(presentation, options?): Promise<Compilation>
@@ -962,7 +959,7 @@ interface FontEmbeddingReport {
 
 `Compilation` includes `capabilities`. A successful `BuildResult` includes `outputPath`, `bytes`, `diagnostics`, `capabilities`, and `fontEmbedding`. The CLI prints a compact summary such as `Fonts: 2/2 embedded (subset) · Capabilities: 32`.
 
-## 14. Diagnostics
+## 15. Diagnostics
 
 Diagnostics contain `code`, `severity`, `message`, and page/node context when available. Errors block output; warnings are reported without blocking and are printed by the CLI after a successful build.
 
@@ -1005,5 +1002,8 @@ Diagnostics contain `code`, `severity`, `message`, and page/node context when av
 | `CAPABILITY_VERSION` | A feature requires a newer target version | Use a compatible target |
 | `BUILD_FAILED` | Project loading or export failed | Read the message and fix the reported stage |
 | `OUTPUT_WRITE_FAILED` | The PPTX could not be written or replaced | Check permissions and close the file in PowerPoint, then retry |
+| `CONNECTOR_ANCHOR` | A connector references a missing node id | Use an id that exists on the same slide |
+| `CONNECTOR_UNBOUND` | Warning: a connector target has no native connection sites or the explicit site is invalid | Bind to a top-level rect/roundRect/ellipse/preset shape, or pass a valid `site` |
+| `PREVIEW_APPROXIMATION` | Warning (render only): the browser preview approximates glow or pattern fills on this page | Review the PNG; PowerPoint is the reference for these effects |
 
 Line stroke errors use `UNKNOWN_OPTION` with a `style.stroke` hint.

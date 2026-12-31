@@ -1,4 +1,4 @@
-import type { PresetShapeName } from "./preset-shapes.generated";
+import type { PresetShapeName } from "./data.generated";
 
 export interface PresetShapeDescription {
   category: string;

@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadFontLibraryRegistry } from "@faslide/fonts";
 import { LIBRARY_ICON_NAMES } from "../../packages/sdk/src/icon-library";
-import { PRESET_SHAPE_NAMES } from "../../packages/sdk/src/presets";
+import { PRESET_SHAPE_NAMES } from "@faslide/contracts";
 import { buildDeck, runFontsCli, runIconsCli, runShapesCli } from "../../packages/cli/src/cli";
 import { BROKEN_FIXTURE, FIXTURE, FUNCTION_FIXTURE, INVALID_FIXTURE } from "../support/compiler";
 import { useTinyFontCache } from "../support/font-cache";

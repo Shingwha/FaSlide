@@ -4,9 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./preset-shapes.generated": "./src/preset-shapes.generated.ts",
-    "./preset-shapes": "./src/preset-shapes.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {}
 }

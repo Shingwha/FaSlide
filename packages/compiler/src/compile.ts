@@ -11,6 +11,7 @@ import { latexToMathml } from "./formula/index";
 import { resolveSlideMotion } from "./motion";
 import { normalizeAuthorDeck } from "./authoring/normalize";
 import { resolveConnectors } from "./connector";
+import { resolveGlowValue, resolvePaintValue, resolveShadowValue } from "./resolve/values";
 import type { Presentation } from "@faslide/sdk";
 import {
   layoutNodes,
@@ -290,35 +291,7 @@ function colorRoleOrDiag(ctx: ResolveCtx, role: string): string {
 }
 
 function resolvePaint(paint: PaintDef | null | undefined, ctx: ResolveCtx): ResolvedPaint | undefined {
-  if (paint == null) return undefined;
-  if (paint.kind === "solid") {
-    return {
-      kind: "solid",
-      color: colorRoleOrDiag(ctx, paint.color),
-      ...(paint.opacity !== undefined ? { opacity: paint.opacity } : {}),
-    };
-  }
-  if (paint.kind === "pattern") {
-    return {
-      kind: "pattern",
-      pattern: paint.pattern,
-      foreground: colorRoleOrDiag(ctx, paint.foreground),
-      background: colorRoleOrDiag(ctx, paint.background),
-    };
-  }
-  const stops = paint.stops.map((stop) => ({
-    position: stop.position,
-    color: colorRoleOrDiag(ctx, stop.color),
-    ...(stop.opacity !== undefined ? { opacity: stop.opacity } : {}),
-  }));
-  if (paint.kind === "radialGradient") {
-    return { kind: "radialGradient", stops, ...(paint.focus ? { focus: { ...paint.focus } } : {}) };
-  }
-  return {
-    kind: "linearGradient",
-    angle: paint.angle,
-    stops,
-  };
+  return resolvePaintValue(paint, (role) => colorRoleOrDiag(ctx, role)) ?? undefined;
 }
 
 function resolveStroke(stroke: ShapeNodeDef["stroke"], ctx: ResolveCtx, keepArrows = false): ResolvedStroke | undefined {
@@ -350,22 +323,12 @@ function resolveShadow(shadow: ShapeNodeDef["shadow"], ctx: ResolveCtx): Resolve
     }
     def = { ...token };
   } else def = shadow;
-  return {
-    color: colorRoleOrDiag(ctx, def.color),
-    blur: def.blur,
-    offsetX: def.offsetX,
-    offsetY: def.offsetY,
-    ...(def.opacity !== undefined ? { opacity: def.opacity } : {}),
-  };
+  return resolveShadowValue(def, (role) => colorRoleOrDiag(ctx, role));
 }
 
 function resolveGlow(glow: ShapeNodeDef["glow"], ctx: ResolveCtx): ResolvedGlow | undefined {
   if (!glow) return undefined;
-  return {
-    color: colorRoleOrDiag(ctx, glow.color),
-    radius: glow.radius,
-    ...(glow.opacity !== undefined ? { opacity: glow.opacity } : {}),
-  };
+  return resolveGlowValue(glow, (role) => colorRoleOrDiag(ctx, role));
 }
 
 function resolveBackground(

@@ -1,50 +1,16 @@
-import { diagnostic, type Diagnostic, type Rect } from "@faslide/contracts";
-import type { ConnectorAnchorDef, ConnectorAxis, ConnectorBind, ConnectorSide, SceneGeometryDef } from "@faslide/ir";
+import {
+  connectorRoute,
+  diagnostic,
+  pickConnectionSite,
+  resolveConnectionSites,
+  type ConnectorSide,
+  type Diagnostic,
+  type PresetShapeName,
+  type Rect,
+} from "@faslide/contracts";
+import type { ConnectorAnchorDef, ConnectorAxis, ConnectorBind, SceneGeometryDef } from "@faslide/ir";
 
 import type { FramedVisualNode } from "./layout/index";
-
-/**
- * One native connection site of a bindable shape.
- *
- * DrawingML preset geometries expose their connection sites in a fixed,
- * counter-clockwise order starting from the top. Rectangles and rounded
- * rectangles have 4 sites (top, left, bottom, right); ellipses have 8
- * (the four cardinal sides plus the four 45° points on the ellipse).
- */
-interface ConnectionSite {
-  /** Cardinal side when this site is one of the four side anchors. */
-  side?: ConnectorSide;
-  /** Position inside the target frame, 0..1 on each axis. */
-  u: number;
-  v: number;
-}
-
-/** Ellipse point along a 45° ray from the center: 0.5 - √2/4. */
-const DIAG = 0.5 - Math.SQRT1_2 / 2;
-
-const RECT_SITES: readonly ConnectionSite[] = [
-  { side: "top", u: 0.5, v: 0 },
-  { side: "left", u: 0, v: 0.5 },
-  { side: "bottom", u: 0.5, v: 1 },
-  { side: "right", u: 1, v: 0.5 },
-];
-
-const ELLIPSE_SITES: readonly ConnectionSite[] = [
-  { side: "top", u: 0.5, v: 0 },
-  { u: DIAG, v: DIAG },
-  { side: "left", u: 0, v: 0.5 },
-  { u: DIAG, v: 1 - DIAG },
-  { side: "bottom", u: 0.5, v: 1 },
-  { u: 1 - DIAG, v: 1 - DIAG },
-  { side: "right", u: 1, v: 0.5 },
-  { u: 1 - DIAG, v: DIAG },
-];
-
-const CONNECTION_SITES: Record<"rect" | "roundRect" | "ellipse", readonly ConnectionSite[]> = {
-  rect: RECT_SITES,
-  roundRect: RECT_SITES,
-  ellipse: ELLIPSE_SITES,
-};
 
 export interface ResolvedConnector {
   frame: Rect;
@@ -76,10 +42,17 @@ function sidePoint(frame: Rect, side: ConnectorSide): { x: number; y: number } {
   }
 }
 
-function connectionSites(target: FramedVisualNode): readonly ConnectionSite[] | undefined {
+/** Map a bindable shape geometry to the preset whose native connection sites it uses. */
+function presetForShape(target: FramedVisualNode): { name: PresetShapeName; adjustments?: Readonly<Record<string, number>> } | undefined {
   if (target.kind !== "shape") return undefined;
-  const kind = target.geometry.kind;
-  return kind === "rect" || kind === "roundRect" || kind === "ellipse" ? CONNECTION_SITES[kind] : undefined;
+  const geometry = target.geometry;
+  switch (geometry.kind) {
+    case "rect": return { name: "rect" };
+    case "roundRect": return { name: "roundRect" };
+    case "ellipse": return { name: "ellipse" };
+    case "preset": return { name: geometry.name, ...(geometry.adjustments ? { adjustments: geometry.adjustments } : {}) };
+    default: return undefined;
+  }
 }
 
 function resolveEndpoint(anchor: ConnectorAnchorDef, defaultSide: ConnectorSide, selfId: string, byId: Map<string, FramedVisualNode>, ctx: ConnectorContext): Endpoint | undefined {
@@ -94,31 +67,29 @@ function resolveEndpoint(anchor: ConnectorAnchorDef, defaultSide: ConnectorSide,
   }
   const requestedSide = anchor.side ?? defaultSide;
   const nodeId = target.id ?? anchor.node;
-  const sites = connectionSites(target);
-  if (sites) {
-    const index = anchor.site ?? sites.findIndex((site) => site.side === requestedSide);
-    const site = sites[index];
+  const preset = presetForShape(target);
+  const sites = preset ? resolveConnectionSites(preset.name, preset.adjustments) : [];
+  if (sites.length > 0) {
+    const site = pickConnectionSite(sites, requestedSide, anchor.site);
     if (site) {
       return {
-        x: target.frame.x + target.frame.width * site.u,
-        y: target.frame.y + target.frame.height * site.v,
-        side: site.side ?? requestedSide,
-        bind: { nodeId, site: index },
+        x: target.frame.x + target.frame.width * site.x,
+        y: target.frame.y + target.frame.height * site.y,
+        side: requestedSide,
+        bind: { nodeId, site: site.index },
       };
     }
-    ctx.diagnostics.push(diagnostic("warning", "CONNECTOR_UNBOUND", `Connector ${selfId}: site ${index} is not a valid connection site on ${anchor.node}; anchoring visually.`, {
+    ctx.diagnostics.push(diagnostic("warning", "CONNECTOR_UNBOUND", `Connector ${selfId}: site ${anchor.site} is not a valid connection site on ${anchor.node}; anchoring visually.`, {
       pageId: ctx.pageId,
       nodeId: selfId,
     }));
     return { ...sidePoint(target.frame, requestedSide), side: requestedSide };
   }
-  const point = sidePoint(target.frame, requestedSide);
-  if (anchor.site !== undefined) return { ...point, side: requestedSide, bind: { nodeId, site: anchor.site } };
-  ctx.diagnostics.push(diagnostic("warning", "CONNECTOR_UNBOUND", `Connector ${selfId} anchors visually to ${anchor.node}; only top-level rect, roundRect, and ellipse shapes expose native connection sites.`, {
+  ctx.diagnostics.push(diagnostic("warning", "CONNECTOR_UNBOUND", `Connector ${selfId} anchors visually to ${anchor.node}; only top-level rect, roundRect, ellipse, and preset shapes expose native connection sites.`, {
     pageId: ctx.pageId,
     nodeId: selfId,
   }));
-  return { ...point, side: requestedSide };
+  return { ...sidePoint(target.frame, requestedSide), side: requestedSide };
 }
 
 /** Resolve authored connector anchors into absolute frames, flips, and native binding metadata. */
@@ -134,19 +105,23 @@ export function resolveConnectors(nodes: FramedVisualNode[], ctx: ConnectorConte
     if (!from || !to) continue;
     const routing = node.geometry.routing;
     const axis: ConnectorAxis = from.side ? sideAxis(from.side) : to.side ? sideAxis(to.side) : "horizontal";
+    const frame = {
+      x: Math.min(from.x, to.x),
+      y: Math.min(from.y, to.y),
+      width: Math.abs(to.x - from.x),
+      height: Math.abs(to.y - from.y),
+    };
+    const flipH = to.x < from.x;
+    const flipV = to.y < from.y;
     out.set(selfId, {
-      frame: {
-        x: Math.min(from.x, to.x),
-        y: Math.min(from.y, to.y),
-        width: Math.abs(to.x - from.x),
-        height: Math.abs(to.y - from.y),
-      },
+      frame,
       geometry: {
         kind: "connector",
         routing,
         ...(routing !== "straight" ? { axis } : {}),
-        ...(to.x < from.x ? { flipH: true } : {}),
-        ...(to.y < from.y ? { flipV: true } : {}),
+        ...(flipH ? { flipH: true } : {}),
+        ...(flipV ? { flipV: true } : {}),
+        route: connectorRoute(routing, routing !== "straight" ? axis : undefined, flipH, flipV, frame.width, frame.height),
         ...(from.bind ? { bindFrom: from.bind } : {}),
         ...(to.bind ? { bindTo: to.bind } : {}),
       },

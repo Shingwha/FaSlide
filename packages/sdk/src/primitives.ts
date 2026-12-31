@@ -21,17 +21,12 @@ export interface Point {
 
 export type PointInput = readonly [number, number] | Point;
 
-export type PathCommand =
-  | { type: "M" | "L"; x: number; y: number }
-  | { type: "Q"; cx: number; cy: number; x: number; y: number }
-  | { type: "C"; c1x: number; c1y: number; c2x: number; c2y: number; x: number; y: number }
-  | { type: "Z" };
+export type { ArrowType, PathCommand } from "@faslide/contracts";
 
 export type TextAlign = "start" | "center" | "end" | "justify";
 export type VerticalAnchor = "top" | "middle" | "bottom";
 export type TextAutoSize = "none" | "shapeToFitText" | "textToFitShape";
 
-export type ArrowType = "none" | "triangle" | "stealth" | "diamond" | "oval";
 export type SlideTransition = "fade" | "push" | "wipe" | "cover" | "dissolve" | "zoom";
 
 export type AnimationStart = "onClick" | "withPrevious" | "afterPrevious";

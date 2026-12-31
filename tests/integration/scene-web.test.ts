@@ -180,7 +180,8 @@ describe("Scene Web renderer", () => {
     expect(page.querySelector('[data-node-id="wire"] path')?.getAttribute("d")).toContain("L");
     expect(page.querySelector('[data-node-id="wire-v"] path')?.getAttribute("d")).toBe("M0 0 L0 60 L80 60 L80 120");
     expect(page.querySelector('[data-node-id="orb"] svg')?.innerHTML).toContain("radialGradient");
-    expect((page.querySelector('[data-node-id="orb"]') as HTMLElement).style.filter).toContain("drop-shadow");
+    expect(page.querySelector('[data-node-id="orb"] svg')?.innerHTML).toContain("feGaussianBlur");
+    expect(page.querySelector('[data-node-id="orb"] ellipse')?.getAttribute("filter")).toContain("sfglow-");
     expect(page.querySelector('[data-node-id="weave"] svg')?.innerHTML).toContain("<pattern");
   });
 

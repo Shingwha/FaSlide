@@ -31,11 +31,14 @@ import type {
 } from "./primitives";
 import {
   isPresetShapeName,
+  type ConnectorRouting,
+  type ConnectorSide,
   type PresetAdjustmentValues,
   type PresetShapeName,
-} from "./presets";
+} from "@faslide/contracts";
 
-export type { PresetAdjustmentName, PresetAdjustmentValues, PresetShapeName } from "./presets";
+export type { PresetAdjustmentName, PresetAdjustmentValues, PresetShapeName } from "@faslide/contracts";
+export type { ConnectorRouting, ConnectorSide } from "@faslide/contracts";
 
 export interface Identified {
   id?: string;
@@ -120,8 +123,6 @@ export type GeometryInput =
   | { kind: "line"; flipH?: boolean; flipV?: boolean; startArrow?: ArrowType; endArrow?: ArrowType }
   | { kind: "connector"; routing?: ConnectorRouting; from: ConnectorAnchorInput; to: ConnectorAnchorInput; startArrow?: ArrowType; endArrow?: ArrowType };
 
-export type ConnectorSide = "top" | "right" | "bottom" | "left";
-export type ConnectorRouting = "straight" | "elbow" | "curved";
 export type ConnectorAnchorInput =
   | readonly [number, number]
   | { x: number; y: number }

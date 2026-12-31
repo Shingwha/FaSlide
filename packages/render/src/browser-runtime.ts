@@ -1,5 +1,7 @@
-import { build } from "esbuild";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
 
 export interface BrowserRuntime {
   js: string;
@@ -7,11 +9,21 @@ export interface BrowserRuntime {
 }
 
 /**
- * Bundle the scene-web browser app on demand for local development and tests.
- * The CLI build replaces this module with the prebuilt bundle so installed
- * runtimes never depend on scene-web sources.
+ * Packaged CLI builds ship render-runtime.json next to the CLI entry point.
+ * Development and tests fall back to bundling the scene-web browser app on demand.
  */
-export async function getBrowserRuntime(): Promise<BrowserRuntime> {
+function prebuiltRuntime(): BrowserRuntime | undefined {
+  try {
+    const file = join(dirname(fileURLToPath(import.meta.url)), "render-runtime.json");
+    if (!existsSync(file)) return undefined;
+    const parsed = JSON.parse(readFileSync(file, "utf8")) as Partial<BrowserRuntime>;
+    return typeof parsed.js === "string" && typeof parsed.css === "string" ? { js: parsed.js, css: parsed.css } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function bundleRuntime(): Promise<BrowserRuntime> {
   const entry = fileURLToPath(new URL("./browser-app.ts", import.meta.url));
   const result = await build({
     entryPoints: [entry],
@@ -32,4 +44,8 @@ export async function getBrowserRuntime(): Promise<BrowserRuntime> {
     else js += file.text;
   }
   return { js, css };
+}
+
+export async function getBrowserRuntime(): Promise<BrowserRuntime> {
+  return prebuiltRuntime() ?? bundleRuntime();
 }

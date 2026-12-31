@@ -52,10 +52,17 @@ describe("connectors", () => {
 
   it("warns and falls back to visual anchors for non-bindable targets and missing nodes error", async () => {
     const result = await compileDeck(deckOf(theme, [
-      SDK.presetShape({ id: "star", name: "star5", frame: [40, 40, 120, 120] }),
-      SDK.connector({ from: { node: "star", side: "right" }, to: [400, 100] }),
+      SDK.path({ id: "blob", frame: [40, 40, 120, 120], viewBox: { width: 10, height: 10 }, commands: [{ type: "M", x: 0, y: 0 }, { type: "L", x: 10, y: 0 }, { type: "L", x: 5, y: 10 }, { type: "Z" }] }),
+      SDK.connector({ from: { node: "blob", side: "right" }, to: [400, 100] }),
     ]), { fonts });
     expect(result.diagnostics.map((item) => item.code)).toContain("CONNECTOR_UNBOUND");
+
+    const preset = await compileDeck(deckOf(theme, [
+      SDK.presetShape({ id: "star", name: "star5", frame: [40, 40, 120, 120] }),
+      SDK.connector({ id: "star-wire", from: { node: "star", side: "right" }, to: [400, 100] }),
+    ]), { fonts });
+    expect(preset.diagnostics.map((item) => item.code)).not.toContain("CONNECTOR_UNBOUND");
+    expect((preset.scene.pages[0]!.nodes as any[]).find((node) => node.id === "star-wire").geometry.bindFrom).toMatchObject({ nodeId: "star" });
 
     const missing = await compileDeck(deckOf(theme, [
       SDK.connector({ from: { node: "ghost", side: "right" }, to: [400, 100] }),

@@ -20,7 +20,7 @@ import {
 } from "@faslide/ir";
 
 import { fontFamilyCss } from "./fonts";
-import { paintToSvg, parseColor, shadowFilterDef, setAttrs, SVG_NS } from "./paint";
+import { paintToSvg, parseColor, rgbHex, shadowFilterDef, setAttrs, SVG_NS } from "./paint";
 
 type Attrs = Record<string, string | number | null | undefined>;
 
@@ -121,12 +121,6 @@ export function roleText(
 
 /* --------------------------------- 填充与描边 -------------------------------- */
 
-function hexCss(color: string): string {
-  const c = parseColor(color);
-  const channel = (value: number) => Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, "0");
-  return `#${channel(c.r)}${channel(c.g)}${channel(c.b)}`;
-}
-
 export function fillAttrs(ctx: ChartSvgContext, paint: ResolvedPaint | null): Attrs {
   if (!paint) return { fill: "none" };
   const result = paintToSvg(paint, `p${++ctx.seq}`);
@@ -165,7 +159,7 @@ export function strokeAttrs(stroke: ResolvedStroke | null | undefined, dasharray
   const opacity = Math.max(0, Math.min(1, c.a * (stroke.opacity ?? 1)));
   const width = Math.max(0.25, stroke.width);
   return {
-    stroke: hexCss(stroke.color),
+    stroke: rgbHex(stroke.color),
     "stroke-width": width,
     "stroke-linecap": stroke.linecap ?? "butt",
     "stroke-linejoin": stroke.linejoin ?? "miter",
@@ -208,9 +202,9 @@ export interface LegendItem {
 
 function swatchColor(chart: ResolvedChartSpec, series: ResolvedChartSeries): string {
   const fill = chart.style.series.fill;
-  if (fill?.kind === "solid") return hexCss(fill.color);
-  if (fill?.kind === "linearGradient" || fill?.kind === "radialGradient") return hexCss(fill.stops[0]?.color ?? series.color);
-  if (fill?.kind === "pattern") return hexCss(fill.foreground);
+  if (fill?.kind === "solid") return rgbHex(fill.color);
+  if (fill?.kind === "linearGradient" || fill?.kind === "radialGradient") return rgbHex(fill.stops[0]?.color ?? series.color);
+  if (fill?.kind === "pattern") return rgbHex(fill.foreground);
   return series.color;
 }
 
@@ -419,7 +413,7 @@ function axisTicks(
       y1: mark.y,
       x2: mark.x + mark.dx * 4 * direction,
       y2: mark.y + mark.dy * 4 * direction,
-      stroke: hexCss(color),
+      stroke: rgbHex(color),
       "stroke-width": width,
     }));
   }

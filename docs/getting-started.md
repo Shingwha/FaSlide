@@ -140,15 +140,33 @@ export default Presentation({
 });
 ```
 
-Fetch the fonts used by the example, then build:
+Fetch the fonts used by the example, then build and render:
 
 ```powershell
 faslide fonts fetch "Source Han Serif CN" MiSans
 faslide build my-deck/deck.ts -o my-deck/my-deck.pptx
+faslide render my-deck/deck.ts
 ```
 
 `build` is offline. Missing fonts produce a diagnostic instead of being downloaded
-implicitly.
+implicitly. Validation errors block writing and leave an existing output untouched.
+
+`render` compiles the same deck through the web renderer and writes one PNG per page to
+`my-deck/render/my-deck-01.png`, `-02.png`, …. It needs a local Chrome, Edge, or
+Chromium and the deck fonts in the local cache; it does not need PowerPoint or
+LibreOffice. Useful options:
+
+```text
+-o, --out <dir>     Output directory (default: <deck>/render)
+    --name <stem>   Filename prefix (default: exported PPT name)
+    --pages 1,3     Render only the listed one-based pages
+    --scale <n>     Screenshot scale factor (default: 1)
+    --browser <path>  Explicit Chrome/Edge/Chromium executable (or FASLIDE_BROWSER)
+```
+
+Inspect the rendered PNGs before delivery. The browser preview approximates a few
+native effects (glow, pattern fills); `render` reports `PREVIEW_APPROXIMATION` warnings
+for pages that use them.
 
 ## Project layout
 
@@ -214,7 +232,7 @@ Downloaded fonts are preserved by default; use `--purge-font-cache` /
 
 Each platform runtime ZIP contains:
 
-- the prebuilt `bin/faslide.mjs` CLI;
+- the prebuilt `bin/faslide.mjs` CLI and `bin/render-runtime.json` (prebundled scene-web app);
 - production `node_modules`;
 - the SDK and Core source files needed at runtime;
 - the bundled Skill;
@@ -229,6 +247,6 @@ Font binaries are not included. They are downloaded explicitly with
 - [Authoring Skill](../skill/faslide/SKILL.md)
 - [API Reference](../skill/faslide/references/api.md)
 - [Recipes](../skill/faslide/references/recipes.md)
-- [Visual Design Guide](../skill/faslide/references/design.md)
-- [Architecture](ARCHITECTURE.md)
-- [Development](DEVELOPMENT.md)
+- [Design Guide](../skill/faslide/references/design.md)
+- [Architecture](architecture.md)
+- [Development](development.md)

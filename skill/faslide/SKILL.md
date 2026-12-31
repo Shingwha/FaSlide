@@ -16,13 +16,15 @@ Start with the lightest document that answers the task:
 |---|---|
 | First Deck or minimal skeleton | [recipes.md](references/recipes.md#1-minimal-deck) |
 | Text inside shapes, mixed spans, lists | [recipes.md](references/recipes.md#2-text--shape) |
-| Tables, merged cells, cell patches | [recipes.md](references/recipes.md#4-tables) |
-| Charts, chart styles, and reusable chart cards | [recipes.md](references/recipes.md#5-charts) |
-| Layout, reusable functions, parametric composition | [recipes.md](references/recipes.md#6-layout--functions) |
-| Animation | [recipes.md](references/recipes.md#7-animation) |
-| Picture clipping, boolean shapes, gradients/patterns/glow, connectors | [recipes.md](references/recipes.md#8-creative-capabilities) |
+| Inline emphasis and typography | [recipes.md](references/recipes.md#3-inline-text-styles) |
+| Pictures, clipping, photo windows | [recipes.md](references/recipes.md#4-pictures) |
+| Tables, merged cells, cell patches | [recipes.md](references/recipes.md#5-tables) |
+| Charts, chart styles, and reusable chart cards | [recipes.md](references/recipes.md#6-charts) |
+| Layout, reusable functions, parametric composition | [recipes.md](references/recipes.md#7-layout--functions) |
+| Connectors, bound flow lines, process diagrams | [recipes.md](references/recipes.md#8-connectors) |
+| Animation | [recipes.md](references/recipes.md#9-animation) |
 | Exact type, default, or semantic | [api.md](references/api.md) |
-| Build error | [api.md](references/api.md#14-diagnostics) |
+| Build error | [api.md](references/api.md#15-diagnostics) |
 | Visual direction, style, composition, imagery, checklist | [design.md](references/design.md) |
 
 Do not read implementation files under `packages/**` to author a deck. If the recipes and API reference do not answer a question, a single source read is allowed to unblock the work, but report the missing documentation in the final delivery.
@@ -40,15 +42,17 @@ Run `faslide update check`. If a newer CLI or Skill is available, tell the user 
 - `faslide skill install` installs or updates this guide.
 - `faslide skill uninstall` removes this guide after confirmation.
 
-## Step 2 — One round of consultation (optional)
+## Step 2 — One round of consultation
 
-Ask one round of concrete questions only when the request leaves material gaps:
+For a new deck or a substantial redesign, ask one round of concrete questions with recommended defaults; the reply is the design contract — then author without a second confirmation.
 
-1. Audience, setting, and intended decision or takeaway.
-2. Scope, page count, and supplied material.
-3. Evidence, sources, citations, and permission for external research.
+1. Audience, setting, and the takeaway or decision.
+2. Visual direction: 2–3 named candidates (from the design.md catalog or invented for the material), each with a one-line impression and why it fits; mark one recommended.
+3. Palette and fonts: 2–3 concrete hex palettes (ground/text/primary/accent) and a heading/body pairing from `faslide fonts list` (or brand assets).
+4. Scope and objects: page count and page roster, plus the native objects to use (shapes, connectors, charts, tables, pictures, equations, icons, animation) and the material each needs.
+5. Evidence and output: supplied assets/sources, missing items as explicit placeholders, research or generated-imagery permission, deck language and output path.
 
-Visual direction, palette, typography, and composition are the agent's job — decide them from the material and `design.md`, unless the user already specified them. Missing facts remain explicit placeholders or are requested; never invent them.
+If the user says "you decide", proceed with your recommended defaults and state them in delivery. Skip the full round for small edits.
 
 ## Step 3 — Choose the deck folder
 
@@ -105,7 +109,7 @@ Core rules:
 - `Group` children always use non-negative group-local `frame` coordinates.
 - Build nodes with SDK builders. Reusable UI helpers should compose built nodes such as `Chart` or `Shape`, not re-declare authoring input unions.
 - Use native objects for structured, editable, or parametric graphics; use picture assets for supplied or composed artwork.
-- Use `picture(...).style.clip` to shape photos; `boolean(...)` for merged/cut-out shapes; `connector({ from: { node, side }, to: { node, side }, routing })` for bound flow lines (side anchors resolve to native connection sites; see api.md for the ellipse 8-site table); `radialGradient` / `pattern` / `glow` sparingly for focal depth.
+- Use `picture(...).style.clip` to shape photos; `boolean(...)` for merged/cut-out shapes; `connector({ from: { node, side }, to: { node, side }, routing })` for bound flow lines (all preset shapes expose native connection sites; see api.md §8); `radialGradient` / `pattern` / `glow` sparingly for focal depth.
 - Use chart-type-safe data label positions. Invalid combinations produce capability diagnostics and fall back to the chart default.
 - Use ordinary synchronous TypeScript functions as the authoring layer: `lib/` for pure data transforms, `ui/` for reusable visuals, and `pages/` for slide factories. Returned arrays inline nodes; `false`, `null`, and `undefined` omit items.
 - Keep functions deterministic. Use a seeded PRNG for variation; do not use network requests, `Date.now()`, `Math.random()`, hidden global state, or async authoring functions. Generate IDs from stable data keys or indices.
@@ -122,7 +126,7 @@ faslide render <deck-folder>/deck.ts
 
 `build` errors block output and leave an existing file untouched. Warnings such as `LAYOUT_OVERFLOW` do not block generation; review them before delivery.
 
-`render` compiles the same Scene through the web renderer in headless Chrome/Edge/Chromium and writes one PNG per page: `<deck-folder>/render/<pptx-name>-01.png`, `-02.png`, …. It prints the file paths. Use `--pages 1,3` to re-render only changed pages, `--name <stem>` to override the filename prefix, `--scale <n>` for higher-resolution output. No PowerPoint or LibreOffice is needed.
+`render` compiles the same Scene through the web renderer in headless Chrome/Edge/Chromium and writes one PNG per page: `<deck-folder>/render/<pptx-name>-01.png`, `-02.png`, …. It prints the file paths. Use `--pages 1,3` to re-render only changed pages, `--name <stem>` to override the filename prefix, `--scale <n>` for higher-resolution output, and `-o <dir>` for another output directory. No PowerPoint or LibreOffice is needed. Pages that use glow or pattern fills report a `PREVIEW_APPROXIMATION` warning.
 
 Then **inspect the rendered PNGs one page at a time, in order** (read each image file) against the pre-delivery checklist in `design.md` §8: subject and reading path, variety, identity, imagery, native quality, truth, legibility. Fix the page code and re-render only the changed pages until clean. Do not deliver a deck whose pages you have not looked at.
 

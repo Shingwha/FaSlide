@@ -9,7 +9,8 @@ FaSlide turns a self-contained TypeScript project into a native, editable PowerP
 ## Features
 
 - Native editable text, lists, shapes, paths, tables, charts, and equations.
-- A unified picture asset pipeline for PNG, JPEG, GIF, and SVG artwork.
+- Native picture clips (ellipse, rounded rect, preset shapes, custom paths) over PNG, JPEG, GIF, and SVG artwork.
+- Boolean shape helpers, radial gradients, 54 preset pattern fills, glow, and shape-bound connectors.
 - Deterministic Flex/Grid layout with reusable TypeScript functions.
 - Embedded fonts, slide transitions, and object animations.
 - Cross-platform CLI with offline builds, explicit font fetching, and per-page web previews.
@@ -58,11 +59,10 @@ faslide render deck.ts
 
 ## Documentation
 
-- [Getting Started](docs/GETTING_STARTED.md)
+- [Getting Started](docs/getting-started.md)
 - [Authoring Skill](skill/faslide/SKILL.md)
 - [API Reference](skill/faslide/references/api.md)
 - [Recipes](skill/faslide/references/recipes.md)
 - [Design Guide](skill/faslide/references/design.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Kernel Contract](docs/kernel-contract.md)
-- [Development](docs/DEVELOPMENT.md)
+- [Architecture](docs/architecture.md)
+- [Development](docs/development.md)

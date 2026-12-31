@@ -32,6 +32,16 @@ describe("boolean authoring helper", () => {
     expect(xor.frame).toEqual({ left: 0, top: 0, width: 300, height: 150 });
     expect(() => SDK.boolean({ op: "union", shapes: [a] })).toThrow(/at least two shapes/);
     expect(() => SDK.boolean({ op: "union", shapes: [SDK.rect({}), b] })).toThrow(/explicit frame/);
-    expect(() => SDK.boolean({ op: "union", shapes: [SDK.presetShape({ name: "heart", frame: [0, 0, 100, 100] }), b] })).toThrow(/supports rect/);
+    expect(() => SDK.boolean({ op: "union", shapes: [SDK.line({ from: [0, 0], to: [100, 100] }), b] })).toThrow(/supports rect/);
+  });
+
+  it("accepts preset shapes by flattening their native outline", () => {
+    const heart = SDK.presetShape({ name: "heart", frame: [50, 50, 100, 100] });
+    const box = SDK.rect({ frame: [0, 0, 100, 100] });
+    const result = SDK.boolean({ op: "union", shapes: [heart, box] });
+    expect(result.geometry.kind).toBe("path");
+    if (result.geometry.kind !== "path") return;
+    expect(result.geometry.commands.some((command) => command.type === "M")).toBe(true);
+    expect(result.frame!.width).toBeGreaterThan(0);
   });
 });
