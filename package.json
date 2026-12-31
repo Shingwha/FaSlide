@@ -22,6 +22,7 @@
     "gallery:build": "npm run gallery:app && tsx scripts/gallery-build.mjs",
     "gallery:dev": "npm run gallery:build && tsx scripts/gallery-dev.mjs",
     "gallery:check": "tsx scripts/gallery-check.mjs",
+    "parity": "node scripts/ppt-parity.mjs",
     "check:gallery": "npm run gallery:build && npm run gallery:check"
   },
   "dependencies": {
