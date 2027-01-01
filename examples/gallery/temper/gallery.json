@@ -1,7 +1,7 @@
 {
   "title": "TEMPER",
   "description": "A twelve-page music-theory visualiser for twelve-tone equal temperament: why twelve, the keyboard, the circle of fifths, intervals, harmonics, chords, the 12-bar blues, modes, timbre, and A4 = 440 Hz.",
-  "tags": ["Music", "Math", "Theory", "Animation", "16:9"],
+  "tags": ["Music", "Math", "Theory"],
   "kind": "presentation",
   "publishedAt": "2026-12-27"
 }

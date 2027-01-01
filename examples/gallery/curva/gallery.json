@@ -1,7 +1,7 @@
 {
   "title": "CURVA",
   "description": "Twelve minimal plates of ten curve systems drawn entirely with TypeScript-generated native PowerPoint shapes and paths: flow fields, contours, harmonographs, Fourier epicycles, string art, Koch snowflakes, phyllotaxis, the superformula, wave ribbons and wave surfaces.",
-  "tags": ["Curves", "Generative", "Mathematics", "Minimal", "Native", "3:2"],
+  "tags": ["Curves", "Generative", "Math"],
   "kind": "presentation",
   "publishedAt": "2026-12-27"
 }

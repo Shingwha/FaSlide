@@ -1,7 +1,7 @@
 {
   "title": "ILLUSION",
   "description": "A twelve-page interactive optical-illusion lab: nine classic illusions drawn from precise geometry, each with a click-to-reveal explanation.",
-  "tags": ["Illusion", "Optics", "Interactive", "Geometry", "1:1"],
+  "tags": ["Illusion", "Interactive", "Geometry"],
   "kind": "presentation",
   "publishedAt": "2026-12-27"
 }

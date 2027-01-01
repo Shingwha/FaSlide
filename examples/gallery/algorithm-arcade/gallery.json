@@ -1,7 +1,7 @@
 {
   "title": "ALGORITHM ARCADE",
   "description": "A playful twelve-page native PowerPoint arcade built from deterministic TypeScript algorithms, shapes, tables, and click animations.",
-  "tags": ["Algorithms", "Animation", "Native", "Playful"],
+  "tags": ["Algorithms", "Animation", "Playful"],
   "kind": "presentation",
   "publishedAt": "2026-12-22"
 }

@@ -123,6 +123,7 @@ contracts modules, and the compiler pipeline.
 - `apps/gallery` contains the browser gallery and read-only Viewer.
 - `packages/scene-web` paints resolved Scene data without layout or editing behavior.
 - `examples/gallery/<id>/gallery.json` controls title, description, tags, kind, and `publishedAt` (YYYY-MM-DD).
+- Keep gallery tags concise: two or three keywords per deck (never more than three), ordered subject → technique → style. Omit `Native`, aspect ratios, and anything already covered by `kind` or the title.
 - `examples/gallery` contains the showcase decks; the manifest lists them newest first by `publishedAt`.
 - `npm run gallery:build` writes `dist/gallery`, including a lightweight `cover.json`, full `scene.json`, subset fonts, resources, Viewer pages, and prebuilt PPTX downloads.
 - `npm run check:gallery` builds and validates the complete static gallery.
