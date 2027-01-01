@@ -132,6 +132,7 @@ contracts modules, and the compiler pipeline.
 - Development serving uses `Cache-Control: no-store`. Production serving uses `no-cache` for HTML/Manifest/Scene JSON and immutable long caching for content-hashed assets.
 - The browser caches Manifest-addressed Cover/Scene JSON and font bytes through the Cache API; cache keys include the Manifest content hash or font content hash, and dev `no-store` responses bypass persistent caching.
 - Gallery and Viewer share an AbortSignal-based lifecycle with bfcache `suspend` / `resume`; async loads are canceled on destroy and observers, listeners, timers, and Scene DOM are released deterministically.
+- Viewer behavior is split into small modules under `apps/gallery/src/viewer/`: a shared `PageCursor` drives reading and presentation, `Filmstrip` owns lazy thumbnails and horizontal wheel scrolling, `Presenter` owns the presentation overlay, `IdleController` owns chrome auto-hide, and `input/*` recognizers turn keyboard, wheel, and touch gestures into navigation commands.
 - Viewer thumbnails render lazily as they approach the filmstrip viewport instead of building every page during startup.
 
 ## 6. Tests

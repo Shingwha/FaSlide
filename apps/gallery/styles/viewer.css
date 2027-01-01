@@ -1,4 +1,6 @@
 .viewer-shell {
+  --viewer-gap: 16px;
+  --viewer-inset-x: 32px;
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -41,7 +43,8 @@
   color: inherit;
   cursor: pointer;
 }
-.icon-button:hover { border-color: var(--line); background: rgb(128 128 128 / 0.12); }
+.icon-button:not(:disabled):hover { border-color: var(--line); background: rgb(128 128 128 / 0.12); }
+.icon-button:disabled { opacity: 0.3; cursor: default; }
 .icon-button[data-present] { border-color: var(--line); }
 .icon-button svg,
 .presenter-button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -49,6 +52,7 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
+  touch-action: pan-y pinch-zoom;
   background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--ink) 5%, transparent), transparent 70%), var(--viewer-bg);
 }
 .viewer-canvas { position: absolute; inset: 0; }
@@ -83,16 +87,17 @@
   border: 1px solid transparent;
   background: var(--viewer-soft);
   cursor: pointer;
-  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
-.filmstrip-item:hover { border-color: var(--line); }
-.filmstrip-item.is-active {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 32%, transparent);
-  transform: translateY(-2px);
+.filmstrip-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.filmstrip-item.is-active::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 1;
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  pointer-events: none;
 }
-.filmstrip-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.filmstrip-viewport { position: absolute; left: 50%; top: 50%; display: block; overflow: hidden; transform: translate(-50%, -50%); background: transparent; pointer-events: none; box-shadow: 0 2px 8px var(--viewer-shadow); }
+.filmstrip-viewport { position: absolute; left: 50%; top: 50%; display: block; overflow: hidden; transform: translate(-50%, -50%); pointer-events: none; box-shadow: 0 2px 8px var(--viewer-shadow); }
 .filmstrip-label { position: absolute; left: 5px; bottom: 4px; padding: 1px 4px; background: rgb(0 0 0 / 0.55); color: #fff; font-family: var(--font-mono); font-size: 8px; }
 .filmstrip-item.is-active .filmstrip-label { background: var(--accent); }
 .viewer-controls { display: flex; align-items: center; gap: 2px; }
@@ -152,15 +157,18 @@
   color: inherit;
   cursor: pointer;
 }
-.presenter-button:hover { border-color: rgb(255 255 255 / 0.22); background: rgb(255 255 255 / 0.14); }
+.presenter-button:not(:disabled):hover { border-color: rgb(255 255 255 / 0.22); background: rgb(255 255 255 / 0.14); }
+.presenter-button:disabled { opacity: 0.3; cursor: default; }
 .presenter-button[aria-pressed="true"] { border-color: rgb(255 255 255 / 0.32); background: rgb(255 255 255 / 0.2); }
 .presenter-count { min-width: 52px; text-align: center; font-family: var(--font-mono); font-size: 10px; color: rgb(255 255 255 / 0.82); }
+.presenter.is-idle .presenter-controls { opacity: 0; pointer-events: none; transform: translate(-50%, 8px); }
 .viewer-shell:fullscreen { width: 100vw; height: 100vh; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (max-width: 860px) {
+  .viewer-shell { --viewer-inset-x: 16px; }
   .viewer-top { grid-template-columns: auto minmax(0, 1fr) auto; padding: 0 16px; gap: 12px; }
   .viewer-title span { display: none; }
-  .viewer-bottom { height: 116px; grid-template-columns: 1fr; gap: 8px; padding: 10px 16px; }
+  .viewer-bottom { height: 132px; grid-template-columns: 1fr; gap: 8px; padding: 10px 16px; }
   .filmstrip { order: 2; }
   .viewer-controls { justify-content: center; }
   .presenter-controls { bottom: 16px; }
@@ -172,4 +180,7 @@
   .export-button { padding: 8px 10px; font-size: 11px; }
   .viewer-actions { gap: 4px; }
   .presenter-button { width: 32px; height: 32px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .viewer-top, .viewer-bottom, .presenter-controls { transition: none; }
 }
