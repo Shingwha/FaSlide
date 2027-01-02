@@ -37,7 +37,11 @@ export function previewApproximationDiagnostics(scene: Scene, pageIds?: Readonly
       "warning",
       "PREVIEW_APPROXIMATION",
       `Page ${page.id} preview approximates ${labels.join(", ")}.`,
-      { pageId: page.id, details: { features: keys.map((key) => PREVIEW_FIDELITY[key].id), labels, notes } },
+      {
+        phase: "render",
+        locator: { slideId: page.id, slideNumber: page.index + 1 },
+        details: { features: keys.map((key) => PREVIEW_FIDELITY[key].id), labels, notes },
+      },
     ));
   }
   return out;

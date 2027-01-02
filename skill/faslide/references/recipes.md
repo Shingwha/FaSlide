@@ -4,110 +4,93 @@ Task-oriented, copyable examples. Exact types and semantics live in [api.md](api
 
 ## 1. Minimal deck
 
-A complete single-file Deck:
+`theme.ts` defines one palette, one type system, and named styles; `deck.ts` holds metadata, sections and page order. Later recipes import `theme` from `./theme`.
 
 ```ts
-import {
-  Theme, Presentation, Section, Slide,
-  text, roundRect, container,
-} from "@faslide/sdk";
+// theme.ts
+import { defineTheme } from "@faslide/sdk";
 
-const theme = Theme({
-  id: "minimal",
-  colors: {
-    background: "#F7F3EB",
-    surface: "#FFFFFF",
-    text: "#1E2A2E",
-    muted: "#647078",
-    primary: "#0C615F",
-    onPrimary: "#FFFFFF",
-    accent: "#D05B3D",
-    border: "#DED6C8",
-    soft: "#EEF3F0",
-  },
+export const palette = {
+  background: "#F6F7F9", surface: "#FFFFFF", text: "#14213D", muted: "#5B6770",
+  primary: "#1758C7", onPrimary: "#FFFFFF", accent: "#B3462F", onAccent: "#FFFFFF",
+  border: "#D8DEE8", soft: "#EEF3FA", positive: "#15803D", gold: "#B98900", teal: "#0F766E",
+} as const;
+
+export const theme = defineTheme({
+  id: "starter",
+  colors: palette,
   fonts: { heading: "Source Han Serif CN", body: "MiSans" },
   textStyles: {
-    title: { fontFamily: "heading", fontSize: 48, lineHeight: 1.1, color: "text" },
-    body: { fontFamily: "body", fontSize: 20, lineHeight: 1.5, color: "text" },
-    small: { fontFamily: "body", fontSize: 14, lineHeight: 1.45, color: "muted" },
-    metric: { fontFamily: "heading", fontSize: 44, lineHeight: 1.05, color: "primary" },
+    title: { fontFamily: "heading", fontSize: 56, fontWeight: "bold", lineHeight: 1.12, color: "text" },
+    h2: { fontFamily: "heading", fontSize: 34, fontWeight: "bold", lineHeight: 1.25, color: "text" },
+    body: { fontFamily: "body", fontSize: 20, lineHeight: 1.6, color: "text" },
+    small: { fontFamily: "body", fontSize: 15, lineHeight: 1.5, color: "muted" },
+    caption: { fontFamily: "body", fontSize: 13, lineHeight: 1.45, color: "muted" },
+    label: { fontFamily: "body", fontSize: 12, fontWeight: "bold", letterSpacing: 1.4, lineHeight: 1.35, color: "muted" },
+    metric: { fontFamily: "heading", fontSize: 52, lineHeight: 1.05, color: "primary" },
+    quote: { base: "body", fontSize: 26, lineHeight: 1.55 },
+    code: { fontFamily: "body", fontSize: 13, lineHeight: 1.4, color: "muted" },
   },
   shapeStyles: {
-    card: {
-      fill: "surface",
-      stroke: { color: "border", width: 1 },
-      boxShadow: "soft",
-      borderRadius: 18,
-      padding: 22,
-    },
+    card: { fill: "surface", stroke: { color: "border", width: 1 }, boxShadow: "soft", borderRadius: 18 },
+    panel: { fill: "soft", borderRadius: 12 },
   },
   tableStyles: {
     report: {
-      header: { fill: "primary", text: { fontFamily: "body", fontSize: 14, color: "onPrimary" } },
-      body: { fill: "surface", text: { fontFamily: "body", fontSize: 14, color: "text" }, stripeFill: "soft", stripeRows: true },
+      header: { fill: "primary", textStyle: { fontFamily: "body", fontSize: 14, fontWeight: "bold", color: "onPrimary" } },
+      body: { fill: "surface", textStyle: { fontFamily: "body", fontSize: 14, color: "text" }, stripeFill: "soft", stripeRows: true },
       border: { color: "border", width: 1 },
       padding: { top: 10, right: 14, bottom: 10, left: 14 },
     },
   },
   chartStyles: {
     brand: {
-      palette: ["#0C615F", "#D05B3D", "#D9A441", "#52796F"],
+      palette: ["primary", "accent", "gold", "teal"],
       fontFamily: "body",
       title: { fontSize: 18, color: "text" },
-      label: { fontSize: 12, color: "muted" },
+      label: { fontSize: 12, color: "text" },
       axis: { fontSize: 11, color: "muted" },
       legend: { fontSize: 12, color: "text" },
       grid: { color: "border" },
     },
   },
+  chartPalettes: { categorical: ["primary", "accent", "gold", "teal"] },
 });
+```
 
-export default Presentation({
-  title: "Minimal Deck",
+```ts
+// deck.ts
+import { definePresentation, defineSection, defineSlide, text, roundRect } from "@faslide/sdk";
+import { theme } from "./theme";
+
+export default definePresentation({
+  title: "Launch Review",
+  author: "Product Strategy",
+  language: "en-US",
   theme,
-  sections: [Section({
-    slides: [Slide({
+  sections: [defineSection({
+    id: "review",
+    slides: [defineSlide({
       id: "cover",
+      notes: "Open with the decision this review must unlock.",
       children: [
-        text({ frame: [72, 80, 1100, 90], text: "Minimal Deck", style: theme.textStyles.title }),
-        roundRect({
-          frame: [72, 220, 520, 180],
-          style: theme.shapeStyles.card,
-          textFrame: { text: "Native editable text", style: theme.textStyles.body, verticalAnchor: "middle" },
-        }),
-        container({
-          frame: [72, 440, 1100, 100],
-          display: "flex",
-          flexDirection: "row",
-          gap: 18,
-          children: [
-            text({ size: { width: 520, height: 60 }, text: "Left", style: theme.textStyles.body }),
-            text({ size: { width: 520, height: 60 }, text: "Right", style: theme.textStyles.body }),
-          ],
-        }),
+        text({ frame: [88, 120, 1000, 150], text: "Launch Review", textStyle: theme.textStyles.title, verticalAnchor: "middle" }),
+        text({ frame: [88, 286, 900, 80], text: "Ready to ship", textStyle: theme.textStyles.body, style: { fill: theme.colors.soft, borderRadius: 12 }, padding: 16 }),
+        roundRect({ frame: [88, 400, 420, 150], style: theme.shapeStyles.card, textFrame: { text: "One clear takeaway", textStyle: theme.textStyles.body, padding: 24, verticalAnchor: "middle" } }),
       ],
-    })],
-  })],
+    })] })],
 });
 ```
 
-Build, render, and inspect:
-
-```text
-faslide build my-deck/deck.ts -o my-deck/my-deck.pptx
-faslide render my-deck/deck.ts                 # writes my-deck/render/<pptx-name>-01.png, -02.png, ...
-faslide render my-deck/deck.ts --pages 3       # after a fix: re-render only page 3
-faslide render my-deck/deck.ts --out my-deck/pngs  # custom output directory
-```
-
+Check, build, and render with `faslide check <deck-folder>`, `faslide build <deck-folder>`, and `faslide render <deck-folder>`; see [SKILL.md](../SKILL.md) for the workflow.
 
 ## 2. Text + shape
 
-Put text inside a shape with `textFrame`. Use `padding`, `textAlign`, and `verticalAnchor` together.
+Put text inside a shape with `textFrame`. Use `textFrame.padding`, `textAlign`, and `verticalAnchor` together.
 
 ```ts
 import { roundRect } from "@faslide/sdk";
-import theme from "./theme";
+import { theme } from "./theme";
 
 roundRect({
   frame: [88, 160, 520, 220],
@@ -115,11 +98,11 @@ roundRect({
     base: theme.shapeStyles.card,
     fill: theme.colors.primary,
     borderRadius: 24,
-    padding: 28,
   },
   textFrame: {
     text: "Ready to ship",
-    style: { base: theme.textStyles.body, color: theme.colors.onPrimary, fontSize: 28 },
+    textStyle: { base: theme.textStyles.body, color: theme.colors.onPrimary, fontSize: 28 },
+    padding: 28,
     textAlign: "center",
     verticalAnchor: "middle",
   },
@@ -132,22 +115,22 @@ Useful variants:
 // Dark card
 roundRect({
   frame: [88, 160, 520, 220],
-  style: { fill: theme.colors.text, borderRadius: 18, padding: 24 },
-  textFrame: { text: "Dark card", style: { color: theme.colors.surface }, verticalAnchor: "middle" },
+  style: { fill: theme.colors.text, borderRadius: 18 },
+  textFrame: { text: "Dark card", textStyle: { color: theme.colors.surface }, padding: 24, verticalAnchor: "middle" },
 });
 
 // Pill
 roundRect({
   frame: [88, 160, 320, 64],
-  style: { fill: theme.colors.primary, borderRadius: 999, padding: 12 },
-  textFrame: { text: "Schema-first", style: { color: theme.colors.onPrimary }, textAlign: "center", verticalAnchor: "middle" },
+  style: { fill: theme.colors.primary, borderRadius: 999 },
+  textFrame: { text: "Schema-first", textStyle: { color: theme.colors.onPrimary }, padding: 12, textAlign: "center", verticalAnchor: "middle" },
 });
 
 // Outline card
 roundRect({
   frame: [88, 160, 520, 220],
-  style: { fill: "none", stroke: { color: theme.colors.primary, width: 2 }, borderRadius: 18, padding: 24 },
-  textFrame: { text: "Editable", style: { color: theme.colors.primary }, verticalAnchor: "middle" },
+  style: { fill: "none", stroke: { color: theme.colors.primary, width: 2 }, borderRadius: 18 },
+  textFrame: { text: "Editable", textStyle: { color: theme.colors.primary }, padding: 24, verticalAnchor: "middle" },
 });
 ```
 
@@ -157,7 +140,7 @@ Radial gradients, preset patterns, and glow:
 
 ```ts
 import { ellipse, rect } from "@faslide/sdk";
-import theme from "./theme";
+import { theme } from "./theme";
 
 ellipse({
   frame: [80, 120, 220, 220],
@@ -178,14 +161,25 @@ rect({
 Combine rect, roundRect, ellipse, preset, or path shapes into one editable freeform path:
 
 ```ts
-import { boolean, rect, ellipse } from "@faslide/sdk";
-import theme from "./theme";
+import { booleanOp, rect, ellipse } from "@faslide/sdk";
+import { theme } from "./theme";
 
-boolean({
+booleanOp({
   op: "subtract",
   shapes: [rect({ frame: [80, 120, 360, 240] }), ellipse({ frame: [200, 180, 240, 240] })],
   style: { fill: theme.colors.primary },
 });
+```
+
+### Icons
+
+Use canonical icon names from `faslide icons list`:
+
+```ts
+import { libraryIcon } from "@faslide/sdk/icons";
+import { theme } from "./theme";
+
+libraryIcon({ icon: "house", frame: [860, 180, 96, 96], style: { stroke: { color: theme.colors.primary, width: 2 } } });
 ```
 
 
@@ -195,7 +189,7 @@ Mix normal text, color, italic, underline, strike, bold, size, tracking, and a d
 
 ```ts
 import { paragraph, span, text } from "@faslide/sdk";
-import theme from "./theme";
+import { theme } from "./theme";
 
 text({
   frame: [88, 160, 1050, 220],
@@ -215,7 +209,7 @@ text({
       span("衬线字体", { fontFamily: theme.fonts.heading }),
       "。",
     ],
-    style: { base: theme.textStyles.body, fontSize: 28, lineHeight: 1.6 },
+    textStyle: { base: theme.textStyles.body, fontSize: 28, lineHeight: 1.6 },
   })],
 });
 ```
@@ -226,12 +220,31 @@ Native list:
 text({
   frame: [88, 160, 900, 320],
   text: [
-    paragraph({ parts: ["第一项"], list: { type: "number" }, style: theme.textStyles.body }),
-    paragraph({ parts: ["第二项"], list: { type: "number" }, style: theme.textStyles.body }),
-    paragraph({ parts: ["子级说明"], list: { type: "bullet", level: 1 }, style: theme.textStyles.body }),
-    paragraph({ parts: ["从 3 重新开始"], list: { type: "number", start: 3 }, style: theme.textStyles.body }),
+    paragraph({ parts: ["第一项"], list: { type: "number" }, textStyle: theme.textStyles.body }),
+    paragraph({ parts: ["第二项"], list: { type: "number" }, textStyle: theme.textStyles.body }),
+    paragraph({ parts: ["子级说明"], list: { type: "bullet", level: 1 }, textStyle: theme.textStyles.body }),
+    paragraph({ parts: ["从 3 重新开始"], list: { type: "number", start: 3 }, textStyle: theme.textStyles.body }),
   ],
 });
+```
+
+Inline math and display equations use native OMML:
+
+```ts
+import { equation, inlineMath, paragraph, span, text } from "@faslide/sdk";
+import { theme } from "./theme";
+
+text({
+  frame: [88, 160, 1050, 160],
+  text: [
+    paragraph({
+      parts: ["In this example, ", span("T(n)"), " satisfies ", inlineMath("T(n)=2T(n-1)+O(1)"), "."],
+      textStyle: theme.textStyles.body,
+    }),
+  ],
+});
+
+equation({ frame: [92, 360, 520, 80], latex: "T(n)=2T(n-1)+O(1)", fontSize: 30, color: theme.colors.primary });
 ```
 
 ## 4. Pictures
@@ -264,7 +277,7 @@ Basic table with a theme style:
 
 ```ts
 import { cell, table } from "@faslide/sdk";
-import theme from "./theme";
+import { theme } from "./theme";
 
 table({
   frame: [88, 180, 1000, 300],
@@ -286,9 +299,9 @@ table({
   columns: [250, 250, 250, 250],
   style: theme.tableStyles.report,
   rows: [
-    [cell({ text: "季度指标", colSpan: 4, style: { fontSize: 20, color: theme.colors.onPrimary } })],
+    [cell({ text: "季度指标", colSpan: 4, textStyle: { fontSize: 20, color: theme.colors.onPrimary } })],
     [cell({ text: "指标" }), cell({ text: "Q1" }), cell({ text: "Q2" }), cell({ text: "Q3" })],
-    [cell({ text: "收入" }), cell({ text: "12" }), cell({ text: "18", style: { color: theme.colors.accent, fontStyle: "italic" }, fill: theme.colors.soft }), cell({ text: "22" })],
+    [cell({ text: "收入" }), cell({ text: "12" }), cell({ text: "18", textStyle: { color: theme.colors.accent, fontStyle: "italic" }, fill: theme.colors.soft }), cell({ text: "22" })],
     [cell({ text: "备注" }), cell({ text: "预算内", colSpan: 3, borders: { top: "none", bottom: "none" }, padding: { top: 14, right: 18, bottom: 14, left: 18 } })],
   ],
 });
@@ -300,7 +313,7 @@ Column chart with a theme chart style:
 
 ```ts
 import { chart } from "@faslide/sdk";
-import theme from "./theme";
+import { theme } from "./theme";
 
 chart({
   frame: [88, 180, 620, 320],
@@ -351,7 +364,7 @@ chart({
   type: "pie",
   categories: ["A", "B", "C", "D"],
   series: [{ name: "Share", values: [35, 25, 22, 18] }],
-  pointColors: [theme.colors.primary, theme.colors.accent, theme.colors.blue, theme.colors.violet],
+  pointColors: [theme.colors.primary, theme.colors.accent, theme.colors.gold, theme.colors.teal],
   showDataLabels: true,
   style: {
     base: theme.chartStyles.brand,
@@ -387,7 +400,7 @@ Reusable chart card:
 
 ```ts
 import { chart, group, roundRect, type Chart } from "@faslide/sdk";
-import theme from "./theme";
+import { theme } from "./theme";
 
 function ChartCard({ node }: { node: Chart }) {
   return group({
@@ -409,6 +422,29 @@ ChartCard({
 });
 ```
 
+Chart with native annotation:
+
+```ts
+import { chart, group, text } from "@faslide/sdk";
+import { theme } from "./theme";
+
+group({
+  frame: [88, 150, 720, 380],
+  children: [
+    text({ frame: [0, 0, 620, 34], text: "示例标题：用结论句代替名词标题", textStyle: { base: theme.textStyles.body, fontSize: 22, fontWeight: "bold" } }),
+    chart({
+      frame: [0, 48, 620, 280],
+      type: "column",
+      categories: ["示例 A", "示例 B", "示例 C"],
+      series: [{ name: "示例值", values: [12, 18, 22] }],
+      style: theme.chartStyles.brand,
+      showDataLabels: true,
+    }),
+    text({ frame: [0, 338, 620, 24], text: "示意数据，非真实业务指标。", textStyle: theme.textStyles.code }),
+  ],
+});
+```
+
 ## 7. Layout + functions
 
 Flex row and Grid:
@@ -417,7 +453,7 @@ Use `frame` for the Container itself and `size` for its direct children. Contain
 
 ```ts
 import { container, roundRect, text } from "@faslide/sdk";
-import theme from "./theme";
+import { theme } from "./theme";
 
 container({
   frame: [88, 180, 1100, 180],
@@ -426,9 +462,9 @@ container({
   gap: 20,
   alignItems: "stretch",
   children: [
-    roundRect({ size: { width: 350, height: 180 }, style: theme.shapeStyles.card, textFrame: { text: "A" } }),
-    roundRect({ size: { width: 350, height: 180 }, style: theme.shapeStyles.card, textFrame: { text: "B" } }),
-    roundRect({ size: { width: 350, height: 180 }, style: theme.shapeStyles.card, textFrame: { text: "C" } }),
+    roundRect({ size: { width: 350, height: 180 }, style: theme.shapeStyles.card, textFrame: { text: "A", padding: 24 } }),
+    roundRect({ size: { width: 350, height: 180 }, style: theme.shapeStyles.card, textFrame: { text: "B", padding: 24 } }),
+    roundRect({ size: { width: 350, height: 180 }, style: theme.shapeStyles.card, textFrame: { text: "C", padding: 24 } }),
   ],
 });
 
@@ -438,8 +474,8 @@ container({
   gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
   gap: 20,
   children: [
-    text({ size: { width: 520, height: 100 }, text: "Grid A", style: theme.textStyles.body }),
-    text({ size: { width: 520, height: 100 }, text: "Grid B", style: theme.textStyles.body }),
+    text({ size: { width: 520, height: 100 }, text: "Grid A", textStyle: theme.textStyles.body }),
+    text({ size: { width: 520, height: 100 }, text: "Grid B", textStyle: theme.textStyles.body }),
   ],
 });
 ```
@@ -447,17 +483,18 @@ container({
 Reusable visual function:
 
 ```ts
-import { container, roundRect, text, type AuthorNode } from "@faslide/sdk";
-import theme from "./theme";
+import { container, paragraph, roundRect, text, type AuthorNode } from "@faslide/sdk";
+import { theme } from "./theme";
 
 function Card({ label, value }: { label: string; value: string }): AuthorNode {
   return roundRect({
     size: { width: 340, height: 180 },
     style: theme.shapeStyles.card,
     textFrame: {
+      padding: 24,
       text: [
-        paragraph({ parts: [label], style: theme.textStyles.small }),
-        paragraph({ parts: [value], style: theme.textStyles.metric }),
+        paragraph({ parts: [label], textStyle: theme.textStyles.small }),
+        paragraph({ parts: [value], textStyle: theme.textStyles.metric }),
       ],
     },
   });
@@ -475,10 +512,10 @@ container({
 Generative visual function:
 
 ```ts
-import { path, type AuthorChildren, type PathCommand } from "@faslide/sdk";
-import theme from "./theme";
+import { path, type AuthorChild, type PathCommand } from "@faslide/sdk";
+import { theme } from "./theme";
 
-export function radialPetals(count = 24, radius = 180): AuthorChildren {
+export function radialPetals(count = 24, radius = 180): AuthorChild {
   return Array.from({ length: count }, (_, index) => {
     const angle = (index / count) * Math.PI * 2;
     const tip = { x: 640 + Math.cos(angle) * radius, y: 360 + Math.sin(angle) * radius };
@@ -511,8 +548,8 @@ Use seeded pseudo-randomness for variation, prefer `path()` for continuous curve
 Data-driven page function:
 
 ```ts
-import { Slide, cell, table, text, type AuthorNode } from "@faslide/sdk";
-import theme from "./theme";
+import { defineSlide, cell, table, text, type AuthorNode, type Slide } from "@faslide/sdk";
+import { theme } from "./theme";
 
 type Row = { name: string; value: string };
 
@@ -526,10 +563,10 @@ function rowsToCells(rows: readonly Row[]): AuthorNode {
 }
 
 function resultsSlide(rows: readonly Row[]): Slide {
-  return Slide({
+  return defineSlide({
     id: "results",
     children: [
-      text({ frame: [88, 80, 1000, 70], text: "Results", style: theme.textStyles.title }),
+      text({ frame: [88, 80, 1000, 70], text: "Results", textStyle: theme.textStyles.title }),
       rowsToCells(rows),
     ],
   });
@@ -539,7 +576,7 @@ function resultsSlide(rows: readonly Row[]): Slide {
 Conditional content uses normal TypeScript. Falsy returned items are omitted:
 
 ```ts
-Slide({
+defineSlide({
   id: "review",
   children: [
     summarySlide(data),
@@ -555,13 +592,13 @@ Native group with local coordinates:
 
 ```ts
 import { group, roundRect, text } from "@faslide/sdk";
-import theme from "./theme";
+import { theme } from "./theme";
 
 group({
   frame: [300, 200, 360, 180],
   children: [
     roundRect({ frame: [0, 0, 360, 180], style: theme.shapeStyles.card }),
-    text({ frame: [24, 24, 312, 60], text: "Group card", style: theme.textStyles.body }),
+    text({ frame: [24, 24, 312, 60], text: "Group card", textStyle: theme.textStyles.body }),
   ],
 });
 ```
@@ -588,14 +625,14 @@ export function arcRow(centerX: number, baseY: number, radius: number, items: { 
 
 ## 8. Connectors
 
-Bound flow lines — `side` anchors resolve to native connection sites on top-level shapes (see [api.md §8](api.md#8-connectors) for connection-site order):
+Bound flow lines — `side` anchors resolve to native connection sites on top-level shapes (see [api.md §10](api.md#10-connectors) for connection-site order):
 
 ```ts
 import { connector, ellipse, roundRect } from "@faslide/sdk";
-import theme from "./theme";
+import { theme } from "./theme";
 
-const a = roundRect({ id: "step-a", frame: [80, 160, 200, 96], style: theme.shapeStyles.card, textFrame: { text: "Input" } });
-const b = roundRect({ id: "step-b", frame: [520, 320, 200, 96], style: theme.shapeStyles.card, textFrame: { text: "Output" } });
+const a = roundRect({ id: "step-a", frame: [80, 160, 200, 96], style: theme.shapeStyles.card, textFrame: { text: "Input", padding: 20 } });
+const b = roundRect({ id: "step-b", frame: [520, 320, 200, 96], style: theme.shapeStyles.card, textFrame: { text: "Output", padding: 20 } });
 const wire = connector({
   from: { node: "step-a", side: "right" },     // roundRect right = site 3
   to: { node: "step-b", side: "left" },        // roundRect left = site 1
@@ -618,11 +655,11 @@ Use `side` anchors (defaults `right` → `left`) for ordinary flows; use `site` 
 
 ## 9. Animation and transitions
 
-Effect ids are PowerPoint gallery names; timing options, parameter ranges and target rules live in [api.md §13](api.md#13-presentation-slides-backgrounds-animation-and-transitions). Animation is inline on eligible nodes.
+Effect ids are PowerPoint gallery names; timing options, parameter ranges and target rules live in [api.md §11](api.md#11-presentation-slides-animation-and-transitions). Animation is inline on eligible nodes.
 
 ```ts
-import { ellipse, rect, roundRect, Slide, text } from "@faslide/sdk";
-import theme from "./theme";
+import { ellipse, rect, roundRect, defineSlide, text } from "@faslide/sdk";
+import { theme } from "./theme";
 
 rect({
   frame: [88, 180, 120, 120],
@@ -633,7 +670,7 @@ rect({
 roundRect({
   frame: [240, 180, 320, 120],
   style: theme.shapeStyles.card,
-  textFrame: { text: "Fly in", style: theme.textStyles.body },
+  textFrame: { text: "Fly in", textStyle: theme.textStyles.body, padding: 20 },
   animation: { effect: "flyIn", from: "bottom", duration: 500, delay: 100 },
 });
 
@@ -706,9 +743,16 @@ ellipse({
 Slide transitions are objects on `Slide`. `morph` interpolates shapes that share a `!!`-prefixed `name` on adjacent slides (PowerPoint 2019+, older versions fall back to `fade`):
 
 ```ts
-Slide({ id: "cover", transition: { effect: "fade", duration: 600 }, children: [...] });
+import { defineSlide, rect, text } from "@faslide/sdk";
+import { theme } from "./theme";
 
-Slide({
+defineSlide({
+  id: "cover",
+  transition: { effect: "fade", duration: 600 },
+  children: [text({ frame: [80, 80, 700, 80], text: "Cover", textStyle: theme.textStyles.title })],
+});
+
+defineSlide({
   id: "state-b",
   transition: { effect: "morph", duration: 900, advanceAfter: 1200 }, // auto-advances after 1.2s
   children: [
@@ -722,18 +766,21 @@ Slide({
 | Error | Typical fix |
 |---|---|
 | `UNKNOWN_OPTION: stroke` on a line | Use `style: { stroke: ... }` |
+| `VALUE_INVALID` | Check the `received` and `expected` fields and correct the value |
 | `GROUP_COORDINATE_INVALID` | Group children must use non-negative local coordinates |
 | `FONT_MISSING` | Run `faslide fonts fetch "<exact family>"` |
 | `FONT_MISSING_GLYPH` | Choose a font that contains the characters |
-| `LAYOUT_OVERFLOW` | Warning only; review the layout, increase the frame, reduce font size, or shorten text |
+| `LAYOUT_OVERFLOW` | Warning only; review the layout, increase the frame, split the content, or move detail to notes |
 | `THEME_REFERENCE_FOREIGN` | Use a handle from the same theme |
-| `DOC_MISSING_FRAME` | Add `frame` on Slides or in Groups; use `size` in Containers |
+| `DOC_MISSING_FRAME` | Add `frame` on positioned nodes and inside Groups; use `size` for direct `container` children |
 | `OUTPUT_WRITE_FAILED` | Close the PPTX in PowerPoint or check output permissions, then retry |
 | `OPACITY_UNSUPPORTED` | Remove opacity from tables, charts, or unsupported groups |
 | `CHART_INVALID_DATA` | Check category/XY lengths, finite values, and `pointColors` length |
-| `CAPABILITY_APPROXIMATION` | Review the capability report; the feature uses a documented approximation |
+| `CAPABILITY_APPROXIMATION` | Review the diagnostic; the feature uses a documented approximation |
 | `CAPABILITY_VERSION` | Use a target version that supports the feature, such as modern PowerPoint for ChartEx |
 | `MOTION_PARAM_INVALID` | Remove `duration` from instant effects or use the documented parameter range |
 | `CONNECTOR_ANCHOR` | The connector references a node id that is missing on the same slide |
 | `CONNECTOR_UNBOUND` | Warning only; bind to a top-level rect, roundRect, ellipse, or preset shape, or pass a valid `site` |
-| `PREVIEW_APPROXIMATION` | Warning (render only): the PNG preview approximates glow or pattern fills; PowerPoint is the reference |
+| `PREVIEW_APPROXIMATION` | Warning (render only): inspect the PNG for chart/ChartEx layout, equation, pattern, glow, or radial-gradient approximations; the PPTX is the reference |
+
+For the full list, see [api.md §12](api.md#12-build-diagnostics-and-preview-fidelity).

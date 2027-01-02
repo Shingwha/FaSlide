@@ -1,6 +1,7 @@
-import { Theme } from "@faslide/sdk";
+import { defineTheme } from "@faslide/sdk";
 
-export default Theme({
+export default defineTheme({
+  id: "theme",
   name: "Harbor Review",
   colors: {
     background: "#F4F0E7",
@@ -24,7 +25,6 @@ export default Theme({
       stroke: { color: "border", width: "hairline" },
       boxShadow: "soft",
       borderRadius: "lg",
-      padding: "md",
     },
   },
   chartStyles: {

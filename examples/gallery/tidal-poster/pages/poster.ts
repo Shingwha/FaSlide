@@ -1,4 +1,4 @@
-import { container, ellipse, picture, rect, Slide, text } from "@faslide/sdk";
+import { container, ellipse, picture, rect, defineSlide, type Slide, text } from "@faslide/sdk";
 import { tideCurve } from "../lib/tide";
 import theme from "../theme";
 
@@ -9,7 +9,7 @@ const columns = [
 ];
 
 export function posterSlide(): Slide {
-  return Slide({
+  return defineSlide({
     id: "tidal-poster",
     background: theme.colors.background,
     notes: [
@@ -36,25 +36,25 @@ export function posterSlide(): Slide {
         id: "tidal-kicker",
         frame: [64, 58, 720, 24],
         text: "COASTAL FIELD NOTES / NO. 01",
-        style: theme.textStyles.label,
+        textStyle: theme.textStyles.label,
       }),
       text({
         id: "tidal-title",
         frame: [56, 126, 980, 210],
         text: "TIDAL",
-        style: theme.textStyles.display,
+        textStyle: theme.textStyles.display,
       }),
       text({
         id: "tidal-subtitle",
         frame: [64, 356, 760, 44],
         text: "A study of water, light & rhythm.",
-        style: { base: theme.textStyles.body, fontSize: 24, letterSpacing: 0.4 },
+        textStyle: { base: theme.textStyles.body, fontSize: 24, letterSpacing: 0.4 },
       }),
       text({
         id: "tidal-deck",
         frame: [64, 414, 720, 34],
         text: "A visual field note in three movements.",
-        style: { base: theme.textStyles.body, fontSize: 20, color: theme.colors.fog },
+        textStyle: { base: theme.textStyles.body, fontSize: 20, color: theme.colors.fog },
       }),
       rect({
         id: "tidal-accent-rule",
@@ -65,7 +65,7 @@ export function posterSlide(): Slide {
         id: "tidal-image-caption",
         frame: [64, 726, 620, 28],
         text: "THE SEA REPEATS / NEVER THE SAME WAY",
-        style: { base: theme.textStyles.label, color: theme.colors.foam, fontSize: 12 },
+        textStyle: { base: theme.textStyles.label, color: theme.colors.foam, fontSize: 12 },
       }),
       rect({
         id: "tidal-bottom-gradient",
@@ -88,7 +88,7 @@ export function posterSlide(): Slide {
         id: "tidal-section-label",
         frame: [64, 956, 952, 24],
         text: "A VISUAL FIELD NOTE",
-        style: theme.textStyles.label,
+        textStyle: theme.textStyles.label,
       }),
       container({
         id: "tidal-columns",
@@ -103,9 +103,9 @@ export function posterSlide(): Slide {
           flexDirection: "column",
           gap: 8,
           children: [
-            text({ id: `tidal-${column.id}-number`, size: { width: 294, height: 58 }, text: column.number, style: theme.textStyles.number }),
-            text({ id: `tidal-${column.id}-title`, size: { width: 294, height: 26 }, text: column.title, style: theme.textStyles.columnTitle }),
-            text({ id: `tidal-${column.id}-copy`, size: { width: 294, height: 72 }, text: column.copy, style: theme.textStyles.body }),
+            text({ id: `tidal-${column.id}-number`, size: { width: 294, height: 58 }, text: column.number, textStyle: theme.textStyles.number }),
+            text({ id: `tidal-${column.id}-title`, size: { width: 294, height: 26 }, text: column.title, textStyle: theme.textStyles.columnTitle }),
+            text({ id: `tidal-${column.id}-copy`, size: { width: 294, height: 72 }, text: column.copy, textStyle: theme.textStyles.body }),
           ],
         })),
       }),
@@ -113,7 +113,7 @@ export function posterSlide(): Slide {
         id: "tidal-curve-label",
         frame: [64, 1210, 952, 22],
         text: "ILLUSTRATIVE TIDE CURVE / NOT OBSERVED DATA",
-        style: { base: theme.textStyles.small, fontSize: 11, letterSpacing: 1.2 },
+        textStyle: { base: theme.textStyles.small, fontSize: 11, letterSpacing: 1.2 },
       }),
       ...tideCurve({
         id: "tidal-curve",
@@ -125,14 +125,14 @@ export function posterSlide(): Slide {
         id: "tidal-credit",
         frame: [64, 1382, 700, 20],
         text: "Photo: Saral Shots · CC0 · Wikimedia Commons",
-        style: theme.textStyles.credit,
+        textStyle: theme.textStyles.credit,
       }),
       text({
         id: "tidal-colophon",
         frame: [764, 1382, 252, 20],
         text: "FaSlide / native poster study",
-        style: theme.textStyles.credit,
-        textAlign: "end",
+        textStyle: theme.textStyles.credit,
+        textAlign: "right",
       }),
     ],
   });

@@ -1,6 +1,7 @@
-import { Presentation, rect, Section, Slide, text, Theme } from "@faslide/sdk";
+import { definePresentation, rect, defineSection, defineSlide, text, defineTheme } from "@faslide/sdk";
 
-const theme = Theme({
+const theme = defineTheme({
+  id: "deck",
   colors: {
     background: "#FFFFFF",
     surface: "#FFFFFF",
@@ -12,11 +13,11 @@ const theme = Theme({
   },
 });
 
-export default Presentation({
+export default definePresentation({
   title: "Broken layout",
   theme,
-  sections: [Section({
-    slides: [Slide({
+  sections: [defineSection({
+    slides: [defineSlide({
       children: [
         text({ id: "clipped", frame: [80, 80, 160, 20], text: "This content cannot fit in one line of the available height." }),
         rect({ id: "rule", frame: [80, 180, 120, 4] }),

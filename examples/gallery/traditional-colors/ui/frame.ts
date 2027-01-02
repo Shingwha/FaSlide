@@ -19,7 +19,7 @@ export function sealNode(id: string, x: number, y: number, size: number, char: s
       id: `${id}-char`,
       frame: [x, y + size * 0.1, size, size * 0.8],
       text: char,
-      style: { base: theme.textStyles.seal, fontSize: size * 0.58 },
+      textStyle: { base: theme.textStyles.seal, fontSize: size * 0.58 },
       textAlign: "center",
       verticalAnchor: "middle",
     }),
@@ -35,12 +35,12 @@ export interface ChromeOptions {
 }
 
 export function pageChrome(id: string, options: ChromeOptions): AuthorChild[] {
-  const style = microStyle(options.color);
+  const textStyle = microStyle(options.color);
   const dim = options.color ? 0.78 : undefined;
   return [
-    text({ id: `${id}-head-left`, frame: [MARGIN, HEADER_Y, 620, 24], text: options.left, style, ...(dim !== undefined ? { opacity: dim } : {}) }),
-    text({ id: `${id}-head-right`, frame: [W - MARGIN - 360, HEADER_Y, 360, 24], text: options.right, style, textAlign: "end", ...(dim !== undefined ? { opacity: dim } : {}) }),
-    text({ id: `${id}-foot-left`, frame: [MARGIN, FOOTER_Y, 620, 24], text: options.footerLeft, style, ...(dim !== undefined ? { opacity: dim } : {}) }),
-    text({ id: `${id}-foot-right`, frame: [W - MARGIN - 360, FOOTER_Y, 360, 24], text: options.footerRight, style, textAlign: "end", ...(dim !== undefined ? { opacity: dim } : {}) }),
+    text({ id: `${id}-head-left`, frame: [MARGIN, HEADER_Y, 620, 24], text: options.left, textStyle, ...(dim !== undefined ? { opacity: dim } : {}) }),
+    text({ id: `${id}-head-right`, frame: [W - MARGIN - 360, HEADER_Y, 360, 24], text: options.right, textStyle, textAlign: "right", ...(dim !== undefined ? { opacity: dim } : {}) }),
+    text({ id: `${id}-foot-left`, frame: [MARGIN, FOOTER_Y, 620, 24], text: options.footerLeft, textStyle, ...(dim !== undefined ? { opacity: dim } : {}) }),
+    text({ id: `${id}-foot-right`, frame: [W - MARGIN - 360, FOOTER_Y, 360, 24], text: options.footerRight, textStyle, textAlign: "right", ...(dim !== undefined ? { opacity: dim } : {}) }),
   ];
 }

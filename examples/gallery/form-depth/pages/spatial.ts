@@ -1,4 +1,4 @@
-import { Slide } from "@faslide/sdk";
+import { defineSlide, type Slide } from "@faslide/sdk";
 import { boxFaces, sphereFaces, terrainFaces } from "../lib/geometry";
 import { renderOrbits } from "../lib/orbits";
 import { groundShadow, renderFaces, type Face } from "../lib/render";
@@ -20,7 +20,7 @@ export function structureSlide(): Slide {
   addBox({ x: 138, y: 72, z: 0 }, { x: 190, y: 20, z: 130 });
 
   const camera = { yaw: -0.62, pitch: 0.3, scale: 1.02, centerX: 850, centerY: 356, distance: 1050, perspective: true };
-  return Slide({
+  return defineSlide({
     id: "structure",
     transition: { effect: "fade" },
     background: theme.colors.inverse,
@@ -36,7 +36,7 @@ export function structureSlide(): Slide {
 export function terrainSlide(): Slide {
   const camera = { yaw: -0.55, pitch: 0.58, scale: 1, centerX: 640, centerY: 392, distance: 1200, perspective: true };
   const faces = terrainFaces({ center: { x: 0, y: 0, z: 0 }, width: 900, depth: 520, columns: 26, rows: 18, height: 80 });
-  return Slide({
+  return defineSlide({
     id: "terrain",
     transition: { effect: "fade" },
     background: theme.colors.background,
@@ -52,7 +52,7 @@ export function orbitSlide(): Slide {
   const center = { x: 0, y: 0, z: 0 };
   const viewCamera = { scale: 0.72, centerX: 800, centerY: 390, distance: 1100, perspective: true };
   const sphereCamera = { yaw: -0.42, pitch: 0.28, scale: 0.9, centerX: 800, centerY: 390 };
-  return Slide({
+  return defineSlide({
     id: "orbit",
     transition: { effect: "fade" },
     background: theme.colors.background,

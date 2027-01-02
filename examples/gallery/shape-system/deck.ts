@@ -1,4 +1,4 @@
-import { Presentation, Section } from "@faslide/sdk";
+import { definePresentation, defineSection } from "@faslide/sdk";
 import { componentsSlide } from "./pages/components";
 import { constructionSlide } from "./pages/construction";
 import { coverSlide } from "./pages/cover";
@@ -14,7 +14,7 @@ import { workspaceSlide } from "./pages/workspace";
 import theme from "./theme";
 
 export function makeDeck() {
-  return Presentation({
+  return definePresentation({
     title: "SHAPE SYSTEM",
     author: "FaSlide",
     subject: "Twelve modern design shots built entirely from native PowerPoint shapes: icons, illustrations, app UI, components and logo marks.",
@@ -22,7 +22,7 @@ export function makeDeck() {
     theme,
     size: { width: 1080, height: 1080 },
     fontEmbedding: "subset",
-    sections: [Section({
+    sections: [defineSection({
       id: "shape-system",
       title: "SHAPE SYSTEM",
       slides: [

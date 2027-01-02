@@ -8,41 +8,39 @@ project/deck.ts (+ theme.ts, data/*, lib/*, ui/*, pages/*)
   -> @faslide/compiler     load -> validate -> resolve -> lower -> layout -> capability check
   -> @faslide/ir           resolved, renderer-agnostic Scene
   -> @faslide/pptx         native OOXML package
-  -> @faslide/build        compile + write + atomic output
+  -> @faslide/build        compile + check/write + atomic output
   -> @faslide/render       scene-web HTML in headless Chrome/Edge -> per-page PNG
-  -> @faslide/cli          argument parsing and human-readable output
+  -> @faslide/cli          argument parsing, human/JSON results
 ```
 
-The SDK performs no layout, file I/O, or semantic validation. Builders create plain
-objects with explicit `kind` fields and structured theme references.
+The SDK performs no layout, file I/O, or semantic validation. Builders create plain objects with explicit `kind` fields and structured theme references. Authoring functions are ordinary synchronous TypeScript functions evaluated while the project module graph loads; they generate plain authoring data before normalization, and the compiler never executes or stores functions.
 
-Authoring functions are ordinary synchronous TypeScript functions evaluated while
-the project module graph loads. They generate plain authoring data before
-normalization; the compiler never executes or stores functions.
-
-The compiler normalizes once and lowers authoring semantics into IR. Scene contains
-only resolved values: actual colors, concrete font faces, numeric geometry, complete
-text roles, table cells, chart data, resolved connector routes, and logical runs.
-
-The public authoring contract is documented in the
-[API Reference](../skill/faslide/references/api.md).
+The compiler normalizes once and lowers authoring semantics into IR. Scene contains only resolved values: actual colors, concrete font faces, numeric geometry, complete text roles, table cells, chart data, resolved connector routes, and logical runs. The public authoring contract is documented in the [API Reference](../skill/faslide/references/api.md).
 
 ## 2. Packages
 
 | Package | Responsibility |
 |---|---|
-| `@faslide/contracts` | Shared primitives and pure helpers: color parsing, units, diagnostics, capabilities, pattern presets, preset-shape data/evaluator/connection sites, path and boolean geometry, connector routing, shape descriptions. No internal dependencies. |
-| `@faslide/sdk` | Public authoring schema, types, and thin builders. Builders only assemble plain data; `boolean()` and `connector()` leave geometry resolution to the compiler. Depends only on contracts. |
-| `@faslide/ir` | Resolved Scene and theme/chart contracts. No SDK or exporter dependencies. |
+| `@faslide/contracts` | Shared primitives and pure helpers: color parsing, units, structured diagnostics and origins, capabilities, built-in theme defaults, pattern presets, preset-shape data/evaluator/connection sites, path and boolean geometry, connector routing, shape descriptions. No internal dependencies. |
+| `@faslide/sdk` | Public authoring schema, types, and pure builders. Builders assemble plain authoring data; geometry, defaults and normalization are resolved by the compiler (`defineTheme` only builds the typed theme handle). |
+| `@faslide/ir` | Resolved Scene and theme/chart contracts. |
 | `@faslide/compiler` | Project loading, normalization, theme/style resolution, semantic lowering, layout, diagnostics, capability reports. |
 | `@faslide/pptx` | Pure OOXML serializer. Consumes IR and resources; returns bytes plus font embedding report. |
-| `@faslide/build` | Stable build facade: compile, write, atomic output, capability/font reports. |
+| `@faslide/build` | Stable build facade: compile/check, write, atomic output, capability/font reports. |
 | `@faslide/scene-web` | Read-only browser projection of Scene into DOM and SVG. |
 | `@faslide/render` | Compiles a deck, renders the Scene through scene-web in a headless Chromium browser (CDP), reports preview approximations, and writes per-page PNGs. |
 | `@faslide/gallery` | Static gallery builder, source scanner, manifest/Scene Bundle output, and local server. |
 | `@faslide/fonts` | Font registry/cache, parsing, shaping, subsetting, and embedding. |
 | `@faslide/core` | Low-level ZIP and MathML utilities only. |
-| `@faslide/cli` | Build/render/resource commands, version checks, and Skill lifecycle management. |
+| `@faslide/cli` | Build/check/render/resource commands, structured human/JSON diagnostics, version checks, and Skill lifecycle management. |
+
+Dependency edges are acyclic and declared in each `packages/*/package.json`:
+
+- `sdk → contracts`; `ir → contracts`; `fonts → ir`.
+- `compiler → sdk, contracts, ir, fonts`.
+- `pptx → contracts, ir, fonts, core`; `scene-web → contracts, ir`.
+- `build → compiler, contracts, ir, pptx`; `render → compiler, contracts, ir, scene-web`; `cli → build, render, fonts, contracts`; `gallery → compiler, ir, fonts, pptx, core`.
+- `contracts` and `ir` never depend on the SDK or writers; `@faslide/render` is never part of the PPTX path.
 
 ## 3. Shared foundation (contracts)
 
@@ -55,247 +53,139 @@ One fact is defined once and imported by every layer that needs it:
 | `contracts/src/geometry/boolean.ts` | Polygon boolean operations (`booleanPath`) over rect, roundRect, ellipse, preset, and path operands, using non-zero winding (overlapping rings union, opposite rings form holes). |
 | `contracts/src/geometry/connector.ts` | Connection-site side matching (native angle first, centre position as tie-breaker) and the canonical frame-local connector route. |
 | `contracts/src/presets/data.generated.ts` | The single preset-shape dataset: names, adjustments, guides, text rects, connection sites, and path commands (generated by `scripts/gen-preset-shapes.mjs`). |
-| `contracts/src/presets/evaluate.ts` | Single `evaluatePreset(name, { width, height, adjustments })` evaluator: text rect in frame pixels, connection sites, and structured path commands (`arcTo` resolved to cubic Beziers) classified as `main` / `shade` / `detail`. |
+| `contracts/src/presets/evaluate.ts` | Preset geometry evaluator: text rectangles in frame pixels, connection sites, and structured path commands (`arcTo` resolved to cubic Beziers) classified as `main` / `shade` / `detail`. |
 | `contracts/src/presets/descriptions.ts` | Grouped English descriptions used by `faslide shapes list` and the docs. |
+| `contracts/src/powerpoint/` | Shared PowerPoint layout/paint rules and the `PREVIEW_FIDELITY` registry. |
 
 Consumers:
 
-- `ir` re-exports the shared enums and `PathCommand`; its types reference the shared primitives.
-- `compiler` calls `evaluatePreset` for text rects and connection sites, resolves boolean operands into `path` geometry during normalization, uses `pickConnectionSite` and `connectorRoute`, and shares one paint resolver (`compiler/src/resolve/values.ts`) across shapes, tables, and charts.
-- `pptx` and `scene-web` consume the same resolved Scene: colors come from `contracts` color parsing, preset paths from the contracts evaluator, connector geometry from the resolved `route`, and CSS/SVG paint conversion from `scene-web/src/paint.ts`.
-- `render` adds `PREVIEW_APPROXIMATION` warnings for pages whose browser preview approximates native effects, driven by the `PREVIEW_FIDELITY` registry.
+- `compiler` uses the shared preset evaluator for text rectangles and connection sites, resolves boolean operands into `path` geometry during normalization, uses `pickConnectionSite` and `connectorRoute`, and shares one paint resolver (`compiler/src/resolve/values.ts`) across shapes, tables, and charts.
+- `pptx` and `scene-web` consume the same resolved Scene: colors come from contracts color parsing, preset paths from the shared evaluator, connector geometry from the resolved `route`, and CSS/SVG paint conversion from `scene-web/src/paint.ts`.
+- `render` adds `PREVIEW_APPROXIMATION` warnings for pages whose browser preview approximates native effects, driven by the `PREVIEW_FIDELITY` registry; the current approximation list lives in [API §12](../skill/faslide/references/api.md#12-build-diagnostics-and-preview-fidelity).
 
 ### PowerPoint fidelity model (`contracts/src/powerpoint/`)
 
-PowerPoint's own layout and paint rules live once in `contracts`, are resolved into Scene by
-the compiler, and are only projected/serialized downstream:
+PowerPoint's own layout and paint rules live once in `contracts`, are resolved into Scene by the compiler, and are only projected/serialized downstream:
 
 | Module | Owns |
 |---|---|
 | `text.ts` | whole-point quantization of `lnSpc`/`spcBef`/`spcAft`, exact-spacing baseline (0.75 × line height, narrow-band rule), block height (last baseline + 0.25 × last line font size), vertical anchors without clamping, first/last paragraph spacing rules, bullet glyphs |
-| `paint.ts` | preset/custom dash resolution (SVG px ↔ OOXML 1/1000 %), cap/join defaults, linear/radial gradient geometry, linear-RGB + smoothstep gradient resampling, preset shade (`lumMod`) colours |
+| `paint.ts` | preset/custom dash resolution, cap/join defaults, linear/radial gradient geometry, gradient resampling, preset shade colours |
 | `geometry.ts` | `rect`/`ellipse`/`roundRect`/`preset` → native preset mapping and native text rectangles |
 | `table.ts` | table borders centred on grid lines |
-| `chart.ts` | approximate PowerPoint-style value-axis domain (charts are a registered approximation) |
-| `fidelity.ts` | `PREVIEW_FIDELITY` registry of preview approximations consumed by `render` |
+| `chart.ts` | approximate PowerPoint-style value-axis domain |
+| `fidelity.ts` | `PREVIEW_FIDELITY` registry consumed by `render` |
 
-Consequences for the other layers:
+Consequences:
 
-- `compiler` resolves text lines (tops, baselines, list markers, preset text rectangles),
-  paragraph spacing, group opacity (distributed into descendants), background image
-  fit/crop, and table borders through these modules. Scene coordinates are final.
-- `scene-web` is a pure projection: it consumes `line.baseline`/`line.top`/`line.marker`,
-  the shared stroke/dash/gradient helpers, and canvas-measured font metrics
-  `(ascent − descent) / 2` only to translate the compiled baseline into a CSS `top`.
-- `pptx` serializes the same resolved values (quantized spacing, `custDash` percentages,
-  background opacity once) and relies on PowerPoint's native text/gradient engines.
-- Approximations (pattern fills, glow, classic charts, ChartEx, equation typography,
-  off-center radial gradients) are registered in `PREVIEW_FIDELITY` and reported as
-  `PREVIEW_APPROXIMATION`; everything else is expected to match pixel-for-pixel.
-- `scripts/ppt-parity.mjs` (optional, Windows + desktop PowerPoint) builds a deck, renders
-  it, exports the PPTX through `scripts/verify-pptx.ps1`, and reports per-page pixel diffs.
+- `compiler` resolves text lines (tops, baselines, list markers, preset text rectangles), paragraph spacing, group opacity, background image fit/crop, and table borders through these modules. Scene coordinates are final.
+- `scene-web` is a pure projection: it consumes compiled line geometry and the shared stroke/dash/gradient helpers, using browser-measured font metrics only to translate a compiled baseline into a CSS position.
+- `pptx` serializes the same resolved values and relies on PowerPoint's native text/gradient engines.
+- `scripts/ppt-parity.mjs` (optional, Windows + desktop PowerPoint) builds a deck, renders it, exports the PPTX through `scripts/verify-pptx.ps1`, and reports per-page pixel diffs.
 
-### Naming rules
-
-| Layer | Suffix | Meaning |
-|---|---|---|
-| Authoring (`@faslide/sdk`) | `XxxInput` / `XxxValue` / `XxxDescriptor` | Plain input data; may contain theme references or partial fields. |
-| Normalized document (`@faslide/ir`) | `XxxDef` | Validated authoring data with resolved theme tokens where required. |
-| Scene (`@faslide/ir`) | `ResolvedXxx` / `SceneXxx` | Fully resolved values consumed by renderers. |
-| Shared primitives (`@faslide/contracts`) | bare names | Used by every layer; never redefined per package. |
-
-### Internal module layout
-
-- `compiler/src/authoring/`: `context.ts` (types + shared value helpers), `values.ts` (paint/stroke/shadow/glow normalization), `styles.ts` (text/shape/table/chart styles), `theme.ts` (theme materialization), `normalize/` (`common`, `text`, `nodes`, `deck`).
-- `compiler/src/resolve/values.ts`: the only paint/shadow/glow resolver.
-- `ir/src/types/`: `values`, `theme`, `motion`, `deck`, `scene`, re-exported through `types.ts`.
-- `scene-web/src/`: `paint.ts` owns paint→SVG/CSS conversion (shared stroke/gradient helpers from contracts); `shape.ts` only assembles SVG elements; `text.ts` positions spans on the compiled baseline with browser-measured font metrics.
-
-## 4. Compiler stages
+## 4. Compiler stages and consumers
 
 ### Load
 
-Resolve the entry, bundle the TypeScript module graph with esbuild, import it fresh,
-and validate the default export.
+Resolve the entry, bundle the TypeScript module graph with esbuild, import it fresh, and validate the default export.
 
 ### Normalize
 
-Validate schema shapes, unknown keys, ranges, theme references, IDs, animation
-targets, and capability constraints. Produce the internal document model.
+Validate schema shapes, unknown keys, ranges, theme references, IDs, animation targets, and capability constraints against authored data. Authoring nodes include first-class `Text` nodes; the compiler assigns deterministic ids and per-node origins (slide id, slide number, section/slide index, authoring path, node order, name) once, lowers shapes/charts/lines into the internal document model, and emits structured authoring diagnostics. Text, charts, tables, cells and paragraphs keep authoring paths through all validation.
 
 ### Resolve
 
-Materialize theme defaults, resolve colors/fonts/styles, load assets and fonts,
-resolve chart data, convert equations to MathML, and resolve connector anchors into
-frames, flips, routes, and native bindings.
+Materialize theme defaults, resolve colors/fonts/styles, load assets and fonts, resolve chart data, convert equations to MathML, and resolve connector anchors into frames, flips, routes, and native bindings.
 
 ### Layout
 
-Expand `Container`, measure text with the PowerPoint text model (quantized line heights,
-PowerPoint baselines and block height, anchors, list markers/indents, preset text
-rectangles), size tables, distribute group opacity, resolve background image fit/crop,
-compute group-local coordinates, and produce Scene. Measured overflow is a warning;
-invalid geometry is an error.
+Expand `Container`, measure text with the PowerPoint text model (quantized line heights, baselines and block height, anchors, list markers/indents, preset text rectangles), size tables, distribute group opacity, resolve background image fit/crop, compute group-local coordinates, and produce Scene. Measured overflow is a warning; invalid geometry is an error.
 
-### Export
+### Export and preview consumers
 
-The PPTX writer projects Scene into native slides, DrawingML, ChartML/ChartEx, OMML,
-embedded fonts, relationships, and package parts. It does not re-layout or resolve
-themes. Image format encoding is centralized in the PPTX image module; SVG pictures
-serialize through `asvg:svgBlip`.
-
-### Render
-
-`@faslide/render` compiles the same Scene, inlines Scene resources (images and fonts as
-data URLs) into one self-contained page, and captures each page with the headless
-Chrome/Edge/Chromium DevTools protocol. It writes `<deck>/render/<pptx-name>-NN.png`
-(no HTML deliverable). Every native capability must render in scene-web as well as in
-the PPTX writer; the browser preview is the visual verification path. Rendering is a
-manual/local step and is not part of CI.
+- The PPTX writer (`@faslide/pptx`) projects Scene into native slides, DrawingML, ChartML/ChartEx, OMML, embedded fonts, relationships, and package parts. It does not re-layout or resolve themes.
+- `@faslide/render` compiles the same Scene, inlines Scene resources (images and fonts as data URLs) into one self-contained page, and captures each page with the headless Chrome/Edge/Chromium DevTools protocol. It writes `<deck>/render/<prefix>-NN.png` (no HTML deliverable); the prefix defaults to the deck stem and `--name` overrides it. Rendering is a manual/local verification step, not part of CI.
+- Every native capability must render in scene-web as well as in the PPTX writer; the browser preview is the visual verification path.
 
 ## 5. Kernel invariants
 
 ### Package boundaries
 
-No package may depend on a higher layer. In particular, contracts and IR must not
-depend on the SDK, and the PPTX writer consumes IR and resources only. `@faslide/render`
-is never part of the PPTX path.
+Dependencies point only along the acyclic edges in §2. In particular, contracts and IR must not depend on the SDK; the PPTX writer consumes IR and resources only; `@faslide/render` is never part of the PPTX path.
 
 ### Units
 
-- Authoring and IR geometry use logical pixels (`Px`).
-- Animation time uses milliseconds (`Ms`).
-- Opacity is a number in `[0, 1]`.
+- Authoring and IR geometry use logical pixels (`Px`); animation time uses milliseconds (`Ms`); opacity is in `[0, 1]`.
 - The PPTX writer converts px to EMU/centipoints and px motion paths to OOXML slide fractions.
 - Scene must not contain OOXML-specific serialized data such as `pathData`.
-- Connector geometry is authored as anchors and resolved by the compiler into a frame,
-  direction flips, a frame-local route, and optional native binding metadata
-  (`bindFrom` / `bindTo`).
-- Paint is solid, linear gradient, radial gradient, or preset pattern; glow is a
-  separate shape effect.
+- Connector geometry is authored as anchors and resolved into a frame, direction flips, a frame-local route, and optional native binding metadata (`bindFrom` / `bindTo`).
+- Paint is solid, linear gradient, radial gradient, or preset pattern; glow is a separate shape effect.
 
 ### Geometry
 
-- Positioned nodes use `frame: Rect`.
-- Direct Container children use `size: Size`.
-- Group children use non-negative group-local `frame`.
-- Preset shapes expose their native connection sites; `side` picks the nearest site in
-  that direction, `site` selects an explicit native index. Non-preset geometry
-  (paths, lines, connectors, groups, charts, tables, pictures) anchors visually with a
-  `CONNECTOR_UNBOUND` warning.
+- Positioned nodes use `frame: Rect`; direct Container children use `size: Size`; Group children use non-negative group-local `frame`.
+- Preset shapes expose native connection sites; `side` picks the nearest site, `site` selects an explicit native index. Non-preset geometry anchors visually with a `CONNECTOR_UNBOUND` warning.
 
-### Styles and values
+### Styles, text and theme
 
-- All styles are patches: omitted fields inherit, `base` selects a named style, `"none"` clears a paintable value.
-- Theme token strings are valid only inside `Theme(...)`.
-- Outside Theme, use literal values or explicit theme handles.
-- Theme handles are opaque references and must not be spread into style objects.
-- `opacity` is a visual-node property, not a style property.
-- `textAlign` belongs to paragraphs or text frames, not plain text nodes.
+- Style resolution is centralized in the compiler; Scene contains resolved values and references, never theme handles.
+- Theme handles are opaque references and must not be spread into style objects. Token strings are valid only inside `defineTheme(...)`.
+- `style` is the owning object's visual appearance; `textStyle` is typography. `textAlign` accepts `left`, `center`, or `right`; `padding` belongs to content owners (Text, TextFrame, Cell, Container, TableStyle), never shape styles.
+- Theme defaults and same-name overrides, order-independent `base`, derived colors, and chart-palette precedence are authoring semantics defined in [API §2–3](../skill/faslide/references/api.md#2-values-and-styles); the compiler is the single place that resolves them. Authoring details for text, charts, and motion live in API §4, §8 and §11.
 
-### Equations
+### Equations and charts
 
-- Native equations use Cambria Math.
-- Equation IR contains LaTeX, MathML, fontSize, color, alignment and opacity only.
+- Equations use Cambria Math and store LaTeX, MathML, font size, color, alignment and opacity only.
+- Chart specs are discriminated by data family (category, circular, XY, hierarchy); XY lengths, circular color counts, and hierarchy depth are validated in the compiler. Waterfall is reported as an approximation. Chart style roles are projected to both ChartML and ChartEx.
+- Data-label positions are chart-type specific; invalid combinations fall back to the chart default with a capability diagnostic.
 
-### Charts
+### Motion and transitions
 
-Chart specs are discriminated by data family:
+- Object animation is data-driven from one registry in `contracts/motion/`: effect ids, parameter schemas (defaults/ranges), preset metadata, and the closed primitive set (`set`, `filter`, `animate`, `scale`, `rotate`, `color`, `motion`).
+- The compiler resolves colors/defaults, validates targets, expands motion-path presets into pixel offsets, computes each effect's span, and schedules click groups/beats. `ScenePage.motion` stores the resolved timeline; the writer only serializes it.
+- Transitions are objects `{ effect, duration?, advanceAfter?, by? }`; defaults resolve to 500 ms (morph 2000 ms) in `ScenePage.transition`. `morph` is serialized as the Office 2015 `p159:morph` extension with a fade fallback.
 
-- category charts: require `categories`
-- circular charts: require `categories` and one series
-- XY charts: scatter/bubble use `xValues` and `values`; `categories` is omitted
-- hierarchy charts: use `nodes`
+### Capabilities, diagnostics and fonts
 
-XY validation:
+- Compiler emits capability diagnostics and a capability report with support levels `native`, `approximation`, or `unsupported`.
+- Diagnostics are structured objects with `code`, `severity`, `message`, `phase`, optional `locator` (slide/section identity, authoring path, node id/order, name, source), and optional `received`/`expected`/`hint`/`details`. Authoring diagnostics are emitted against authored keys; compile diagnostics carry node origins. The exact schema and codes live in [API §12](../skill/faslide/references/api.md#12-build-diagnostics-and-preview-fidelity).
+- The writer assumes valid IR and emits only serialization/internal errors; the public authoring schema exposes only supported fields.
+- `PREVIEW_APPROXIMATION` is emitted by the renderer, not the compiler, using the `PREVIEW_FIDELITY` registry. New features must register their preview fidelity.
+- Build results include a font embedding report with mode, used faces, embedded state, byte counts and failure reasons. A theme font role selects one family; there is no automatic cross-family fallback, so missing glyphs are reported by character and code point with a formula/font hint.
+- `SCHEMA_VERSION` (currently 2) versions the authoring document, DeckDoc, and Scene together. Gallery manifests and Scene Bundles are generated artifacts rebuilt with the gallery app and carry no schema version.
 
-- `xValues.length === values.length`
-- bubble also requires `sizeValues.length === values.length`
+## 6. Source map and naming
 
-ChartEx uses `maxDepth`; deeper nodes roll up into their parent.
+### Naming rules
 
-Waterfall is explicitly reported as an approximation.
+| Layer | Convention | Meaning |
+|---|---|---|
+| Public functions | lowerCamelCase | Element builders and document factories; top-level constructors use `defineTheme`, `definePresentation`, `defineSection`, `defineSlide`. |
+| Public types | PascalCase | `Theme`, `Text`, `Shape`, `Presentation`; avoid `XxxType` aliases (the existing `ClassicChartType` union is a compatibility exception). |
+| Authoring (`@faslide/sdk`) | `XxxInput` / `XxxValue` / `XxxDescriptor` | Plain input data; may contain theme references or partial fields. |
+| Normalized document (`@faslide/ir`) | `XxxDef` | Validated authoring data with resolved theme tokens where required. |
+| Scene (`@faslide/ir`) | `ResolvedXxx` / `SceneXxx` | Fully resolved values consumed by renderers. |
+| Shared primitives (`@faslide/contracts`) | bare names | Used by every layer; never redefined per package. |
 
-### Chart styles
+Additional conventions: style patches or theme references use `XxxStyleLike`; theme references use `XxxRef`; `textStyle` owns typography while `style` owns the object's own appearance; `id` is machine identity and `name` is the human/PowerPoint label (`debugName` is not a separate field).
 
-Chart styles share semantic roles with text and shapes:
+### Internal module layout
 
-- palette
-- chartArea / plotArea surfaces
-- title / legend text roles
-- category / value axes
-- major / minor gridlines
-- series defaults and per-series overrides
-- data labels
-- point colors for circular charts
+- `compiler/src/authoring/`: `context.ts` (types + diagnostic context + value helpers), `fields.ts` (option ownership hints), `values.ts` (paint/stroke/shadow/glow normalization), `styles.ts` (text/shape/table/chart styles), `theme.ts` (theme materialization), `normalize/` (`common`, `text`, `geometry`, `chart`, `nodes`, `deck`, `motion`, `transition`).
+- `compiler/src/locator.ts`: maps node origins to diagnostic locators.
+- `compiler/src/resolve/values.ts`: the only paint/shadow/glow resolver.
+- `ir/src/types/`: `values`, `theme`, `motion`, `deck`, `scene`, re-exported through `types.ts`.
+- `scene-web/src/`: `paint.ts` owns paint→SVG/CSS conversion; `shape.ts` assembles SVG elements; `text.ts` positions spans on the compiled baseline.
 
-Data-label positions are chart-type specific. The compiler validates each combination and falls back to the chart default with a capability diagnostic.
+## 7. Scene contract
 
-The same semantic style is projected to ChartML and ChartEx.
+Scene is versioned and renderer-agnostic. It contains slide size and metadata; the resolved theme and asset manifest; pages with backgrounds, nodes, notes, transitions and animation; shapes, pictures, tables, charts, equations and native groups; resolved connector geometry (frame, flips, route points, optional `stCxn` / `endCxn` binding); resolved paints and glow effects; logical text runs and measurement lines; and numeric geometry. Scene is an internal/export contract, not a presentation deliverable.
 
-### Animation and transitions
-
-Object animation is data-driven from one registry in `@faslide/contracts` (`motion/`):
-
-- Effect ids are PowerPoint gallery names: `appear`, `disappear`, `fade`, `flyIn`, `flyOut`, `floatIn`, `floatOut`, `split`, `wipe`, `wheel`, `zoom`, `pulse`, `teeter`, `spin`, `growShrink`, `transparency`, `fillColor`, `fontColor`, `blink`, `motionPath`.
-- Presets PowerPoint names identically in the entrance and exit galleries (`fade`, `split`, `wipe`, `wheel`, `zoom`) pick the gallery with `category: "entrance" | "exit"`; every other effect implies its gallery.
-- Each registry entry declares its parameter schema (defaults and ranges), PowerPoint preset metadata (`presetID` / `presetClass` / `presetSubtype`) and its composition of the closed primitive set (`set`, `filter`, `animate`, `scale`, `rotate`, `color`, `motion`).
-- Timing options (`start`, `delay`, `duration`, `repeat`, `autoReverse`, `rewind`, `easing`) are orthogonal to the effect. Instant effects (`appear`, `disappear`) only accept `start` and `delay`; `pulse` and `teeter` declare intrinsic auto-reverse.
-- Motion paths accept preset generators (`line`, `arc`, `turn`, `circle`) or `custom` L/C segments; the compiler expands presets into pixel offsets so IR only stores resolved segments.
-- The compiler resolves colors and defaults during normalization, validates animation targets, computes each effect's `span` once and schedules click groups / beats with `scheduleMotion()`; `ScenePage.motion` stores the resolved timeline.
-- The PPTX writer is a pure serializer: one emitter per primitive plus preset metadata from the registry.
-
-Slide transitions are objects as well: `{ effect, duration?, advanceAfter?, by? }` with `fade`, `push`, `wipe`, `cover`, `dissolve`, `zoom`, `morph`. `morph` is written as the Office 2015 `p159:morph` extension inside `mc:AlternateContent` with a `fade` fallback; `advanceAfter` maps to `advTm`. The compiler resolves defaults (500 ms classic, 2000 ms morph) into `ScenePage.transition`.
-
-### Capabilities and diagnostics
-
-Every feature has an explicit support level: `native`, `approximation`, or `unsupported`.
-
-- Compiler emits capability diagnostics and a capability report.
-- Writer assumes valid IR and emits only serialization/internal errors.
-- The public authoring schema exposes only supported fields.
-- `PREVIEW_APPROXIMATION` is emitted by the renderer, not the compiler: it marks pages
-  whose PNG preview approximates native effects, using the `PREVIEW_FIDELITY` registry
-  (`contracts/src/powerpoint/fidelity.ts`). New features must register their preview
-  fidelity; approximate items are pattern fills, glow, classic chart layout, ChartEx
-  layout, equation typography and off-center radial gradient focus.
-
-### Fonts
-
-Build results include a font embedding report with requested mode, used faces, embedded state, byte counts and failure reasons.
-
-### Schema versioning
-
-Contracts, IR, compiler, and writer ship as one versioned line. Consumers should use
-package versions from the same release.
-
-The authoring document, DeckDoc, and Scene share one format generation
-(`SCHEMA_VERSION` in `@faslide/contracts`), bumped only when their serialized shape
-changes incompatibly. Gallery manifests and Scene Bundles are build artifacts rebuilt
-and deployed together with the gallery app, so they carry no schema version and are
-validated structurally.
-
-## 6. Scene contract
-
-Scene is versioned and renderer-agnostic. It contains:
-
-- slide size and metadata;
-- resolved theme and asset manifest;
-- pages with backgrounds, nodes, notes, transitions, and animation;
-- shapes, pictures, tables, charts, equations, and native groups;
-- resolved connector geometry (frame, flips, route points, optional `stCxn` / `endCxn` binding);
-- resolved paints (solid, linear/radial gradient, pattern) and glow effects;
-- logical text runs and measurement lines;
-- numeric geometry and resolved paints.
-
-Scene is an internal/export contract, not a presentation deliverable.
-
-## 7. Extensibility
+## 8. Extensibility
 
 - New authoring node: schema/type → builder → normalizer → resolver/layout → Scene node → writer.
 - New chart family: chart spec union → chart resolver → PPTX chart writer.
 - New exporter: consume Scene through a stable exporter interface.
 - New resource source: implement a resource provider without changing compiler semantics.
 
-The project avoids a generic plugin registry until multiple real implementations
-require it.
+The project avoids a generic plugin registry until multiple real implementations require it.

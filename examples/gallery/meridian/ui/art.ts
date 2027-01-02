@@ -1,4 +1,4 @@
-import { ellipse, group, path, rect, type AuthorChild, type AuthorChildren, type AuthorNode, type ColorValue } from "@faslide/sdk";
+import { ellipse, group, path, rect, type AuthorChild, type AuthorNode, type ColorValue } from "@faslide/sdk";
 import { rng, round1, semicircle, segment, waveLine } from "../lib/geometry";
 import { theme } from "../theme";
 
@@ -63,7 +63,7 @@ interface RailPanelOptions {
 /** A native "sleeper sunrise" poster: stars, sun semicircle, rings, reflections, rails. */
 function railPanel(options: RailPanelOptions): AuthorNode {
   const { id, x, y, w, h, horizonY, sunX, sunR, fill, sunColor, frameColor, frameOpacity = 0.5, stars, seed, rails } = options;
-  const children: AuthorChildren[] = [
+  const children: AuthorChild[] = [
     rect({ id: `${id}-bg`, frame: [0, 0, w, h], style: { fill, stroke: "none" } }),
     ...starField({ id, x: 18, y: 20, w: w - 36, h: Math.max(40, horizonY - 80), count: stars, seed }),
     path({

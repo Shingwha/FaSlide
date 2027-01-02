@@ -1,6 +1,6 @@
-import { Theme } from "@faslide/sdk";
+import { defineTheme } from "@faslide/sdk";
 
-export const theme = Theme({
+export const theme = defineTheme({
   id: "bauhaus-motion-lab",
   name: "Bauhaus Motion Lab",
   colors: {

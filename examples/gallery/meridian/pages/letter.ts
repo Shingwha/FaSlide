@@ -1,4 +1,4 @@
-import { paragraph, Slide, text } from "@faslide/sdk";
+import { paragraph, type Slide, text } from "@faslide/sdk";
 import { theme } from "../theme";
 import { editorialSlide, hRule, vRule } from "../ui/frame";
 
@@ -26,7 +26,7 @@ function bodyParagraphs(copies: readonly string[], spaceAfter = 10) {
   return copies.map((copy, index) =>
     paragraph({
       parts: [copy],
-      style: theme.textStyles.body,
+      textStyle: theme.textStyles.body,
       spaceAfter: index < copies.length - 1 ? spaceAfter : 0,
     }),
   );
@@ -39,35 +39,35 @@ export function letterSlide(): Slide {
     section: "EDITOR'S LETTER",
     notes: "Editor's letter set in two columns with a native drop cap and a 'this issue in numbers' sidebar.",
     children: [
-      text({ id: "letter-kicker", frame: [64, 72, 400, 14], text: "FROM THE EDITOR — 03", style: theme.textStyles.kicker }),
-      text({ id: "letter-headline", frame: [62, 86, 900, 58], text: "The romance of the sleeper car", style: { base: theme.textStyles.title, fontSize: 50 } }),
+      text({ id: "letter-kicker", frame: [64, 72, 400, 14], text: "FROM THE EDITOR — 03", textStyle: theme.textStyles.kicker }),
+      text({ id: "letter-headline", frame: [62, 86, 900, 58], text: "The romance of the sleeper car", textStyle: { base: theme.textStyles.title, fontSize: 50 } }),
       text({
         id: "letter-deck",
         frame: [64, 148, 720, 48],
         text: "Twenty years ago the night train looked finished. Our Winter issue asks how it found its way back — and why it matters.",
-        style: { base: theme.textStyles.deck, fontSize: 15 },
+        textStyle: { base: theme.textStyles.deck, fontSize: 15 },
       }),
 
       // Drop cap: a large initial beside the indented opening, then the column continues full width.
-      text({ id: "letter-dropcap", frame: [64, 208, 46, 60], text: "T", style: { fontFamily: theme.fonts.heading, fontSize: 54, lineHeight: 0.9, color: theme.colors.oxblood! } }),
-      text({ id: "letter-lede", frame: [112, 210, 302, 88], text: LEDE, style: theme.textStyles.body }),
-      text({ id: "letter-col-1", frame: [64, 302, 350, 296], text: bodyParagraphs(COLUMN_ONE), style: theme.textStyles.body }),
-      text({ id: "letter-col-2", frame: [438, 208, 350, 440], text: bodyParagraphs(COLUMN_TWO), style: theme.textStyles.body }),
+      text({ id: "letter-dropcap", frame: [64, 208, 46, 60], text: "T", textStyle: { fontFamily: theme.fonts.heading, fontSize: 54, lineHeight: 0.9, color: theme.colors.oxblood! } }),
+      text({ id: "letter-lede", frame: [112, 210, 302, 88], text: LEDE, textStyle: theme.textStyles.body }),
+      text({ id: "letter-col-1", frame: [64, 302, 350, 296], text: bodyParagraphs(COLUMN_ONE), textStyle: theme.textStyles.body }),
+      text({ id: "letter-col-2", frame: [438, 208, 350, 440], text: bodyParagraphs(COLUMN_TWO), textStyle: theme.textStyles.body }),
 
       vRule("letter-divider", 812, 66, 582, theme.colors.hairline!),
 
-      text({ id: "letter-stats-kicker", frame: [840, 208, 320, 14], text: "THIS ISSUE IN NUMBERS", style: theme.textStyles.kicker }),
+      text({ id: "letter-stats-kicker", frame: [840, 208, 320, 14], text: "THIS ISSUE IN NUMBERS", textStyle: theme.textStyles.kicker }),
       ...ISSUE_STATS.flatMap((stat, index) => {
         const y = 234 + index * 76;
         return [
-          text({ id: `letter-stat-value-${index}`, frame: [840, y, 360, 48], text: stat.value, style: { base: theme.textStyles.subhead, fontSize: 42, color: theme.colors.oxblood! } }),
-          text({ id: `letter-stat-label-${index}`, frame: [840, y + 45, 344, 28], text: stat.label, style: { base: theme.textStyles.caption, fontSize: 10.5, lineHeight: 1.4 } }),
+          text({ id: `letter-stat-value-${index}`, frame: [840, y, 360, 48], text: stat.value, textStyle: { base: theme.textStyles.subhead, fontSize: 42, color: theme.colors.oxblood! } }),
+          text({ id: `letter-stat-label-${index}`, frame: [840, y + 45, 344, 28], text: stat.label, textStyle: { base: theme.textStyles.caption, fontSize: 10.5, lineHeight: 1.4 } }),
         ];
       }),
 
       hRule("letter-sign-rule", 840, 556, 376, theme.colors.hairline!),
-      text({ id: "letter-signature", frame: [840, 566, 340, 34], text: "Elise Marchetti", style: { base: theme.textStyles.subhead, fontSize: 28 } }),
-      text({ id: "letter-signature-role", frame: [840, 604, 340, 14], text: "EDITOR-IN-CHIEF, MERIDIAN", style: theme.textStyles.label }),
+      text({ id: "letter-signature", frame: [840, 566, 340, 34], text: "Elise Marchetti", textStyle: { base: theme.textStyles.subhead, fontSize: 28 } }),
+      text({ id: "letter-signature-role", frame: [840, 604, 340, 14], text: "EDITOR-IN-CHIEF, MERIDIAN", textStyle: theme.textStyles.label }),
     ],
   });
 }

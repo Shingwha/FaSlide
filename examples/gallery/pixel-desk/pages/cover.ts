@@ -1,4 +1,4 @@
-import { rect, Slide, text, type AuthorChild, type ColorValue } from "@faslide/sdk";
+import { rect, defineSlide, type Slide, text, type AuthorChild, type ColorValue } from "@faslide/sdk";
 import { landscapeRows, PIXEL_PALETTE } from "../lib/art";
 import { pixelArt } from "../lib/pixel";
 import theme from "../theme";
@@ -40,7 +40,7 @@ export function coverSlide(): Slide {
     buttons: false,
   });
 
-  return Slide({
+  return defineSlide({
     id: "cover",
     transition: { effect: "fade" },
     background: theme.colors.background,
@@ -56,29 +56,29 @@ export function coverSlide(): Slide {
       ...spark("cover-spark-c", 514, 644, theme.colors.yellow!, 6, 4),
       ...spark("cover-spark-d", 976, 652, theme.colors.coral!, 8, 4),
 
-      text({ id: "cover-kicker", frame: [48, 40, 520, 24], text: "FASLIDE / PIXEL SYSTEM / V1.0", style: theme.textStyles.uiLabel }),
-      text({ id: "cover-title-a", frame: [40, 88, 500, 104], text: "PIXEL", style: theme.textStyles.display }),
-      text({ id: "cover-title-b", frame: [40, 186, 500, 104], text: "DESK", style: theme.textStyles.display }),
-      text({ id: "cover-cjk", frame: [48, 312, 420, 64], text: "像素桌面", style: theme.textStyles.displayCjk }),
+      text({ id: "cover-kicker", frame: [48, 40, 520, 24], text: "FASLIDE / PIXEL SYSTEM / V1.0", textStyle: theme.textStyles.uiLabel }),
+      text({ id: "cover-title-a", frame: [40, 88, 500, 104], text: "PIXEL", textStyle: theme.textStyles.display }),
+      text({ id: "cover-title-b", frame: [40, 186, 500, 104], text: "DESK", textStyle: theme.textStyles.display }),
+      text({ id: "cover-cjk", frame: [48, 312, 420, 64], text: "像素桌面", textStyle: theme.textStyles.displayCjk }),
       rect({ id: "cover-rule", frame: [48, 398, 96, 8], style: { fill: theme.colors.coral, stroke: "none" } }),
       text({
         id: "cover-desc",
         frame: [48, 426, 440, 112],
         text: "只用原生形状和点阵字搭出的复古操作系统。12 个画面，从开机到关机。",
-        style: theme.textStyles.body,
+        textStyle: theme.textStyles.body,
       }),
-      text({ id: "cover-meta", frame: [48, 566, 440, 24], text: "12 PAGES · 1024×768 · 4:3", style: theme.textStyles.uiSmall }),
-      text({ id: "cover-meta-2", frame: [48, 594, 440, 24], text: "NATIVE SHAPES · ZERO IMAGES", style: { base: theme.textStyles.uiSmall, color: theme.colors.teal } }),
-      text({ id: "cover-cta", frame: [48, 668, 440, 24], text: "CLICK TO BOOT →", style: { base: theme.textStyles.uiLabel, color: theme.colors.coral } }),
+      text({ id: "cover-meta", frame: [48, 566, 440, 24], text: "12 PAGES · 1024×768 · 4:3", textStyle: theme.textStyles.uiSmall }),
+      text({ id: "cover-meta-2", frame: [48, 594, 440, 24], text: "NATIVE SHAPES · ZERO IMAGES", textStyle: { base: theme.textStyles.uiSmall, color: theme.colors.teal } }),
+      text({ id: "cover-cta", frame: [48, 668, 440, 24], text: "CLICK TO BOOT →", textStyle: { base: theme.textStyles.uiLabel, color: theme.colors.coral } }),
 
       rect({ id: "cover-monitor-shadow", frame: [560, 152, 400, 330], style: { fill: theme.colors.paperShade, stroke: "none" } }),
       rect({ id: "cover-monitor-body", frame: [552, 144, 400, 330], style: { fill: theme.colors.ink, stroke: "none" } }),
       rect({ id: "cover-screen", frame: [572, 164, 360, 260], style: { fill: theme.colors.sky, stroke: "none" } }),
       ...pixelArt({ id: "cover-landscape", rows: landscapeRows(5), palette: PIXEL_PALETTE, x: 572, y: 164, cell: 10 }),
       ...screen.nodes,
-      text({ id: "cover-mini-text", frame: [screen.client.x + 12, screen.client.y + 12, 140, 24], text: "HELLO!", style: { base: theme.textStyles.uiSmall, color: theme.colors.ink! } }),
+      text({ id: "cover-mini-text", frame: [screen.client.x + 12, screen.client.y + 12, 140, 24], text: "HELLO!", textStyle: { base: theme.textStyles.uiSmall, color: theme.colors.ink! } }),
       ...pixelCursor({ id: "cover-cursor", x: 862, y: 358, cell: 2 }),
-      text({ id: "cover-bezel-label", frame: [588, 438, 160, 24], text: "PIXEL FD-1024", style: { base: theme.textStyles.uiSmall, color: theme.colors.paper } }),
+      text({ id: "cover-bezel-label", frame: [588, 438, 160, 24], text: "PIXEL FD-1024", textStyle: { base: theme.textStyles.uiSmall, color: theme.colors.paper } }),
       rect({ id: "cover-led", frame: [900, 444, 12, 12], style: { fill: theme.colors.coral, stroke: "none" } }),
       rect({ id: "cover-vent-a", frame: [844, 438, 24, 4], style: { fill: theme.colors.inkSoft, stroke: "none" } }),
       rect({ id: "cover-vent-b", frame: [844, 446, 24, 4], style: { fill: theme.colors.inkSoft, stroke: "none" } }),
@@ -87,7 +87,7 @@ export function coverSlide(): Slide {
       rect({ id: "cover-stand", frame: [712, 474, 80, 34], style: { fill: theme.colors.ink, stroke: "none" } }),
       rect({ id: "cover-base", frame: [648, 508, 208, 18], style: { fill: theme.colors.ink, stroke: "none" } }),
       ...keyboard(),
-      text({ id: "cover-caption", frame: [552, 632, 400, 24], text: "MODEL FD-1024 / 16 COLORS / 4:3", style: theme.textStyles.uiSmall, textAlign: "center" }),
+      text({ id: "cover-caption", frame: [552, 632, 400, 24], text: "MODEL FD-1024 / 16 COLORS / 4:3", textStyle: theme.textStyles.uiSmall, textAlign: "center" }),
     ],
   });
 }

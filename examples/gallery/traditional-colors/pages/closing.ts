@@ -1,4 +1,4 @@
-import { rect, Slide, text } from "@faslide/sdk";
+import { rect, defineSlide, type Slide, text } from "@faslide/sdk";
 import { COLORS } from "../data/colors";
 import { CONTENT_W, MARGIN, pageChrome, sealNode } from "../ui/frame";
 import theme, { paletteHex } from "../theme";
@@ -20,13 +20,13 @@ export function closingSlide(): Slide {
         id: `closing-name-${entry.id}`,
         frame: [x - 6, stripY + 144, chipW + 12, 24],
         text: entry.name,
-        style: { base: theme.textStyles.chipName, fontSize: 15, letterSpacing: 1 },
+        textStyle: { base: theme.textStyles.chipName, fontSize: 15, letterSpacing: 1 },
         textAlign: "center",
       }),
     ];
   });
 
-  return Slide({
+  return defineSlide({
     id: "colophon",
     transition: { effect: "fade" },
     background: theme.colors.paper,
@@ -45,9 +45,9 @@ export function closingSlide(): Slide {
         footerLeft: "传统色 · 十二色",
         footerRight: "FASLIDE / 2026",
       }),
-      text({ id: "closing-title", frame: [MARGIN - 6, 200, 800, 260], text: "传统色", style: theme.textStyles.cover }),
-      text({ id: "closing-latin", frame: [MARGIN, 500, 860, 40], text: "CHINESE TRADITIONAL COLORS", style: { base: theme.textStyles.latin, letterSpacing: 8 } }),
-      text({ id: "closing-line", frame: [MARGIN, 552, 860, 44], text: "十二色，取意于传统色名与古诗文。", style: theme.textStyles.note }),
+      text({ id: "closing-title", frame: [MARGIN - 6, 200, 800, 260], text: "传统色", textStyle: theme.textStyles.cover }),
+      text({ id: "closing-latin", frame: [MARGIN, 500, 860, 40], text: "CHINESE TRADITIONAL COLORS", textStyle: { base: theme.textStyles.latin, letterSpacing: 8 } }),
+      text({ id: "closing-line", frame: [MARGIN, 552, 860, 44], text: "十二色，取意于传统色名与古诗文。", textStyle: theme.textStyles.note }),
       ...sealNode("closing-seal", MARGIN, 660, 56, "色"),
       ...chips,
     ],

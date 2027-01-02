@@ -1,4 +1,4 @@
-import { Slide } from "@faslide/sdk";
+import { defineSlide, type Slide } from "@faslide/sdk";
 import { boxFaces, cylinderFaces, sphereFaces, torusFaces, twistedRibbonFaces } from "../lib/geometry";
 import { groundShadow, renderFaces } from "../lib/render";
 import theme from "../theme";
@@ -9,7 +9,7 @@ export function volumeSlide(): Slide {
   const cubeCamera = { yaw: -0.55, pitch: 0.32, scale: 1, centerX: 278, centerY: 382 };
   const cylinderCamera = { yaw: -0.5, pitch: 0.28, scale: 1, centerX: 640, centerY: 382 };
   const sphereCamera = { yaw: -0.45, pitch: 0.25, scale: 1, centerX: 1002, centerY: 372 };
-  return Slide({
+  return defineSlide({
     id: "volume",
     transition: { effect: "fade" },
     background: theme.colors.background,
@@ -37,7 +37,7 @@ export function viewpointSlide(): Slide {
     { yaw: 0, pitch: 1.18, scale: 0.82, centerX: 1030, centerY: 378, perspective: false },
   ];
   const labels = ["OBLIQUE", "PERSPECTIVE", "TOP"];
-  return Slide({
+  return defineSlide({
     id: "viewpoint",
     transition: { effect: "fade" },
     background: theme.colors.background,
@@ -63,7 +63,7 @@ export function surfaceSlide(): Slide {
     segments: 72,
     phase: 0.1,
   });
-  return Slide({
+  return defineSlide({
     id: "surface",
     transition: { effect: "fade" },
     background: theme.colors.background,

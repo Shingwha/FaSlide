@@ -5,6 +5,7 @@ import { resolveColor } from "@faslide/ir";
 
 import { resolvePaintValue } from "../resolve/values";
 import { layoutTextBody, type TextLayoutContext, type TextLayoutResult } from "./text";
+import { nodeDiagnosticLocator } from "../locator";
 
 export interface TableLayoutResult {
   columnWidths: number[];
@@ -47,7 +48,7 @@ function looksNumeric(text: string): boolean {
 function normalizeCellBody(
   cell: TableCellDef,
   header: boolean,
-  align: "start" | "center" | "end",
+  align: "left" | "center" | "right",
   ctx: TextLayoutContext,
   padding: Insets,
 ): TextBodyDef | null {
@@ -74,7 +75,8 @@ export function layoutTable(table: TableNodeDef, frame: Rect, ctx: TextLayoutCon
   const colCount = table.columns.length;
   const rowCount = table.rows.length;
   const pageNode = (message: string, code = "TABLE_INVALID_STRUCTURE", details?: Record<string, unknown>) => {
-    diags.push(diagnostic("error", code, message, { pageId: ctx.pageId, nodeId: ctx.nodeId, details }));
+    const locator = nodeDiagnosticLocator(ctx.origin, ctx.pageId, ctx.nodeId);
+    diags.push(diagnostic("error", code, message, { phase: "compile", ...(locator ? { locator } : {}), ...(details ? { details } : {}) }));
   };
 
   const partialOf = (value: number | Partial<Insets> | undefined): Partial<Insets> => {
@@ -140,8 +142,8 @@ export function layoutTable(table: TableNodeDef, frame: Rect, ctx: TextLayoutCon
   let autoWidth = autoCount > 0 ? remaining / autoCount : 0;
   if (explicitTotal > frame.width + 0.5 || (autoCount > 0 && autoWidth < 1)) {
     diags.push(diagnostic("warning", "LAYOUT_OVERFLOW", `Table columns may exceed the available width (${explicitTotal.toFixed(1)}px explicit, ${frame.width.toFixed(1)}px available).`, {
-      pageId: ctx.pageId,
-      nodeId: ctx.nodeId,
+      phase: "compile",
+      locator: nodeDiagnosticLocator(ctx.origin, ctx.pageId, ctx.nodeId),
       details: { kind: "table", axis: "x", required: explicitTotal, available: frame.width },
     }));
     autoWidth = Math.max(1, remaining / autoCount);
@@ -243,13 +245,13 @@ export function layoutTable(table: TableNodeDef, frame: Rect, ctx: TextLayoutCon
   };
 
   const normalizedCell = (p: Placement): TextBodyDef | null => {
-    let align: "start" | "center" | "end";
+    let align: "left" | "center" | "right";
     if (p.cell.align) align = p.cell.align;
     else {
       const columnAlign = table.columns[p.columnIndex]?.align;
       if (columnAlign) align = columnAlign;
-      else if (p.isHeader) align = "start";
-      else align = p.isNumeric ? "end" : "start";
+      else if (p.isHeader) align = "left";
+      else align = p.isNumeric ? "right" : "left";
     }
     return normalizeCellBody(p.cell, p.isHeader, align, ctx, paddingOf(p));
   };

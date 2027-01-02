@@ -1,4 +1,4 @@
-import { Slide, rect, type ColorValue } from "@faslide/sdk";
+import { defineSlide, rect, type ColorValue } from "@faslide/sdk";
 import theme from "../theme";
 import { polarFrame } from "../lib/geometry";
 import { castNode } from "../ui/cast";
@@ -37,7 +37,7 @@ const cluster = dots.map((dot) =>
 );
 
 export function gatherSlide() {
-  return Slide({
+  return defineSlide({
     id: "gather",
     transition: { effect: "morph", duration: 1600 },
     notes:

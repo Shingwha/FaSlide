@@ -1,10 +1,10 @@
-import { Slide, picture, rect, text } from "@faslide/sdk";
+import { defineSlide, type Slide, picture, rect, text } from "@faslide/sdk";
 import { theme } from "../theme";
 import { eyebrow, footer } from "../ui/base";
 import { tastingSteps } from "../data/content";
 
 export function tastingSlide(): Slide {
-  return Slide({
+  return defineSlide({
     id: "tasting",
     background: theme.colors.bg,
     notes: "品鉴的四个入口：观色、闻香、品味、看叶底。照片为青瓷茶杯与干茶俯拍（摄影：RDNE Stock project，Pexels）。风味描述因茶而异，本页只提供品鉴顺序与观察维度。",
@@ -59,17 +59,17 @@ export function tastingSlide(): Slide {
         },
       }),
       eyebrow("11   /   品鉴", { color: theme.colors.goldLight }),
-      text({ frame: [72, 76, 820, 76], text: "一杯茶的四次相遇", style: theme.textStyles.h1Dark }),
+      text({ frame: [72, 76, 820, 76], text: "一杯茶的四次相遇", textStyle: theme.textStyles.h1Dark }),
       text({
         frame: [74, 146, 720, 32],
         text: "观色、闻香、品味、看叶底——让注意力回到此刻。",
-        style: { base: theme.textStyles.body, fontSize: 17, color: theme.colors.onDarkSoft },
+        textStyle: { base: theme.textStyles.body, fontSize: 17, color: theme.colors.onDarkSoft },
       }),
       text({
         frame: [910, 388, 298, 20],
         text: "摄影  /  RDNE Stock project · Pexels",
-        textAlign: "end",
-        style: { base: theme.textStyles.note, fontSize: 10, color: "#E1E9E0" },
+        textAlign: "right",
+        textStyle: { base: theme.textStyles.note, fontSize: 10, color: "#E1E9E0" },
       }),
       rect({ frame: [72, 460, 1136, 1], style: { fill: theme.colors.line } }),
       ...[72 + 288, 72 + 576, 72 + 864].map((x) =>
@@ -81,12 +81,12 @@ export function tastingSlide(): Slide {
           text({
             frame: [x, 478, 60, 22],
             text: step.index,
-            style: { base: theme.textStyles.folio, fontSize: 13, letterSpacing: 1.4, color: theme.colors.gold },
+            textStyle: { base: theme.textStyles.folio, fontSize: 13, letterSpacing: 1.4, color: theme.colors.gold },
           }),
           text({
             frame: [x, 500, 250, 48],
             text: step.name,
-            style: {
+            textStyle: {
               fontFamily: theme.fonts.heading,
               fontSize: 32,
               fontWeight: "bold",
@@ -98,14 +98,14 @@ export function tastingSlide(): Slide {
           text({
             frame: [x, 552, 236, 74],
             text: step.desc,
-            style: { base: theme.textStyles.bodySm, fontSize: 15, lineHeight: 1.75, color: theme.colors.inkSoft },
+            textStyle: { base: theme.textStyles.bodySm, fontSize: 15, lineHeight: 1.75, color: theme.colors.inkSoft },
           }),
         ];
       }),
       text({
         frame: [72, 634, 1040, 18],
         text: "品鉴记录不必复杂：写下你最先闻到的香、最明显的滋味，以及咽下之后的感受。",
-        style: { base: theme.textStyles.note, fontSize: 10.5, color: theme.colors.muted },
+        textStyle: { base: theme.textStyles.note, fontSize: 10.5, color: theme.colors.muted },
       }),
       footer(11),
     ],

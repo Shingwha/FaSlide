@@ -1,4 +1,4 @@
-import { rect, Slide, text } from "@faslide/sdk";
+import { rect, defineSlide, type Slide, text } from "@faslide/sdk";
 import { COLORS } from "../data/colors";
 import { MARGIN, pageChrome } from "../ui/frame";
 import theme, { paletteHex } from "../theme";
@@ -17,14 +17,14 @@ export function overviewSlide(): Slide {
     const page = String(index + 3).padStart(2, "0");
     return [
       rect({ id: `overview-chip-${entry.id}`, frame: [x, y, 84, 84], style: { fill: entry.hex, stroke: { color: paletteHex.ink, width: 1, opacity: 0.16 } } }),
-      text({ id: `overview-name-${entry.id}`, frame: [x + 108, y - 2, 160, 44], text: entry.name, style: { base: theme.textStyles.chipName, fontSize: 34 } }),
-      text({ id: `overview-latin-${entry.id}`, frame: [x + 108, y + 48, 220, 20], text: entry.latin, style: { base: theme.textStyles.latinSmall, fontSize: 13, color: paletteHex.muted } }),
-      text({ id: `overview-hex-${entry.id}`, frame: [x + 108, y + 70, 140, 20], text: entry.hex, style: { base: theme.textStyles.latinSmall, fontSize: 13, color: paletteHex.muted } }),
-      text({ id: `overview-page-${entry.id}`, frame: [x + COL_W - 100, y, 100, 24], text: `P.${page}`, style: theme.textStyles.micro, textAlign: "end" }),
+      text({ id: `overview-name-${entry.id}`, frame: [x + 108, y - 2, 160, 44], text: entry.name, textStyle: { base: theme.textStyles.chipName, fontSize: 34 } }),
+      text({ id: `overview-latin-${entry.id}`, frame: [x + 108, y + 48, 220, 20], text: entry.latin, textStyle: { base: theme.textStyles.latinSmall, fontSize: 13, color: paletteHex.muted } }),
+      text({ id: `overview-hex-${entry.id}`, frame: [x + 108, y + 70, 140, 20], text: entry.hex, textStyle: { base: theme.textStyles.latinSmall, fontSize: 13, color: paletteHex.muted } }),
+      text({ id: `overview-page-${entry.id}`, frame: [x + COL_W - 100, y, 100, 24], text: `P.${page}`, textStyle: theme.textStyles.micro, textAlign: "right" }),
     ];
   });
 
-  return Slide({
+  return defineSlide({
     id: "overview",
     transition: { effect: "fade" },
     background: theme.colors.paper,
@@ -36,8 +36,8 @@ export function overviewSlide(): Slide {
         footerLeft: "十二色 · 索引",
         footerRight: "FASLIDE / 2026",
       }),
-      text({ id: "overview-title", frame: [MARGIN - 4, 96, 560, 110], text: "十二色", style: theme.textStyles.indexTitle }),
-      text({ id: "overview-lead", frame: [MARGIN, 210, 880, 44], text: "按色系排列，每色一页：色名、色值、对应古诗与浓淡五阶。", style: theme.textStyles.note }),
+      text({ id: "overview-title", frame: [MARGIN - 4, 96, 560, 110], text: "十二色", textStyle: theme.textStyles.indexTitle }),
+      text({ id: "overview-lead", frame: [MARGIN, 210, 880, 44], text: "按色系排列，每色一页：色名、色值、对应古诗与浓淡五阶。", textStyle: theme.textStyles.note }),
       ...items,
     ],
   });

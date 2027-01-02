@@ -10,15 +10,16 @@ FaSlide turns a self-contained TypeScript project into a native, editable PowerP
 
 - Native editable text, lists, shapes, paths, tables, charts, and equations.
 - Native picture clips (ellipse, rounded rect, preset shapes, custom paths) over PNG, JPEG, GIF, and SVG artwork.
-- Boolean shape helpers, radial gradients, 54 preset pattern fills, glow, and shape-bound connectors.
+- Boolean shapes, radial gradients, 54 preset pattern fills, glow, and shape-bound connectors.
 - Deterministic Flex/Grid layout with reusable TypeScript functions.
 - Embedded fonts, slide transitions, and object animations.
 - Cross-platform CLI with offline builds, explicit font fetching, and per-page web previews.
+- Typed design-token themes (colors, fonts, named text/shape/table/chart styles) with structured diagnostics and authoring-path locations.
 - Bundled authoring Skill for AI agents.
 
 ## Install
 
-Requires **Node.js 22 or newer**. npm is not required.
+Node.js 22 or newer on PATH is required to run the CLI, including packaged runtimes. npm is not required.
 
 ### CLI
 
@@ -40,29 +41,24 @@ curl -fsSL https://raw.githubusercontent.com/Shingwha/FaSlide/main/install.sh | 
 faslide skill install
 ```
 
-### Verify
+## Quick start
 
 ```powershell
-faslide --version
-faslide update check
-faslide skill status
+faslide check my-deck
+faslide build my-deck
+faslide render my-deck
 ```
 
-## Basic usage
-
-```powershell
-faslide build deck.ts -o deck.pptx
-faslide render deck.ts
-```
-
-`build` accepts a file or a directory containing `deck.ts`. Validation errors block writing and leave an existing output untouched. Builds are offline; fetch chosen library fonts explicitly first. `render` writes one PNG per page to `<deck>/render/`.
+`check` validates the deck, `build` writes `my-deck/my-deck.pptx`, and `render` writes one PNG per page. Start with [Getting Started](docs/getting-started.md) for setup, the first deck, and the full CLI reference; agents should follow [SKILL](skill/faslide/SKILL.md) for the authoring workflow.
 
 ## Documentation
 
-- [Getting Started](docs/getting-started.md)
-- [Authoring Skill](skill/faslide/SKILL.md)
-- [API Reference](skill/faslide/references/api.md)
-- [Recipes](skill/faslide/references/recipes.md)
-- [Design Guide](skill/faslide/references/design.md)
-- [Architecture](docs/architecture.md)
-- [Development](docs/development.md)
+| I want to... | Read |
+|---|---|
+| Install, run my first deck, and look up CLI commands | [Getting Started](docs/getting-started.md) |
+| Author or revise a deck (workflow, layout, delivery) | [Authoring Skill](skill/faslide/SKILL.md) |
+| Look up types, defaults, diagnostics, and preview fidelity | [API Reference](skill/faslide/references/api.md) |
+| Copy a working pattern | [Recipes](skill/faslide/references/recipes.md) |
+| Make visual design decisions | [Design Guide](skill/faslide/references/design.md) |
+| Understand internals | [Architecture](docs/architecture.md) |
+| Contribute, test, or release | [Development](docs/development.md) |

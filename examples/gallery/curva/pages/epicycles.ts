@@ -98,7 +98,7 @@ export function epicyclesSlide() {
         commands: polylineCommands(exact),
         style: { fill: "none", stroke: { color: theme.colors.ink!, width: 1.5, opacity: 0.34, dasharray: "7 5" } },
       }),
-      text({ id: "epicycles-target-label", frame: [WAVE.originX, 250, 300, 16], text: "TARGET — SQUARE WAVE", style: { base: theme.textStyles.tiny, fontSize: 9.5, color: theme.colors.muted, letterSpacing: 1.6 } }),
+      text({ id: "epicycles-target-label", frame: [WAVE.originX, 250, 300, 16], text: "TARGET — SQUARE WAVE", textStyle: { base: theme.textStyles.tiny, fontSize: 9.5, color: theme.colors.muted, letterSpacing: 1.6 } }),
       ellipse({ id: "epicycles-center", frame: [CHAIN_CENTER.x - 3.4, CHAIN_CENTER.y - 3.4, 6.8, 6.8], style: { fill: theme.colors.ink!, stroke: "none" } }),
 
       group({
@@ -108,7 +108,7 @@ export function epicyclesSlide() {
         children: [
           ...chainNodes("epicycles-a", chain.terms.slice(0, 3)),
           ...wavePath("epicycles-wave-3", [1, 3, 5], theme.colors.ultra!, 2.8, [
-            text({ id: "epicycles-label-3", frame: [WAVE.originX, 186, 200, 16], text: "N = 3 — ULTRA", style: { base: theme.textStyles.tiny, fontSize: 9.5, color: theme.colors.ultra, letterSpacing: 1.4 } }),
+            text({ id: "epicycles-label-3", frame: [WAVE.originX, 186, 200, 16], text: "N = 3 — ULTRA", textStyle: { base: theme.textStyles.tiny, fontSize: 9.5, color: theme.colors.ultra, letterSpacing: 1.4 } }),
           ]),
         ],
       }),
@@ -119,7 +119,7 @@ export function epicyclesSlide() {
         children: [
           ...chainNodes("epicycles-b", chain.terms.slice(3, 6)),
           ...wavePath("epicycles-wave-6", [1, 3, 5, 7, 9, 11], theme.colors.vermilion!, 2.4, [
-            text({ id: "epicycles-label-6", frame: [WAVE.originX, 204, 200, 16], text: "N = 6 — VERMILION", style: { base: theme.textStyles.tiny, fontSize: 9.5, color: theme.colors.vermilion, letterSpacing: 1.4 } }),
+            text({ id: "epicycles-label-6", frame: [WAVE.originX, 204, 200, 16], text: "N = 6 — VERMILION", textStyle: { base: theme.textStyles.tiny, fontSize: 9.5, color: theme.colors.vermilion, letterSpacing: 1.4 } }),
           ]),
         ],
       }),
@@ -130,7 +130,7 @@ export function epicyclesSlide() {
         children: [
           ...chainNodes("epicycles-c", chain.terms.slice(6, 8), theme.colors.vermilion!),
           ...wavePath("epicycles-wave-8", SQUARE_HARMONICS, theme.colors.ink!, 2.4, [
-            text({ id: "epicycles-label-8", frame: [WAVE.originX, 222, 200, 16], text: "N = 8 — INK", style: { base: theme.textStyles.tiny, fontSize: 9.5, color: theme.colors.ink, letterSpacing: 1.4 } }),
+            text({ id: "epicycles-label-8", frame: [WAVE.originX, 222, 200, 16], text: "N = 8 — INK", textStyle: { base: theme.textStyles.tiny, fontSize: 9.5, color: theme.colors.ink, letterSpacing: 1.4 } }),
           ]),
           line({ id: "epicycles-guide-h", from: [chain.tip.x, chain.tip.y], to: [waveX, chain.tip.y], style: { stroke: { color: theme.colors.ink!, width: 1.1, opacity: 0.55, dasharray: "3 4" } } }),
           line({ id: "epicycles-guide-v", from: [waveX, WAVE.baselineY - 122], to: [waveX, WAVE.baselineY + 122], style: { stroke: { color: theme.colors.ink!, width: 1.1, opacity: 0.38, dasharray: "3 4" } } }),

@@ -1,4 +1,4 @@
-import { ellipse, paragraph, rect, Slide, span, text, type AuthorChild, type ThemeRef } from "@faslide/sdk";
+import { ellipse, paragraph, rect, defineSlide, type Slide, span, text, type AuthorChild, type ColorRef } from "@faslide/sdk";
 import { buildConfetti, layoutNumeral, type ConfettiColor, type Particle } from "../lib/confetti";
 import theme from "../theme";
 
@@ -18,7 +18,7 @@ export interface ConfettiCard {
   notes: string;
 }
 
-const PARTICLE_COLOR: Record<ConfettiColor, ThemeRef> = {
+const PARTICLE_COLOR: Record<ConfettiColor, ColorRef> = {
   ink: theme.colors.ink!,
   coral: theme.colors.coral!,
   cobalt: theme.colors.cobalt!,
@@ -53,7 +53,7 @@ export function confettiCard(card: ConfettiCard): Slide {
     streamCount: 168,
   });
 
-  return Slide({
+  return defineSlide({
     id: card.id,
     transition: { effect: "fade" },
     background: theme.colors.paper,
@@ -72,9 +72,9 @@ export function confettiCard(card: ConfettiCard): Slide {
             span("  ·  2026 → 2027", { fontFamily: theme.fonts.display! }),
           ],
         })],
-        style: theme.textStyles.header,
+        textStyle: theme.textStyles.header,
       }),
-      text({ id: "header-right", frame: [M + CW - 140, 70, 140, 22], text: `${String(card.cardNo).padStart(2, "0")} / 02`, style: { base: theme.textStyles.header, color: theme.colors.muted! }, textAlign: "end" }),
+      text({ id: "header-right", frame: [M + CW - 140, 70, 140, 22], text: `${String(card.cardNo).padStart(2, "0")} / 02`, textStyle: { base: theme.textStyles.header, color: theme.colors.muted! }, textAlign: "right" }),
       rect({ id: "header-rule", frame: [M, 108, CW, 1], style: { fill: theme.colors.line!, stroke: "none" } }),
 
       // Statement
@@ -88,21 +88,21 @@ export function confettiCard(card: ConfettiCard): Slide {
             span(card.headlineTail, { fontFamily: theme.fonts.body!, fontWeight: "bold" }),
           ],
         })],
-        style: theme.textStyles.headline,
+        textStyle: theme.textStyles.headline,
       }),
-      text({ id: "subline", frame: [M, 1112, CW, 24], text: card.subline, style: theme.textStyles.headlineEn }),
-      text({ id: "caption", frame: [M, 1158, CW, 40], text: card.caption, style: theme.textStyles.captionCn }),
+      text({ id: "subline", frame: [M, 1112, CW, 24], text: card.subline, textStyle: theme.textStyles.headlineEn }),
+      text({ id: "caption", frame: [M, 1158, CW, 40], text: card.caption, textStyle: theme.textStyles.captionCn }),
 
       // Palette legend, right-aligned with the caption
       rect({ id: "legend-coral", frame: [M + CW - 48, 1168, 14, 14], style: { fill: theme.colors.coral!, stroke: "none" } }),
       rect({ id: "legend-cobalt", frame: [M + CW - 29, 1168, 14, 14], style: { fill: theme.colors.cobalt!, stroke: "none" } }),
       rect({ id: "legend-amber", frame: [M + CW - 10, 1168, 14, 14], style: { fill: theme.colors.amber!, stroke: "none" } }),
-      text({ id: "legend-label", frame: [M + CW - 360, 1167, 300, 18], text: "CONFETTI — 3 COLORS", style: { base: theme.textStyles.footer, color: theme.colors.muted! }, textAlign: "end" }),
+      text({ id: "legend-label", frame: [M + CW - 360, 1167, 300, 18], text: "CONFETTI — 3 COLORS", textStyle: { base: theme.textStyles.footer, color: theme.colors.muted! }, textAlign: "right" }),
 
       // Footer
       rect({ id: "footer-rule", frame: [M, 1418, CW, 1], style: { fill: theme.colors.line!, stroke: "none" } }),
-      text({ id: "footer-left", frame: [M, 1434, 700, 18], text: "FASLIDE — CONFETTI YEAR", style: theme.textStyles.footer }),
-      text({ id: "footer-right", frame: [M + CW - 140, 1434, 140, 18], text: "2027", style: theme.textStyles.footer, textAlign: "end" }),
+      text({ id: "footer-left", frame: [M, 1434, 700, 18], text: "FASLIDE — CONFETTI YEAR", textStyle: theme.textStyles.footer }),
+      text({ id: "footer-right", frame: [M + CW - 140, 1434, 140, 18], text: "2027", textStyle: theme.textStyles.footer, textAlign: "right" }),
     ],
   });
 }

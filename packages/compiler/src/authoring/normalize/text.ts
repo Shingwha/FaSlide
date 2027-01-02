@@ -1,3 +1,4 @@
+import type { StyleLocation } from "../context";
 import type { MarkStyleDef, ParagraphDef, ParagraphListDef, RunDef, TextBodyDef } from "@faslide/ir";
 import { shortHash } from "../../hash";
 import {
@@ -21,35 +22,35 @@ import {
   resolveBodyBase,
 } from "./common";
 
-function normalizeList(ctx: AuthorThemeContext, input: unknown, where: string, at?: { pageId?: string; nodeId?: string }): ParagraphListDef | undefined {
+function normalizeList(ctx: AuthorThemeContext, input: unknown, where: string, at?: StyleLocation): ParagraphListDef | undefined {
   if (input === undefined) return undefined;
   if (!isRecord(input)) {
-    ctx.diag("LIST_INVALID_KIND", `${where}.list must be an object with type "bullet" or "number".`, at);
+    ctx.diag("LIST_INVALID_KIND", `${where} must be an object with type "bullet" or "number".`, at, where, { received: input });
     return undefined;
   }
   reportUnknown(ctx, input, ["type", "level", "start"], where, at);
   if (input.type !== "bullet" && input.type !== "number") {
-    ctx.diag("LIST_INVALID_KIND", `${where}.list.type must be "bullet" or "number".`, at);
+    ctx.diag("LIST_INVALID_KIND", `${where}.type must be "bullet" or "number".`, at, `${where}.type`, { received: input.type, expected: '"bullet" | "number"' });
     return undefined;
   }
   let level = 0;
   if (input.level !== undefined) {
     if (!Number.isInteger(input.level) || input.level < 0 || input.level > 8) {
-      ctx.diag("LIST_INVALID_LEVEL", `${where}.list.level must be an integer from 0 through 8.`, at);
+      ctx.diag("LIST_INVALID_LEVEL", `${where}.level must be an integer from 0 through 8.`, at, `${where}.level`, { received: input.level, expected: "integer 0..8" });
       return undefined;
     }
     level = input.level;
   }
   if (input.type === "bullet") {
     if (input.start !== undefined) {
-      ctx.diag("LIST_INVALID_START", `${where}.list.start is only valid for numbered lists.`, at);
+      ctx.diag("LIST_INVALID_START", `${where}.start is only valid for numbered lists.`, at, `${where}.start`, { received: input.start });
       return undefined;
     }
     return { kind: "bullet", level };
   }
   if (input.start !== undefined) {
     if (!Number.isInteger(input.start) || input.start < 1) {
-      ctx.diag("LIST_INVALID_START", `${where}.list.start must be a positive integer.`, at);
+      ctx.diag("LIST_INVALID_START", `${where}.start must be a positive integer.`, at, `${where}.start`, { received: input.start, expected: "positive integer" });
       return undefined;
     }
     return { kind: "number", level, start: input.start };
@@ -57,7 +58,7 @@ function normalizeList(ctx: AuthorThemeContext, input: unknown, where: string, a
   return { kind: "number", level };
 }
 
-function registerMark(ctx: AuthorThemeContext, patch: Record<string, unknown>, where: string, at?: { pageId?: string; nodeId?: string }): string | undefined {
+function registerMark(ctx: AuthorThemeContext, patch: Record<string, unknown>, where: string, at?: StyleLocation): string | undefined {
   const mark: MarkStyleDef = {};
   if (patch.fontFamily !== undefined) {
     const font = ctx.resolveFontStack(patch.fontFamily, `${where}.fontFamily`, "local", at);
@@ -79,64 +80,88 @@ function registerMark(ctx: AuthorThemeContext, patch: Record<string, unknown>, w
     const color = ctx.resolveColor(patch.color, `${where}.color`, "local", at);
     if (color !== undefined) mark.color = color;
   }
-  if (patch.fontStyle === "italic") mark.italic = true;
-  else if (patch.fontStyle === "normal") mark.italic = false;
-  if (patch.textDecoration === "underline") mark.underline = true;
-  else if (patch.textDecoration === "none") mark.underline = false;
-  if (patch.textDecoration === "line-through") mark.strike = true;
-  else if (patch.textDecoration === "none") mark.strike = false;
+  if (patch.fontStyle !== undefined) {
+    if (patch.fontStyle === "italic") mark.italic = true;
+    else if (patch.fontStyle === "normal") mark.italic = false;
+    else ctx.diag("VALUE_INVALID", `${where}.fontStyle must be "normal" or "italic".`, at, `${where}.fontStyle`, { received: patch.fontStyle, expected: '"normal" | "italic"' });
+  }
+  if (patch.textDecoration !== undefined) {
+    if (patch.textDecoration === "none") {
+      mark.underline = false;
+      mark.strike = false;
+    } else if (patch.textDecoration === "underline") {
+      mark.underline = true;
+      mark.strike = false;
+    } else if (patch.textDecoration === "line-through") {
+      mark.underline = false;
+      mark.strike = true;
+    } else {
+      ctx.diag("VALUE_INVALID", `${where}.textDecoration must be "none", "underline", or "line-through".`, at, `${where}.textDecoration`, { received: patch.textDecoration, expected: '"none" | "underline" | "line-through"' });
+    }
+  }
   if (!Object.keys(mark).length) return undefined;
   const key = `__mark_${shortHash(JSON.stringify(mark))}`;
   ctx.theme.marks[key] = mark;
   return key;
 }
 
-function normalizeParagraph(ctx: AuthorThemeContext, input: Record<string, any>, where: string, at: { pageId?: string; nodeId?: string } | undefined, inherited: CompleteTypeStyle): ParagraphDef {
-  reportUnknown(ctx, input, ["kind", "parts", "style", "align", "list", "spaceBefore", "spaceAfter"], where, at);
+function normalizeLineEndings(text: string): string {
+  return text.replace(/\r\n?/g, "\n");
+}
+
+function normalizeParagraph(
+  ctx: AuthorThemeContext,
+  input: Record<string, any>,
+  where: string,
+  at: StyleLocation | undefined,
+  inherited: CompleteTypeStyle,
+): ParagraphDef {
+  reportUnknown(ctx, input, ["kind", "parts", "textStyle", "textAlign", "list", "spaceBefore", "spaceAfter"], where, at);
   let role = completeRole(inherited);
-  if (input.style !== undefined) {
-    const patch = ctx.resolveTextStyle(input.style, `${where}.style`, at);
+  if (input.textStyle !== undefined) {
+    const patch = ctx.resolveTextStyle(input.textStyle, `${where}.textStyle`, at);
     if (patch) role = applyRolePatch(role, patch);
   }
   const out: ParagraphDef = { runs: [], role: ctx.registerRole(role) };
-  const align = enumValue(ctx, input.align, ALIGN_VALUES, `${where}.align`, at);
+  const align = enumValue(ctx, input.textAlign, ALIGN_VALUES, `${where}.textAlign`, at);
   if (align) out.align = align as ParagraphDef["align"];
-  const list = normalizeList(ctx, input.list, where, at);
+  const list = normalizeList(ctx, input.list, `${where}.list`, at);
   if (list) out.list = list;
   for (const key of ["spaceBefore", "spaceAfter"] as const) {
     if (input[key] === undefined) continue;
-    if (!isFiniteNumber(input[key]) || input[key] < 0) ctx.diag("VALUE_INVALID", `${where}.${key} must be a non-negative finite number.`, at);
-    else out[key] = input[key];
+    if (!isFiniteNumber(input[key]) || input[key] < 0) {
+      ctx.diag("VALUE_INVALID", `${where}.${key} must be a non-negative finite number.`, at, `${where}.${key}`, { received: input[key], expected: "non-negative finite number" });
+    } else out[key] = input[key];
   }
   const runs: RunDef[] = [];
   if (input.parts !== undefined && !Array.isArray(input.parts)) {
-    ctx.diag("VALUE_INVALID", `${where}.parts must be an array.`, at);
+    ctx.diag("VALUE_INVALID", `${where}.parts must be an array.`, at, `${where}.parts`, { received: input.parts });
   } else if (Array.isArray(input.parts)) {
     for (let index = 0; index < input.parts.length; index++) {
       const part = input.parts[index];
       const partWhere = `${where}.parts[${index}]`;
       if (typeof part === "string") {
-        runs.push({ text: part });
+        runs.push({ text: normalizeLineEndings(part) });
         continue;
       }
-      const kind = kindOf(part);
-      if (kind === "inlineMath" && isRecord(part)) {
+      const partKind = kindOf(part);
+      if (partKind === "inlineMath" && isRecord(part)) {
         reportUnknown(ctx, part, ["kind", "latex"], partWhere, at);
-        if (typeof part.latex !== "string") ctx.diag("VALUE_INVALID", `${partWhere}.latex must be a string.`, at);
+        if (typeof part.latex !== "string") ctx.diag("VALUE_INVALID", `${partWhere}.latex must be a string.`, at, `${partWhere}.latex`, { received: part.latex });
         else runs.push({ kind: "formula", latex: part.latex, text: "" });
         continue;
       }
-      if (kind === "span" && isRecord(part)) {
+      if (partKind === "span" && isRecord(part)) {
         reportUnknown(ctx, part, ["kind", "text", "fontFamily", "fontSize", "fontWeight", "fontStyle", "letterSpacing", "color", "textDecoration"], partWhere, at);
         if (typeof part.text !== "string") {
-          ctx.diag("VALUE_INVALID", `${partWhere}.text must be a string.`, at);
+          ctx.diag("VALUE_INVALID", `${partWhere}.text must be a string.`, at, `${partWhere}.text`, { received: part.text });
           continue;
         }
         const mark = registerMark(ctx, part, partWhere, at);
-        runs.push({ text: part.text, ...(mark ? { marks: [mark] } : {}) });
+        runs.push({ text: normalizeLineEndings(part.text), ...(mark ? { marks: [mark] } : {}) });
         continue;
       }
-      ctx.diag("DOC_INVALID", `${partWhere} is not a supported inline part.`, at);
+      ctx.diag("DOC_INVALID", `${partWhere} is not a supported inline part.`, at, partWhere, { received: part, expected: "string, span(...), or inlineMath(...)" });
     }
   }
   if (!runs.length) runs.push({ text: "" });
@@ -144,49 +169,65 @@ function normalizeParagraph(ctx: AuthorThemeContext, input: Record<string, any>,
   return out;
 }
 
-export function normalizeTextBody(ctx: AuthorThemeContext, content: unknown, baseDef: CompleteTypeStyle, baseKey: string, options: Record<string, unknown>, where: string, at?: { pageId?: string; nodeId?: string }): TextBodyDef {
+export interface TextBodyPaths {
+  /** Authoring path of the content value (e.g. ...textFrame.text or ...text). */
+  content: string;
+  /** Authoring path of the object that owns textAlign, verticalAnchor, autoSize and padding. */
+  options: string;
+}
+
+export function normalizeTextBody(
+  ctx: AuthorThemeContext,
+  content: unknown,
+  baseDef: CompleteTypeStyle,
+  baseKey: string,
+  options: Record<string, unknown>,
+  paths: TextBodyPaths,
+  at?: StyleLocation,
+): TextBodyDef {
   const body: TextBodyDef = { role: baseKey, paragraphs: [] };
-  const align = enumValue(ctx, options.textAlign, ALIGN_VALUES, `${where}.textAlign`, at);
+  const align = enumValue(ctx, options.textAlign, ALIGN_VALUES, `${paths.options}.textAlign`, at);
   if (align) body.align = align as TextBodyDef["align"];
-  const vertical = enumValue(ctx, options.verticalAnchor, VERTICAL_VALUES, `${where}.verticalAnchor`, at);
+  const vertical = enumValue(ctx, options.verticalAnchor, VERTICAL_VALUES, `${paths.options}.verticalAnchor`, at);
   if (vertical) body.verticalAlign = vertical as TextBodyDef["verticalAlign"];
-  const autoSize = enumValue(ctx, options.autoSize, FIT_VALUES, `${where}.autoSize`, at);
+  const autoSize = enumValue(ctx, options.autoSize, FIT_VALUES, `${paths.options}.autoSize`, at);
   if (autoSize === "none") body.fit = "fixed";
   else if (autoSize === "shapeToFitText") body.fit = "growShape";
-  else if (autoSize === "textToFitShape") ctx.diag("CAPABILITY_UNSUPPORTED", `${where}.autoSize "textToFitShape" is not supported.`, at);
   if (options.padding !== undefined) {
-    const inset = ctx.resolveInsets(options.padding, `${where}.padding`, "local", at);
+    const inset = ctx.resolveInsets(options.padding, `${paths.options}.padding`, "local", at);
     if (inset) body.inset = inset;
   }
   const paragraphs: ParagraphDef[] = [];
   const addString = (text: string) => {
-    for (const line of text.split("\n")) paragraphs.push({ runs: [{ text: line }] });
+    for (const line of text.split(/\r\n?|\n/)) paragraphs.push({ runs: [{ text: line }] });
   };
   if (typeof content === "string") addString(content);
-  else if (kindOf(content) === "paragraph" && isRecord(content)) paragraphs.push(normalizeParagraph(ctx, content, `${where}.paragraph[${paragraphs.length}]`, at, baseDef));
-  else if (Array.isArray(content)) {
+  else if (kindOf(content) === "paragraph" && isRecord(content)) {
+    paragraphs.push(normalizeParagraph(ctx, content, paths.content, at, baseDef));
+  } else if (Array.isArray(content)) {
     for (let index = 0; index < content.length; index++) {
       const item = content[index];
+      const itemPath = `${paths.content}[${index}]`;
       if (typeof item === "string") addString(item);
-      else if (kindOf(item) === "paragraph" && isRecord(item)) paragraphs.push(normalizeParagraph(ctx, item, `${where}.paragraph[${paragraphs.length}]`, at, baseDef));
-      else ctx.diag("DOC_INVALID", `${where}[${index}] must be a string or paragraph(...) value.`, at);
+      else if (kindOf(item) === "paragraph" && isRecord(item)) {
+        paragraphs.push(normalizeParagraph(ctx, item, itemPath, at, baseDef));
+      } else ctx.diag("DOC_INVALID", `${itemPath} must be a string or paragraph(...) value.`, at, itemPath, { received: item });
     }
   } else if (content !== undefined) {
-    ctx.diag("DOC_INVALID", `${where} must be a string, paragraph, or array of strings and paragraphs.`, at);
+    ctx.diag("DOC_INVALID", `${paths.content} must be a string, paragraph, or array of strings and paragraphs.`, at, paths.content, { received: content });
   }
   if (!paragraphs.length) paragraphs.push({ runs: [{ text: "" }] });
   body.paragraphs = paragraphs;
   return body;
 }
 
-export function normalizeTextFrame(ctx: AuthorThemeContext, input: Record<string, any>, where: string, at: { pageId?: string; nodeId?: string } | undefined, defaultPadding?: unknown): TextBodyDef {
-  reportUnknown(ctx, input, ["text", "style", "padding", "textAlign", "verticalAnchor", "autoSize"], where, at);
-  const base = resolveBodyBase(ctx, input.style, where, at);
+export function normalizeTextFrame(ctx: AuthorThemeContext, input: Record<string, any>, where: string, at?: StyleLocation): TextBodyDef {
+  reportUnknown(ctx, input, ["text", "textStyle", "padding", "textAlign", "verticalAnchor", "autoSize"], where, at);
+  const base = resolveBodyBase(ctx, input.textStyle, where, at);
   return normalizeTextBody(ctx, input.text, base.def, base.key, {
     textAlign: input.textAlign,
     verticalAnchor: input.verticalAnchor,
     autoSize: input.autoSize,
-    padding: input.padding ?? defaultPadding,
-  }, where, at);
+    padding: input.padding,
+  }, { content: `${where}.text`, options: where }, at);
 }
-

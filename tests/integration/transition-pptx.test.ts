@@ -11,16 +11,17 @@ beforeAll(async () => {
   fonts = await createTestFonts();
 });
 
-const theme = S.Theme({ colors: { ...COLORS }, fonts: { heading: "Source Han Serif CN", body: "MiSans" } });
+const theme = S.defineTheme({
+  id: "transition-pptx-test", colors: { ...COLORS }, fonts: { heading: "Source Han Serif CN", body: "MiSans" } });
 
 function deckOfTransition(transition: unknown) {
-  return S.Presentation({
+  return S.definePresentation({
     title: "Transition",
     theme,
     sections: [
-      S.Section({
+      S.defineSection({
         slides: [
-          S.Slide({
+          S.defineSlide({
             id: "page",
             transition: transition as any,
             children: [S.rect({ id: "r", frame: [0, 0, 100, 100], style: { fill: theme.colors.primary } })],

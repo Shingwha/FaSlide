@@ -1,4 +1,4 @@
-import { ellipse, group, line, rect, Slide, text, type AuthorChild, type AnimationSpec, type ColorValue } from "@faslide/sdk";
+import { ellipse, group, line, rect, defineSlide, type Slide, text, type AuthorChild, type AnimationSpec, type ColorValue } from "@faslide/sdk";
 import { flowerRows, PIXEL_PALETTE, smileyRows } from "../lib/art";
 import { PixelGrid, pixelArt } from "../lib/pixel";
 import theme from "../theme";
@@ -61,7 +61,7 @@ export function paintSlide(): Slide {
   });
   const flower = flowerRows();
 
-  return Slide({
+  return defineSlide({
     id: "paint",
     transition: { effect: "fade" },
     background: theme.colors.teal,
@@ -110,16 +110,16 @@ export function paintSlide(): Slide {
       // options panel
       rect({ id: "paint-options-edge", frame: [772, 152, 160, 460], style: { fill: theme.colors.ink, stroke: "none" } }),
       rect({ id: "paint-options-face", frame: [775, 155, 154, 454], style: { fill: theme.colors.paper, stroke: "none" } }),
-      text({ id: "paint-options-label", frame: [788, 168, 132, 24], text: "TOOL OPTIONS", style: { base: theme.textStyles.uiSmall, color: theme.colors.coral! } }),
+      text({ id: "paint-options-label", frame: [788, 168, 132, 24], text: "TOOL OPTIONS", textStyle: { base: theme.textStyles.uiSmall, color: theme.colors.coral! } }),
       rect({ id: "paint-options-rule", frame: [788, 198, 128, 2], style: { fill: theme.colors.ink, stroke: "none" } }),
-      text({ id: "paint-options-tool", frame: [788, 212, 132, 32], text: "PENCIL", style: theme.textStyles.ui }),
-      text({ id: "paint-options-size", frame: [788, 258, 132, 24], text: "SIZE 4 PX", style: theme.textStyles.small }),
-      text({ id: "paint-options-zoom", frame: [788, 282, 132, 24], text: "ZOOM 400%", style: theme.textStyles.small }),
-      text({ id: "paint-options-color-label", frame: [788, 326, 132, 24], text: "COLOR", style: { base: theme.textStyles.small, color: theme.colors.greyDark! } }),
+      text({ id: "paint-options-tool", frame: [788, 212, 132, 32], text: "PENCIL", textStyle: theme.textStyles.ui }),
+      text({ id: "paint-options-size", frame: [788, 258, 132, 24], text: "SIZE 4 PX", textStyle: theme.textStyles.small }),
+      text({ id: "paint-options-zoom", frame: [788, 282, 132, 24], text: "ZOOM 400%", textStyle: theme.textStyles.small }),
+      text({ id: "paint-options-color-label", frame: [788, 326, 132, 24], text: "COLOR", textStyle: { base: theme.textStyles.small, color: theme.colors.greyDark! } }),
       rect({ id: "paint-options-swatch-edge", frame: [788, 354, 72, 48], style: { fill: theme.colors.ink, stroke: "none" } }),
       rect({ id: "paint-options-swatch", frame: [791, 357, 66, 42], style: { fill: theme.colors.coral, stroke: "none" } }),
-      text({ id: "paint-options-color-name", frame: [788, 412, 132, 24], text: "CORAL #E76F51", style: theme.textStyles.small }),
-      text({ id: "paint-options-tip", frame: [788, 470, 132, 110], text: "TIP:\nevery pixel is a native rectangle.", style: { base: theme.textStyles.small, color: theme.colors.teal! } }),
+      text({ id: "paint-options-color-name", frame: [788, 412, 132, 24], text: "CORAL #E76F51", textStyle: theme.textStyles.small }),
+      text({ id: "paint-options-tip", frame: [788, 470, 132, 110], text: "TIP:\nevery pixel is a native rectangle.", textStyle: { base: theme.textStyles.small, color: theme.colors.teal! } }),
 
       // cursor
       group({
@@ -190,7 +190,7 @@ export function terminalSlide(): Slide {
     { id: "term-prompt", y: 480, text: "C:\\>", animation: { effect: "fade", start: "onClick", duration: 140 } },
   ];
 
-  return Slide({
+  return defineSlide({
     id: "terminal",
     transition: { effect: "fade" },
     background: theme.colors.teal,
@@ -206,7 +206,7 @@ export function terminalSlide(): Slide {
         id: entry.id,
         frame: [lineX, entry.y, 640, 44],
         text: entry.text,
-        style: { base: theme.textStyles.terminal, color: entry.color ?? green },
+        textStyle: { base: theme.textStyles.terminal, color: entry.color ?? green },
         ...(entry.animation ? { animation: entry.animation } : {}),
       })),
       rect({
@@ -216,8 +216,8 @@ export function terminalSlide(): Slide {
         animation: { effect: "appear", start: "withPrevious", delay: 160 },
       }),
       ...pixelArt({ id: "term-cat", rows: catRows(), palette: PIXEL_PALETTE, x: 716, y: 356, cell: 8 }),
-      text({ id: "term-cat-caption", frame: [700, 492, 200, 24], text: "PIXEL.GARDEN", style: { base: theme.textStyles.uiSmall, color: dim }, textAlign: "center" }),
-      text({ id: "term-hint", frame: [client.x + 24, client.y + client.height - 36, 600, 24], text: "CLICK TO TYPE", style: { base: theme.textStyles.uiSmall, color: dim } }),
+      text({ id: "term-cat-caption", frame: [700, 492, 200, 24], text: "PIXEL.GARDEN", textStyle: { base: theme.textStyles.uiSmall, color: dim }, textAlign: "center" }),
+      text({ id: "term-hint", frame: [client.x + 24, client.y + client.height - 36, 600, 24], text: "CLICK TO TYPE", textStyle: { base: theme.textStyles.uiSmall, color: dim } }),
     ],
   });
 }
@@ -282,11 +282,11 @@ export function puzzleSlide(): Slide {
     // header panel
     rect({ id: "puzzle-header-edge", frame: [324, 154, 376, 60], style: { fill: theme.colors.ink, stroke: "none" } }),
     rect({ id: "puzzle-header-face", frame: [327, 157, 370, 54], style: { fill: theme.colors.paperShade, stroke: "none" } }),
-    text({ id: "puzzle-mines", frame: [342, 168, 100, 32], text: "010", style: { base: theme.textStyles.ui, color: theme.colors.coralDark! } }),
+    text({ id: "puzzle-mines", frame: [342, 168, 100, 32], text: "010", textStyle: { base: theme.textStyles.ui, color: theme.colors.coralDark! } }),
     rect({ id: "puzzle-smiley-edge", frame: [490, 160, 44, 44], style: { fill: theme.colors.ink, stroke: "none" } }),
     rect({ id: "puzzle-smiley-face", frame: [493, 163, 38, 38], style: { fill: theme.colors.paper, stroke: "none" } }),
     ...pixelArt({ id: "puzzle-smiley", rows: smileyRows(), palette: PIXEL_PALETTE, x: 500, y: 170, cell: 2 }),
-    text({ id: "puzzle-timer", frame: [584, 168, 100, 32], text: "042", style: { base: theme.textStyles.ui, color: theme.colors.coralDark! }, textAlign: "end" }),
+    text({ id: "puzzle-timer", frame: [584, 168, 100, 32], text: "042", textStyle: { base: theme.textStyles.ui, color: theme.colors.coralDark! }, textAlign: "right" }),
   ];
 
   for (let row = 0; row < 9; row++) {
@@ -305,7 +305,7 @@ export function puzzleSlide(): Slide {
             id: `${tileId}-num`,
             frame: [x, y + 5, cell, 30],
             text: String(count),
-            style: { base: theme.textStyles.ui, color: numberColors[count]! },
+            textStyle: { base: theme.textStyles.ui, color: numberColors[count]! },
             textAlign: "center",
           }));
         }
@@ -340,7 +340,7 @@ export function puzzleSlide(): Slide {
     }
   }
 
-  return Slide({
+  return defineSlide({
     id: "puzzle",
     transition: { effect: "fade" },
     background: theme.colors.teal,
@@ -353,7 +353,7 @@ export function puzzleSlide(): Slide {
       pageMark({ id: "puzzle-page", index: "09", color: theme.colors.white! }),
       ...win.nodes,
       ...nodes,
-      text({ id: "puzzle-status", frame: [324, 612, 376, 24], text: "CLICK TO REVEAL · 3 SAFE TILES", style: { base: theme.textStyles.uiSmall, color: theme.colors.greyDark! } }),
+      text({ id: "puzzle-status", frame: [324, 612, 376, 24], text: "CLICK TO REVEAL · 3 SAFE TILES", textStyle: { base: theme.textStyles.uiSmall, color: theme.colors.greyDark! } }),
       group({
         id: "puzzle-cursor",
         frame: [660, 420, 24, 36],

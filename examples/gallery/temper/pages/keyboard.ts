@@ -46,16 +46,16 @@ export function keyboardSlide() {
     page: "03 / 12",
     notes: "键盘：4 个八度加一个 C，共 29 个白键、20 个黑键。中间八度标出 0–12 的半音序号；点击后 C 大调音阶的八个白键会依次点亮。",
     children: [
-      text({ id: "kb-title", frame: [56, 76, 900, 50], text: "键盘上的十二个半音", style: theme.textStyles.titleCjk }),
-      text({ id: "kb-latin", frame: [56, 128, 900, 28], text: "Seven white keys, five black keys, twelve steps.", style: { base: theme.textStyles.caption, fontSize: 17 } }),
+      text({ id: "kb-title", frame: [56, 76, 900, 50], text: "键盘上的十二个半音", textStyle: theme.textStyles.titleCjk }),
+      text({ id: "kb-latin", frame: [56, 128, 900, 28], text: "Seven white keys, five black keys, twelve steps.", textStyle: { base: theme.textStyles.caption, fontSize: 17 } }),
       ...numberPositions.map(([label, keyIndex]) => {
         const cx = x + keyIndex * whiteW;
-        return text({ id: `kb-num-${label}`, frame: [cx - 20, 204, 40, 20], text: label, style: { fontFamily: theme.fonts.label, fontSize: 11.5, color: label === "0" || label === "12" ? theme.colors.butter! : theme.colors.muted!, fontWeight: "bold" }, textAlign: "center" });
+        return text({ id: `kb-num-${label}`, frame: [cx - 20, 204, 40, 20], text: label, textStyle: { fontFamily: theme.fonts.label, fontSize: 11.5, color: label === "0" || label === "12" ? theme.colors.butter! : theme.colors.muted!, fontWeight: "bold" }, textAlign: "center" });
       }),
       ...keyboard.nodes,
-      text({ id: "kb-note-c4", frame: [x + 7 * whiteW - 50, 498, 140, 18], text: "C4 · 261.63 Hz", style: { base: theme.textStyles.labelCjk, color: theme.colors.butter! }, textAlign: "center" }),
-      text({ id: "kb-note-c5", frame: [x + 14 * whiteW - 50, 498, 140, 18], text: "C5 · 523.25 Hz", style: theme.textStyles.labelMuted, textAlign: "center" }),
-      text({ id: "kb-note-c6", frame: [x + 21 * whiteW - 50, 498, 140, 18], text: "C6 · 1046.50 Hz", style: theme.textStyles.labelMuted, textAlign: "center" }),
+      text({ id: "kb-note-c4", frame: [x + 7 * whiteW - 50, 498, 140, 18], text: "C4 · 261.63 Hz", textStyle: { base: theme.textStyles.labelCjk, color: theme.colors.butter! }, textAlign: "center" }),
+      text({ id: "kb-note-c5", frame: [x + 14 * whiteW - 50, 498, 140, 18], text: "C5 · 523.25 Hz", textStyle: theme.textStyles.labelMuted, textAlign: "center" }),
+      text({ id: "kb-note-c6", frame: [x + 21 * whiteW - 50, 498, 140, 18], text: "C6 · 1046.50 Hz", textStyle: theme.textStyles.labelMuted, textAlign: "center" }),
       ...([
         { key: "twelve", value: "7 + 5 = 12", label: "每个八度：7 个白键 + 5 个黑键 = 12 个半音。" },
         { key: "pattern", value: "2 + 3", label: "黑键按 2 个、3 个一组交替排列，帮你一眼定位 C。" },
@@ -63,8 +63,8 @@ export function keyboardSlide() {
       ] as const).flatMap((item, index) => {
         const bx = 56 + index * 392;
         return [
-          text({ id: `kb-stat-${item.key}-value`, frame: [bx, 544, 360, 58], text: item.value, style: { fontFamily: theme.fonts.display, fontSize: 40, color: theme.colors.butter! } }),
-          text({ id: `kb-stat-${item.key}-copy`, frame: [bx, 600, 360, 40], text: item.label, style: { base: theme.textStyles.small, fontSize: 13 } }),
+          text({ id: `kb-stat-${item.key}-value`, frame: [bx, 544, 360, 58], text: item.value, textStyle: { fontFamily: theme.fonts.display, fontSize: 40, color: theme.colors.butter! } }),
+          text({ id: `kb-stat-${item.key}-copy`, frame: [bx, 600, 360, 40], text: item.label, textStyle: { base: theme.textStyles.small, fontSize: 13 } }),
         ];
       }),
     ],
@@ -151,7 +151,7 @@ export function fifthsSlide() {
       id: `fifths-note-${index}`,
       frame: [cx + Math.cos(mid) * 186 - 34, cy + Math.sin(mid) * 186 - 20, 68, 40],
       text: FIFTHS[index]!,
-      style: { fontFamily: theme.fonts.display, fontSize: 26, color: index === 0 ? theme.colors.ink! : theme.colors.paper!, fontWeight: "bold" },
+      textStyle: { fontFamily: theme.fonts.display, fontSize: 26, color: index === 0 ? theme.colors.ink! : theme.colors.paper!, fontWeight: "bold" },
       textAlign: "center",
       verticalAnchor: "middle",
     }));
@@ -159,7 +159,7 @@ export function fifthsSlide() {
       id: `fifths-minor-${index}`,
       frame: [cx + Math.cos(mid) * 133 - 34, cy + Math.sin(mid) * 133 - 12, 68, 24],
       text: RELATIVE_MINORS[index]!,
-      style: { fontFamily: theme.fonts.body, fontSize: 12.5, color: index === 0 ? theme.colors.butter! : theme.colors.muted!, fontWeight: "bold" },
+      textStyle: { fontFamily: theme.fonts.body, fontSize: 12.5, color: index === 0 ? theme.colors.butter! : theme.colors.muted!, fontWeight: "bold" },
       textAlign: "center",
       verticalAnchor: "middle",
     }));
@@ -206,19 +206,19 @@ export function fifthsSlide() {
     page: "04 / 12",
     notes: "五度圈：外圈大调、内圈关系小调。从 C 开始顺时针每格是纯五度（700 音分），12 格回到 C。点击后指针顺时针转 30°，指向 G。",
     children: [
-      text({ id: "fifths-title", frame: [56, 76, 900, 50], text: "五度圈：音乐的时钟", style: theme.textStyles.titleCjk }),
-      text({ id: "fifths-latin", frame: [56, 128, 900, 28], text: "Twelve fifths, one circle — every key in its place.", style: { base: theme.textStyles.caption, fontSize: 17 } }),
+      text({ id: "fifths-title", frame: [56, 76, 900, 50], text: "五度圈：音乐的时钟", textStyle: theme.textStyles.titleCjk }),
+      text({ id: "fifths-latin", frame: [56, 128, 900, 28], text: "Twelve fifths, one circle — every key in its place.", textStyle: { base: theme.textStyles.caption, fontSize: 17 } }),
       ...wedgeNodes,
       ...labelNodes,
       needle,
       ellipse({ id: "fifths-center", frame: [cx - rCenter, cy - rCenter, rCenter * 2, rCenter * 2], style: { fill: theme.colors.ground!, stroke: { color: theme.colors.line!, width: 2 } } }),
-      text({ id: "fifths-center-key", frame: [cx - 100, cy - 48, 200, 62], text: "C / Am", style: { fontFamily: theme.fonts.display, fontSize: 40, color: theme.colors.butter!, fontWeight: "bold" }, textAlign: "center" }),
-      text({ id: "fifths-center-sub", frame: [cx - 100, cy + 14, 200, 20], text: "0 # · 0 b", style: { fontFamily: theme.fonts.label, fontSize: 12, color: theme.colors.muted!, letterSpacing: 2 }, textAlign: "center" }),
-      text({ id: "fifths-hint", frame: [700, 638, 524, 20], text: "点击指针 → 前进一个纯五度：C 走到 G", style: { base: theme.textStyles.caption, fontSize: 12.5, color: theme.colors.coral! } }),
+      text({ id: "fifths-center-key", frame: [cx - 100, cy - 48, 200, 62], text: "C / Am", textStyle: { fontFamily: theme.fonts.display, fontSize: 40, color: theme.colors.butter!, fontWeight: "bold" }, textAlign: "center" }),
+      text({ id: "fifths-center-sub", frame: [cx - 100, cy + 14, 200, 20], text: "0 # · 0 b", textStyle: { fontFamily: theme.fonts.label, fontSize: 12, color: theme.colors.muted!, letterSpacing: 2 }, textAlign: "center" }),
+      text({ id: "fifths-hint", frame: [700, 638, 524, 20], text: "点击指针 → 前进一个纯五度：C 走到 G", textStyle: { base: theme.textStyles.caption, fontSize: 12.5, color: theme.colors.coral! } }),
 
-      text({ id: "fifths-how-label", frame: [700, 168, 524, 18], text: "HOW TO READ / 怎么读", style: theme.textStyles.labelCjk }),
-      text({ id: "fifths-how-copy", frame: [700, 194, 524, 72], text: "从 12 点方向的 C 出发，顺时针每走一格就是向上一个纯五度（700 音分）。走满 12 格回到 C，正好绕完一个八度。", style: theme.textStyles.body }),
-      text({ id: "fifths-keys-label", frame: [700, 280, 524, 18], text: "KEY SIGNATURES / 调号：升号向右，降号向左", style: theme.textStyles.labelCjk }),
+      text({ id: "fifths-how-label", frame: [700, 168, 524, 18], text: "HOW TO READ / 怎么读", textStyle: theme.textStyles.labelCjk }),
+      text({ id: "fifths-how-copy", frame: [700, 194, 524, 72], text: "从 12 点方向的 C 出发，顺时针每走一格就是向上一个纯五度（700 音分）。走满 12 格回到 C，正好绕完一个八度。", textStyle: theme.textStyles.body }),
+      text({ id: "fifths-keys-label", frame: [700, 280, 524, 18], text: "KEY SIGNATURES / 调号：升号向右，降号向左", textStyle: theme.textStyles.labelCjk }),
       ...KEY_SIGNATURES.flatMap((label, index) => {
         const col = index % 3;
         const row = Math.floor(index / 3);
@@ -226,11 +226,11 @@ export function fifthsSlide() {
         const by = 306 + row * 50;
         return [
           roundRect({ id: `fifths-key-${index}-bg`, frame: [bx, by, 168, 42], style: { fill: index === 0 ? theme.colors.butter! : theme.colors.surface!, stroke: { color: theme.colors.line!, width: 1.5 }, borderRadius: 8 } }),
-          text({ id: `fifths-key-${index}-label`, frame: [bx, by, 168, 42], text: label, style: { fontFamily: theme.fonts.body, fontSize: 15, color: index === 0 ? theme.colors.ink! : theme.colors.paper!, fontWeight: "bold" }, textAlign: "center", verticalAnchor: "middle" }),
+          text({ id: `fifths-key-${index}-label`, frame: [bx, by, 168, 42], text: label, textStyle: { fontFamily: theme.fonts.body, fontSize: 15, color: index === 0 ? theme.colors.ink! : theme.colors.paper!, fontWeight: "bold" }, textAlign: "center", verticalAnchor: "middle" }),
         ];
       }),
-      text({ id: "fifths-footnote", frame: [700, 522, 524, 60], text: "外圈是大调，内圈是它的关系小调——两者共用同一组音。例如 C 大调与 A 小调都没有升降号。", style: theme.textStyles.small }),
-      text({ id: "fifths-tritone", frame: [700, 596, 524, 40], text: "对径的两格（相差 6 格）互为三全音：C 对 F#，G 对 Db。", style: { base: theme.textStyles.small, color: theme.colors.coral!, fontSize: 13 } }),
+      text({ id: "fifths-footnote", frame: [700, 522, 524, 60], text: "外圈是大调，内圈是它的关系小调——两者共用同一组音。例如 C 大调与 A 小调都没有升降号。", textStyle: theme.textStyles.small }),
+      text({ id: "fifths-tritone", frame: [700, 596, 524, 40], text: "对径的两格（相差 6 格）互为三全音：C 对 F#，G 对 Db。", textStyle: { base: theme.textStyles.small, color: theme.colors.coral!, fontSize: 13 } }),
     ],
   });
 }
@@ -250,8 +250,8 @@ export function intervalsSlide() {
     page: "05 / 12",
     notes: "音程：纯律用简单整数比，十二平均律每半音 100 音分。条形图展示各音程在两种律制下的音分偏差。",
     children: [
-      text({ id: "int-title", frame: [56, 76, 900, 50], text: "音程：纯律与平均律差多少？", style: theme.textStyles.titleCjk }),
-      text({ id: "int-latin", frame: [56, 128, 900, 28], text: "Just intonation vs equal temperament, in cents.", style: { base: theme.textStyles.caption, fontSize: 17 } }),
+      text({ id: "int-title", frame: [56, 76, 900, 50], text: "音程：纯律与平均律差多少？", textStyle: theme.textStyles.titleCjk }),
+      text({ id: "int-latin", frame: [56, 128, 900, 28], text: "Just intonation vs equal temperament, in cents.", textStyle: { base: theme.textStyles.caption, fontSize: 17 } }),
       chart({
         id: "int-chart",
         frame: [56, 160, 640, 490],
@@ -277,17 +277,17 @@ export function intervalsSlide() {
           dataLabels: { position: "outEnd", showValue: true, numberFormat: "number" },
         },
       }),
-      text({ id: "int-formula-label", frame: [700, 168, 524, 18], text: "THE FORMULA / 音分公式", style: theme.textStyles.labelCjk }),
-      equation({ id: "int-formula", frame: [700, 194, 524, 46], latex: "c = 1200 \\cdot \\log_2\\!\\left(\\frac{f_2}{f_1}\\right)", fontSize: 24, color: theme.colors.paper!, textAlign: "start" }),
-      text({ id: "int-copy", frame: [700, 248, 524, 96], text: "纯律用简单整数比（如 3:2）定音，听起来最协和；但换一个调就会走音。十二平均律把每个半音定成 100 音分，牺牲一点点协和，换来所有调都能自由转调。", style: theme.textStyles.body }),
+      text({ id: "int-formula-label", frame: [700, 168, 524, 18], text: "THE FORMULA / 音分公式", textStyle: theme.textStyles.labelCjk }),
+      equation({ id: "int-formula", frame: [700, 194, 524, 46], latex: "c = 1200 \\cdot \\log_2\\!\\left(\\frac{f_2}{f_1}\\right)", fontSize: 24, color: theme.colors.paper!, textAlign: "left" }),
+      text({ id: "int-copy", frame: [700, 248, 524, 96], text: "纯律用简单整数比（如 3:2）定音，听起来最协和；但换一个调就会走音。十二平均律把每个半音定成 100 音分，牺牲一点点协和，换来所有调都能自由转调。", textStyle: theme.textStyles.body }),
       table({
         id: "int-table",
         frame: [700, 360, 524, 280],
         columns: [110, 120, 140, 154],
         rowHeights: [40, 40, 40, 40, 40, 40, 40],
         style: {
-          header: { fill: theme.colors.butter!, text: { fontFamily: theme.fonts.body, fontSize: 12, color: theme.colors.ink!, fontWeight: "bold", letterSpacing: 1 } },
-          body: { fill: theme.colors.surface!, text: { fontFamily: theme.fonts.body, fontSize: 13, color: theme.colors.paper! }, stripeFill: theme.colors.surfaceSoft!, stripeRows: true },
+          header: { fill: theme.colors.butter!, textStyle: { fontFamily: theme.fonts.body, fontSize: 12, color: theme.colors.ink!, fontWeight: "bold", letterSpacing: 1 } },
+          body: { fill: theme.colors.surface!, textStyle: { fontFamily: theme.fonts.body, fontSize: 13, color: theme.colors.paper! }, stripeFill: theme.colors.surfaceSoft!, stripeRows: true },
           border: { color: theme.colors.line!, width: 1 },
           padding: { top: 8, right: 12, bottom: 8, left: 12 },
         },
@@ -304,7 +304,7 @@ export function intervalsSlide() {
           }),
         ],
       }),
-      text({ id: "int-note", frame: [700, 644, 524, 22], text: "五度只差 +1.96 音分，大三度却差 −13.69 音分——平均律的“代价”并不均匀。", style: { base: theme.textStyles.caption, fontSize: 12 } }),
+      text({ id: "int-note", frame: [700, 644, 524, 22], text: "五度只差 +1.96 音分，大三度却差 −13.69 音分——平均律的“代价”并不均匀。", textStyle: { base: theme.textStyles.caption, fontSize: 12 } }),
     ],
   });
 }

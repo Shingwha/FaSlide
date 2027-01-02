@@ -1,6 +1,6 @@
-import { Theme } from "@faslide/sdk";
+import { defineTheme } from "@faslide/sdk";
 
-export default Theme({
+export default defineTheme({
   id: "algorithm-arcade",
   name: "ALGORITHM ARCADE",
   colors: {
@@ -39,8 +39,8 @@ export default Theme({
   },
   tableStyles: {
     arcade: {
-      header: { fill: "ink", text: { fontFamily: "body", fontSize: 14, color: "white", fontWeight: "bold" } },
-      body: { fill: "surface", text: { fontFamily: "body", fontSize: 14, color: "ink" }, stripeFill: "soft", stripeRows: true },
+      header: { fill: "ink", textStyle: { fontFamily: "body", fontSize: 14, color: "white", fontWeight: "bold" } },
+      body: { fill: "surface", textStyle: { fontFamily: "body", fontSize: 14, color: "ink" }, stripeFill: "soft", stripeRows: true },
       border: { color: "ink", width: 1 },
       padding: { top: 10, right: 14, bottom: 10, left: 14 },
     },

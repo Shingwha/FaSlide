@@ -1,6 +1,6 @@
-import { Theme } from "@faslide/sdk";
+import { defineTheme } from "@faslide/sdk";
 
-export default Theme({
+export default defineTheme({
   id: "proofs-without-words",
   name: "PROOFS WITHOUT WORDS",
   colors: {

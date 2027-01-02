@@ -1,4 +1,4 @@
-import { Slide, paragraph, rect, span, type ColorValue } from "@faslide/sdk";
+import { defineSlide, paragraph, rect, span, type ColorValue } from "@faslide/sdk";
 import theme from "../theme";
 import { castNode } from "../ui/cast";
 import { typeNode } from "../ui/type";
@@ -32,7 +32,7 @@ const row = specs.map((spec, index) => {
 });
 
 export function nextSlide() {
-  return Slide({
+  return defineSlide({
     id: "next",
     transition: { effect: "morph", duration: 1400 },
     notes:

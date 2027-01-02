@@ -1,318 +1,103 @@
 # FaSlide API Reference
 
-`@faslide/sdk` creates a serializable authoring schema. Builders are thin helpers; the compiler validates and normalizes the schema once.
+`@faslide/sdk` builds a serializable authoring `Presentation`. Builders are pure functions that return plain data; the compiler validates and normalizes the document once. This reference is normative for authoring types, defaults, semantics, diagnostics, and preview fidelity.
 
-## 1. Runtime exports
+## 1. Authoring model
 
 ```ts
 // @faslide/sdk
-Theme, Presentation, Section, Slide
+defineTheme, definePresentation, defineSection, defineSlide
 paragraph, span, inlineMath
-text, shape, rect, roundRect, ellipse, path, presetShape, line, connector, boolean
+text, shape, rect, roundRect, ellipse, path, presetShape, line, connector, booleanOp
 picture, equation, cell, table, chart, group, container
 
 // @faslide/sdk/icons
 libraryIcon
 ```
 
-Every schema object has an explicit `kind`. A presentation also has `schemaVersion: 1`.
+Every schema object has an explicit `kind`. `definePresentation` sets `schemaVersion: 2`. The output is plain data and survives `JSON.parse(JSON.stringify(presentation))`.
+
+### 1.1 Text is layered
+
+Text belongs to one of four explicit layers. Options never cross layers by accident:
+
+| Layer | What it owns | Where it lives |
+|---|---|---|
+| Text frame | content, default typography, padding, block alignment and anchor | `Text` node fields; `Shape.textFrame` for shapes |
+| Paragraph | inline parts, paragraph style patch, alignment, list, paragraph spacing | `paragraph({...})` in `text` |
+| Inline span | run-level typography overrides | `span(text, props)` inside `parts` |
+| Style patch | typography fields only | `textStyle` |
+
+`style` always means the owning object's visual appearance: fill, stroke, shadow, glow or radius. `textStyle` always means typography: font, size, weight, line height, spacing, color, decoration. They never swap meanings.
+
+| Option | Standalone `text()` | Shape `textFrame` | `paragraph()` | `style` / `textStyle` |
+|---|---|---|---|---|
+| `frame` / `size` | top level | - | - | - |
+| `text` | top level | `textFrame.text` | `parts` | - |
+| typography | `textStyle` | `textFrame.textStyle` | `textStyle` | `textStyle` |
+| box appearance | `style` | shape `style` | - | `style` |
+| `textAlign` | top level | `textFrame.textAlign` | `textAlign` | not allowed |
+| `verticalAnchor` | top level | `textFrame.verticalAnchor` | - | not allowed |
+| `padding` | top level | `textFrame.padding` | - | not allowed |
+| `autoSize` | top level | `textFrame.autoSize` | - | not allowed |
+| `list`, `spaceBefore`, `spaceAfter` | - | - | yes | not allowed |
+| `lineHeight` | `textStyle` | `textFrame.textStyle` | `textStyle` | not allowed on spans |
+
+`text()` is a complete text box: `style` can fill it, outline it, round it, and add shadow; `textStyle` controls typography. `roundRect({ style, textFrame })` is the shape-first spelling. Both produce native editable text.
+
+Defaults: `textAlign: "left"`, `verticalAnchor: "top"`, `autoSize: "none"` (fixed frame). A missing anchor is the usual reason a box looks vertically off-center.
+
+`TextAlign` is `"left" | "center" | "right"`, mapped to PowerPoint paragraph alignment `l`, `ctr`, and `r`. Justified and distributed alignment are not implemented yet and those values are rejected. `VerticalAnchor` is `"top" | "middle" | "bottom"`.
+
+### 1.2 Geometry context
 
 ```ts
-const presentation = Presentation({ ... });
-const restored = JSON.parse(JSON.stringify(presentation));
-compileDeck(restored);
+type FrameInput = readonly [number, number, number, number] | { left: number; top: number; width: number; height: number };
+type SizeInput = readonly [number, number] | { width: number; height: number };
 ```
 
-## 2. Theme references and basic values
+Positioned nodes use `frame`. Direct `Container` children use `size` or omit it for intrinsic sizing. `Group` children use local, non-negative `frame`. A top-level `size` is invalid. `frame` and `size` are mutually exclusive.
+
+### 1.3 Identifiers
+
+- `id` is machine identity: connector anchors (`{ node: "step-a" }`), animation targets, and uniqueness checks.
+- `name` is the human-readable label and the PowerPoint object name. Diagnostics show it when present. Morph matching uses names starting with `!!`.
+- Unnamed nodes receive deterministic compiler ids such as `page:n12` for that build; do not use generated ids as stable references. Give nodes an explicit `id` when other nodes or animations reference them; add `name` when people need to recognize them in warnings or PowerPoint.
+
+### 1.4 Reuse
+
+Ordinary synchronous TypeScript functions are the only composition and automation layer. They may return nodes, arrays of nodes, slides, or plain data. `false`, `null`, and `undefined` omit items. Functions are evaluated before normalization and are never stored in the document or Scene. There is no component registry, hidden context, or async authoring runtime.
+
+## 2. Values and styles
+
+### 2.1 Drawing values
 
 ```ts
-interface ThemeRef<Path extends string = string> {
-  readonly $theme: string;
-  readonly $path: Path;
-}
-
-type ColorValue = `#${string}` | ThemeRef;
-type FontValue = ThemeRef;
-type SpacingValue = number | ThemeRef;
-type RadiusValue = number | ThemeRef;
-type StrokeWidthValue = number | ThemeRef;
-```
-
-Builder access:
-
-```ts
-theme.colors.primary;   // { $theme: "brand", $path: "colors.primary" }
-theme.fonts.heading;    // { $theme: "brand", $path: "fonts.heading" }
-theme.textStyles.title; // { $theme: "brand", $path: "textStyles.title" }
-```
-
-Bare token names are valid only inside `Theme(...)`. Outside the theme, use literal values or theme references.
-
-### 2.1 Core data types
-
-```ts
-interface Rect { left: number; top: number; width: number; height: number }
-type FrameInput = readonly [number, number, number, number] | Rect;
-interface Size { width: number; height: number }
-interface Point { x: number; y: number }
-type PointInput = readonly [number, number] | Point;
-type TextAlign = "start" | "center" | "end" | "justify";
-type VerticalAnchor = "top" | "middle" | "bottom";
-type ArrowType = "none" | "triangle" | "stealth" | "diamond" | "oval";
-type PaddingSide = { top?: SpacingValue; right?: SpacingValue; bottom?: SpacingValue; left?: SpacingValue };
-type Padding = SpacingValue | PaddingSide;
-```
-
-Positioned nodes use `frame`. Direct `Container` children use `size`. `frame` and `size` are mutually exclusive.
-
-Geometry is context-dependent:
-
-| Context | Allowed geometry |
-|---|---|
-| Slide-level node | `frame` |
-| Direct `Container` child | `size`, or omit it for intrinsic sizing |
-| `Group` child | local `frame` |
-| Top-level `Group` | `frame`, or omit it to derive bounds |
-| Nested `Container` | `size` when it is a Container child |
-
-`size` must contain positive finite `width` and `height`. Top-level `size` is invalid because it has no position semantics.
-
-## 3. Drawing values
-
-```ts
+type ColorValue = ColorRef | `#${string}`;
 interface SolidFill { color: ColorValue; opacity?: number }
 interface LinearGradientStop { position: number; color: ColorValue; opacity?: number }
-interface LinearGradientFill {
-  kind: "linearGradient";
-  angle: number;
-  stops: readonly LinearGradientStop[];
-}
-interface RadialGradientFill {
-  kind: "radialGradient";
-  stops: readonly LinearGradientStop[];
-  focus?: { x: number; y: number };  // 0..1, defaults to the center
-}
-interface PatternFill {
-  kind: "pattern";
-  pattern: PatternPreset;             // 54 OOXML presets, e.g. "pct20", "diagCross", "horzBrick"
-  foreground: ColorValue;
-  background: ColorValue;
-}
+interface LinearGradientFill { kind: "linearGradient"; angle: number; stops: readonly LinearGradientStop[] }
+interface RadialGradientFill { kind: "radialGradient"; stops: readonly LinearGradientStop[]; focus?: { x: number; y: number } }
+interface PatternFill { kind: "pattern"; pattern: PatternPreset; foreground: ColorValue; background: ColorValue }
 type FillValue = ColorValue | SolidFill | LinearGradientFill | RadialGradientFill | PatternFill | "none";
 
-interface StrokeDescriptor {
-  color: ColorValue;
-  width?: StrokeWidthValue;
-  dasharray?: string;
-  opacity?: number;
-  linecap?: "butt" | "round" | "square";
-  linejoin?: "miter" | "round" | "bevel";
-}
+interface StrokeDescriptor { color: ColorValue; width?: StrokeWidthValue; dasharray?: string; opacity?: number; linecap?: "butt" | "round" | "square"; linejoin?: "miter" | "round" | "bevel" }
 type StrokeValue = ColorValue | StrokeDescriptor | "none";
-
-interface ShadowDescriptor {
-  color: ColorValue;
-  blur: number;
-  offsetX?: number;
-  offsetY?: number;
-  opacity?: number;
-}
-type ShadowValue = ShadowDescriptor | ThemeRef | "none";
-
-interface GlowDescriptor {
-  color: ColorValue;
-  radius: number;
-  opacity?: number;
-}
+interface ShadowDescriptor { color: ColorValue; blur: number; offsetX?: number; offsetY?: number; opacity?: number }
+type ShadowValue = ShadowDescriptor | ShadowRef | "none";
+interface GlowDescriptor { color: ColorValue; radius: number; opacity?: number }
 type GlowValue = GlowDescriptor | "none";
 ```
 
-Rules:
+Rules: colors are strict `#RRGGBB` or same-theme references; opacity is finite in `[0,1]`; gradients need at least two stops in `[0,1]`; radial `focus` is in `[0,1]`; `dasharray` is an OOXML preset, `"none"`, or numeric dash/gap lengths such as `"8 5"`; `linecap` and `linejoin` map to native DrawingML. Unknown or misplaced keys produce structured diagnostics with hints.
 
-- Colors are strict `#RRGGBB` or same-theme references.
-- Opacity is finite in `[0,1]`.
-- Gradients require at least two stops with positions in `[0,1]`.
-- Radial gradients use `focus` inside `[0,1]` on both axes; patterns use the 54 OOXML preset names (`pct5` … `zigZag`).
-- `glow` is a shape-style effect; the browser preview approximates it with an SVG blur/merge filter and `render` reports `PREVIEW_APPROXIMATION`.
-- Slide and section backgrounds accept solid, linear gradient, or image fills only.
-- `dasharray` accepts an OOXML preset, `"none"`, or numeric dash/gap lengths such as `"8 5"`; the writer emits `a:prstDash` or `a:custDash`.
-- `linecap` and `linejoin` map to native DrawingML line caps and joins.
-- `undefined` inherits; `"none"` clears the value.
-- Unknown keys diagnose `UNKNOWN_OPTION`.
+### 2.2 Style references and patches
 
-## 4. Theme
-
-```ts
-interface ThemeDefinition {
-  kind: "theme";
-  id: string;
-  name?: string;
-  colors?: Record<string, `#${string}`>;
-  fonts?: Record<string, string | { file: string }>;
-  spacing?: Record<string, number>;
-  radii?: Record<string, number>;
-  strokeWidths?: Record<string, number>;
-  shadows?: Record<string, ShadowTokenInput>;
-  chartPalettes?: { categorical?: readonly `#${string}`[] };
-  textStyles?: Record<string, ThemeTextStyleInput>;
-  shapeStyles?: Record<string, ThemeShapeStyleInput>;
-  tableStyles?: Record<string, ThemeTableStyleInput>;
-  chartStyles?: Record<string, ThemeChartStyleInput>;
-}
-
-type ThemeInput = Omit<ThemeDefinition, "kind" | "id"> & { id?: string };
-function Theme(input: ThemeInput): Theme;
-
-interface Theme {
-  readonly kind: "theme";
-  readonly id: string;
-  readonly definition: ThemeDefinition;
-  readonly colors: Readonly<Record<string, ThemeRef>>;
-  readonly fonts: Readonly<Record<string, ThemeRef>>;
-  readonly spacing: Readonly<Record<string, ThemeRef>>;
-  readonly radii: Readonly<Record<string, ThemeRef>>;
-  readonly strokeWidths: Readonly<Record<string, ThemeRef>>;
-  readonly shadows: Readonly<Record<string, ThemeRef>>;
-  readonly textStyles: Readonly<Record<string, ThemeRef>>;
-  readonly shapeStyles: Readonly<Record<string, ThemeRef>>;
-  readonly tableStyles: Readonly<Record<string, ThemeRef>>;
-  readonly chartStyles: Readonly<Record<string, ThemeRef>>;
-}
-```
-
-Theme configuration is partial. Missing values use centralized defaults.
-
-### 4.1 Theme input mirrors
-
-These types are used only inside `Theme(...)`. Bare strings name tokens in the current theme.
-
-```ts
-type ThemeColorValue = string; // #RRGGBB or a color token name
-type ThemePaddingSide = Partial<Record<"top" | "right" | "bottom" | "left", SpacingValue | string>>;
-type ThemePadding = SpacingValue | string | ThemePaddingSide;
-
-interface ThemeTextStyleInput {
-  base?: string | ThemeRef;
-  fontFamily?: string | FontRef;
-  fontSize?: number;
-  fontWeight?: number | "normal" | "bold";
-  fontStyle?: "normal" | "italic";
-  lineHeight?: number;
-  letterSpacing?: number;
-  color?: ThemeColorValue;
-  textDecoration?: "none" | "underline" | "line-through";
-}
-
-interface ThemeShapeStyleInput {
-  base?: string | ThemeRef;
-  fill?: ThemeFillValue;
-  stroke?: ThemeStrokeValue;
-  boxShadow?: ThemeShadowValue;
-  borderRadius?: RadiusValue | string;
-  padding?: ThemePadding;
-}
-
-interface ThemeTableStyleInput {
-  base?: string | ThemeRef;
-  header?: { fill?: ThemeFillValue; text?: ThemeTextStyleLike };
-  body?: { fill?: ThemeFillValue; text?: ThemeTextStyleLike; stripeFill?: ThemeFillValue; stripeRows?: boolean };
-  border?: ThemeStrokeValue;
-  padding?: ThemePadding;
-}
-
-interface ThemeChartStyleInput {
-  base?: string | ThemeRef;
-  palette?: readonly ThemeColorValue[];
-  fontFamily?: string | FontRef;
-  title?: ThemeTextStyleLike;
-  label?: ThemeTextStyleLike;
-  axis?: ThemeTextStyleLike;
-  legend?: ThemeTextStyleLike;
-  chartArea?: { fill?: ThemeFillValue; stroke?: ThemeStrokeValue; boxShadow?: ThemeShadowValue };
-  plotArea?: { fill?: ThemeFillValue; stroke?: ThemeStrokeValue; boxShadow?: ThemeShadowValue };
-  grid?: { color?: ThemeColorValue; width?: StrokeWidthValue | string; dasharray?: string; visible?: boolean };
-  axes?: {
-    category?: { visible?: boolean; line?: ThemeStrokeValue; ticks?: "none" | "outside" | "inside" };
-    value?: { visible?: boolean; line?: ThemeStrokeValue; ticks?: "none" | "outside" | "inside" };
-  };
-  series?: {
-    fill?: ThemeFillValue;
-    stroke?: ThemeStrokeValue;
-    lineWidth?: StrokeWidthValue | string;
-    dasharray?: string;
-    gapWidth?: number;
-    overlap?: number;
-    marker?: { symbol?: "circle" | "square" | "diamond" | "triangle" | "none"; size?: number };
-  };
-  dataLabels?: {
-    position?: "outEnd" | "inEnd" | "center" | "insideBase" | "t";
-    showValue?: boolean;
-    showCategoryName?: boolean;
-    showSeriesName?: boolean;
-    showPercent?: boolean;
-    showBubbleSize?: boolean;
-    numberFormat?: "number" | "percent" | "integer";
-  };
-}
-
-type ThemeTextStyleLike = ThemeTextStyleInput | ThemeRef | string;
-type ThemeFillValue = ThemeColorValue | { color: ThemeColorValue; opacity?: number } | {
-  kind: "linearGradient";
-  angle: number;
-  stops: readonly { position: number; color: ThemeColorValue; opacity?: number }[];
-} | "none";
-type ThemeStrokeValue = ThemeColorValue | {
-  color: ThemeColorValue;
-  width?: StrokeWidthValue | string;
-  dasharray?: string;
-  opacity?: number;
-  linecap?: "butt" | "round" | "square";
-  linejoin?: "miter" | "round" | "bevel";
-} | "none";
-type ThemeShadowValue = {
-  color: ThemeColorValue;
-  blur: number;
-  offsetX?: number;
-  offsetY?: number;
-  opacity?: number;
-} | ThemeRef | string | "none";
-interface ShadowTokenInput {
-  color: ThemeColorValue;
-  blur: number;
-  offsetX?: number;
-  offsetY?: number;
-  opacity?: number;
-}
-```
-
-Fonts:
-
-- Built-in fonts use exact canonical family names from `faslide fonts list`.
-- Local fonts use `{ file: "assets/fonts/Name.ttf" }`.
-- The compiler reads the local family from the font bytes.
-
-### 4.2 Chart style constraints
-
-Chart styles use the same patch model as text and shape styles. The following constraints apply to both `ThemeChartStyleInput` and `ChartStyleInput`:
-
-| Field | Supported values |
-|---|---|
-| `grid.width`, `series.lineWidth` | Stroke widths or same-theme stroke-width tokens |
-| `grid.dasharray`, `series.dasharray`, chart stroke `dasharray` | OOXML preset, `"none"`, or numeric dash/gap lengths such as `"8 5"` |
-| `series.gapWidth` | `0..500` |
-| `series.overlap` | `-100..100` |
-| `series.marker.size` | `2..72` |
-| `axes.*.ticks` | `"none"`, `"outside"`, `"inside"` |
-| chart stroke `linecap` | `"butt"`, `"round"`, `"square"` |
-| chart stroke `linejoin` | `"miter"`, `"round"`, `"bevel"` |
-
-Dash presets: `solid`, `dot`, `dash`, `lgDash`, `dashDot`, `lgDashDot`, `lgDashDotDot`, `sysDot`, `sysDash`, `sysDashDot`, `sysDashDotDot`. Numeric dasharrays must contain an even number of non-negative dash/gap lengths.
-
-## 5. Text styles
+A style value is either a named style reference (for example `theme.textStyles.quote`) or a patch object. A named reference selects that style outright: its fields replace the typography inherited from the parent layer. A patch object may name a `base` style; omitted fields inherit from that base (or from the current parent), and supplied fields override. `"none"` clears a paintable value. Inside `defineTheme`, token names are bare strings; outside, use theme handles or concrete values.
 
 ```ts
 interface TextStyleInput {
-  base?: ThemeRef;
+  base?: TextStyleRef;
   fontFamily?: FontValue;
   fontSize?: number;
   fontWeight?: number | "normal" | "bold";
@@ -322,108 +107,210 @@ interface TextStyleInput {
   color?: ColorValue;
   textDecoration?: "none" | "underline" | "line-through";
 }
-type TextStyleLike = TextStyleInput | ThemeRef;
+type TextStyleLike = TextStyleInput | TextStyleRef;
+
+interface ShapeStyleInput {
+  base?: ShapeStyleRef;
+  fill?: FillValue;
+  stroke?: StrokeValue;
+  boxShadow?: ShadowValue;
+  glow?: GlowValue;
+  borderRadius?: RadiusValue;
+}
+type ShapeStyleLike = ShapeStyleInput | ShapeStyleRef;
 ```
 
-`fontWeight: "bold"` exports native bold. `textDecoration: "line-through"` exports native strike formatting.
+Typography resolves from the neutral baseline through the frame `textStyle`, then the paragraph `textStyle`, then inline spans. At each layer a bare named reference replaces the inherited typography, while a patch merges with its base or parent. For example, use `{ base: theme.textStyles.quote, fontSize: 30 }` when you want `quote` with one override; `textStyle: theme.textStyles.quote` uses `quote` exactly as defined. Inline spans accept only `fontFamily`, `fontSize`, `fontWeight`, `fontStyle`, `letterSpacing`, `color`, and `textDecoration`; `lineHeight` is never inline.
 
-All styles are patches. `base` selects a named style; remaining fields override it.
+Table style patches use `header: { fill?, textStyle? }`, `body: { fill?, textStyle?, stripeFill?, stripeRows? }`, `border`, and `padding`. `ShapeStyleInput` no longer has `padding`: content inset belongs to `textFrame`, cells, containers, or table styles.
+
+## 3. Theme and variables
+
+### 3.1 `defineTheme`
+
+`defineTheme` is the single source for color, typography and style variables. It requires `id`.
+
+```ts
+const theme = defineTheme({
+  id: "brand",
+  name: "Brand",
+  colors: { ink: "#14231E", paper: "#F5F4EC", brand: "#1F4A3A", accent: "#B3462F" },
+  fonts: { heading: "Source Han Serif CN", body: "MiSans" },
+  spacing: { gutter: 24 },
+  radii: { card: 18 },
+  shadows: { soft: { color: "#000000", blur: 24, offsetY: 8, opacity: 0.08 } },
+  textStyles: {
+    body: { fontFamily: "body", fontSize: 20, lineHeight: 1.6, color: "ink" },
+    quote: { base: "body", fontSize: 26, color: "accent" },
+  },
+  shapeStyles: {
+    card: { fill: "paper", stroke: { color: "ink", width: 1, opacity: 0.12 }, borderRadius: "card" },
+  },
+  tableStyles: { report: { header: { fill: "brand", textStyle: { fontFamily: "heading", color: "paper" } }, body: { fill: "paper", textStyle: "body", stripeFill: { color: "ink", opacity: 0.06 }, stripeRows: true }, border: { color: "ink", width: 1 } } },
+  chartStyles: { brand: { palette: ["#1F4A3A", "#B3462F", "#D9A441"], title: { fontSize: 18, color: "ink" } } },
+  chartPalettes: { categorical: ["#1F4A3A", "#B3462F", "#D9A441", "#52796F"] },
+});
+```
+
+`fonts` maps font roles to library family names or local font files; a style's `fontFamily` refers to a key in `fonts` while inside `defineTheme`. The returned handle is frozen and typed from its input: `theme.colors.ink`, `theme.textStyles.quote`, `theme.shapeStyles.card` are non-optional references, and unknown keys are TypeScript errors. Use handles outside `defineTheme`; a handle is `{ $theme, $path }` and must not be spread or cloned into another theme. `theme.definition` is the serialized input.
+
+### 3.2 Token rules
+
+- Inside `defineTheme`, string colors are either `#RRGGBB` or tokens from `theme.colors`; `fonts` values are library family names or `{ file }` local font files; a style's `fontFamily` string names a font role; `base` names a style of the same group. Unknown names are diagnosed with received value and known tokens.
+- Outside a theme, use `theme.colors.x`, `theme.textStyles.x` and so on, or literal values. Bare token names are invalid there.
+- Color literals belong in one palette module passed as `colors`; never maintain a second parallel palette for nodes. Local style variables are plain objects: `const callout = { base: theme.shapeStyles.card, stroke: { color: theme.colors.accent, width: 2 } } satisfies ShapeStyleInput`.
+- Theme-level default styles are patched by same-name definitions: `textStyles.body = { fontSize: 30 }` keeps the default body's font, color and line height. `base` references are order-independent and circular references are reported.
+- Derived colors: omitted `accent` follows `primary`; omitted `onAccent` is derived from `accent`; omitted `positive`/`warning`/`danger`/`info` follow the final `background`. Explicit values always win.
+- `chartPalettes.categorical` is the default categorical palette for charts; inside `defineTheme` it accepts hex colors or theme color tokens. Precedence: theme default → chart style (`chartStyles.*.palette` or `style.palette`) → instance `pointColors`, `series[].color`, or hierarchy node `color`. The handle has no indexed palette references.
+
+### 3.3 Built-in defaults
+
+| Group | Built-in names |
+|---|---|
+| `colors` | `background`, `surface`, `text`, `muted`, `primary`, `onPrimary`, `accent`, `onAccent`, `border`, `positive`, `warning`, `danger`, `info` |
+| `fonts` | `heading`, `body`, `emphasis`, `mono` |
+| `spacing` | `xs`, `sm`, `md`, `lg`, `xl`, `xxl`, `huge` |
+| `radii` | `none`, `sm`, `md`, `lg`, `xl`, `pill` |
+| `strokeWidths` | `hairline`, `regular`, `strong` |
+| `shadows` | `soft`, `lifted` |
+| `textStyles` | `display`, `h1`, `h2`, `h3`, `eyebrow`, `lead`, `body`, `small`, `caption`, `metric`, `tableHeader`, `tableBody` |
+| `shapeStyles` | `card`, `plain` |
+
+There are no built-in table or chart styles: define and reference them explicitly. Charts without a style use compiler-neutral typography, but still use the theme's default chart palette when provided.
+
+## 4. Text
+
+### 4.1 Text nodes
+
+```ts
+interface Text {
+  kind: "text";
+  frame?: FrameInput;
+  size?: SizeInput;
+  text: TextContent;
+  textStyle?: TextStyleLike;
+  padding?: Padding;
+  textAlign?: TextAlign;
+  verticalAnchor?: VerticalAnchor;
+  autoSize?: "none" | "shapeToFitText";
+  style?: ShapeStyleLike;
+  id?: string;
+  name?: string;
+  animation?: AnimationSpec | readonly AnimationSpec[];
+  opacity?: number;
+}
+function text(input: Omit<Text, "kind">): Text;
+```
 
 ```ts
 text({
-  frame: [88, 148, 1000, 170],
-  text: "Launch Review",
-  style: {
-    base: theme.textStyles.title,
-    fontSize: 60,
-    color: theme.colors.accent,
+  frame: [72, 520, 656, 78],
+  text: "这是一段用于演示文本样式与换行的示例文字。",
+  textStyle: { base: theme.textStyles.quote, color: theme.colors.ink },
+  textAlign: "left",
+  verticalAnchor: "middle",
+  padding: 8,
+  style: { fill: theme.colors.surface, stroke: { color: theme.colors.border, width: 1 }, borderRadius: 10 },
+});
+```
+
+`style` is optional box appearance. `textStyle` is typography. With a fixed frame, `verticalAnchor` positions the whole text block; `"middle"` is what vertically centers a quote against a side rule. Defaults are `textAlign: "left"`, `verticalAnchor: "top"`, `autoSize: "none"`.
+
+`autoSize: "none"` measures text and warns on overflow. `autoSize: "shapeToFitText"` grows the box height to fit content. `"textToFitShape"` is not supported and is no longer part of the type. `padding` is content inset; it is not a shape-style field.
+
+### 4.2 Shapes with text
+
+```ts
+interface TextFrame {
+  text: TextContent;
+  textStyle?: TextStyleLike;
+  padding?: Padding;
+  textAlign?: TextAlign;
+  verticalAnchor?: VerticalAnchor;
+  autoSize?: "none" | "shapeToFitText";
+}
+
+roundRect({
+  frame: [88, 160, 520, 220],
+  style: { fill: theme.colors.primary, borderRadius: 24 },
+  textFrame: {
+    text: "Ready to ship",
+    textStyle: { base: theme.textStyles.body, color: theme.colors.onPrimary, fontSize: 28 },
+    padding: 28,
+    textAlign: "center",
+    verticalAnchor: "middle",
   },
 });
 ```
 
-Cascade order:
+A shape has one `style` (fill/stroke/shadow/glow/radius) and an optional `textFrame`. Text options inside `textFrame` are exactly the `Text` fields except `style` and node metadata. For a side accent, draw the rule and text with the same `y` and `height`; center text with `verticalAnchor: "middle"` rather than nudging `y`.
 
-1. neutral baseline;
-2. `base` style, when provided;
-3. explicit patch fields;
-4. paragraph patch;
-5. inline span overrides.
-
-Inline spans use a run-level subset of text styles:
-
-```ts
-type InlineTextStyle = Pick<
-  TextStyleInput,
-  "fontFamily" | "fontSize" | "fontWeight" | "fontStyle" | "letterSpacing" | "color" | "textDecoration"
->;
-```
-
-`lineHeight` remains paragraph-level. Inline `fontSize`, `fontWeight`, and `letterSpacing` export as native run properties.
-
-## 6. Text content and lists
+### 4.3 Content, paragraphs and lists
 
 ```ts
 interface Paragraph {
   kind: "paragraph";
   parts: readonly InlinePart[];
-  style?: TextStyleLike;
-  align?: TextAlign;
-  list?: {
-    type: "bullet" | "number";
-    level?: number;
-    start?: number;
-  };
+  textStyle?: TextStyleLike;
+  textAlign?: TextAlign;
+  list?: { type: "bullet" | "number"; level?: number; start?: number };
   spaceBefore?: number;
   spaceAfter?: number;
 }
-
+type ParagraphInput = Omit<Paragraph, "kind">;
 type TextContent = string | Paragraph | readonly (string | Paragraph)[];
+type InlinePart = string | InlineSpan | InlineMath;
+function paragraph(input: ParagraphInput): Paragraph;
 ```
 
-Builders:
+`parts` accepts strings, `span(text, props)`, and `inlineMath(latex)`. `align` is not a paragraph option: use `textAlign`. Lists are native DrawingML lists; `list.level` is `0..8`, numbered `start` is a positive integer. Paragraph spacing (`spaceBefore`, `spaceAfter`) belongs to `paragraph()`. A newline inside a part (`\n`; CRLF is normalized) is a hard line break within the same paragraph and counts toward line measurement and height. Use separate paragraphs for paragraph spacing, lists, or paragraph-level alignment. Leading whitespace at the start of each measured line (including non-breaking spaces) is ignored by layout measurement and the web preview; native PPTX keeps the authored whitespace in its logical runs. Do not rely on leading spaces for code-style indentation: position separate text nodes instead.
 
 ```ts
-paragraph({ parts, list: { type: "number" } })
-span("emphasis", { color: theme.colors.accent })
-inlineMath("a^2+b^2=c^2")
+text({
+  frame: [88, 160, 1050, 220],
+  text: [
+    paragraph({
+      parts: ["普通文本 ", span("主题色", { color: theme.colors.primary }), " + ", span("粗体", { fontWeight: "bold" }), " + ", inlineMath("a^2+b^2=c^2")],
+      textStyle: { base: theme.textStyles.body, fontSize: 28, lineHeight: 1.6 },
+      textAlign: "left",
+    }),
+    paragraph({ parts: ["第一项"], list: { type: "number" }, textStyle: theme.textStyles.body, spaceAfter: 6 }),
+  ],
+});
 ```
 
-Native lists contain only authored content. One logical paragraph exports as one native DrawingML paragraph; PowerPoint performs wrapping.
+`span(text, props)` accepts the inline subset `fontFamily`, `fontSize`, `fontWeight`, `fontStyle`, `letterSpacing`, `color`, `textDecoration`. Invalid enum values are diagnosed, not ignored.
 
-## 7. Shapes and text frames
+### 4.4 Equations and inline math
 
 ```ts
-type PathCommand =
-  | { type: "M" | "L"; x: number; y: number }
-  | { type: "Q"; cx: number; cy: number; x: number; y: number }
-  | { type: "C"; c1x: number; c1y: number; c2x: number; c2y: number; x: number; y: number }
-  | { type: "Z" };
+equation({ frame: [92, 254, 376, 72], latex: "T(n)=2T(n-1)+O(1)", fontSize: 30, color: theme.colors.surface, textAlign: "left" });
+span("where "), inlineMath("T(1)=O(1)"), span(" is the base case.");
+```
 
+`inlineMath(latex)` is valid only inside a paragraph's `parts`. Block `equation(...)` defaults: `fontSize: 32` (8–200), `color: "text"`, `textAlign: "center"`. Equations export as native OMML using Cambria Math and cannot be animation targets. Formula content does not go through text-font glyph checks.
+
+### 4.5 Fonts and glyphs
+
+- Theme font roles accept one exact library family name (see `faslide fonts list`) or a project-relative `{ file: "assets/fonts/Name.ttf" }`; build is offline, so fetch library fonts explicitly with `faslide fonts fetch <family>`.
+- Each font role has Latin and CJK face slots; for library and local fonts both slots currently point to the same face, so one role selects one family. There is no automatic cross-family fallback: a missing glyph is an error. `FONT_MISSING_GLYPH` names the exact missing characters and code points and hints at `inlineMath`/`equation` or a covering font.
+- Use `inlineMath()` / `equation()` for mathematical symbols and super/subscripts rather than raw Unicode math characters that a text font may lack. Inline spans may switch families explicitly for a word or phrase.
+
+## 5. Shapes and icons
+
+```ts
 type GeometryInput =
-  | { kind: "rect" }
-  | { kind: "roundRect" }
-  | { kind: "ellipse" }
+  | { kind: "rect" } | { kind: "roundRect" } | { kind: "ellipse" }
   | { kind: "preset"; name: PresetShapeName; adjustments?: Readonly<Record<string, number>> }
   | { kind: "path"; viewBox: Size; commands: readonly PathCommand[] }
-  | { kind: "line"; flipH?: boolean; flipV?: boolean; startArrow?: ArrowType; endArrow?: ArrowType }
-  | { kind: "connector"; routing?: "straight" | "elbow" | "curved"; from: ConnectorAnchor; to: ConnectorAnchor; startArrow?: ArrowType; endArrow?: ArrowType }
+  | { kind: "line"; from: PointInput; to: PointInput; startArrow?: ArrowType; endArrow?: ArrowType }
+  | { kind: "connector"; routing?: ConnectorRouting; from: ConnectorAnchorInput; to: ConnectorAnchorInput; startArrow?: ArrowType; endArrow?: ArrowType }
   | { kind: "boolean"; op: BooleanOperation; shapes: readonly Shape[] };
-
-type ConnectorAnchor =
-  | readonly [number, number]
-  | { x: number; y: number }
-  | {
-      node: string;
-      /** Cardinal side; defaults to "right" for from and "left" for to. */
-      side?: "top" | "right" | "bottom" | "left";
-      /** Explicit native connection-site index (see §8 Connectors). */
-      site?: number;
-    };
 
 interface Shape {
   kind: "shape";
-  frame?: Rect;
-  size?: Size;
+  frame?: FrameInput;
+  size?: SizeInput;
   geometry: GeometryInput;
   style?: ShapeStyleLike;
   textFrame?: TextFrame;
@@ -432,294 +319,110 @@ interface Shape {
   animation?: AnimationSpec | readonly AnimationSpec[];
   opacity?: number;
 }
-
-interface TextFrame {
-  text: TextContent;
-  style?: TextStyleLike;
-  padding?: Padding;
-  textAlign?: TextAlign;
-  verticalAnchor?: VerticalAnchor;
-  autoSize?: "none" | "shapeToFitText";
-}
-```
-
-`ShapeStyleInput`:
-
-```ts
-interface ShapeStyleInput {
-  base?: ThemeRef;
-  fill?: FillValue;
-  stroke?: StrokeValue;
-  boxShadow?: ShadowValue;
-  glow?: GlowValue;
-  borderRadius?: RadiusValue;
-  padding?: Padding;
-}
-type ShapeStyleLike = ShapeStyleInput | ThemeRef;
 ```
 
 Builders:
 
 ```ts
 shape({ geometry, frame, style, textFrame })
-rect({ frame, style })
-roundRect({ frame, style })
-ellipse({ frame, style })
-path({ frame, viewBox, commands, style })
-presetShape({ name, frame, adjustments, style, textFrame })
+rect({ frame, style, textFrame })
+roundRect({ frame, style, textFrame })
+ellipse({ frame, style, textFrame })
+path({ frame, viewBox, commands, style, textFrame })
+presetShape({ preset, frame, adjustments, style, textFrame })  // adjustments are partial overrides
 line({ from, to, startArrow?, endArrow?, style? })
 connector({ from, to, routing?, startArrow?, endArrow?, style? })
+booleanOp({ op, shapes, style, id, name, animation?, opacity? })  // union | subtract | intersect | combine
 ```
 
-`line` is a straight free line; the compiler derives its frame and direction flips. Use `style.stroke` for the line stroke.
-
-`connector` draws a bound native connector; anchors, connection sites, routing, and fallbacks are documented in §8 Connectors.
-
-Boolean helper — `boolean({ op, shapes })` returns a plain authoring geometry; the compiler resolves it into one editable path shape. Operands must be shape nodes with explicit `frame` and `rect`, `roundRect`, `ellipse`, `preset`, or `path` geometry (curves and preset outlines are flattened; holes keep opposite winding; invalid operands report `VALUE_INVALID`). The resulting frame is computed from the operands:
-
-```ts
-boolean({
-  op: "subtract",            // union | subtract | intersect | combine
-  shapes: [rect({ frame: [0, 0, 400, 300] }), ellipse({ frame: [200, 100, 300, 300] })],
-  style: { fill: "#111827" }, // defaults to the first shape's style
-  id: "cutout",
-})
-```
-
-Preset `adjustments` are partial overrides: omitted guides inherit the preset's official defaults, and values are rounded to integers. When any adjustment is authored, the generated OOXML contains the complete guide set in canonical order so PowerPoint accepts the geometry; when none are authored, `a:avLst` stays empty.
+`line` and `connector` derive their frame, direction flips and route in the compiler; do not pass `frame` or `size`. `line` takes points; `connector` accepts points or sibling-shape anchors (see §10). A zero-length line is invalid. `booleanOp` resolves one editable path from shape operands with explicit frames; operands support rect, roundRect, ellipse, preset shape and path geometry. `presetShape` names are exactly those printed by `faslide shapes list`.
 
 Icons:
 
 ```ts
 import { libraryIcon } from "@faslide/sdk/icons";
-
-libraryIcon({
-  icon: "house",
-  frame: [104, 220, 96, 96],
-  style: { stroke: { color: theme.colors.primary, width: 2 } },
-});
-
-// Inside a Container:
+libraryIcon({ icon: "house", frame: [104, 220, 96, 96], style: { stroke: { color: theme.colors.primary, width: 2 } } });
+// inside a Container:
 libraryIcon({ icon: "house", size: { width: 96, height: 96 } });
 ```
 
-Icons compile to native editable path geometry. They follow the same geometry context rules as other nodes and do not implicit-default to `28×28`.
+Icons compile to native editable path shapes and follow the same geometry context rules as other nodes. `frame` and `size` are mutually exclusive; `style.stroke` is a color or a `{ color, width? }` descriptor.
 
-## 8. Connectors
-
-`connector({ from, to, routing?, startArrow?, endArrow?, style? })` draws a native connector line. Endpoints accept points (`[x, y]` / `{ x, y }`) or shape anchors (`{ node: "box-a", side: "right" }`). Connectors take no `frame`; the compiler derives the frame, direction flips, and route from the two endpoints.
-
-### Native binding
-
-A node anchor picks a native connection site on a top-level shape of the same slide:
-
-- `side` — `"top" | "right" | "bottom" | "left"`. Picks the native site whose direction best matches the side. Defaults: `right` for `from`, `left` for `to`.
-- `site` — an explicit native connection-site index (0-based), in the preset's DrawingML `cxnLst` order.
-
-**Connection sites.** Every top-level preset shape exposes its native connection sites, resolved from ECMA-376 `cxnLst` and evaluated with the shape's adjustments and frame proportions (guides that use `min(w, h)` or `max(w, h)` follow the shape's aspect ratio). `side` matches the native connection angle first and uses the site's position relative to the centre as a tie-breaker. `rect` and `roundRect` have 4 sites (`0` top, `1` left, `2` bottom, `3` right); `ellipse` has 8 (the four cardinals plus the four 45° points: `0` top, `1` upper-left, `2` left, `3` lower-left, `4` bottom, `5` lower-right, `6` right, `7` upper-right). Other presets follow their native site list — `flowChartProcess` mirrors `rect`, `star5` has 5 sites, and `chartPlus` / `chartStar` / `chartX` / `funnel` have none. The diagonal ellipse sites sit at 45° (relative position `0.5 - √2/4 ≈ 0.1464`), so `side: "left"` on an ellipse binds site `2`, not site `1`.
-
-```ts
-connector({ from: { node: "step-a", side: "right" }, to: { node: "step-b", side: "left" }, routing: "elbow", endArrow: "triangle", style: { stroke: { color: "#111827", width: 2 } } })
-connector({ from: { node: "oval", side: "bottom" }, to: { node: "card", side: "top" }, routing: "elbow" })  // oval bottom = site 4, card top = site 0
-connector({ from: { node: "oval", site: 7 }, to: { node: "card", side: "left" }, routing: "curved" })      // oval upper-right 45° site
-connector({ from: [120, 300], to: [520, 300] })                                                            // free points, no binding
-```
-
-**Routing.** `straight` writes `straightConnector1`; `elbow` writes `bentConnector3` (vertical-first when the `from` side is top/bottom); `curved` writes `curvedConnector3`. The compiler resolves the route points into Scene (`route`), and the browser preview paints those points. The stroke defaults to 1px `#111827`; set `style.stroke` and `startArrow` / `endArrow` on the connector.
-
-**Binding.** Bound connectors write `a:stCxn` / `a:endCxn` with the target shape id and the resolved site index, so PowerPoint keeps both endpoints glued to those sites. Moving shapes in PowerPoint re-routes the connector natively (an elbow may switch to another bend count when the simple route becomes impossible); endpoints stay on the chosen sites.
-
-**Fallbacks.** Top-level `rect`, `roundRect`, `ellipse`, and `preset` shapes expose native connection sites. Other targets (paths, lines, connectors, groups, tables, charts, pictures) anchor visually at the side midpoint with a `CONNECTOR_UNBOUND` warning. An explicit `site` outside the shape's site list also warns and falls back to the side anchor. Missing nodes error with `CONNECTOR_ANCHOR`.
-
-## 9. Pictures and equations
+## 6. Pictures
 
 ```ts
 interface Picture {
   kind: "picture";
   src: string;
-  frame?: Rect;
-  size?: Size;
+  frame?: FrameInput;
+  size?: SizeInput;
   objectFit?: "cover" | "contain";
   crop?: { left?: number; top?: number; right?: number; bottom?: number };
   alt?: string;
-  style?: {
-    stroke?: StrokeValue;
-    boxShadow?: ShadowValue;
-    clip?: PictureClip;
-  };
+  style?: { stroke?: StrokeValue; boxShadow?: ShadowValue; clip?: PictureClip };
+  id?: string;
+  name?: string;
+  animation?: AnimationSpec | readonly AnimationSpec[];
+  opacity?: number;
 }
-
 type PictureClip =
   | { kind: "ellipse" }
   | { kind: "roundRect"; radius?: RadiusValue }
   | { kind: "preset"; name: PresetShapeName; adjustments?: Readonly<Record<string, number>> }
   | { kind: "path"; viewBox: Size; commands: readonly PathCommand[] };
-
-interface Equation {
-  kind: "equation";
-  latex: string;
-  frame?: Rect;
-  size?: Size;
-  fontSize?: number;
-  color?: ColorValue;
-  textAlign?: TextAlign;
-  opacity?: number;
-}
 ```
 
-Pictures accept PNG, JPEG, GIF, and static SVG files. `style.clip` masks the picture with native geometry (`ellipse`, `roundRect`, any of the 177 presets, or a custom path); the mask and any stroke outline share the same contour in PowerPoint and the browser preview.
+`picture({ src, frame, objectFit, crop, alt, style })` references an image inside the project root; paths are resolved relative to the deck directory, not the page file. `objectFit: "cover"` fills the frame or clip contour; `contain` fits logos and screenshots. `crop` values are fractions of the source image (`0..1`). Use `style.clip` for native masks; use a picture asset when the artwork itself is the unit. Always supply meaningful `alt` text. SVG input supports a static, self-contained profile; unsupported content is reported as `ASSET_UNSUPPORTED`. Background pictures use the same `src` field under a slide/section/default background.
 
-| Source format | PPTX representation | Target |
-|---|---|---|
-| PNG | Raster picture | PowerPoint 2007+ |
-| JPEG | Raster picture | PowerPoint 2007+ |
-| GIF | Raster picture | PowerPoint 2007+ |
-| SVG | Vector picture via `asvg:svgBlip` | PowerPoint 2019+ |
-
-SVG dimensions are read from `width`/`height` or `viewBox`. SVG input uses a static, self-contained profile; unsupported content is reported as `ASSET_UNSUPPORTED`.
-
-For representation choices, see [Images and native graphics](design.md#5-images-and-native-graphics).
-
-Equations export as native OMML using Cambria Math. Equations do not support object animation.
-
-## 10. Container, Group, and authoring functions
-
-`Container` is the only layout node.
+## 7. Tables
 
 ```ts
-interface Container {
-  kind: "container";
-  frame?: Rect;
-  size?: Size;
-  display: "flex" | "grid";
-  flexDirection?: "row" | "column";
-  gap?: SpacingValue;
-  rowGap?: SpacingValue;
-  columnGap?: SpacingValue;
-  alignItems?: "flex-start" | "flex-end" | "center" | "stretch" | "start" | "end";
-  justifyContent?: "flex-start" | "flex-end" | "center" | "space-between" | "space-around" | "start" | "end";
-  gridTemplateColumns?: string;
-  padding?: Padding;
-  children: AuthorChildren;
-}
-```
-
-Supported grid template syntax:
-
-```ts
-gridTemplateColumns: "repeat(3, minmax(0, 1fr))"
-```
-
-`Group` creates one native selectable group. Its children always use non-negative group-local `frame` coordinates. A top-level Group uses `frame` for canvas placement; when omitted, the compiler derives its frame from the children's bounds. A Group that is a direct Container child uses `size` like other layout children.
-
-```ts
-type AuthorNode = Shape | Picture | Equation | Table | Chart | Group | Container;
-type AuthorChild = AuthorNode | false | null | undefined | readonly AuthorChild[];
-type AuthorChildren = AuthorChild | readonly AuthorChildren[];
-```
-
-Ordinary TypeScript functions are authoring functions. Returned arrays inline nodes. IDs are assigned deterministically after flattening.
-
-Functions execute while the entry module graph is loaded, before normalization. They may return nodes, `Slide`/`Slide[]`, `Presentation`, or plain data, but the final presentation must contain only serializable schema objects. Functions are not stored in the presentation or Scene.
-
-Use ordinary synchronous functions directly. There is no special function type, `defineFunction`, registry, lifecycle, or hidden context. Keep functions deterministic, pass dependencies explicitly, and derive generated IDs from stable data keys. Do not use network requests, `Date.now()`, `Math.random()`, or async visual/page functions.
-
-Functions may also generate geometry procedurally. Use loops, math, seeded pseudo-randomness, and `path()` commands to return native nodes. Keep generators deterministic, derive IDs from stable indices or content keys, and control node count. Do not bake generated artwork into images unless required. Visual functions may call other visual functions, and page functions may combine them without a component runtime.
-
-Recommended project organization:
-
-```text
-data/   imported structured data
-lib/    pure transforms and generation helpers
-ui/     reusable visual functions
-pages/  slide factories
-```
-
-## 11. Tables
-
-```ts
-interface TableStyleInput {
-  base?: ThemeRef;
-  header?: { fill?: FillValue; text?: TextStyleLike };
-  body?: { fill?: FillValue; text?: TextStyleLike; stripeFill?: FillValue; stripeRows?: boolean };
-  border?: StrokeValue;
-  padding?: Padding;
-}
-type TableStyleLike = TableStyleInput | ThemeRef;
-
-interface Cell {
-  kind: "cell";
-  text: TextContent;
-  style?: TextStyleLike;
-  align?: TextAlign;
-  verticalAnchor?: VerticalAnchor;
-  fill?: FillValue;
-  colSpan?: number;
-  rowSpan?: number;
-  borders?: {
-    top?: StrokeValue;
-    right?: StrokeValue;
-    bottom?: StrokeValue;
-    left?: StrokeValue;
-  } | "none";
-  padding?: Padding;
-}
-
 interface Table {
   kind: "table";
-  frame?: Rect;
-  size?: Size;
-  columns: readonly (number | { width?: number; align?: TextAlign })[];
-  rows: readonly (readonly Cell[])[];
+  frame?: FrameInput;
+  size?: SizeInput;
+  columns: readonly (number | { width?: number; textAlign?: TextAlign })[];
+  rows: readonly (readonly (string | CellInput)[])[];
   style?: TableStyleLike;
   headerRows?: number;
   rowHeights?: readonly number[];
   border?: StrokeValue;
+  id?: string;
+  name?: string;
+  animation?: AnimationSpec | readonly AnimationSpec[];
 }
+interface Cell {
+  kind: "cell";
+  text: TextContent;
+  textStyle?: TextStyleLike;
+  textAlign?: TextAlign;
+  verticalAnchor?: VerticalAnchor;
+  fill?: FillValue;
+  colSpan?: number;
+  rowSpan?: number;
+  borders?: { top?: StrokeValue; right?: StrokeValue; bottom?: StrokeValue; left?: StrokeValue } | "none";
+  padding?: Padding;
+}
+function cell(input: Omit<Cell, "kind">): Cell;
+function table(input: Omit<Table, "kind">): Table;
 ```
 
-`TableStyleInput` groups `header`, `body`, `border`, and `padding`. Cell text styles patch the inherited header/body role.
+`table({ frame, columns, rows, style })` accepts plain strings or `cell({...})` objects in rows. `headerRows` defaults to `1`. Column objects use `textAlign`; cells use `textAlign` and `textStyle`. Merge cells with `colSpan`/`rowSpan`; the compiler diagnoses overlaps and out-of-bounds spans. `rowHeights` are minimum heights and grow with content. Table zebra striping comes from the table style: `body: { stripeFill, stripeRows: true }`; `stripeFill` accepts any fill value (color, opaque color descriptor, gradient, pattern or `"none"`), not a keyword such as `"tint"`. Tables never take whole-object `opacity`; use per-cell fills or a Group.
 
-## 12. Charts
+## 8. Charts
 
-```ts
-interface Chart {
-  kind: "chart";
-  frame?: Rect;
-  size?: Size;
-  spec: ChartSpec;
-}
-```
-
-`chart(...)` accepts the chart spec fields directly and wraps them in `spec`.
-
-It returns a `Chart` authoring node. Reusable layout helpers should accept that built node and compose it, rather than accepting a second chart-input type.
+`chart()` accepts the chart spec fields directly. Node fields and spec fields are flat in the authoring source; the compiler builds the normalized spec.
 
 ```ts
-interface Series {
-  name: string;
-  values: readonly number[];
-  color?: ColorValue;
-}
-interface XYSeries extends Series { xValues: readonly number[] }
-interface BubbleSeries extends XYSeries { sizeValues: readonly number[] }
-interface OHLCSeries extends Series {
-  openValues?: readonly number[];
-  highValues: readonly number[];
-  lowValues: readonly number[];
-}
-interface ComboSeries extends Series { type: "column" | "line" | "area" }
-
 interface ChartCommon {
   title?: string;
   showLegend?: boolean;
   legendPosition?: "top" | "bottom" | "right";
   showDataLabels?: boolean;
   style?: ChartStyleLike;
-  yAxis?: { title?: string; min?: number; max?: number; numberFormat?: "number" | "percent" | "integer" };
 }
-
-type ClassicChartSpec = ChartCommon & (
+interface ChartYAxis { title?: string; min?: number; max?: number; numberFormat?: "number" | "percent" | "integer"; }
+type ClassicChartSpec = ChartCommon & { yAxis?: ChartYAxis } & (
   | { type: "column" | "bar" | "line" | "area" | "waterfall"; categories: readonly string[]; series: readonly Series[] }
   | { type: "pie" | "doughnut"; categories: readonly string[]; series: readonly [Series]; pointColors?: readonly ColorValue[] }
   | { type: "scatter"; series: readonly XYSeries[] }
@@ -728,52 +431,45 @@ type ClassicChartSpec = ChartCommon & (
   | { type: "candlestick"; categories: readonly string[]; series: readonly OHLCSeries[] }
   | { type: "combo"; categories: readonly string[]; series: readonly ComboSeries[] }
 );
-
-interface HierarchyNode {
-  id?: string;
-  name: string;
-  value?: number;
-  color?: ColorValue;
-  children?: readonly HierarchyNode[];
-}
 interface HierarchyChartSpec extends ChartCommon {
   type: "treemap" | "sunburst";
   nodes: readonly HierarchyNode[];
-  name?: string;
+  seriesName?: string;          // ChartEx series/value column name; not the node name
   labelContent?: "category" | "value";
   maxDepth?: number;
 }
-type ChartSpec = ClassicChartSpec | HierarchyChartSpec;
+type Chart = Animated & { kind: "chart"; frame?: FrameInput; size?: SizeInput } & (ClassicChartSpec | HierarchyChartSpec);
 ```
+
+`chart({ id, name, frame, type, ...specFields })`: `id`/`name` label the node; `seriesName` names a hierarchy chart's value column. `yAxis` (`title`, `min`, `max`, `numberFormat`) is valid on classic charts only; hierarchy charts reject it. Use `pointColors` for circular charts and `series[].color` for an explicit series color; chart colors follow the theme default palette, then a chart style palette (`chartStyles.*.palette` or `style.palette`), then instance colors (`pointColors`, `series[].color`, or hierarchy node `color`). Supported families: column, bar, line, area, pie, doughnut, scatter, bubble, radar, candlestick, waterfall, combo, treemap, sunburst. Charts never take whole-object `opacity`.
 
 Chart data rules:
 
 | Rule | Meaning |
 |---|---|
-| Scatter / Bubble | Use `xValues` and `values`; `categories` is omitted |
-| XY lengths | `xValues.length === values.length` |
-| Bubble lengths | `sizeValues.length === values.length` |
-| Circular colors | `pointColors.length === categories.length` |
-| ChartEx depth | `maxDepth` is a positive integer; deeper nodes roll up into their parent |
-
-`pointColors` accepts literal colors or same-theme color references and binds colors to category order.
+| Scatter / bubble | Use `xValues` and `values`; `categories` is omitted. |
+| XY lengths | `xValues.length === values.length`. |
+| Bubble lengths | `sizeValues.length === values.length`. |
+| Circular colors | `pointColors.length === categories.length`. |
+| ChartEx depth | `maxDepth` is a positive integer; deeper nodes roll up into their parent. |
 
 ```ts
 chart({
-  frame: [88, 320, 620, 280],
-  type: "column",
-  categories: ["Q1", "Q2"],
-  series: [{ name: "Revenue", values: [12, 18] }],
-  style: {
-    base: theme.chartStyles.brand,
-    title: { fontSize: 24 },
-  },
+  id: "revenue", frame: [88, 180, 620, 320],
+  type: "column", title: "示例数据", categories: ["A", "B", "C"],
+  series: [{ name: "示例值", values: [12, 18, 22] }],
+  style: theme.chartStyles.brand,
+  showDataLabels: true,
 });
 ```
 
+The values above are illustrative placeholders.
+
+Chart styles are data-driven through `ChartStyleLike`:
+
 ```ts
 interface ChartStyleInput {
-  base?: ThemeRef;
+  base?: ChartStyleRef;
   palette?: readonly ColorValue[];
   fontFamily?: FontValue;
   title?: TextStyleLike;
@@ -806,87 +502,106 @@ interface ChartStyleInput {
     numberFormat?: "number" | "percent" | "integer";
   };
 }
-type ChartStyleLike = ChartStyleInput | ThemeRef;
+type ChartStyleLike = ChartStyleInput | ChartStyleRef;
 ```
 
-Data-label positions are chart-type specific:
+Inside `defineTheme`, chart-style palette entries may be theme color tokens or hex colors. Data-label positions are chart-type specific:
 
 | Chart family | Allowed `dataLabels.position` |
 |---|---|
 | column / bar | `outEnd`, `inEnd`, `center`, `insideBase` |
 | line / area / scatter / bubble / radar / candlestick | `t`, `center` |
 | pie | `outEnd`, `inEnd`, `center` |
-| doughnut | No explicit position; use PowerPoint's default centered labels |
-| combo | Intersection of the positions allowed by every series mark |
-| waterfall | Custom rich-text labels; position is not applied |
+| doughnut | No explicit position; use PowerPoint's default centered labels. |
+| combo | Intersection of the positions allowed by every series mark. |
+| waterfall | Custom rich-text labels; position is not applied. |
 
-Invalid combinations emit `CAPABILITY_APPROXIMATION` and use the chart default. Doughnut charts omit `c:dLblPos` even when a position is requested, because PowerPoint rejects an explicit position together with visible doughnut labels. Public names `center` and `insideBase` map to ChartML `ctr` and `inBase`.
+Invalid combinations emit a `CAPABILITY_APPROXIMATION` warning and use the chart default. Unknown style fields or invalid values are diagnosed.
 
-Use the nested `title`, `label`, `axis`, and `legend` roles for chart text styling.
-
-Supported families: column, bar, line, area, pie, doughnut, scatter, bubble, radar, candlestick, waterfall, combo, treemap, and sunburst.
-
-## 13. Presentation, slides, backgrounds, animation, and transitions
+## 9. Layout and composition
 
 ```ts
-type BackgroundInput = Exclude<FillValue, "none"> | {
-  image: string;
-  objectFit?: "cover" | "contain";
-  crop?: { left?: number; top?: number; right?: number; bottom?: number };
-  opacity?: number;
-};
-
-interface Section {
-  kind: "section";
+interface Container {
+  kind: "container";
+  frame?: FrameInput;
+  size?: SizeInput;
   id?: string;
-  title?: string;
-  background?: BackgroundInput;
-  slides: readonly Slide[];
+  name?: string;
+  display: "flex" | "grid";
+  flexDirection?: "row" | "column";
+  gap?: SpacingValue; rowGap?: SpacingValue; columnGap?: SpacingValue;
+  alignItems?: "flex-start" | "flex-end" | "center" | "stretch";
+  justifyContent?: "flex-start" | "flex-end" | "center" | "space-between" | "space-around";
+  gridTemplateColumns?: string;  // "repeat(<count>, minmax(0, 1fr))"
+  padding?: Padding;
+  children: AuthorChild;
 }
-
-interface Slide {
-  kind: "slide";
-  id?: string;
-  background?: BackgroundInput;
-  notes?: string;
-  transition?: TransitionSpec;
-  children: AuthorChildren;
+interface Group {
+  kind: "group";
+  frame?: FrameInput; size?: SizeInput;
+  children: AuthorChild;
+  id?: string; name?: string; animation?: AnimationSpec | readonly AnimationSpec[]; opacity?: number;
 }
+type AuthorNode = Text | Shape | Picture | Equation | Table | Chart | Group | Container;
+type AuthorChild = AuthorNode | false | null | undefined | readonly AuthorChild[];
+```
 
+`Container` is the only layout node. It supports a deterministic Flex/Grid subset: row/column flex, gap/rowGap/columnGap, alignItems, justifyContent, padding, and `gridTemplateColumns: "repeat(n, minmax(0, 1fr))"`. A direct Container child may use `size` or omit it for intrinsic height; it cannot use `frame`. A top-level Container uses `frame`. `Group` children use local non-negative `frame` coordinates; a top-level Group may omit `frame` to derive bounds from children, and a Group that is a direct Container child uses `size`. Groups create one native selectable group; animations target the group, not its children.
+
+Ordinary synchronous functions are the composition layer. Keep them deterministic: no network, file writes, `Date.now()`, `Math.random()`, or hidden global state. Use a seeded PRNG for variation, derive generated ids from stable data keys, and return plain authoring data. Arrays are inlined; `false`, `null` and `undefined` omit items.
+
+## 10. Connectors
+
+`connector({ from, to, routing?, startArrow?, endArrow?, style? })` draws a native connector. Endpoints accept points (`[x, y]` / `{ x, y }`) or shape anchors (`{ node: "step-a", side: "right", site?: n }`). Connectors take no `frame`, `size`, or `textFrame`; the compiler derives the frame, flips, route and native binding.
+
+- `side`: `"top" | "right" | "bottom" | "left"` picks the closest native connection site; defaults are `right` for `from` and `left` for `to`.
+- `site`: explicit zero-based native connection-site index in DrawingML `cxnLst` order. `rect`/`roundRect` expose 4 sites (0 top, 1 left, 2 bottom, 3 right); `ellipse` exposes 8 (0 top, 1 upper-left, 2 left, 3 lower-left, 4 bottom, 5 lower-right, 6 right, 7 upper-right). Other preset shapes follow their native site list.
+- `routing`: `"straight"` (default), `"elbow"` (vertical-first when `from` is top/bottom), or `"curved"`.
+- Node anchors reference a top-level shape `id` on the same slide; give that shape an explicit `id`. Missing targets error with `CONNECTOR_ANCHOR`. Non-preset targets (paths, lines, connectors, groups, tables, charts, pictures) anchor visually at the side midpoint with a `CONNECTOR_UNBOUND` warning; an out-of-range `site` warns and falls back to the side anchor.
+- Bound connectors write native start/end connections, so PowerPoint keeps endpoints attached to the chosen sites; moving shapes re-routes elbow/curved connectors natively.
+
+```ts
+connector({ from: { node: "step-a", side: "right" }, to: { node: "step-b", side: "left" }, routing: "elbow", endArrow: "triangle", style: { stroke: { color: theme.colors.primary, width: 2 } } });
+connector({ from: [120, 600], to: [520, 600] });
+```
+
+## 11. Presentation, slides, animation and transitions
+
+```ts
+interface Section { kind: "section"; id?: string; title?: string; background?: BackgroundInput; slides: readonly Slide[]; }
+interface Slide { kind: "slide"; id?: string; background?: BackgroundInput; notes?: string; transition?: TransitionSpec; children: AuthorChild; }
+type BackgroundInput = Exclude<FillValue, "none"> | { src: string; objectFit?: "cover" | "contain"; crop?: { left?: number; top?: number; right?: number; bottom?: number }; opacity?: number };
 interface Presentation {
-  kind: "presentation";
-  schemaVersion: 1;
-  title: string;
-  theme: ThemeDefinition;
-  size?: Size;
-  language?: string;
-  author?: string;
-  subject?: string;
+  kind: "presentation"; schemaVersion: 2;
+  title: string; theme: ThemeDefinition; size?: Size;
+  language?: string; author?: string; subject?: string;
   fontEmbedding?: "none" | "subset" | "full";
   defaults?: { background?: BackgroundInput };
   sections: readonly Section[];
 }
 ```
 
-`fontEmbedding` defaults to `"subset"`. Use `"none"` explicitly to disable embedding.
-
-Background precedence: slide → section → presentation defaults → theme background.
+Use `definePresentation({ title, theme, size?, sections })`, `defineSection({ slides })`, and `defineSlide({ id?, children, background?, notes?, transition? })`. `size` accepts `"16:9"` (1280×720), `"4:3"` (1024×768), or `{ width, height }`. Background precedence: slide → section → presentation defaults → theme background. Slide and section backgrounds accept solid, linear gradient, or image fills only. `fontEmbedding` defaults to `"subset"`.
 
 ### Object animation
 
-Animation is inline on eligible nodes (`animation?: AnimationSpec | readonly AnimationSpec[]`). Effect ids are PowerPoint gallery names, and every effect shares the same timing options:
+Animation is inline on eligible nodes: top-level shapes, pictures, tables, charts (including hierarchy charts) and groups. Containers, equations and children inside native groups cannot be individual animation targets. Timing options are shared by every effect:
 
 ```ts
 interface AnimationTiming {
-  start?: "onClick" | "withPrevious" | "afterPrevious"; // default "onClick"
-  delay?: number;                        // ms, default 0
-  duration?: number;                     // ms; defaults to the effect's PowerPoint default
-  repeat?: number | "untilEndOfSlide";   // default 1
-  autoReverse?: boolean;                 // default false
-  rewind?: boolean;                      // rewind when done playing, default false
-  easing?: { accel?: number; decel?: number }; // 0..1 fractions, accel + decel <= 1, default 0/0
+  start?: "onClick" | "withPrevious" | "afterPrevious";
+  delay?: number;
+  duration?: number;
+  repeat?: number | "untilEndOfSlide";
+  autoReverse?: boolean;
+  rewind?: boolean;
+  easing?: { accel?: number; decel?: number };
 }
+type FadeAnimation = { effect: "fade" } & AnimationTiming;
 ```
+
+Timing defaults: `start: "onClick"`, `delay: 0`, `repeat: 1`, `autoReverse: false`, `rewind: false`, easing `0/0`; `duration` defaults to the effect's PowerPoint default.
+Effect parameters and defaults:
 
 | effect | gallery | parameters (default) | notes |
 |---|---|---|---|
@@ -902,7 +617,7 @@ interface AnimationTiming {
 | `wheel` | entrance / exit | `category?`, `spokes?: 1..8` (`1`) | |
 | `zoom` | entrance / exit | `category?` | |
 | `pulse` | emphasis | `scale?: 1..4` (`1.08`) | always auto-reverses |
-| `teeter` | emphasis | `degrees?: 0<d≤30` (`4`) | always auto-reverses |
+| `teeter` | emphasis | `degrees?: 0 < d ≤ 30` (`4`) | always auto-reverses |
 | `spin` | emphasis | `degrees?: ±3600, not 0` (`360`) | positive rotates clockwise |
 | `growShrink` | emphasis | `scale?: 0.01..10, not 1` (`1.5`) | 1.5 grows to 150% |
 | `transparency` | emphasis | `transparency?: 0..1` (`0.5`) | fades to that transparency |
@@ -912,16 +627,18 @@ interface AnimationTiming {
 | `motionPath` | path | `path: MotionPathInput`, `rotateAlongPath?: boolean` (`false`) | |
 
 - Presets PowerPoint names identically in the entrance and exit galleries (`fade`, `split`, `wipe`, `wheel`, `zoom`) pick the gallery with `category: "entrance" | "exit"` (default `entrance`). Every other effect implies its gallery and rejects `category`.
-- Instant effects (`appear`, `disappear`) accept only `start` and `delay`.
-- `pulse` and `teeter` reverse automatically; passing `autoReverse` is rejected.
-- `motionPath` coordinates are logical pixel offsets from the node's layout position. Presets expand at compile time; `custom` takes L (line) and C (cubic Bezier) segments:
+- Instant effects (`appear`, `disappear`) accept only `start` and `delay`. `pulse` and `teeter` auto-reverse and reject `autoReverse`.
+- `fillColor` targets shapes; `fontColor` targets text shapes.
+
+`motionPath` coordinates are logical pixel offsets from the node's layout position. Custom paths take `L` (line) and `C` (cubic Bezier) segments:
 
 ```ts
+type MotionPoint = { x: number; y: number };
+type MotionPathSegment =
+  | { type: "L"; x: number; y: number }
+  | { type: "C"; c1x: number; c1y: number; c2x: number; c2y: number; x: number; y: number };
 type MotionPathInput =
-  | { type: "custom"; origin?: { x: number; y: number }; segments: readonly (
-      | { type: "L"; x: number; y: number }
-      | { type: "C"; c1x: number; c1y: number; c2x: number; c2y: number; x: number; y: number }
-    )[] }
+  | { type: "custom"; origin?: MotionPoint; segments: readonly MotionPathSegment[] }
   | { type: "line"; direction: "up" | "right" | "down" | "left"; distance: number }
   | { type: "arc"; width: number; height: number; direction?: "clockwise" | "counterclockwise" }
   | { type: "turn"; direction: "up" | "right" | "down" | "left"; turn?: "left" | "right"; distance: number }
@@ -929,137 +646,129 @@ type MotionPathInput =
 ```
 
 ```ts
-rect({
-  frame: [0, 0, 100, 100],
-  style: { fill: theme.colors.primary },
-  animation: { effect: "fade", duration: 400 },
-});
+rect({ frame: [88, 180, 120, 120], style: { fill: theme.colors.primary }, animation: { effect: "fade", duration: 400 } });
+roundRect({ frame: [240, 180, 320, 120], style: theme.shapeStyles.card, textFrame: { text: "Fly in", textStyle: theme.textStyles.body }, animation: { effect: "flyIn", from: "bottom", duration: 500, delay: 100 } });
 ```
-
-Eligible targets are top-level shapes, pictures, tables, charts, chartex and groups. Layout containers, equations, and children inside native groups cannot be individual animation targets; animate the whole group instead. `fillColor` requires a shape target and `fontColor` requires a text shape target.
 
 ### Slide transitions
 
+`transition: { effect: "fade" | "push" | "wipe" | "cover" | "dissolve" | "zoom" | "morph", duration?, advanceAfter?, by? }`. Defaults: 500 ms (morph 2000 ms); `advanceAfter` is ms. `by` is `"object" | "word" | "character"` (default `"object"`) and applies only to `morph`; other transitions reject it. `morph` writes the Office 2015 morph extension with a fade fallback and requires PowerPoint 2019+; adjacent slides interpolate shapes whose `name` starts with `!!` (for example `{ id: "core", name: "!!core" }`).
+
+## 12. Build, diagnostics and preview fidelity
+
+### API and CLI
+
 ```ts
-interface TransitionSpec {
-  effect: "fade" | "push" | "wipe" | "cover" | "dissolve" | "zoom" | "morph";
-  duration?: number;       // ms; default 500 (morph 2000)
-  advanceAfter?: number;   // ms; auto-advance to the next slide (advTm)
-  by?: "object" | "word" | "character"; // morph only, default "object"
+// @faslide/compiler
+declare function compileDeck(presentation: Presentation, options?: { assets?: AssetTable; fonts?: FontRegistry; allowFontDownload?: boolean }): Promise<Compilation>;
+declare function compileProject(entry: string, options?: { assets?: AssetTable; allowFontDownload?: boolean }): Promise<Compilation>;
+
+// @faslide/build
+declare function buildProject(entry: string, options?: { output?: string; deterministic?: boolean; allowFontDownload?: boolean }): Promise<BuildResult>;
+declare function checkProject(entry: string, options?: { allowFontDownload?: boolean }): Promise<CheckResult>;
+
+// @faslide/pptx
+declare function writePptx(compilation: PptxCompilation, options?: { deterministic?: boolean }): Promise<{ bytes: Uint8Array; fontEmbedding: FontEmbeddingReport }>;
+```
+
+These are library APIs for tooling and maintainers, not imports available inside a normal deck project: the packaged runtime ships `@faslide/sdk`, `@faslide/core`, and `@faslide/contracts`. `compileProject` loads the project and fonts itself, so it accepts `assets` and `allowFontDownload` (not `fonts`); `writePptx` takes a `PptxCompilation` with a loaded `FontRegistry`.
+
+```text
+faslide build <deck-folder|deck.ts> [-o out.pptx] [--json]
+faslide check <deck-folder|deck.ts> [--json]
+faslide render <deck-folder|deck.ts> [--out dir] [--name stem] [--pages 1,3] [--scale n] [--browser path] [--json]
+```
+
+`build` validates first and writes atomically; errors block output and leave an existing file untouched. Default output is `<deck-folder>/<deck-folder-name>.pptx` for a folder entry and `<root>/<stem>.pptx` for a file entry (`deck.ts`/`index.ts` use the folder name). `check` compiles without writing. `--json` prints machine-readable results for build/check/render: `{ ok, diagnostics, ... }` (`build` adds `outputPath`, byte length, capabilities and font embedding; `check` adds capabilities; `render` adds prefix and files). Validation and render failures are also reported as JSON with `{ ok: false, diagnostics }` and a non-zero exit code. Build warnings do not change the exit code; errors do. `capabilities` is a structured list of capability usages: each item carries its support level and, when relevant, `minimumPowerPoint` and `fallback` (plus page/node identity). It is compatibility data for tooling, not a feature count or score; human-readable `build` output does not print a capability count.
+
+`render` compiles the same Scene through the web renderer in headless Chrome/Edge/Chromium and writes one PNG per page to `<deck>/render/<prefix>-01.png`, `-02.png`, ...; the default prefix is the same deck stem as `build`, `--name` overrides it, and `--pages` accepts one-based page numbers. A full render removes stale PNGs for that prefix; a partial render removes only PNGs past the current page count.
+
+### Diagnostics
+
+Every diagnostic is structured data:
+
+```ts
+interface Diagnostic {
+  code: string;
+  severity: "error" | "warning" | "info";
+  message: string;
+  phase?: "authoring" | "compile" | "render" | "build";
+  locator?: {
+    slideId?: string;           // authored or generated slide id
+    slideNumber?: number;       // one-based slide number across the deck
+    sectionId?: string;
+    sectionSlideIndex?: number; // zero-based slide index within its section
+    path?: string;              // authoring path, e.g. presentation.sections[main].slides[0].children[2].textStyle.verticalAnchor
+    nodeId?: string;            // explicit or generated id
+    nodeOrder?: number;         // depth-first order of the node within its slide
+    name?: string;              // authored node name
+    source?: { file: string; line: number; column: number; symbol?: string };
+  };
+  received?: ReceivedValue; // JSON-safe tagged value; undefined is explicit
+  expected?: string;
+  hint?: string;
+  details?: Record<string, unknown>;
 }
 ```
 
-`morph` writes the Office 2015 `p159:morph` extension with a `fade` fallback and requires PowerPoint 2019+. Adjacent slides are interpolated by matching shapes whose `name` starts with `!!` (for example `!!core`).
+CLI text output prints the code, message, locator (slide number, slide id, authoring path, name, node id), then `expected`, `received`, and `hint` lines when present. For example:
 
-## 14. Build and diagnostics
-
-```ts
-compileDeck(presentation, options?): Promise<Compilation>
-compileProject(entry, options?): Promise<Compilation>
-writePptx(compilation, options?): Promise<{ bytes: Uint8Array; fontEmbedding: FontEmbeddingReport }>
-buildProject(entry, options?): Promise<BuildResult>
+```text
+✗ UNKNOWN_OPTION: Unknown option "spaceAfter" in presentation.sections[main].slides[0].children[0].textStyle. Supported options: ... [slide 1 · page · presentation.sections[main].slides[0].children[0].textStyle · node page:n0]
+  hint: Paragraph spacing is a paragraph option: pass it to paragraph({ spaceAfter: ... }).
 ```
 
-```ts
-interface CapabilityUsage {
-  id: string;
-  level: "native" | "approximation" | "unsupported";
-  pageId?: string;
-  nodeId?: string;
-  minimumPowerPoint?: string;
-  fallback?: string;
-  note?: string;
-}
+Authoring diagnostics point at the author's own keys (`textStyle`, not a lowered `textFrame`); compile diagnostics (layout, fonts, connectors) carry the node's authored path, name, id and slide position. A node name is shown when present; unnamed nodes use the path and generated id. `id` is stable only when authored; use explicit ids for references and animations. `--json` contains every field above.
 
-interface CapabilityReport {
-  items: CapabilityUsage[];
-}
+### Diagnostic codes
 
-interface FontEmbeddingFaceReport {
-  faceId: string;
-  family: string;
-  used: boolean;
-  embedded: boolean;
-  bytes?: number;
-  subset?: boolean;
-  reason?: string;
-}
-
-interface FontEmbeddingReport {
-  mode: "none" | "subset" | "full";
-  faces: FontEmbeddingFaceReport[];
-}
-```
-
-`Compilation` includes `capabilities`. A successful `BuildResult` includes `outputPath`, `bytes`, `diagnostics`, `capabilities`, and `fontEmbedding`. The CLI prints a compact summary such as `Fonts: 2/2 embedded (subset) · Capabilities: 32`.
+| Code | Meaning / typical fix |
+|---|---|
+| `UNKNOWN_OPTION` | Field is not part of the current object; read the hint for where it belongs. |
+| `VALUE_INVALID` | Wrong type, range, enum or color; `received`/`expected` show what to change. |
+| `DOC_INVALID` | Invalid document structure or missing required value. |
+| `DOC_MISSING_FRAME` | Node has no geometry where one is required. |
+| `DOC_DUPLICATE_ID` | Section, slide or node id collision. |
+| `GROUP_COORDINATE_INVALID` | Group child has negative local coordinates. |
+| `LAYOUT_OVERFLOW` | Warning: measured text/container/table content may exceed its frame. |
+| `THEME_INVALID` | Invalid theme definition, token/style name, or missing id. |
+| `THEME_INVALID_COLOR` | Theme color token is not strict `#RRGGBB`. |
+| `THEME_UNKNOWN_FONT` | Font role/family cannot be resolved. |
+| `THEME_UNKNOWN_ROLE` | Unknown color/style token reference; hint lists known colors where applicable. |
+| `THEME_UNKNOWN_TYPE` | Unknown text style role. |
+| `THEME_UNKNOWN_MARK` | Unknown inline text mark. |
+| `THEME_UNKNOWN_SCHEME` | Unknown color scheme. |
+| `THEME_UNKNOWN_SHADOW` | Unknown shadow token. |
+| `THEME_REFERENCE_FOREIGN` | Theme handle belongs to another theme id. |
+| `FONT_MISSING` | A required font face is not loaded; fetch or provide the file. |
+| `FONT_MISSING_GLYPH` | Font lacks specific characters; message lists them with code points. |
+| `ASSET_MISSING` / `ASSET_UNSUPPORTED` | Image/font asset missing or unsupported. |
+| `FORMULA_INVALID` | LaTeX could not be parsed. |
+| `CHART_INVALID_DATA` / `CHART_UNSUPPORTED_TYPE` | Chart data malformed or family unsupported. |
+| `TABLE_INVALID_STRUCTURE` | Table dimensions or merges are invalid. |
+| `LIST_INVALID_KIND` / `LIST_INVALID_LEVEL` / `LIST_INVALID_START` | Invalid list options. |
+| `OPACITY_UNSUPPORTED` | Target cannot carry opacity. |
+| `MOTION_TARGET_UNSUPPORTED` / `MOTION_TARGET_MISSING` | Animation target is ineligible or absent. |
+| `MOTION_INVALID` / `MOTION_EFFECT_UNSUPPORTED` / `MOTION_PARAM_INVALID` | Animation metadata/effect/parameter invalid. |
+| `TRANSITION_UNSUPPORTED` / `TRANSITION_PARAM_INVALID` | Slide transition invalid. |
+| `CAPABILITY_UNSUPPORTED` / `CAPABILITY_APPROXIMATION` / `CAPABILITY_VERSION` | Feature support level or target-version requirement. |
+| `CONNECTOR_ANCHOR` / `CONNECTOR_UNBOUND` | Connector target missing or not natively bindable. |
+| `BUILD_FAILED` / `CHECK_FAILED` / `RENDER_FAILED` / `OUTPUT_WRITE_FAILED` | Project load/build/check/render/output failure. |
+| `PREVIEW_APPROXIMATION` | Warning (render only): page uses preview approximations; see below. |
 
 ### Preview fidelity
 
-`faslide render` (the web preview) matches PowerPoint for layout and paint: text baselines and anchors,
-paragraph spacing, lists, preset text rectangles, strokes/dashes/arrowheads, gradients, preset shading,
-tables, pictures and backgrounds. A small set of features is rendered by PowerPoint itself and only
-**approximated** in the preview; these are registered in `PREVIEW_FIDELITY` and reported by `render` as a
-single aggregated `PREVIEW_APPROXIMATION` line (full per-page details stay in `--json`):
+`render` matches PowerPoint for layout and paint, except for a registered set of approximations. Those pages get one aggregated `PREVIEW_APPROXIMATION` warning (full details stay in `--json`):
 
 | Feature | Preview approximation |
 |---|---|
-| `chart layout` | PowerPoint auto-scales axes and lays out the plot area, legend and labels; the preview uses its own layout |
-| `ChartEx layout` | treemap / sunburst layout is native ChartEx in PowerPoint |
-| `equation typography` | browser MathML vs PowerPoint OMML / Cambria Math |
-| `pattern fill` | 8×8 tile approximation of OOXML preset patterns |
-| `glow` | SVG blur approximation of DrawingML glow |
-| `off-center radial gradient` | PowerPoint projects the focus radially; SVG interpolates circle centres |
+| `chart layout` | PowerPoint auto-scales axes and lays out plot area, legend and labels; preview uses its own layout. |
+| `ChartEx layout` | Treemap/sunburst layout is native ChartEx in PowerPoint. |
+| `equation typography` | Browser MathML vs PowerPoint OMML / Cambria Math. |
+| `pattern fill` | 8×8 tile approximation of OOXML preset patterns. |
+| `glow` | SVG blur approximation of DrawingML glow. |
+| `off-center radial gradient` | SVG interpolates circle centres; PowerPoint projects focus radially. |
 
-`faslide build` never emits `PREVIEW_APPROXIMATION` — the exported PPTX is always native and is the
-reference when preview and export differ. For the listed features, differences in the PNG preview are
-expected and do not indicate an export problem.
+`build` never emits `PREVIEW_APPROXIMATION`; the exported PPTX is always native and is the reference when preview and export differ.
 
-## 15. Diagnostics
-
-Diagnostics contain `code`, `severity`, `message`, and page/node context when available. Errors block output; warnings are reported without blocking and are printed by the CLI after a successful build.
-
-| Code | Meaning | Typical fix |
-|---|---|---|
-| `UNKNOWN_OPTION` | A field is not part of the current schema | Remove it or use the documented nested field |
-| `VALUE_INVALID` | A value has the wrong type or range | Use the expected type/range |
-| `DOC_INVALID` | The document structure is invalid | Use SDK builders and required fields |
-| `DOC_MISSING_FRAME` | A node has no geometry where one is required | Add `frame` on Slides or in Groups; use `size` in Containers |
-| `DOC_DUPLICATE_ID` | Two IDs collide on a page | Use unique explicit IDs |
-| `GROUP_COORDINATE_INVALID` | A group child has negative local coordinates | Use non-negative group-local `frame` values |
-| `LAYOUT_OVERFLOW` | Warning: text, Container, or table content may exceed its frame | Review the layout; increase the frame, reduce font size, or shorten content |
-| `THEME_INVALID` | The theme definition is invalid | Check theme fields and token names |
-| `THEME_INVALID_COLOR` | A theme color is not strict `#RRGGBB` | Use a six-digit hex color |
-| `THEME_UNKNOWN_FONT` | A font role/family cannot be resolved | Use a canonical family or valid local `{ file }` |
-| `THEME_UNKNOWN_ROLE` | A theme reference path does not exist | Check the token/style name |
-| `THEME_UNKNOWN_TYPE` | A text role is missing | Use a defined text style |
-| `THEME_UNKNOWN_SHADOW` | A shadow token is missing | Define or reference an existing shadow |
-| `THEME_REFERENCE_FOREIGN` | A handle belongs to another theme | Use a handle from the current theme |
-| `FONT_MISSING` | A required font face is not loaded | Fetch the exact family or provide the local file |
-| `FONT_MISSING_GLYPH` | The selected font lacks a character | Choose a font that contains the character |
-| `ASSET_MISSING` | An image/font asset cannot be found | Check the project-relative path |
-| `ASSET_UNSUPPORTED` | An asset type/path is unsupported | Use a supported project-local asset |
-| `FORMULA_INVALID` | LaTeX could not be parsed | Fix the formula source |
-| `CHART_INVALID_DATA` | Chart data is malformed | Check series/categories lengths and values |
-| `CHART_UNSUPPORTED_TYPE` | The chart family is unsupported | Use a supported chart type |
-| `TABLE_INVALID_STRUCTURE` | Table rows/columns/merges are invalid | Check table dimensions and spans |
-| `LIST_INVALID_KIND` | List type is not bullet/number | Use `type: "bullet"` or `"number"` |
-| `LIST_INVALID_LEVEL` | List level is outside `0..8` | Use an integer from 0 through 8 |
-| `LIST_INVALID_START` | Number start is invalid | Use a positive integer |
-| `OPACITY_UNSUPPORTED` | The target cannot carry opacity | Remove opacity or use a supported target |
-| `MOTION_TARGET_UNSUPPORTED` | The target cannot be animated | Animate an eligible node or whole group |
-| `MOTION_INVALID` | Animation metadata is invalid | Check effect and parameters |
-| `MOTION_EFFECT_UNSUPPORTED` | The animation effect is unknown | Use a supported effect |
-| `MOTION_PARAM_INVALID` | An animation parameter is invalid | Use the documented range/value |
-| `MOTION_TARGET_MISSING` | The animation target does not exist | Check the target node |
-| `TRANSITION_UNSUPPORTED` | The slide transition is unknown | Use a supported transition |
-| `TRANSITION_PARAM_INVALID` | A transition parameter is invalid | Use the documented range/value or effect |
-| `CAPABILITY_UNSUPPORTED` | A feature is not implemented for this target | Use the supported alternative |
-| `CAPABILITY_APPROXIMATION` | A feature uses an approximation | Review the capability report |
-| `CAPABILITY_VERSION` | A feature requires a newer target version | Use a compatible target |
-| `BUILD_FAILED` | Project loading or export failed | Read the message and fix the reported stage |
-| `OUTPUT_WRITE_FAILED` | The PPTX could not be written or replaced | Check permissions and close the file in PowerPoint, then retry |
-| `CONNECTOR_ANCHOR` | A connector references a missing node id | Use an id that exists on the same slide |
-| `CONNECTOR_UNBOUND` | Warning: a connector target has no native connection sites or the explicit site is invalid | Bind to a top-level rect/roundRect/ellipse/preset shape, or pass a valid `site` |
-| `PREVIEW_APPROXIMATION` | Warning (render only): the page uses preview approximations (see Preview fidelity) | Review the PNG; the exported PPTX is the reference for these features |
-
-Line stroke errors use `UNKNOWN_OPTION` with a `style.stroke` hint.
+One additional authored-data difference is not a rendering approximation: leading whitespace at the start of each measured line is ignored by layout and the web preview, while native PPTX preserves authored whitespace in its logical runs. Do not use leading spaces for indentation; see §4.3.

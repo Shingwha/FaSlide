@@ -1,4 +1,4 @@
-import { Presentation, Section } from "@faslide/sdk";
+import { definePresentation, defineSection } from "@faslide/sdk";
 import { contourSlide } from "./pages/contour";
 import { coverSlide } from "./pages/cover";
 import { epicyclesSlide } from "./pages/epicycles";
@@ -14,7 +14,7 @@ import { surfaceSlide } from "./pages/surface";
 import theme from "./theme";
 
 export function makeDeck() {
-  return Presentation({
+  return definePresentation({
     title: "CURVA",
     author: "FaSlide",
     subject: "A field atlas of ten curve systems drawn entirely with TypeScript-generated native PowerPoint shapes and paths.",
@@ -22,7 +22,7 @@ export function makeDeck() {
     theme,
     size: { width: 1200, height: 800 },
     fontEmbedding: "subset",
-    sections: [Section({
+    sections: [defineSection({
       id: "curva",
       title: "CURVA",
       slides: [

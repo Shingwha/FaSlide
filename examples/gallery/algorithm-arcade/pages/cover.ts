@@ -1,4 +1,4 @@
-import { container, rect, roundRect, Slide, text } from "@faslide/sdk";
+import { container, rect, roundRect, defineSlide, type Slide, text } from "@faslide/sdk";
 import { config } from "../lib/config";
 import theme from "../theme";
 import { logicalGroup, PixelButton, stagger } from "../ui/frame";
@@ -14,7 +14,7 @@ const mosaic = [
 ];
 
 export function coverSlide(): Slide {
-  return Slide({
+  return defineSlide({
     id: "cover",
     transition: { effect: "fade" },
     background: theme.colors.background,
@@ -26,15 +26,15 @@ export function coverSlide(): Slide {
         frame: [64, 40, 700, 590],
         animation: stagger(0, 0, 500),
         children: [
-      text({ id: "cover-kicker", frame: [72, 48, 720, 26], text: "FA SLIDE PRESENTS / PLAYABLE CODE", style: theme.textStyles.label }),
+      text({ id: "cover-kicker", frame: [72, 48, 720, 26], text: "FA SLIDE PRESENTS / PLAYABLE CODE", textStyle: theme.textStyles.label }),
       text({
         id: "cover-title",
         frame: [72, 122, 720, 210],
         text: "ALGORITHM\nARCADE",
-        style: theme.textStyles.display,
+        textStyle: theme.textStyles.display,
         animation: { effect: "fade", duration: 500 },
       }),
-      text({ id: "cover-subtitle", frame: [72, 366, 650, 74], text: config.subtitle, style: theme.textStyles.body }),
+      text({ id: "cover-subtitle", frame: [72, 366, 650, 74], text: config.subtitle, textStyle: theme.textStyles.body }),
       container({
         id: "cover-meta",
         frame: [72, 462, 690, 44],
@@ -44,8 +44,9 @@ export function coverSlide(): Slide {
         children: ["5 GAMES", "12 LEVELS", "100% NATIVE"].map((label, index) => roundRect({
           id: `cover-meta-${index}`,
           size: { width: 190, height: 44 },
-          style: { fill: theme.colors.surface, stroke: { color: theme.colors.ink, width: 2 }, borderRadius: 4, padding: 8 },
-          textFrame: { text: label, style: theme.textStyles.digital, textAlign: "center", verticalAnchor: "middle" },
+          style: { fill: theme.colors.surface, stroke: { color: theme.colors.ink, width: 2 }, borderRadius: 4 },
+          textFrame: {
+            padding: 8, text: label, textStyle: theme.textStyles.digital, textAlign: "center", verticalAnchor: "middle" },
         })),
       }),
       ...PixelButton({
@@ -55,7 +56,7 @@ export function coverSlide(): Slide {
         fill: "red",
         animation: { effect: "pulse", scale: 1.04, start: "afterPrevious", duration: 900 },
       }),
-      text({ id: "cover-coin", frame: [372, 566, 360, 30], text: "INSERT CURIOSITY TO CONTINUE", style: theme.textStyles.code }),
+      text({ id: "cover-coin", frame: [372, 566, 360, 30], text: "INSERT CURIOSITY TO CONTINUE", textStyle: theme.textStyles.code }),
         ],
       }),
       logicalGroup({
@@ -73,7 +74,7 @@ export function coverSlide(): Slide {
         },
         animation: { effect: "fade", duration: 180, delay: 80 + (x + y) * 18 },
       }))),
-      text({ id: "cover-screen-label", frame: [792, 374, 384, 22], text: "NATIVE SHAPES / LIVE LOGIC", style: { base: theme.textStyles.code, color: theme.colors.surface } }),
+      text({ id: "cover-screen-label", frame: [792, 374, 384, 22], text: "NATIVE SHAPES / LIVE LOGIC", textStyle: { base: theme.textStyles.code, color: theme.colors.surface } }),
         ],
       }),
       logicalGroup({
@@ -82,12 +83,12 @@ export function coverSlide(): Slide {
         animation: stagger(2, 180, 420),
         children: [
       rect({ id: "cover-score-panel", frame: [768, 440, 440, 146], style: { fill: theme.colors.yellow, stroke: { color: theme.colors.ink, width: 3 } } }),
-      text({ id: "cover-score-label", frame: [792, 458, 384, 22], text: "HIGH SCORE", style: theme.textStyles.label }),
-      text({ id: "cover-score", frame: [792, 486, 250, 66], text: "012800", style: { base: theme.textStyles.metric, color: theme.colors.ink, fontSize: 62 } }),
-      text({ id: "cover-player", frame: [1050, 502, 134, 40], text: "PLAYER\n01", style: { base: theme.textStyles.digital, fontSize: 20 }, textAlign: "end" }),
+      text({ id: "cover-score-label", frame: [792, 458, 384, 22], text: "HIGH SCORE", textStyle: theme.textStyles.label }),
+      text({ id: "cover-score", frame: [792, 486, 250, 66], text: "012800", textStyle: { base: theme.textStyles.metric, color: theme.colors.ink, fontSize: 62 } }),
+      text({ id: "cover-player", frame: [1050, 502, 134, 40], text: "PLAYER\n01", textStyle: { base: theme.textStyles.digital, fontSize: 20 }, textAlign: "right" }),
         ],
       }),
-      text({ id: "cover-footer", frame: [72, 676, 900, 20], text: "CODE → NATIVE OBJECTS → POWERPOINT", style: theme.textStyles.code }),
+      text({ id: "cover-footer", frame: [72, 676, 900, 20], text: "CODE → NATIVE OBJECTS → POWERPOINT", textStyle: theme.textStyles.code }),
     ],
   });
 }

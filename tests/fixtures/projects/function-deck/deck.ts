@@ -1,4 +1,4 @@
-import { Presentation, Section, type Slide as SlideType } from "@faslide/sdk";
+import { definePresentation, defineSection, type Slide as SlideType } from "@faslide/sdk";
 import { report } from "./lib/report";
 import { appendixSlide } from "./pages/appendix";
 import { summarySlide } from "./pages/summary";
@@ -11,10 +11,10 @@ export function makeDeck() {
     false,
     undefined,
   ];
-  return Presentation({
+  return definePresentation({
     title: report.title,
     theme,
-    sections: [Section({
+    sections: [defineSection({
       id: "main",
       slides: slides.filter((slide): slide is SlideType => slide !== null && slide !== false && slide !== undefined),
     })],

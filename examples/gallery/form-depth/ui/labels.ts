@@ -9,13 +9,13 @@ export function StudyTitle({ id, title, subtitle, inverse = false }: { id: strin
       id: `${id}-title`,
       frame: [56, 88, 520, 54],
       text: title,
-      style: { base: theme.textStyles.title, color },
+      textStyle: { base: theme.textStyles.title, color },
     }),
     text({
       id: `${id}-subtitle`,
       frame: [58, 146, 560, 28],
       text: subtitle,
-      style: { base: theme.textStyles.caption, color: muted },
+      textStyle: { base: theme.textStyles.caption, color: muted },
     }),
   ];
 }
@@ -25,7 +25,7 @@ export function ObjectLabel({ id, x, y, text: label, inverse = false, width = 22
     id,
     frame: [x - width / 2, y, width, 22],
     text: label,
-    style: {
+    textStyle: {
       base: theme.textStyles.label,
       color: inverse ? theme.colors.inverseMuted : theme.colors.mid,
       letterSpacing: 1.4,

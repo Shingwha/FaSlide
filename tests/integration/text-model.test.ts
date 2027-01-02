@@ -11,7 +11,8 @@ beforeAll(async () => {
   fonts = await createTestFonts();
 });
 
-const theme = SDK.Theme({
+const theme = SDK.defineTheme({
+  id: "text-model-test",
   colors: { ...COLORS },
   textStyles: {
     body: { fontFamily: "body", fontSize: 32, lineHeight: 1.5, color: "text" },
@@ -26,15 +27,15 @@ function textNode(result: Awaited<ReturnType<typeof compileOk>>, id: string): an
 describe("PowerPoint text model (compiled geometry)", () => {
   it("places middle and bottom anchors with the PowerPoint block height and never clamps overflow", async () => {
     const result = await compileOk(theme, [
-      SDK.text({ id: "mid", frame: [0, 0, 300, 220], text: "H", style: theme.textStyles.body, padding: 0, verticalAnchor: "middle" }),
-      SDK.text({ id: "bot", frame: [0, 0, 300, 220], text: "H", style: theme.textStyles.body, padding: 0, verticalAnchor: "bottom" }),
+      SDK.text({ id: "mid", frame: [0, 0, 300, 220], text: "H", textStyle: theme.textStyles.body, padding: 0, verticalAnchor: "middle" }),
+      SDK.text({ id: "bot", frame: [0, 0, 300, 220], text: "H", textStyle: theme.textStyles.body, padding: 0, verticalAnchor: "bottom" }),
     ], { fonts });
     const overflowResult = await compileDeck(deckOf(theme, [
       SDK.text({
         id: "overflow",
         frame: [0, 0, 300, 220],
         text: ["H", "H", "H", "H", "H", "H"],
-        style: theme.textStyles.body,
+        textStyle: theme.textStyles.body,
         padding: 0,
         verticalAnchor: "middle",
       }),
@@ -59,7 +60,7 @@ describe("PowerPoint text model (compiled geometry)", () => {
       SDK.text({
         id: "spaced",
         frame: [0, 0, 400, 300],
-        style: theme.textStyles.body,
+        textStyle: theme.textStyles.body,
         padding: 0,
         verticalAnchor: "middle",
         text: [
@@ -88,7 +89,7 @@ describe("PowerPoint text model (compiled geometry)", () => {
       SDK.text({
         id: "list",
         frame: [60, 40, 400, 300],
-        style: { fontSize: 24, lineHeight: 1.4 },
+        textStyle: { fontSize: 24, lineHeight: 1.4 },
         padding: 12,
         text: [
           SDK.paragraph({ parts: ["one"], list: { type: "bullet" } }),
@@ -112,8 +113,8 @@ describe("PowerPoint text model (compiled geometry)", () => {
 
   it("offsets shape text into the native preset text rectangle", async () => {
     const result = await compileOk(theme, [
-      SDK.ellipse({ id: "ellipse", frame: [100, 100, 200, 100], style: { fill: COLORS.primary }, textFrame: { text: "H", style: theme.textStyles.tight, padding: 0 } }),
-      SDK.presetShape({ id: "hexagon", name: "hexagon", frame: [100, 300, 200, 100], style: { fill: COLORS.primary }, textFrame: { text: "H", style: theme.textStyles.tight, padding: 0 } }),
+      SDK.ellipse({ id: "ellipse", frame: [100, 100, 200, 100], style: { fill: COLORS.primary }, textFrame: { text: "H", textStyle: theme.textStyles.tight, padding: 0 } }),
+      SDK.presetShape({ id: "hexagon", preset: "hexagon", frame: [100, 300, 200, 100], style: { fill: COLORS.primary }, textFrame: { text: "H", textStyle: theme.textStyles.tight, padding: 0 } }),
     ], { fonts });
     const ellipseLine = textNode(result, "ellipse").text.paragraphs[0].lines[0];
     // ellipse text rect at 200x100: left 29.29, top 14.64
@@ -130,7 +131,7 @@ describe("PowerPoint text model (compiled geometry)", () => {
       SDK.text({
         id: "mixed",
         frame: [0, 0, 400, 300],
-        style: theme.textStyles.body,
+        textStyle: theme.textStyles.body,
         padding: 0,
         text: [
           SDK.paragraph({ parts: ["H"], spaceAfter: 10 }),
@@ -145,5 +146,29 @@ describe("PowerPoint text model (compiled geometry)", () => {
     expect(xml).toContain('<a:spcAft><a:spcPts val="800"/></a:spcAft>');
     // Empty paragraph endParaRPr carries the role font size (32px = 24pt → 2400), not the line height.
     expect(xml).toMatch(/<a:endParaRPr[^>]*sz="2400"[^>]*>/);
+  });
+
+  it("measures authored newlines inside paragraph parts as hard line breaks", async () => {
+    const result = await compileOk(theme, [
+      SDK.text({
+        id: "newlines",
+        frame: [0, 0, 400, 300],
+        textStyle: theme.textStyles.body,
+        padding: 0,
+        text: [
+          SDK.paragraph({ parts: ["First line\nSecond line"], spaceAfter: 10 }),
+          SDK.paragraph({ parts: ["After"] }),
+        ],
+      }),
+    ], { fonts });
+    const paragraphs = textNode(result, "newlines").text.paragraphs;
+    const lines = paragraphs[0].lines;
+    expect(lines.map((line: any) => line.spans.map((span: any) => span.text).join(""))).toEqual(["First line", "Second line"]);
+    expect(lines[1].top - lines[0].top).toBe(48);
+    expect(paragraphs[1].lines[0].top).toBeGreaterThanOrEqual(lines[1].top + 48);
+    const { bytes } = await writePptx({ scene: result.scene, assets: result.assets, fonts }, { deterministic: true });
+    const xml = strFromU8(unzipSync(bytes)["ppt/slides/slide1.xml"]!);
+    expect(xml).toContain("First line");
+    expect(xml).toContain("<a:br/>");
   });
 });

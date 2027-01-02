@@ -13,7 +13,8 @@ beforeAll(async () => {
   fonts = await createTestFonts();
 });
 
-const theme = SDK.Theme({ colors: { ...COLORS } });
+const theme = SDK.defineTheme({
+  id: "native-shapes-test", colors: { ...COLORS } });
 const CONNECTORS = [
   "line", "straightConnector1",
   "bentConnector2", "bentConnector3", "bentConnector4", "bentConnector5",
@@ -41,25 +42,25 @@ describe("native preset shape contract", () => {
   });
 
   it("constructs preset geometry directly and exports prstGeom while path stays custGeom", async () => {
-    const raw = SDK.presetShape({ name: "hexagon", frame: [20, 20, 200, 120] });
+    const raw = SDK.presetShape({ preset: "hexagon", frame: [20, 20, 200, 120] });
     expect(raw.geometry).toEqual({ kind: "preset", name: "hexagon" });
-    expect(SDK.presetShape({ name: "hexagon" }).frame).toBeUndefined();
+    expect(SDK.presetShape({ preset: "hexagon" }).frame).toBeUndefined();
 
     const result = await compileOk(theme, [
       SDK.presetShape({
-        id: "callout", name: "wedgeRectCallout", frame: [20, 20, 280, 150],
+        id: "callout", preset: "wedgeRectCallout", frame: [20, 20, 280, 150],
         textFrame: { text: "Callout", padding: 16, textAlign: "center", verticalAnchor: "middle" },
       }),
       SDK.presetShape({
-        id: "hexagon", name: "hexagon", frame: [320, 20, 220, 150],
+        id: "hexagon", preset: "hexagon", frame: [320, 20, 220, 150],
         textFrame: { text: "Hexagon", padding: 16, textAlign: "center", verticalAnchor: "middle" },
       }),
       SDK.presetShape({
-        id: "star", name: "star4", frame: [580, 20, 200, 200],
-        textFrame: { text: "S", padding: 0, style: { fontSize: 18 }, textAlign: "center", verticalAnchor: "middle" },
+        id: "star", preset: "star4", frame: [580, 20, 200, 200],
+        textFrame: { text: "S", padding: 0, textStyle: { fontSize: 18 }, textAlign: "center", verticalAnchor: "middle" },
       }),
       SDK.presetShape({
-        id: "decision", name: "flowChartDecision", frame: [820, 20, 220, 180],
+        id: "decision", preset: "flowChartDecision", frame: [820, 20, 220, 180],
         textFrame: { text: "Decision", padding: 18, textAlign: "center", verticalAnchor: "middle" },
       }),
       SDK.path({
@@ -86,7 +87,7 @@ describe("native preset shape contract", () => {
 
   it("exports every built-in preset as a native prstGeom", async () => {
     const children = PRESET_SHAPE_NAMES.map((name, index) => SDK.presetShape({
-      name,
+      preset: name,
       frame: [16 + (index % 13) * 96, 16 + Math.floor(index / 13) * 48, 80, 36],
       style: { fill: theme.colors.primary },
     }));
@@ -100,14 +101,14 @@ describe("native preset shape contract", () => {
 
   it("uses the native text rectangle for overflow diagnostics", async () => {
     const ok = await compileOk(theme, [SDK.presetShape({
-      name: "star4", frame: [100, 100, 200, 200],
-      textFrame: { text: "S", padding: 0, style: { fontSize: 24, lineHeight: 1.2 }, textAlign: "center", verticalAnchor: "middle" },
+      preset: "star4", frame: [100, 100, 200, 200],
+      textFrame: { text: "S", padding: 0, textStyle: { fontSize: 24, lineHeight: 1.2 }, textAlign: "center", verticalAnchor: "middle" },
     })], { fonts });
     expect(ok.diagnostics).toEqual([]);
 
     const overflow = await compileDeck(deckOf(theme, [SDK.presetShape({
-      name: "star4", frame: [100, 100, 100, 100],
-      textFrame: { text: "S", padding: 0, style: { fontSize: 24, lineHeight: 1.2 }, textAlign: "center", verticalAnchor: "middle" },
+      preset: "star4", frame: [100, 100, 100, 100],
+      textFrame: { text: "S", padding: 0, textStyle: { fontSize: 24, lineHeight: 1.2 }, textAlign: "center", verticalAnchor: "middle" },
     })]), { fonts });
     expect(overflow.diagnostics.map((item) => item.code)).toContain("LAYOUT_OVERFLOW");
     expect(overflow.diagnostics.find((item) => item.code === "LAYOUT_OVERFLOW")).toMatchObject({ severity: "warning" });
@@ -115,7 +116,7 @@ describe("native preset shape contract", () => {
   });
 
   it("rejects legacy aliases and connector presets", async () => {
-    expect(() => SDK.presetShape({ name: "flowDecision" as any })).toThrow(/Unknown preset shape/);
+    expect(() => SDK.presetShape({ preset: "flowDecision" as any })).toThrow(/Unknown preset shape/);
     const result = await compileDeck(deckOf(theme, [SDK.shape({
       geometry: { kind: "preset", name: "flowDecision" as any }, frame: [20, 20, 200, 120],
     })]), { fonts });
@@ -124,15 +125,15 @@ describe("native preset shape contract", () => {
 
   it("supports typed adjustment names and exports explicit native guides", async () => {
     const typecheck = () => {
-      SDK.presetShape({ name: "wedgeRectCallout", adjustments: { adj1: -20833, adj2: 62500 } });
+      SDK.presetShape({ preset: "wedgeRectCallout", adjustments: { adj1: -20833, adj2: 62500 } });
       // @ts-expect-error wedgeRectCallout has no adj3 adjustment.
-      SDK.presetShape({ name: "wedgeRectCallout", adjustments: { adj3: 1 } });
+      SDK.presetShape({ preset: "wedgeRectCallout", adjustments: { adj3: 1 } });
     };
     void typecheck;
 
     const result = await compileOk(theme, [SDK.presetShape({
       id: "adjusted",
-      name: "wedgeRectCallout",
+      preset: "wedgeRectCallout",
       frame: [40, 40, 320, 180],
       adjustments: { adj2: 50000 },
       style: { fill: theme.colors.primary },
@@ -148,7 +149,7 @@ describe("native preset shape contract", () => {
   it("exports complete native guides when only part of a multi-guide preset is authored", async () => {
     const result = await compileOk(theme, [SDK.presetShape({
       id: "star",
-      name: "star5",
+      preset: "star5",
       frame: [40, 40, 240, 200],
       adjustments: { adj: 19098 },
       style: { fill: theme.colors.primary },
@@ -174,7 +175,7 @@ describe("native preset shape contract", () => {
   it("keeps the native default avLst empty when no adjustments are authored", async () => {
     const result = await compileOk(theme, [SDK.presetShape({
       id: "plain",
-      name: "star5",
+      preset: "star5",
       frame: [40, 40, 240, 200],
       style: { fill: theme.colors.primary },
     })], { fonts });
@@ -189,7 +190,7 @@ describe("native preset shape contract", () => {
   it("defensively completes partial preset adjustments passed directly to the writer", async () => {
     const result = await compileOk(theme, [SDK.presetShape({
       id: "callout",
-      name: "wedgeRectCallout",
+      preset: "wedgeRectCallout",
       frame: [40, 40, 320, 180],
       style: { fill: theme.colors.primary },
     })], { fonts });

@@ -62,14 +62,14 @@ function fontScene(hash = "a".repeat(64)): Scene {
         geometry: { kind: "rect" },
         text: {
           role: "body",
-          align: "start",
+          align: "left",
           verticalAlign: "top",
           inset: { top: 0, right: 0, bottom: 0, left: 0 },
           fit: "fixed",
           contentHeight: 24,
           paragraphs: [{
             role: "body",
-            align: "start",
+            align: "left",
             spaceBefore: 0,
             spaceAfter: 0,
             logicalRuns: [],

@@ -1,4 +1,4 @@
-import { ellipse, group, line, path, roundRect, type AuthorChild, type AuthorChildren, type ColorValue, type PathCommand, type Size } from "@faslide/sdk";
+import { ellipse, group, line, path, roundRect, type AuthorChild, type ColorValue, type PathCommand, type Size } from "@faslide/sdk";
 import theme from "../theme";
 import { TAU, polar, seeded } from "./math";
 
@@ -76,7 +76,7 @@ export interface ModularGridOptions {
   seed?: number;
 }
 
-export function modularGrid({ id, x, y, columns, rows, tileWidth, tileHeight, gap, palette, seed = 31 }: ModularGridOptions): AuthorChildren {
+export function modularGrid({ id, x, y, columns, rows, tileWidth, tileHeight, gap, palette, seed = 31 }: ModularGridOptions): AuthorChild {
   const out: AuthorChild[] = [];
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++) {
@@ -129,7 +129,7 @@ export interface TruchetOptions {
   seed?: number;
 }
 
-export function truchetTiles({ id, x, y, columns, rows, size, gap, palette, seed = 5 }: TruchetOptions): AuthorChildren {
+export function truchetTiles({ id, x, y, columns, rows, size, gap, palette, seed = 5 }: TruchetOptions): AuthorChild {
   const random = seeded(seed);
   const out: AuthorChild[] = [];
   for (let row = 0; row < rows; row++) {
@@ -173,7 +173,7 @@ export interface CellularAutomatonOptions {
   rule?: number;
 }
 
-export function cellularAutomaton({ id, x, y, columns, rows, cell, gap, palette, seed = 29, rule = 30 }: CellularAutomatonOptions): AuthorChildren {
+export function cellularAutomaton({ id, x, y, columns, rows, cell, gap, palette, seed = 29, rule = 30 }: CellularAutomatonOptions): AuthorChild {
   const random = seeded(seed);
   let current = Array.from({ length: columns }, () => random() > 0.42);
   const out: AuthorChild[] = [];

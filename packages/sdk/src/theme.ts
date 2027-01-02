@@ -1,9 +1,8 @@
+import { DEFAULT_THEME_PARTS } from "@faslide/contracts";
 import type { PatternPreset } from "@faslide/contracts";
-
-import { DEFAULT_THEME_PARTS } from "./theme-defaults";
 export type HexColor = `#${string}`;
 
-export interface ThemeRef<Path extends string = string> {
+export interface ThemeRef<Path extends string> {
   readonly $theme: string;
   readonly $path: Path;
 }
@@ -19,7 +18,7 @@ export type ShapeStyleRef = ThemeRef<`shapeStyles.${string}`>;
 export type TableStyleRef = ThemeRef<`tableStyles.${string}`>;
 export type ChartStyleRef = ThemeRef<`chartStyles.${string}`>;
 
-export type ColorValue = HexColor | ThemeRef;
+export type ColorValue = HexColor | ColorRef;
 export type FontValue = FontRef;
 export type SpacingValue = number | SpacingRef;
 export type RadiusValue = number | RadiusRef;
@@ -120,19 +119,18 @@ export interface ShapeStyleInput {
   boxShadow?: ShadowValue;
   glow?: GlowValue;
   borderRadius?: RadiusValue;
-  padding?: Padding;
 }
 
 export type ShapeStyleLike = ShapeStyleInput | ShapeStyleRef;
 
 export interface TableHeaderStyleInput {
   fill?: FillValue;
-  text?: TextStyleLike;
+  textStyle?: TextStyleLike;
 }
 
 export interface TableBodyStyleInput {
   fill?: FillValue;
-  text?: TextStyleLike;
+  textStyle?: TextStyleLike;
   stripeFill?: FillValue;
   stripeRows?: boolean;
 }
@@ -288,17 +286,16 @@ export interface ThemeShapeStyleInput {
   boxShadow?: ThemeShadowValue;
   glow?: ThemeGlowValue;
   borderRadius?: RadiusValue | string;
-  padding?: ThemePadding;
 }
 
 export interface ThemeTableHeaderStyleInput {
   fill?: ThemeFillValue;
-  text?: ThemeTextStyleLike;
+  textStyle?: ThemeTextStyleLike;
 }
 
 export interface ThemeTableBodyStyleInput {
   fill?: ThemeFillValue;
-  text?: ThemeTextStyleLike;
+  textStyle?: ThemeTextStyleLike;
   stripeFill?: ThemeFillValue;
   stripeRows?: boolean;
 }
@@ -357,7 +354,7 @@ export interface ShadowTokenInput {
 }
 
 export interface ChartPalettesInput {
-  categorical?: readonly HexColor[];
+  categorical?: readonly ThemeColorValue[];
 }
 
 export interface ThemeDefinition {
@@ -377,37 +374,46 @@ export interface ThemeDefinition {
   chartStyles?: Record<string, ThemeChartStyleInput>;
 }
 
-export type ThemeInput = Omit<ThemeDefinition, "kind" | "id"> & { id?: string };
+export type ThemeInput = Omit<ThemeDefinition, "kind" | "id"> & { id: string };
 
-export type DefaultColorName =
-  | "background" | "surface" | "text" | "muted" | "primary" | "onPrimary"
-  | "accent" | "onAccent" | "border" | "positive" | "warning" | "danger" | "info";
-export type DefaultFontName = "heading" | "body" | "emphasis" | "mono";
-export type DefaultTextStyleName =
-  | "display" | "h1" | "h2" | "h3" | "eyebrow" | "lead" | "body" | "small"
-  | "caption" | "metric" | "tableHeader" | "tableBody";
-export type DefaultShapeStyleName = "card" | "plain";
-export type DefaultSpacingName = "xs" | "sm" | "md" | "lg" | "xl" | "xxl" | "huge";
-export type DefaultRadiusName = "none" | "sm" | "md" | "lg" | "xl" | "pill";
-export type DefaultStrokeWidthName = "hairline" | "regular" | "strong";
-export type DefaultShadowName = "soft" | "lifted";
+export type DefaultColorName = keyof typeof DEFAULT_THEME_PARTS.colors;
+export type DefaultFontName = keyof typeof DEFAULT_THEME_PARTS.fonts;
+export type DefaultTextStyleName = keyof typeof DEFAULT_THEME_PARTS.textStyles;
+export type DefaultShapeStyleName = keyof typeof DEFAULT_THEME_PARTS.shapeStyles;
+export type DefaultSpacingName = keyof typeof DEFAULT_THEME_PARTS.spacing;
+export type DefaultRadiusName = keyof typeof DEFAULT_THEME_PARTS.radii;
+export type DefaultStrokeWidthName = keyof typeof DEFAULT_THEME_PARTS.strokeWidths;
+export type DefaultShadowName = keyof typeof DEFAULT_THEME_PARTS.shadows;
 
-export interface Theme {
+type NonNullish<T> = [T] extends [undefined] ? {} : NonNullable<T>;
+type KeysOf<T> = keyof NonNullish<T> & string;
+
+/** Key union of a Theme handle, combining built-in defaults with the keys defined by its input. */
+export type ThemeColorKeys<T extends ThemeInput> = DefaultColorName | KeysOf<T["colors"]>;
+export type ThemeFontKeys<T extends ThemeInput> = DefaultFontName | KeysOf<T["fonts"]>;
+export type ThemeSpacingKeys<T extends ThemeInput> = DefaultSpacingName | KeysOf<T["spacing"]>;
+export type ThemeRadiusKeys<T extends ThemeInput> = DefaultRadiusName | KeysOf<T["radii"]>;
+export type ThemeStrokeWidthKeys<T extends ThemeInput> = DefaultStrokeWidthName | KeysOf<T["strokeWidths"]>;
+export type ThemeShadowKeys<T extends ThemeInput> = DefaultShadowName | KeysOf<T["shadows"]>;
+export type ThemeTextStyleKeys<T extends ThemeInput> = DefaultTextStyleName | KeysOf<T["textStyles"]>;
+export type ThemeShapeStyleKeys<T extends ThemeInput> = DefaultShapeStyleName | KeysOf<T["shapeStyles"]>;
+
+export interface Theme<T extends ThemeInput = ThemeInput> {
   readonly kind: "theme";
   readonly id: string;
   readonly definition: ThemeDefinition;
-  readonly colors: Readonly<Record<string, ColorRef>> & Record<DefaultColorName, ColorRef>;
-  readonly fonts: Readonly<Record<string, FontRef>> & Record<DefaultFontName, FontRef>;
-  readonly spacing: Readonly<Record<string, SpacingRef>> & Record<DefaultSpacingName, SpacingRef>;
-  readonly radii: Readonly<Record<string, RadiusRef>> & Record<DefaultRadiusName, RadiusRef>;
-  readonly strokeWidths: Readonly<Record<string, StrokeWidthRef>> & Record<DefaultStrokeWidthName, StrokeWidthRef>;
-  readonly shadows: Readonly<Record<string, ShadowRef>> & Record<DefaultShadowName, ShadowRef>;
-  readonly chartPalettes: { readonly categorical: readonly ThemeRef[] };
-  readonly textStyles: Readonly<Record<string, TextStyleRef>> & Record<DefaultTextStyleName, TextStyleRef>;
-  readonly shapeStyles: Readonly<Record<string, ShapeStyleRef>> & Record<DefaultShapeStyleName, ShapeStyleRef>;
-  readonly tableStyles: Readonly<Record<string, TableStyleRef>>;
-  readonly chartStyles: Readonly<Record<string, ChartStyleRef>>;
+  readonly colors: { readonly [K in ThemeColorKeys<T>]: ColorRef };
+  readonly fonts: { readonly [K in ThemeFontKeys<T>]: FontRef };
+  readonly spacing: { readonly [K in ThemeSpacingKeys<T>]: SpacingRef };
+  readonly radii: { readonly [K in ThemeRadiusKeys<T>]: RadiusRef };
+  readonly strokeWidths: { readonly [K in ThemeStrokeWidthKeys<T>]: StrokeWidthRef };
+  readonly shadows: { readonly [K in ThemeShadowKeys<T>]: ShadowRef };
+  readonly textStyles: { readonly [K in ThemeTextStyleKeys<T>]: TextStyleRef };
+  readonly shapeStyles: { readonly [K in ThemeShapeStyleKeys<T>]: ShapeStyleRef };
+  readonly tableStyles: { readonly [K in KeysOf<T["tableStyles"]>]: TableStyleRef };
+  readonly chartStyles: { readonly [K in KeysOf<T["chartStyles"]>]: ChartStyleRef };
 }
+
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
@@ -421,15 +427,18 @@ function uniqueKeys(...groups: readonly (readonly string[])[]): string[] {
   return [...new Set(groups.flat())];
 }
 
-function makeRefs(themeId: string, group: string, keys: readonly string[]): Record<string, ThemeRef> {
-  const out: Record<string, ThemeRef> = Object.create(null);
+function makeRefs(themeId: string, group: string, keys: readonly string[]): Record<string, ThemeRef<string>> {
+  const out: Record<string, ThemeRef<string>> = Object.create(null);
   for (const key of keys) out[key] = Object.freeze({ $theme: themeId, $path: `${group}.${key}` });
   return Object.freeze(out);
 }
 
-export function Theme(input: ThemeInput): Theme {
-  const source = isRecord(input) ? input : {};
-  const id = typeof source.id === "string" && source.id.trim() ? source.id.trim() : "default";
+/** Define a typed design-token theme. Handles expose only built-in and authored keys. */
+export function defineTheme<const T extends ThemeInput>(input: T): Theme<T> {
+  const source = (isRecord(input) ? input : {}) as unknown as Record<string, any>;
+  const rawId = typeof source.id === "string" ? source.id.trim() : "";
+  if (!rawId) throw new TypeError("defineTheme requires a non-empty id.");
+  const id = rawId;
   const definition: ThemeDefinition = {
     kind: "theme",
     id,
@@ -447,24 +456,20 @@ export function Theme(input: ThemeInput): Theme {
     ...(source.chartStyles !== undefined ? { chartStyles: source.chartStyles as Record<string, ThemeChartStyleInput> } : {}),
   };
 
-  const palette = definition.chartPalettes?.categorical ?? [];
-  const handle: Theme = {
+  const handle = {
     kind: "theme",
     id,
     definition: Object.freeze(definition),
-    colors: makeRefs(id, "colors", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.colors), keysOf(definition.colors))) as Theme["colors"],
-    fonts: makeRefs(id, "fonts", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.fonts), keysOf(definition.fonts))) as Theme["fonts"],
-    spacing: makeRefs(id, "spacing", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.spacing), keysOf(definition.spacing))) as Theme["spacing"],
-    radii: makeRefs(id, "radii", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.radii), keysOf(definition.radii))) as Theme["radii"],
-    strokeWidths: makeRefs(id, "strokeWidths", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.strokeWidths), keysOf(definition.strokeWidths))) as Theme["strokeWidths"],
-    shadows: makeRefs(id, "shadows", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.shadows), keysOf(definition.shadows))) as Theme["shadows"],
-    chartPalettes: Object.freeze({
-      categorical: Object.freeze(palette.map((_color, index) => Object.freeze({ $theme: id, $path: `chartPalettes.categorical.${index}` }))),
-    }),
-    textStyles: makeRefs(id, "textStyles", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.textStyles), keysOf(definition.textStyles))) as Theme["textStyles"],
-    shapeStyles: makeRefs(id, "shapeStyles", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.shapeStyles), keysOf(definition.shapeStyles))) as Theme["shapeStyles"],
-    tableStyles: makeRefs(id, "tableStyles", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.tableStyles), keysOf(definition.tableStyles))) as Theme["tableStyles"],
-    chartStyles: makeRefs(id, "chartStyles", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.chartStyles), keysOf(definition.chartStyles))) as Theme["chartStyles"],
-  };
+    colors: makeRefs(id, "colors", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.colors), keysOf(definition.colors))),
+    fonts: makeRefs(id, "fonts", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.fonts), keysOf(definition.fonts))),
+    spacing: makeRefs(id, "spacing", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.spacing), keysOf(definition.spacing))),
+    radii: makeRefs(id, "radii", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.radii), keysOf(definition.radii))),
+    strokeWidths: makeRefs(id, "strokeWidths", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.strokeWidths), keysOf(definition.strokeWidths))),
+    shadows: makeRefs(id, "shadows", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.shadows), keysOf(definition.shadows))),
+    textStyles: makeRefs(id, "textStyles", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.textStyles), keysOf(definition.textStyles))),
+    shapeStyles: makeRefs(id, "shapeStyles", uniqueKeys(Object.keys(DEFAULT_THEME_PARTS.shapeStyles), keysOf(definition.shapeStyles))),
+    tableStyles: makeRefs(id, "tableStyles", keysOf(definition.tableStyles)),
+    chartStyles: makeRefs(id, "chartStyles", keysOf(definition.chartStyles)),
+  } as unknown as Theme<T>;
   return Object.freeze(handle);
 }

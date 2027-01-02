@@ -1,10 +1,10 @@
-import { Slide, rect } from "@faslide/sdk";
+import { defineSlide, rect } from "@faslide/sdk";
 import theme from "../theme";
 import { castNode } from "../ui/cast";
 import { typeNode } from "../ui/type";
 
 export function colorSlide() {
-  return Slide({
+  return defineSlide({
     id: "color",
     transition: { effect: "morph", duration: 1200 },
     notes:
@@ -48,7 +48,7 @@ export function colorSlide() {
         text: "MORPH",
         fontSize: 28,
         color: theme.colors.coral!,
-        textAlign: "end",
+        textAlign: "right",
         lineHeight: 1.0,
         letterSpacing: 1.2,
       }),

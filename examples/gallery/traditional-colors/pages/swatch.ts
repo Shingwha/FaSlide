@@ -1,4 +1,4 @@
-import { rect, Slide, text } from "@faslide/sdk";
+import { rect, defineSlide, type Slide, text } from "@faslide/sdk";
 import { COLORS, type ColorEntry } from "../data/colors";
 import { contrastOn, rgbText, tones } from "../lib/color";
 import { CONTENT_W, MARGIN, pageChrome } from "../ui/frame";
@@ -14,7 +14,7 @@ export function swatchSlide(entry: ColorEntry, index: number): Slide {
   const number = String(index + 1).padStart(2, "0");
   const id = entry.id;
   const micro = { base: theme.textStyles.micro!, color: fg };
-  return Slide({
+  return defineSlide({
     id,
     transition: { effect: "fade" },
     background: entry.hex,
@@ -31,14 +31,14 @@ export function swatchSlide(entry: ColorEntry, index: number): Slide {
         footerRight: "FASLIDE / 2026",
         color: fg,
       }),
-      text({ id: `${id}-name`, frame: [MARGIN - 8, 136, 820, 340], text: entry.name, style: { base: theme.textStyles.name, color: fg } }),
-      text({ id: `${id}-latin`, frame: [MARGIN, 486, 700, 40], text: entry.latin, style: { base: theme.textStyles.latin, color: fg } }),
-      text({ id: `${id}-values`, frame: [MARGIN, 532, 760, 28], text: `${entry.hex} · RGB ${rgbText(entry.hex)}`, style: { base: theme.textStyles.value, color: fg }, opacity: 0.86 }),
+      text({ id: `${id}-name`, frame: [MARGIN - 8, 136, 820, 340], text: entry.name, textStyle: { base: theme.textStyles.name, color: fg } }),
+      text({ id: `${id}-latin`, frame: [MARGIN, 486, 700, 40], text: entry.latin, textStyle: { base: theme.textStyles.latin, color: fg } }),
+      text({ id: `${id}-values`, frame: [MARGIN, 532, 760, 28], text: `${entry.hex} · RGB ${rgbText(entry.hex)}`, textStyle: { base: theme.textStyles.value, color: fg }, opacity: 0.86 }),
       rect({ id: `${id}-rule`, frame: [MARGIN, 586, CONTENT_W, 2], style: { fill: fg, stroke: "none" }, opacity: 0.3 }),
-      text({ id: `${id}-quote`, frame: [MARGIN, 620, CONTENT_W, 80], text: entry.quote.text, style: { base: theme.textStyles.quote, color: fg } }),
-      text({ id: `${id}-source`, frame: [MARGIN, 712, 640, 30], text: entry.quote.source, style: { base: theme.textStyles.source, color: fg }, opacity: 0.78 }),
-      text({ id: `${id}-note`, frame: [MARGIN, 776, 820, 90], text: entry.note, style: { base: theme.textStyles.note, color: fg }, opacity: 0.9 }),
-      text({ id: `${id}-tones-label`, frame: [MARGIN, 926, 400, 24], text: "浓淡 / TONES", style: micro, opacity: 0.78 }),
+      text({ id: `${id}-quote`, frame: [MARGIN, 620, CONTENT_W, 80], text: entry.quote.text, textStyle: { base: theme.textStyles.quote, color: fg } }),
+      text({ id: `${id}-source`, frame: [MARGIN, 712, 640, 30], text: entry.quote.source, textStyle: { base: theme.textStyles.source, color: fg }, opacity: 0.78 }),
+      text({ id: `${id}-note`, frame: [MARGIN, 776, 820, 90], text: entry.note, textStyle: { base: theme.textStyles.note, color: fg }, opacity: 0.9 }),
+      text({ id: `${id}-tones-label`, frame: [MARGIN, 926, 400, 24], text: "浓淡 / TONES", textStyle: micro, opacity: 0.78 }),
       ...tones(entry.hex, ink, paper).flatMap((tone, step) => {
         const x = MARGIN + step * (TONE_W + 24);
         return [
@@ -48,7 +48,7 @@ export function swatchSlide(entry: ColorEntry, index: number): Slide {
             style: { fill: tone, stroke: { color: fg, width: 1, opacity: 0.35 } },
             animation: { effect: "fade", start: "withPrevious", delay: step * 90, duration: 500 },
           }),
-          text({ id: `${id}-tone-hex-${step}`, frame: [x, TONE_Y + 122, TONE_W, 20], text: tone, style: { base: theme.textStyles.micro!, fontSize: 13, color: fg }, opacity: 0.66 }),
+          text({ id: `${id}-tone-hex-${step}`, frame: [x, TONE_Y + 122, TONE_W, 20], text: tone, textStyle: { base: theme.textStyles.micro!, fontSize: 13, color: fg }, opacity: 0.66 }),
         ];
       }),
     ],

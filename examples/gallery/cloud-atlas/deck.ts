@@ -1,4 +1,4 @@
-import { Presentation, Section } from "@faslide/sdk";
+import { definePresentation, defineSection } from "@faslide/sdk";
 import { genera } from "./data/genera";
 import { colophonSlide } from "./pages/colophon";
 import { coverSlide } from "./pages/cover";
@@ -7,7 +7,7 @@ import { overviewSlide } from "./pages/overview";
 import theme from "./theme";
 
 export function makeDeck() {
-  return Presentation({
+  return definePresentation({
     title: "CLOUD ATLAS",
     author: "FaSlide",
     subject: "A pocket field guide to the ten WMO cloud genera, illustrated with stylized native PowerPoint shapes.",
@@ -15,7 +15,7 @@ export function makeDeck() {
     theme,
     size: { width: 900, height: 1200 },
     fontEmbedding: "subset",
-    sections: [Section({
+    sections: [defineSection({
       id: "cloud-atlas",
       title: "CLOUD ATLAS",
       slides: [

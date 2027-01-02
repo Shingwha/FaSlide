@@ -16,16 +16,17 @@ beforeAll(async () => {
 
 describe("exported package XML", () => {
   it("keeps every XML part well-formed, including ChartEx legends and area outline overlays", async () => {
-    const theme = S.Theme({ colors: { ...COLORS } });
+    const theme = S.defineTheme({
+  id: "pptx-xml-wellformed-test", colors: { ...COLORS } });
     const result = await compileOk(theme, [
       S.chart({
-        id: "tree", type: "treemap", name: "Budget", title: "Budget",
+        id: "tree", type: "treemap", seriesName: "Budget", title: "Budget",
         showLegend: true, legendPosition: "bottom",
         nodes: [{ name: "Root", children: [{ name: "A", value: 1 }, { name: "B", value: 2 }] }],
         frame: [20, 20, 320, 220],
       }),
       S.chart({
-        id: "sun", type: "sunburst", name: "Habitats", title: "Habitats",
+        id: "sun", type: "sunburst", seriesName: "Habitats", title: "Habitats",
         showLegend: true, legendPosition: "right",
         nodes: [{ name: "Root", children: [{ name: "A", children: [{ name: "A1", value: 1 }, { name: "A2", value: 2 }] }, { name: "B", value: 3 }] }],
         frame: [360, 20, 320, 220],

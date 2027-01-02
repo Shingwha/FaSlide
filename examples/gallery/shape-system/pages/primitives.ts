@@ -178,19 +178,19 @@ export function primitivesSlide() {
     const x = 64 + column * 486;
     const y = 218 + row * 390;
     nodes.push(box(`prim-card-${card.id}`, x, y, 466, 370, { fill: theme.colors.surface, stroke: theme.colors.line, width: 1.5, radius: 32 }));
-    nodes.push(text({ id: `prim-label-${card.id}`, frame: [x + 32, y + 28, 300, 18], text: card.label, style: { base: theme.textStyles.labelStrong, color: card.accent } }));
-    nodes.push(text({ id: `prim-index-${card.id}`, frame: [x + 402, y + 28, 32, 22], text: `0${index + 1}`, style: { base: theme.textStyles.label, fontSize: 14 }, textAlign: "end" }));
-    nodes.push(text({ id: `prim-cjk-${card.id}`, frame: [x + 32, y + 50, 200, 32], text: card.cjk, style: { base: theme.textStyles.cjkTitle, fontSize: 22, fontWeight: "bold" } }));
+    nodes.push(text({ id: `prim-label-${card.id}`, frame: [x + 32, y + 28, 300, 18], text: card.label, textStyle: { base: theme.textStyles.labelStrong, color: card.accent } }));
+    nodes.push(text({ id: `prim-index-${card.id}`, frame: [x + 402, y + 28, 32, 22], text: `0${index + 1}`, textStyle: { base: theme.textStyles.label, fontSize: 14 }, textAlign: "right" }));
+    nodes.push(text({ id: `prim-cjk-${card.id}`, frame: [x + 32, y + 50, 200, 32], text: card.cjk, textStyle: { base: theme.textStyles.cjkTitle, fontSize: 22, fontWeight: "bold" } }));
     nodes.push(card.primitive(x, y));
-    nodes.push(text({ id: `prim-caption-${card.id}`, frame: [x + 26, y + 288, 150, 18], text: card.primitiveCaption, style: { base: theme.textStyles.label, fontSize: 10, letterSpacing: 1.2 }, textAlign: "center" }));
+    nodes.push(text({ id: `prim-caption-${card.id}`, frame: [x + 26, y + 288, 150, 18], text: card.primitiveCaption, textStyle: { base: theme.textStyles.label, fontSize: 10, letterSpacing: 1.2 }, textAlign: "center" }));
     card.minis.forEach((mini, miniIndex) => {
       const tx = x + 180 + miniIndex * 82;
       const ty = y + 150;
       nodes.push(box(`prim-tile-${card.id}-${miniIndex}`, tx, ty, 72, 72, { fill: theme.colors.tint, radius: 20 }));
       nodes.push(...mini.build(`prim-mini-${card.id}-${miniIndex}`, tx, ty));
-      nodes.push(text({ id: `prim-mini-label-${card.id}-${miniIndex}`, frame: [tx - 4, ty + 78, 80, 18], text: mini.label, style: { base: theme.textStyles.label, fontSize: 9, letterSpacing: 1.2 }, textAlign: "center" }));
+      nodes.push(text({ id: `prim-mini-label-${card.id}-${miniIndex}`, frame: [tx - 4, ty + 78, 80, 18], text: mini.label, textStyle: { base: theme.textStyles.label, fontSize: 9, letterSpacing: 1.2 }, textAlign: "center" }));
     });
-    nodes.push(text({ id: `prim-foot-${card.id}`, frame: [x + 32, y + 326, 402, 22], text: card.caption, style: { base: theme.textStyles.small, color: theme.colors.muted } }));
+    nodes.push(text({ id: `prim-foot-${card.id}`, frame: [x + 32, y + 326, 402, 22], text: card.caption, textStyle: { base: theme.textStyles.small, color: theme.colors.muted } }));
   });
 
   return shotSlide({

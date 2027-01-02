@@ -226,7 +226,7 @@ class SlideEmitter {
   private equationNodeXml(node: SceneEquationNode, opacityMultiplier = 1): string {
     if (opacityMultiplier < 0.9995) throw new PptxUnsupportedError(`组合透明度无法应用到原生公式节点 ${node.id}`);
     const id = this.eidFor(node.id);
-    const align = node.align === "start" ? "left" : node.align === "end" ? "right" : "center";
+    const align = node.align ?? "center";
     const jc = align === "left" ? "left" : align === "right" ? "right" : "center";
     const color = node.color.replace(/^#/, "").toUpperCase();
     const size = centipointsFromPx(node.fontSize);

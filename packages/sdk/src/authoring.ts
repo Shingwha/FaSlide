@@ -22,8 +22,8 @@ import type {
   PageSizeInput,
   PathCommand,
   PointInput,
-  Rect,
   Size,
+  SizeInput,
   TextAlign,
   TextAutoSize,
   TransitionSpec,
@@ -55,7 +55,7 @@ export interface VisualProps extends Animated {
 }
 
 export interface BackgroundPicture {
-  image: string;
+  src: string;
   objectFit?: "cover" | "contain";
   crop?: { left?: number; top?: number; right?: number; bottom?: number };
   opacity?: number;
@@ -74,9 +74,7 @@ export type InlineTextStyle = Pick<
   | "textDecoration"
 >;
 
-export type SpanProps = InlineTextStyle;
-
-export interface InlineSpan extends SpanProps {
+export interface InlineSpan extends InlineTextStyle {
   kind: "span";
   text: string;
 }
@@ -97,22 +95,43 @@ export interface ListInput {
 export interface Paragraph {
   kind: "paragraph";
   parts: readonly InlinePart[];
-  style?: TextStyleLike;
-  align?: TextAlign;
+  textStyle?: TextStyleLike;
+  textAlign?: TextAlign;
   list?: ListInput;
   spaceBefore?: number;
   spaceAfter?: number;
 }
 
+export type ParagraphInput = Omit<Paragraph, "kind">;
+
 export type TextContent = string | Paragraph | readonly (string | Paragraph)[];
 
 export interface TextFrame {
   text: TextContent;
-  style?: TextStyleLike;
+  textStyle?: TextStyleLike;
   padding?: Padding;
   textAlign?: TextAlign;
   verticalAnchor?: VerticalAnchor;
   autoSize?: TextAutoSize;
+}
+
+/** Authoring geometry for lines. The compiler derives the frame and direction flips. */
+export interface LineGeometry {
+  kind: "line";
+  from: PointInput;
+  to: PointInput;
+  startArrow?: ArrowType;
+  endArrow?: ArrowType;
+}
+
+/** Authoring geometry for connectors. The compiler derives frame, route and native binding. */
+export interface ConnectorGeometry {
+  kind: "connector";
+  routing?: ConnectorRouting;
+  from: ConnectorAnchorInput;
+  to: ConnectorAnchorInput;
+  startArrow?: ArrowType;
+  endArrow?: ArrowType;
 }
 
 export type GeometryInput =
@@ -121,8 +140,8 @@ export type GeometryInput =
   | { kind: "ellipse" }
   | { kind: "preset"; name: PresetShapeName; adjustments?: Readonly<Record<string, number>> }
   | { kind: "path"; viewBox: Size; commands: readonly PathCommand[] }
-  | { kind: "line"; flipH?: boolean; flipV?: boolean; startArrow?: ArrowType; endArrow?: ArrowType }
-  | { kind: "connector"; routing?: ConnectorRouting; from: ConnectorAnchorInput; to: ConnectorAnchorInput; startArrow?: ArrowType; endArrow?: ArrowType }
+  | LineGeometry
+  | ConnectorGeometry
   | { kind: "boolean"; op: BooleanOperation; shapes: readonly Shape[] };
 
 export type ConnectorAnchorInput =
@@ -132,26 +151,30 @@ export type ConnectorAnchorInput =
 
 export interface Shape extends VisualProps {
   kind: "shape";
-  frame?: Rect;
-  size?: Size;
+  frame?: FrameInput;
+  size?: SizeInput;
   geometry: GeometryInput;
   style?: ShapeStyleLike;
   textFrame?: TextFrame;
 }
 
-export type ShapeInput = Omit<Shape, "kind" | "frame"> & {
-  frame?: FrameInput;
-};
+export type ShapeInput = Omit<Shape, "kind">;
 
-export type TextInput = Omit<Shape, "kind" | "geometry" | "style" | "textFrame" | "frame"> & {
+export interface Text extends VisualProps {
+  kind: "text";
   frame?: FrameInput;
+  size?: SizeInput;
   text: TextContent;
-  style?: TextStyleLike;
+  textStyle?: TextStyleLike;
   padding?: Padding;
   textAlign?: TextAlign;
   verticalAnchor?: VerticalAnchor;
   autoSize?: TextAutoSize;
-};
+  /** Optional box appearance (fill, border, shadow, radius). Text typography lives in textStyle. */
+  style?: ShapeStyleLike;
+}
+
+export type TextInput = Omit<Text, "kind">;
 
 export interface PictureStyle {
   stroke?: StrokeValue;
@@ -168,36 +191,32 @@ export type PictureClip =
 export interface Picture extends VisualProps {
   kind: "picture";
   src: string;
-  frame?: Rect;
-  size?: Size;
+  frame?: FrameInput;
+  size?: SizeInput;
   objectFit?: "cover" | "contain";
   crop?: { left?: number; top?: number; right?: number; bottom?: number };
   alt?: string;
   style?: PictureStyle;
 }
 
-export type PictureInput = Omit<Picture, "kind" | "frame"> & {
-  frame?: FrameInput;
-};
+export type PictureInput = Omit<Picture, "kind">;
 
 export interface Equation extends Identified {
   kind: "equation";
   latex: string;
-  frame?: Rect;
-  size?: Size;
+  frame?: FrameInput;
+  size?: SizeInput;
   fontSize?: number;
   color?: ColorValue;
   textAlign?: TextAlign;
   opacity?: number;
 }
 
-export type EquationInput = Omit<Equation, "kind" | "frame"> & {
-  frame?: FrameInput;
-};
+export type EquationInput = Omit<Equation, "kind">;
 
 export interface TableColumn {
   width?: number;
-  align?: TextAlign;
+  textAlign?: TextAlign;
 }
 
 export interface TableCellBorders {
@@ -210,8 +229,8 @@ export interface TableCellBorders {
 export interface Cell {
   kind: "cell";
   text: TextContent;
-  style?: TextStyleLike;
-  align?: TextAlign;
+  textStyle?: TextStyleLike;
+  textAlign?: TextAlign;
   verticalAnchor?: VerticalAnchor;
   fill?: FillValue;
   colSpan?: number;
@@ -222,21 +241,22 @@ export interface Cell {
 
 export type CellInput = Omit<Cell, "kind">;
 
+/** Table rows accept built cells or plain strings/objects. */
+export type TableRowCell = string | CellInput;
+
 export interface Table extends Animated {
   kind: "table";
-  frame?: Rect;
-  size?: Size;
+  frame?: FrameInput;
+  size?: SizeInput;
   columns: readonly (number | TableColumn)[];
-  rows: readonly (readonly Cell[])[];
+  rows: readonly (readonly TableRowCell[])[];
   style?: TableStyleLike;
   headerRows?: number;
   rowHeights?: readonly number[];
   border?: StrokeValue;
 }
 
-export type TableInput = Omit<Table, "kind" | "frame"> & {
-  frame?: FrameInput;
-};
+export type TableInput = Omit<Table, "kind">;
 
 export interface Series {
   name: string;
@@ -275,14 +295,13 @@ export interface ChartCommon {
   legendPosition?: "top" | "bottom" | "right";
   showDataLabels?: boolean;
   style?: ChartStyleLike;
-  yAxis?: ChartYAxis;
 }
 
 export type ClassicChartType =
   | "column" | "bar" | "line" | "area" | "pie" | "doughnut"
   | "scatter" | "bubble" | "radar" | "candlestick" | "waterfall" | "combo";
 
-export type ClassicChartSpec = ChartCommon & (
+export type ClassicChartSpec = ChartCommon & { yAxis?: ChartYAxis } & (
   | { type: "column" | "bar" | "line" | "area" | "waterfall"; categories: readonly string[]; series: readonly Series[] }
   | { type: "pie" | "doughnut"; categories: readonly string[]; series: readonly [Series]; pointColors?: readonly ColorValue[] }
   | { type: "scatter"; series: readonly XYSeries[] }
@@ -303,31 +322,24 @@ export interface HierarchyNode {
 export interface HierarchyChartSpec extends ChartCommon {
   type: "treemap" | "sunburst";
   nodes: readonly HierarchyNode[];
-  name?: string;
+  /** Chart-level series/value column name (PowerPoint ChartEx). Does not name the node. */
+  seriesName?: string;
   labelContent?: "category" | "value";
   maxDepth?: number;
 }
 
 export type ChartSpec = ClassicChartSpec | HierarchyChartSpec;
 
-export interface Chart extends Animated {
-  kind: "chart";
-  frame?: Rect;
-  size?: Size;
-  spec: ChartSpec;
-}
+export type Chart = Animated & { kind: "chart"; frame?: FrameInput; size?: SizeInput } & ChartSpec;
+export type ChartInput = Animated & { frame?: FrameInput; size?: SizeInput } & ChartSpec;
 
-export type ChartInput = Omit<Chart, "kind" | "frame" | "spec"> & ChartSpec & {
-  frame?: FrameInput;
-};
-
-export type ContainerAlign = "flex-start" | "flex-end" | "center" | "stretch" | "start" | "end";
-export type ContainerJustify = "flex-start" | "flex-end" | "center" | "space-between" | "space-around" | "start" | "end";
+export type ContainerAlign = "flex-start" | "flex-end" | "center" | "stretch";
+export type ContainerJustify = "flex-start" | "flex-end" | "center" | "space-between" | "space-around";
 
 export interface Container extends Identified {
   kind: "container";
-  frame?: Rect;
-  size?: Size;
+  frame?: FrameInput;
+  size?: SizeInput;
   display: "flex" | "grid";
   flexDirection?: "row" | "column";
   gap?: SpacingValue;
@@ -337,28 +349,22 @@ export interface Container extends Identified {
   justifyContent?: ContainerJustify;
   gridTemplateColumns?: string;
   padding?: Padding;
-  children: AuthorChildren;
+  children: AuthorChild;
 }
 
-export type ContainerInput = Omit<Container, "kind" | "frame" | "children"> & {
-  frame?: FrameInput;
-  children: AuthorChildren;
-};
+export type ContainerInput = Omit<Container, "kind">;
 
 export interface Group extends VisualProps {
   kind: "group";
-  frame?: Rect;
-  size?: Size;
-  children: AuthorChildren;
+  frame?: FrameInput;
+  size?: SizeInput;
+  children: AuthorChild;
 }
 
-export type GroupInput = Omit<Group, "kind" | "frame"> & {
-  frame?: FrameInput;
-};
+export type GroupInput = Omit<Group, "kind">;
 
-export type AuthorNode = Shape | Picture | Equation | Table | Chart | Group | Container;
+export type AuthorNode = Text | Shape | Picture | Equation | Table | Chart | Group | Container;
 export type AuthorChild = AuthorNode | false | null | undefined | readonly AuthorChild[];
-export type AuthorChildren = AuthorChild | readonly AuthorChildren[];
 
 export interface DeckDefaults {
   background?: BackgroundInput;
@@ -380,10 +386,10 @@ export interface Slide {
   background?: BackgroundInput;
   notes?: string;
   transition?: TransitionSpec;
-  children: AuthorChildren;
+  children: AuthorChild;
 }
 
-export type SlideInput = Omit<Slide, "kind" | "children"> & { children?: AuthorChildren };
+export type SlideInput = Omit<Slide, "kind" | "children"> & { children?: AuthorChild };
 
 export interface Presentation {
   kind: "presentation";
@@ -405,14 +411,6 @@ export type PresentationInput = Omit<Presentation, "kind" | "schemaVersion" | "t
   sections: readonly Section[];
 };
 
-export type ShapeProps = Omit<ShapeInput, "geometry">;
-export type LineInput = Omit<ShapeInput, "geometry" | "textFrame" | "size" | "frame"> & {
-  from: PointInput;
-  to: PointInput;
-  startArrow?: ArrowType;
-  endArrow?: ArrowType;
-};
-
 export interface ConnectorInput extends VisualProps {
   from: ConnectorAnchorInput;
   to: ConnectorAnchorInput;
@@ -422,22 +420,136 @@ export interface ConnectorInput extends VisualProps {
   style?: ShapeStyleLike;
 }
 
-function toRect(input: FrameInput): Rect {
-  if (Array.isArray(input)) {
-    const tuple = input as readonly [number, number, number, number];
-    return { left: tuple[0], top: tuple[1], width: tuple[2], height: tuple[3] };
-  }
-  return { ...(input as Rect) };
+export interface BooleanInput extends VisualProps {
+  op: BooleanOperation;
+  shapes: readonly Shape[];
+  style?: ShapeStyleLike;
 }
 
-function frameFields(input: { frame?: FrameInput; size?: Size }): { frame?: Rect; size?: Size } {
-  if (input.frame !== undefined && input.size !== undefined) {
-    throw new TypeError("Provide either frame or size, not both.");
-  }
-  const out: { frame?: Rect; size?: Size } = {};
-  if (input.frame !== undefined) out.frame = toRect(input.frame);
-  if (input.size !== undefined) out.size = { ...input.size };
-  return out;
+export interface LineInput extends VisualProps {
+  from: PointInput;
+  to: PointInput;
+  startArrow?: ArrowType;
+  endArrow?: ArrowType;
+  style?: ShapeStyleLike;
+}
+
+export function paragraph(input: ParagraphInput): Paragraph {
+  const { parts, ...rest } = input;
+  return { ...rest, kind: "paragraph", parts: Array.isArray(parts) ? [...parts] : parts };
+}
+
+export function span(text: string, props: InlineTextStyle = {}): InlineSpan {
+  return { ...props, kind: "span", text };
+}
+
+export function inlineMath(latex: string): InlineMath {
+  return { kind: "inlineMath", latex };
+}
+
+export function text(input: TextInput): Text {
+  return { ...input, kind: "text" };
+}
+
+export function shape(input: ShapeInput): Shape {
+  return { ...input, kind: "shape" };
+}
+
+export function rect(input: Omit<ShapeInput, "geometry"> = {}): Shape {
+  return shape({ ...input, geometry: { kind: "rect" } });
+}
+
+export function roundRect(input: Omit<ShapeInput, "geometry"> = {}): Shape {
+  return shape({ ...input, geometry: { kind: "roundRect" } });
+}
+
+export function ellipse(input: Omit<ShapeInput, "geometry"> = {}): Shape {
+  return shape({ ...input, geometry: { kind: "ellipse" } });
+}
+
+export function path(input: Omit<ShapeInput, "geometry"> & { viewBox: Size; commands: readonly PathCommand[] }): Shape {
+  const { viewBox, commands, ...rest } = input;
+  return shape({ ...rest, geometry: { kind: "path", viewBox, commands } });
+}
+
+export function presetShape<N extends PresetShapeName>(
+  input: Omit<ShapeInput, "geometry"> & { preset: N; adjustments?: PresetAdjustmentValues<N> },
+): Shape {
+  const { preset, adjustments, ...rest } = input;
+  if (!isPresetShapeName(preset)) throw new TypeError(`Unknown preset shape: ${String(preset)}`);
+  return shape({ ...rest, geometry: { kind: "preset", name: preset, ...(adjustments ? { adjustments: adjustments as Record<string, number> } : {}) } });
+}
+
+export function line(input: LineInput): Shape {
+  const { from, to, startArrow, endArrow, ...rest } = input;
+  return shape({
+    ...rest,
+    geometry: {
+      kind: "line",
+      from,
+      to,
+      ...(startArrow !== undefined ? { startArrow } : {}),
+      ...(endArrow !== undefined ? { endArrow } : {}),
+    },
+  });
+}
+
+export function connector(input: ConnectorInput): Shape {
+  const { from, to, routing, startArrow, endArrow, ...rest } = input;
+  return shape({
+    ...rest,
+    geometry: {
+      kind: "connector",
+      ...(routing !== undefined ? { routing } : {}),
+      from,
+      to,
+      ...(startArrow !== undefined ? { startArrow } : {}),
+      ...(endArrow !== undefined ? { endArrow } : {}),
+    },
+  });
+}
+
+export function booleanOp(input: BooleanInput): Shape {
+  const { op, shapes, ...rest } = input;
+  return shape({ ...rest, geometry: { kind: "boolean", op, shapes: [...shapes] } });
+}
+
+export function picture(input: PictureInput): Picture {
+  return { ...input, kind: "picture" };
+}
+
+export function equation(input: EquationInput): Equation {
+  return { ...input, kind: "equation" };
+}
+
+export function cell(input: CellInput): Cell {
+  return { ...input, kind: "cell" };
+}
+
+export function table(input: TableInput): Table {
+  return { ...input, kind: "table" };
+}
+
+export function chart(input: ChartInput): Chart {
+  return { ...input, kind: "chart" } as Chart;
+}
+
+export function group(input: GroupInput): Group {
+  const { children, ...rest } = input;
+  return { ...rest, kind: "group", children: children ?? [] };
+}
+
+export function container(input: ContainerInput): Container {
+  const { children, ...rest } = input;
+  return { ...rest, kind: "container", children: children ?? [] };
+}
+
+export function defineSection(input: SectionInput): Section {
+  return { ...input, kind: "section", slides: [...input.slides] };
+}
+
+export function defineSlide(input: SlideInput): Slide {
+  return { ...input, kind: "slide", children: input.children ?? [] };
 }
 
 function pageSize(input: PageSizeInput | undefined): Size | undefined {
@@ -451,161 +563,7 @@ function themeDefinition(theme: Theme | ThemeDefinition): ThemeDefinition {
   return "definition" in theme ? theme.definition : theme;
 }
 
-export function paragraph(input: Omit<Paragraph, "kind">): Paragraph {
-  const { parts, ...rest } = input;
-  return { ...rest, kind: "paragraph", parts: Array.isArray(parts) ? [...parts] : parts };
-}
-
-export function span(text: string, props: SpanProps = {}): InlineSpan {
-  return { ...props, kind: "span", text };
-}
-
-export function inlineMath(latex: string): InlineMath {
-  return { kind: "inlineMath", latex };
-}
-
-export function text(input: TextInput): Shape {
-  const { frame, size, text: content, style, padding, textAlign, verticalAnchor, autoSize, ...rest } = input;
-  return {
-    ...rest,
-    kind: "shape",
-    ...frameFields({ frame, size }),
-    geometry: { kind: "rect" },
-    textFrame: {
-      text: content,
-      ...(style !== undefined ? { style } : {}),
-      ...(padding !== undefined ? { padding } : {}),
-      ...(textAlign !== undefined ? { textAlign } : {}),
-      ...(verticalAnchor !== undefined ? { verticalAnchor } : {}),
-      ...(autoSize !== undefined ? { autoSize } : {}),
-    },
-  };
-}
-
-export function shape(input: ShapeInput): Shape {
-  const { frame, ...rest } = input;
-  return { ...rest, kind: "shape", ...frameFields({ frame, size: rest.size }) };
-}
-
-export function rect(input: ShapeProps = {}): Shape {
-  return shape({ ...input, geometry: { kind: "rect" } });
-}
-
-export function roundRect(input: ShapeProps = {}): Shape {
-  return shape({ ...input, geometry: { kind: "roundRect" } });
-}
-
-export function ellipse(input: ShapeProps = {}): Shape {
-  return shape({ ...input, geometry: { kind: "ellipse" } });
-}
-
-export function path(input: ShapeProps & { viewBox: Size; commands: readonly PathCommand[] }): Shape {
-  const { viewBox, commands, ...rest } = input;
-  return shape({ ...rest, geometry: { kind: "path", viewBox, commands } });
-}
-
-export function presetShape<N extends PresetShapeName>(input: ShapeProps & { name: N; adjustments?: PresetAdjustmentValues<N> }): Shape {
-  const { name, adjustments, ...rest } = input;
-  if (!isPresetShapeName(name)) throw new TypeError(`Unknown preset shape: ${String(name)}`);
-  return shape({ ...rest, geometry: { kind: "preset", name, ...(adjustments ? { adjustments: adjustments as Record<string, number> } : {}) } });
-}
-
-export function line(input: LineInput): Shape {
-  const { from, to, startArrow, endArrow, ...rest } = input;
-  const point = (value: PointInput) => Array.isArray(value)
-    ? { x: (value as readonly [number, number])[0], y: (value as readonly [number, number])[1] }
-    : value as { x: number; y: number };
-  const a = point(from);
-  const b = point(to);
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  return shape({
-    ...rest,
-    geometry: {
-      kind: "line",
-      ...(dx < 0 ? { flipH: true } : {}),
-      ...(dy < 0 ? { flipV: true } : {}),
-      ...(startArrow !== undefined ? { startArrow } : {}),
-      ...(endArrow !== undefined ? { endArrow } : {}),
-    },
-    frame: { left: Math.min(a.x, b.x), top: Math.min(a.y, b.y), width: Math.abs(dx), height: Math.abs(dy) },
-  });
-}
-
-function connectorAnchor(anchor: ConnectorAnchorInput): { x: number; y: number } | { node: string; side?: ConnectorSide; site?: number } {
-  if (Array.isArray(anchor)) {
-    const tuple = anchor as readonly [number, number];
-    return { x: tuple[0], y: tuple[1] };
-  }
-  return { ...(anchor as object) } as { x: number; y: number } | { node: string; side?: ConnectorSide; site?: number };
-}
-
-export function connector(input: ConnectorInput): Shape {
-  const { from, to, routing = "straight", startArrow, endArrow, ...rest } = input;
-  return shape({
-    ...rest,
-    geometry: {
-      kind: "connector",
-      routing,
-      from: connectorAnchor(from),
-      to: connectorAnchor(to),
-      ...(startArrow !== undefined ? { startArrow } : {}),
-      ...(endArrow !== undefined ? { endArrow } : {}),
-    },
-  });
-}
-
-export function picture(input: PictureInput): Picture {
-  const { frame, ...rest } = input;
-  return { ...rest, kind: "picture", ...frameFields({ frame, size: rest.size }) };
-}
-
-export function equation(input: EquationInput): Equation {
-  const { frame, ...rest } = input;
-  return { ...rest, kind: "equation", ...frameFields({ frame, size: rest.size }) };
-}
-
-export function cell(input: CellInput): Cell {
-  return { ...input, kind: "cell" };
-}
-
-export function table(input: TableInput): Table {
-  const { frame, ...rest } = input;
-  return { ...rest, kind: "table", ...frameFields({ frame, size: rest.size }) };
-}
-
-export function chart(input: ChartInput): Chart {
-  const { frame, size, id, name, animation, ...spec } = input;
-  const hierarchy = spec.type === "treemap" || spec.type === "sunburst";
-  return {
-    kind: "chart",
-    ...(id !== undefined ? { id } : {}),
-    ...(!hierarchy && name !== undefined ? { name } : {}),
-    ...(animation !== undefined ? { animation } : {}),
-    ...frameFields({ frame, size }),
-    spec: hierarchy && name !== undefined ? { ...spec, name } : spec,
-  };
-}
-
-export function group(input: GroupInput): Group {
-  const { frame, children, ...rest } = input;
-  return { ...rest, kind: "group", ...frameFields({ frame, size: rest.size }), children: children ?? [] };
-}
-
-export function container(input: ContainerInput): Container {
-  const { frame, size, children, ...rest } = input;
-  return { ...rest, kind: "container", ...frameFields({ frame, size }), children: children ?? [] };
-}
-
-export function Section(input: SectionInput): Section {
-  return { ...input, kind: "section", slides: [...input.slides] };
-}
-
-export function Slide(input: SlideInput): Slide {
-  return { ...input, kind: "slide", children: input.children ?? [] };
-}
-
-export function Presentation(input: PresentationInput): Presentation {
+export function definePresentation(input: PresentationInput): Presentation {
   const { theme, size, sections, ...rest } = input;
   const normalizedSize = pageSize(size);
   return {

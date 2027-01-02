@@ -1,4 +1,4 @@
-import { Slide, group, ellipse, path, rect, text } from "@faslide/sdk";
+import { defineSlide, type Slide, group, ellipse, path, rect, text } from "@faslide/sdk";
 import type { HexColor } from "@faslide/sdk";
 import { theme } from "../theme";
 import { eyebrow, footer } from "../ui/base";
@@ -47,29 +47,29 @@ function teaCup(colors: readonly [HexColor, HexColor, HexColor], x: number, y: n
 }
 
 export function sixTeasSlide(): Slide {
-  return Slide({
+  return defineSlide({
     id: "six-teas",
     background: theme.colors.bg,
     notes: "六大茶类依据 GB/T 30766—2014《茶叶分类》，以加工工艺、产品特性为主，结合品种、原料与地域划分。本页按常见“发酵程度”通俗排序；严格而言，茶类以工艺与品质特征界定。杯中圆形为茶汤色谱示意，并非实拍。",
     transition: { effect: "fade", duration: 520 },
     children: [
       eyebrow("07   /   六大茶类"),
-      text({ frame: [72, 74, 1000, 78], text: "一片叶子的六种性格", style: theme.textStyles.h1 }),
+      text({ frame: [72, 74, 1000, 78], text: "一片叶子的六种性格", textStyle: theme.textStyles.h1 }),
       text({
         frame: [74, 145, 850, 30],
         text: "茶类的名字，首先写在工艺里——它不只是一个品种，也不只是一种颜色。",
-        style: { base: theme.textStyles.body, fontSize: 17, color: theme.colors.inkSoft },
+        textStyle: { base: theme.textStyles.body, fontSize: 17, color: theme.colors.inkSoft },
       }),
       text({
         frame: [72, 186, 180, 20],
         text: "轻  ·  清鲜",
-        style: { base: theme.textStyles.label, fontSize: 12, color: theme.colors.muted },
+        textStyle: { base: theme.textStyles.label, fontSize: 12, color: theme.colors.muted },
       }),
       text({
         frame: [1028, 186, 180, 20],
         text: "深  ·  醇厚",
-        textAlign: "end",
-        style: { base: theme.textStyles.label, fontSize: 12, color: theme.colors.muted },
+        textAlign: "right",
+        textStyle: { base: theme.textStyles.label, fontSize: 12, color: theme.colors.muted },
       }),
       rect({
         frame: [250, 195, 770, 3],
@@ -95,7 +95,7 @@ export function sixTeasSlide(): Slide {
             frame: [x, 366, 162, 46],
             text: tea.name,
             textAlign: "center",
-            style: {
+            textStyle: {
               fontFamily: theme.fonts.heading,
               fontSize: 32,
               fontWeight: "bold",
@@ -108,7 +108,7 @@ export function sixTeasSlide(): Slide {
             frame: [x, 410, 162, 18],
             text: tea.en,
             textAlign: "center",
-            style: {
+            textStyle: {
               base: theme.textStyles.label,
               fontSize: 10,
               letterSpacing: 1.6,
@@ -119,7 +119,7 @@ export function sixTeasSlide(): Slide {
             frame: [x, 436, 162, 24],
             text: tea.oxidation,
             textAlign: "center",
-            style: {
+            textStyle: {
               base: theme.textStyles.label,
               fontSize: 13.5,
               fontWeight: "bold",
@@ -130,7 +130,7 @@ export function sixTeasSlide(): Slide {
             frame: [x, 464, 162, 24],
             text: tea.craft,
             textAlign: "center",
-            style: {
+            textStyle: {
               base: theme.textStyles.bodySm,
               fontSize: 12.5,
               lineHeight: 1.5,
@@ -141,7 +141,7 @@ export function sixTeasSlide(): Slide {
             frame: [x, 494, 162, 44],
             text: tea.flavor,
             textAlign: "center",
-            style: {
+            textStyle: {
               base: theme.textStyles.bodySm,
               fontSize: 13.5,
               lineHeight: 1.6,
@@ -154,23 +154,23 @@ export function sixTeasSlide(): Slide {
       text({
         frame: [72, 592, 70, 22],
         text: "读法",
-        style: { base: theme.textStyles.eyebrow, color: theme.colors.gold },
+        textStyle: { base: theme.textStyles.eyebrow, color: theme.colors.gold },
       }),
       text({
         frame: [136, 588, 900, 38],
         text: "先看工艺关键词，再读杯中风味；香气与滋味会随品种、产地与年份变化。",
-        style: { base: theme.textStyles.bodySm, fontSize: 14.5, color: theme.colors.inkSoft },
+        textStyle: { base: theme.textStyles.bodySm, fontSize: 14.5, color: theme.colors.inkSoft },
       }),
       text({
         frame: [1014, 591, 194, 22],
         text: "汤色为示意 · 非实拍",
-        textAlign: "end",
-        style: { base: theme.textStyles.note, color: theme.colors.muted },
+        textAlign: "right",
+        textStyle: { base: theme.textStyles.note, color: theme.colors.muted },
       }),
       text({
         frame: [72, 636, 1080, 18],
         text: "分类依据：GB/T 30766—2014《茶叶分类》 · “发酵程度”为常见通俗描述，茶类以工艺与品质特征界定。",
-        style: { base: theme.textStyles.note, fontSize: 10.5, color: theme.colors.muted },
+        textStyle: { base: theme.textStyles.note, fontSize: 10.5, color: theme.colors.muted },
       }),
       footer(7),
     ],

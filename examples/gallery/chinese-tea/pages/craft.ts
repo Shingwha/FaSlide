@@ -1,4 +1,4 @@
-import { Slide, path, ellipse, rect, text, paragraph, span } from "@faslide/sdk";
+import { defineSlide, type Slide, path, ellipse, rect, text, paragraph, span } from "@faslide/sdk";
 import { theme } from "../theme";
 import { eyebrow, footer } from "../ui/base";
 import { teaTypes } from "../data/content";
@@ -32,18 +32,18 @@ const branchCommands = [
 ];
 
 export function craftSlide(): Slide {
-  return Slide({
+  return defineSlide({
     id: "craft",
     background: theme.colors.bg,
     notes: "制茶路线为简化示意：六大茶类的关键差别在工艺路径。绿茶以杀青定住鲜爽；白茶经萎凋、干燥，最少干预；黄茶以闷黄形成甜醇；乌龙茶以做青形成花果香；红茶经发酵转色生甜；黑茶经渥堆形成陈香。具体工序以 GB/T 30766—2014 对各茶类的定义为准（如黄茶还包括揉捻，乌龙茶还包括揉捻、干燥，红茶还包括揉捻、干燥）。",
     transition: { effect: "fade", duration: 520 },
     children: [
       eyebrow("06   /   制茶"),
-      text({ frame: [72, 74, 1040, 76], text: "风味，在工艺里分岔", style: theme.textStyles.h1 }),
+      text({ frame: [72, 74, 1040, 76], text: "风味，在工艺里分岔", textStyle: theme.textStyles.h1 }),
       text({
         frame: [74, 145, 950, 30],
         text: "同一片鲜叶，因关键工序的不同，走向六种风味。",
-        style: { base: theme.textStyles.body, fontSize: 17, color: theme.colors.inkSoft },
+        textStyle: { base: theme.textStyles.body, fontSize: 17, color: theme.colors.inkSoft },
       }),
       path({
         frame: [0, 0, 1280, 720],
@@ -76,7 +76,7 @@ export function craftSlide(): Slide {
         },
         textFrame: {
           text: "鲜叶",
-          style: {
+          textStyle: {
             fontFamily: theme.fonts.heading,
             fontSize: 31,
             fontWeight: "bold",
@@ -92,7 +92,7 @@ export function craftSlide(): Slide {
         frame: [72, 459, 156, 22],
         text: "采摘之后",
         textAlign: "center",
-        style: { base: theme.textStyles.eyebrow, fontWeight: "normal", fontSize: 11, letterSpacing: 2.4, color: theme.colors.gold },
+        textStyle: { base: theme.textStyles.eyebrow, fontWeight: "normal", fontSize: 11, letterSpacing: 2.4, color: theme.colors.gold },
       }),
       ...rows.flatMap((row, i) => {
         const y = rowCenters[i]!;
@@ -116,7 +116,7 @@ export function craftSlide(): Slide {
             frame: [420, y - 23, 150, 46],
             text: row.name,
             verticalAnchor: "middle",
-            style: {
+            textStyle: {
               fontFamily: theme.fonts.heading,
               fontSize: 26,
               fontWeight: "bold",
@@ -133,7 +133,7 @@ export function craftSlide(): Slide {
                   ? span(value, { color: theme.colors.primary, fontWeight: "bold" })
                   : span(value, { color: theme.colors.inkSoft }),
               ),
-              style: { base: theme.textStyles.body, fontSize: 17.5, lineHeight: 1.5 },
+              textStyle: { base: theme.textStyles.body, fontSize: 17.5, lineHeight: 1.5 },
             }),
             verticalAnchor: "middle",
           }),
@@ -141,7 +141,7 @@ export function craftSlide(): Slide {
             frame: [964, y - 16, 240, 32],
             text: row.note,
             verticalAnchor: "middle",
-            style: { base: theme.textStyles.bodySm, fontSize: 14.5, lineHeight: 1.6, color: theme.colors.muted },
+            textStyle: { base: theme.textStyles.bodySm, fontSize: 14.5, lineHeight: 1.6, color: theme.colors.muted },
           }),
           i < rows.length - 1
             ? rect({
@@ -154,7 +154,7 @@ export function craftSlide(): Slide {
       text({
         frame: [72, 630, 1070, 18],
         text: "工艺路线为简化示意，颜色越深表示常见发酵程度越重 · 分类依据 GB/T 30766—2014《茶叶分类》",
-        style: { base: theme.textStyles.note, fontSize: 10.5, color: theme.colors.muted },
+        textStyle: { base: theme.textStyles.note, fontSize: 10.5, color: theme.colors.muted },
       }),
       footer(6),
     ],

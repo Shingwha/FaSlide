@@ -1,3 +1,4 @@
+import type { HexColor } from "@faslide/sdk";
 import raw from "../data/planets.json";
 
 export interface Planet {
@@ -11,7 +12,7 @@ export interface Planet {
   meanTempC: number;
   moons: number;
   ring: boolean;
-  color: string;
+  color: HexColor;
 }
 
 export const planets = raw as Planet[];

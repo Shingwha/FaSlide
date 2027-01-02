@@ -148,7 +148,7 @@ export function keyboardNodes(options: KeyboardOptions): { nodes: AuthorChild[];
           id: `${id}-label-${index}`,
           frame: [x + index * whiteWidth, y + whiteHeight - 32, whiteWidth, 26],
           text: WHITE_NAMES[w]!,
-          style: { fontFamily: theme.fonts.label, fontSize: Math.max(11, whiteWidth * 0.24), color: options.labelColor ?? theme.colors.mutedInk!, fontWeight: "bold" },
+          textStyle: { fontFamily: theme.fonts.label, fontSize: Math.max(11, whiteWidth * 0.24), color: options.labelColor ?? theme.colors.mutedInk!, fontWeight: "bold" },
           textAlign: "center",
         }));
       }
@@ -157,7 +157,7 @@ export function keyboardNodes(options: KeyboardOptions): { nodes: AuthorChild[];
       id: `${id}-label-last`,
       frame: [x + (whiteCount - 1) * whiteWidth, y + whiteHeight - 32, whiteWidth, 26],
       text: "C",
-      style: { fontFamily: theme.fonts.label, fontSize: Math.max(11, whiteWidth * 0.24), color: options.labelColor ?? theme.colors.mutedInk!, fontWeight: "bold" },
+      textStyle: { fontFamily: theme.fonts.label, fontSize: Math.max(11, whiteWidth * 0.24), color: options.labelColor ?? theme.colors.mutedInk!, fontWeight: "bold" },
       textAlign: "center",
     }));
   }

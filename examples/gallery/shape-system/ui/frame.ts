@@ -1,4 +1,4 @@
-import { rect, Slide, text, type AuthorChild, type TransitionSpec } from "@faslide/sdk";
+import { rect, defineSlide, type Slide, text, type AuthorChild, type TransitionSpec } from "@faslide/sdk";
 import theme from "../theme";
 
 export const PAGE = { width: 1080, height: 1080, margin: 64, contentWidth: 952 };
@@ -10,14 +10,14 @@ export function footerNodes(id: string, dark = false): AuthorChild[] {
       id: `${id}-footer-left`,
       frame: [64, 1022, 700, 18],
       text: "SHAPE SYSTEM · 0 IMAGES · 100% NATIVE SHAPES",
-      style: { base: theme.textStyles.label, fontSize: 11, color: dark ? theme.colors.lightMuted : theme.colors.muted },
+      textStyle: { base: theme.textStyles.label, fontSize: 11, color: dark ? theme.colors.lightMuted : theme.colors.muted },
     }),
     text({
       id: `${id}-footer-right`,
       frame: [760, 1022, 256, 18],
       text: "FASLIDE / 2026",
-      style: { base: theme.textStyles.label, fontSize: 11, color: dark ? theme.colors.lightMuted : theme.colors.muted },
-      textAlign: "end",
+      textStyle: { base: theme.textStyles.label, fontSize: 11, color: dark ? theme.colors.lightMuted : theme.colors.muted },
+      textAlign: "right",
     }),
   ];
 }
@@ -41,16 +41,16 @@ export function shotSlide({
   notes: string;
   transition?: TransitionSpec;
 }): Slide {
-  return Slide({
+  return defineSlide({
     id,
     transition,
     background: theme.colors.background,
     notes,
     children: [
-      text({ id: `${id}-kicker`, frame: [64, 46, 760, 18], text: kicker, style: theme.textStyles.labelStrong }),
-      text({ id: `${id}-index`, frame: [916, 46, 100, 18], text: `${index} / 12`, style: theme.textStyles.label, textAlign: "end" }),
-      text({ id: `${id}-title`, frame: [64, 74, 952, 62], text: title, style: theme.textStyles.title }),
-      text({ id: `${id}-subtitle`, frame: [64, 144, 952, 32], text: subtitle, style: { base: theme.textStyles.body, fontSize: 18, color: theme.colors.muted } }),
+      text({ id: `${id}-kicker`, frame: [64, 46, 760, 18], text: kicker, textStyle: theme.textStyles.labelStrong }),
+      text({ id: `${id}-index`, frame: [916, 46, 100, 18], text: `${index} / 12`, textStyle: theme.textStyles.label, textAlign: "right" }),
+      text({ id: `${id}-title`, frame: [64, 74, 952, 62], text: title, textStyle: theme.textStyles.title }),
+      text({ id: `${id}-subtitle`, frame: [64, 144, 952, 32], text: subtitle, textStyle: { base: theme.textStyles.body, fontSize: 18, color: theme.colors.muted } }),
       ...children,
       ...footerNodes(id),
     ],

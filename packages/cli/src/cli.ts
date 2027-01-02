@@ -1,6 +1,6 @@
-import { buildProject } from "@faslide/build";
+import { buildProject, checkProject } from "@faslide/build";
 import { renderDeck } from "@faslide/render";
-import { PRESET_SHAPE_CATEGORY_ORDER, PRESET_SHAPE_DESCRIPTIONS, PRESET_SHAPE_NAMES, type Diagnostic } from "@faslide/contracts";
+import { diagnostic, formatReceived, PRESET_SHAPE_CATEGORY_ORDER, PRESET_SHAPE_DESCRIPTIONS, PRESET_SHAPE_NAMES, type Diagnostic } from "@faslide/contracts";
 import {
   libraryFontAvailability,
   loadFontLibraryRegistry,
@@ -11,6 +11,11 @@ import { LIBRARY_ICON_NAMES } from "../../sdk/src/icon-library";
 
 export interface BuildOptions {
   output?: string;
+  json?: boolean;
+}
+
+export interface CheckCliOptions {
+  json?: boolean;
 }
 
 export interface RunOutcome {
@@ -41,24 +46,48 @@ function formatPreviewApproximation(warnings: readonly Diagnostic[]): string {
   return `⚠ PREVIEW_APPROXIMATION: ${pages} page${pages === 1 ? " uses" : "s use"} approximate preview${pages === 1 ? "" : "s"}${features}; the exported PPTX is native. See ${PREVIEW_FIDELITY_REF}.`;
 }
 
+function locatorSuffix(item: Diagnostic): string {
+  const locator = item.locator;
+  if (!locator) return "";
+  const parts: string[] = [];
+  if (locator.slideNumber !== undefined) parts.push(`slide ${locator.slideNumber}`);
+  if (locator.slideId !== undefined) parts.push(locator.slideId);
+  if (locator.path !== undefined) parts.push(locator.path);
+  if (locator.name !== undefined) parts.push(`name ${JSON.stringify(locator.name)}`);
+  if (locator.nodeId !== undefined) parts.push(`node ${locator.nodeId}`);
+  return parts.length ? ` [${parts.join(" · ")}]` : "";
+}
+
+function detailLines(item: Diagnostic, indent: string): string[] {
+  const lines: string[] = [];
+  if (item.expected !== undefined) lines.push(`${indent}expected: ${item.expected}`);
+  if (item.received !== undefined) lines.push(`${indent}received: ${formatReceived(item.received)}`);
+  if (item.hint !== undefined) lines.push(`${indent}hint: ${item.hint}`);
+  return lines;
+}
+
 function formatWarnings(diagnostics: readonly Diagnostic[]): string {
   const warnings = diagnostics.filter((item) => item.severity === "warning");
   const preview = warnings.filter((item) => item.code === "PREVIEW_APPROXIMATION");
-  const lines = warnings
-    .filter((item) => item.code !== "PREVIEW_APPROXIMATION")
-    .map((item) => `⚠ ${item.code}: ${item.message}`);
+  const lines: string[] = [];
+  for (const item of warnings) {
+    if (item.code === "PREVIEW_APPROXIMATION") continue;
+    lines.push(`⚠ ${item.code}: ${item.message}${locatorSuffix(item)}`);
+    lines.push(...detailLines(item, "  "));
+  }
   if (preview.length) lines.push(formatPreviewApproximation(preview));
   return lines.join("\n");
 }
 
 function formatFailure(action: string, diagnostics: readonly Diagnostic[]): string {
   const errors = diagnostics.filter((item) => item.severity === "error");
-  const warningLines = formatWarnings(diagnostics).split("\n").filter(Boolean);
-  const lines = [
-    `${action} failed (${errors.length} errors${warningLines.length ? ` · ${warningLines.length} warnings` : ""})`,
-    ...errors.map((item) => `  ✗ ${item.code}: ${item.message}`),
-    ...warningLines.map((line) => `  ${line}`),
-  ];
+  const warnings = diagnostics.filter((item) => item.severity === "warning");
+  const lines = [`${action} failed (${errors.length} errors${warnings.length ? ` · ${warnings.length} warnings` : ""})`];
+  for (const item of errors) {
+    lines.push(`  ✗ ${item.code}: ${item.message}${locatorSuffix(item)}`);
+    lines.push(...detailLines(item, "    "));
+  }
+  if (warnings.length) lines.push(...formatWarnings(warnings).split("\n").filter(Boolean).map((line) => `  ${line}`));
   return lines.join("\n") + "\n";
 }
 
@@ -67,19 +96,41 @@ export async function buildDeck(entry: string, options: BuildOptions = {}): Prom
   try {
     const result = await buildProject(entry, { output: options.output, deterministic: true, allowFontDownload: false });
     if (!result.ok) {
+      if (options.json) {
+        return { exitCode: 1, stdout: JSON.stringify({ ok: false, diagnostics: result.diagnostics, ...(result.capabilities ? { capabilities: result.capabilities } : {}) }) + "\n", stderr: "" };
+      }
       return { exitCode: 1, stdout: "", stderr: formatFailure("build", result.diagnostics) };
+    }
+    if (options.json) {
+      return {
+        exitCode: 0,
+        stdout: JSON.stringify({ ok: true, outputPath: result.outputPath, bytes: result.bytes.byteLength, diagnostics: result.diagnostics, capabilities: result.capabilities, fontEmbedding: result.fontEmbedding }) + "\n",
+        stderr: "",
+      };
     }
     const warnings = formatWarnings(result.diagnostics);
     const usedFonts = result.fontEmbedding.faces.filter((face) => face.used).length;
     const embeddedFonts = result.fontEmbedding.faces.filter((face) => face.embedded).length;
     return {
       exitCode: 0,
-      stdout: `✓ Generated ${result.outputPath} · ${(result.bytes.byteLength / 1024).toFixed(1)} KB\nFonts: ${embeddedFonts}/${usedFonts} embedded (${result.fontEmbedding.mode}) · Capabilities: ${result.capabilities.items.length}\n`,
+      stdout: `✓ Generated ${result.outputPath} · ${(result.bytes.byteLength / 1024).toFixed(1)} KB\nFonts: ${embeddedFonts}/${usedFonts} embedded (${result.fontEmbedding.mode})\n`,
       stderr: warnings ? warnings + "\n" : "",
     };
   } catch (error) {
     return failure(error);
   }
+}
+
+/** Compile and validate a project without writing a PPTX. */
+export async function checkDeck(entry: string, options: CheckCliOptions = {}): Promise<RunOutcome> {
+  const result = await checkProject(entry, { allowFontDownload: false });
+  if (options.json) {
+    return { exitCode: result.ok ? 0 : 1, stdout: JSON.stringify(result) + "\n", stderr: "" };
+  }
+  if (!result.ok) return { exitCode: 1, stdout: "", stderr: formatFailure("check", result.diagnostics) };
+  const warnings = formatWarnings(result.diagnostics);
+  const warningCount = result.diagnostics.filter((item) => item.severity === "warning").length;
+  return { exitCode: 0, stdout: `✓ Check passed${warningCount ? ` · ${warningCount} warning${warningCount === 1 ? "" : "s"}` : ""}\n`, stderr: warnings ? warnings + "\n" : "" };
 }
 
 export interface RenderCliOptions {
@@ -103,6 +154,9 @@ export async function runRenderCli(entry: string, options: RenderCliOptions = {}
     });
     const warnings = formatWarnings(result.diagnostics);
     if (!result.ok) {
+      if (options.json) {
+        return { exitCode: 1, stdout: JSON.stringify({ ok: false, diagnostics: result.diagnostics }) + "\n", stderr: "" };
+      }
       return { exitCode: 1, stdout: "", stderr: formatFailure("render", result.diagnostics) };
     }
     if (options.json) {
@@ -118,6 +172,13 @@ export async function runRenderCli(entry: string, options: RenderCliOptions = {}
       stderr: warnings ? warnings + "\n" : "",
     };
   } catch (error) {
+    if (options.json) {
+      return {
+        exitCode: 1,
+        stdout: JSON.stringify({ ok: false, diagnostics: [diagnostic("error", "RENDER_FAILED", errorMessage(error), { phase: "render" })] }) + "\n",
+        stderr: "",
+      };
+    }
     return failure(error);
   }
 }

@@ -49,7 +49,7 @@ export function iconGridSlide() {
         id: `icon-label-${index}`,
         frame: [x, y + 130, 176, 22],
         text: entry.label,
-        style: { base: theme.textStyles.small, color: theme.colors.muted },
+        textStyle: { base: theme.textStyles.small, color: theme.colors.muted },
         textAlign: "center",
       }),
     ];

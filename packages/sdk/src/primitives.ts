@@ -27,6 +27,7 @@ export interface Size {
   width: number;
   height: number;
 }
+export type SizeInput = readonly [number, number] | Size;
 
 export type PageSizeInput = "16:9" | "4:3" | Size;
 
@@ -39,9 +40,9 @@ export type PointInput = readonly [number, number] | Point;
 
 export type { ArrowType, PathCommand } from "@faslide/contracts";
 
-export type TextAlign = "start" | "center" | "end" | "justify";
+export type TextAlign = "left" | "center" | "right";
 export type VerticalAnchor = "top" | "middle" | "bottom";
-export type TextAutoSize = "none" | "shapeToFitText" | "textToFitShape";
+export type TextAutoSize = "none" | "shapeToFitText";
 
 export type {
   MotionStart,

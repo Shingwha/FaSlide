@@ -1,4 +1,4 @@
-import { rect, Slide, text, type AuthorChild, type TransitionSpec } from "@faslide/sdk";
+import { rect, defineSlide, type Slide, text, type AuthorChild, type TransitionSpec } from "@faslide/sdk";
 import type { Band } from "../data/genera";
 import theme from "../theme";
 
@@ -23,19 +23,19 @@ export function atlasSlide({
   footerLeft?: string;
   footerRight?: string;
 }): Slide {
-  return Slide({
+  return defineSlide({
     id,
     transition,
     background: theme.colors.background,
     notes,
     children: [
-      text({ id: `${id}-header-label`, frame: [64, 38, 620, 20], text: label, style: theme.textStyles.sansLabel }),
-      text({ id: `${id}-header-page`, frame: [720, 38, 116, 20], text: page, style: theme.textStyles.sansLabel, textAlign: "end" }),
+      text({ id: `${id}-header-label`, frame: [64, 38, 620, 20], text: label, textStyle: theme.textStyles.sansLabel }),
+      text({ id: `${id}-header-page`, frame: [720, 38, 116, 20], text: page, textStyle: theme.textStyles.sansLabel, textAlign: "right" }),
       rect({ id: `${id}-header-rule`, frame: [64, 70, 772, 1], style: { fill: theme.colors.line, stroke: "none" } }),
       ...children,
       rect({ id: `${id}-footer-rule`, frame: [64, 1126, 772, 1], style: { fill: theme.colors.line, stroke: "none" } }),
-      text({ id: `${id}-footer-left`, frame: [64, 1138, 620, 20], text: footerLeft, style: { base: theme.textStyles.sansLabel, fontSize: 11, letterSpacing: 1.4 } }),
-      text({ id: `${id}-footer-right`, frame: [640, 1138, 196, 20], text: footerRight, style: { base: theme.textStyles.sansLabel, fontSize: 11, letterSpacing: 1.4 }, textAlign: "end" }),
+      text({ id: `${id}-footer-left`, frame: [64, 1138, 620, 20], text: footerLeft, textStyle: { base: theme.textStyles.sansLabel, fontSize: 11, letterSpacing: 1.4 } }),
+      text({ id: `${id}-footer-right`, frame: [640, 1138, 196, 20], text: footerRight, textStyle: { base: theme.textStyles.sansLabel, fontSize: 11, letterSpacing: 1.4 }, textAlign: "right" }),
     ],
   });
 }
@@ -66,7 +66,7 @@ export function altitudeBar({
         id: `${id}-${segment.band}-label`,
         frame: [segment.x, y + 14, 250, 20],
         text: segment.label,
-        style: {
+        textStyle: {
           base: theme.textStyles.sansLabel,
           fontSize: 11,
           letterSpacing: 1.4,

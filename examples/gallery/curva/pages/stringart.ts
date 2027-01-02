@@ -95,8 +95,8 @@ export function stringArtSlide() {
         frame: [point.x - 4, point.y - 4, 8, 8],
         style: { fill: theme.colors.ink, stroke: { color: theme.colors.white!, width: 1 } },
       })),
-      text({ id: "string-art-label-s", frame: [476, 176, 30, 16], text: "s", style: { base: theme.textStyles.caption, color: theme.colors.ultra } }),
-      text({ id: "string-art-label-l", frame: [318, 282, 46, 16], text: "L − s", style: { base: theme.textStyles.caption, fontSize: 11, color: theme.colors.ultra } }),
+      text({ id: "string-art-label-s", frame: [476, 176, 30, 16], text: "s", textStyle: { base: theme.textStyles.caption, color: theme.colors.ultra } }),
+      text({ id: "string-art-label-l", frame: [318, 282, 46, 16], text: "L − s", textStyle: { base: theme.textStyles.caption, fontSize: 11, color: theme.colors.ultra } }),
     ],
   });
 }

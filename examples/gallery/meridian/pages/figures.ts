@@ -1,4 +1,4 @@
-import { chart, Slide, text, type AuthorChild, type AuthorNode } from "@faslide/sdk";
+import { chart, type Slide, text, type AuthorChild, type AuthorNode } from "@faslide/sdk";
 import { bubbleRoutes, busyRoutes, passengersByYear, routesByYear, survey } from "../data/issue";
 import { theme } from "../theme";
 import { editorialSlide, hRule, vRule } from "../ui/frame";
@@ -29,18 +29,18 @@ function figureSlide(options: FigureSlideOptions): Slide {
     section: "THE DATA DESK",
     notes,
     children: [
-      text({ id: `${id}-kicker`, frame: [64, 72, 700, 14], text: fig, style: theme.textStyles.kicker }),
-      text({ id: `${id}-headline`, frame: [62, 86, 770, 92], text: headline, style: { base: theme.textStyles.title, fontSize: 42 } }),
-      text({ id: `${id}-deck`, frame: [64, 184, deckW, deckH], text: deck, style: { base: theme.textStyles.deck, fontSize: 14 } }),
+      text({ id: `${id}-kicker`, frame: [64, 72, 700, 14], text: fig, textStyle: theme.textStyles.kicker }),
+      text({ id: `${id}-headline`, frame: [62, 86, 770, 92], text: headline, textStyle: { base: theme.textStyles.title, fontSize: 42 } }),
+      text({ id: `${id}-deck`, frame: [64, 184, deckW, deckH], text: deck, textStyle: { base: theme.textStyles.deck, fontSize: 14 } }),
       chartNode,
       text({
         id: `${id}-caption`,
         frame: [64, 640, 770, 30],
         text: caption,
-        style: { base: theme.textStyles.caption, fontSize: 9, letterSpacing: 0.8, lineHeight: 1.45 },
+        textStyle: { base: theme.textStyles.caption, fontSize: 9, letterSpacing: 0.8, lineHeight: 1.45 },
       }),
       vRule(`${id}-divider`, dividerX, 66, 582, theme.colors.hairline!),
-      text({ id: `${id}-side-kicker`, frame: [sideX, 72, sideW, 14], text: sideKicker, style: theme.textStyles.kicker }),
+      text({ id: `${id}-side-kicker`, frame: [sideX, 72, sideW, 14], text: sideKicker, textStyle: theme.textStyles.kicker }),
       ...side,
     ],
   });
@@ -64,8 +64,8 @@ function sideBlock({
   titleSize?: number;
 }): AuthorChild[] {
   return [
-    text({ id: `${id}-title`, frame: [x, y, width, titleSize + 8], text: title, style: { base: theme.textStyles.subhead, fontSize: titleSize, color: theme.colors.oxblood! } }),
-    text({ id: `${id}-copy`, frame: [x, y + titleSize + 10, width - 12, 76], text: copy, style: { base: theme.textStyles.bodySmall, fontSize: 11.5, lineHeight: 1.55 } }),
+    text({ id: `${id}-title`, frame: [x, y, width, titleSize + 8], text: title, textStyle: { base: theme.textStyles.subhead, fontSize: titleSize, color: theme.colors.oxblood! } }),
+    text({ id: `${id}-copy`, frame: [x, y + titleSize + 10, width - 12, 76], text: copy, textStyle: { base: theme.textStyles.bodySmall, fontSize: 11.5, lineHeight: 1.55 } }),
   ];
 }
 
@@ -103,7 +103,7 @@ export function revivalSlide(): Slide {
         id: "revival-side-close",
         frame: [880, 440, 330, 76],
         text: "The 2020 trough is the hinge of the story: passenger numbers fell by more than half, and the rebuild since has rested on newer carriages and simpler timetables.",
-        style: { base: theme.textStyles.bodySmall, fontSize: 11.5, lineHeight: 1.55 },
+        textStyle: { base: theme.textStyles.bodySmall, fontSize: 11.5, lineHeight: 1.55 },
       }),
     ],
     notes: "Fig. 01 — native line chart of sleeper passengers, 2015–2026. Edit Data in PowerPoint to change the numbers.",
@@ -141,27 +141,27 @@ export function corridorsSlide(): Slide {
         id: "corridors-side-1",
         frame: [880, 224, 330, 64],
         text: "The top eight routes are all 1,500 km or less: short enough to sleep through, long enough to skip a flight.",
-        style: { base: theme.textStyles.bodySmall, fontSize: 11.5, lineHeight: 1.55 },
+        textStyle: { base: theme.textStyles.bodySmall, fontSize: 11.5, lineHeight: 1.55 },
       }),
       text({
         id: "corridors-side-2",
         frame: [880, 296, 330, 64],
         text: "68% of berths on these eight routes sell out on Friday evenings, according to operator booking data.",
-        style: { base: theme.textStyles.bodySmall, fontSize: 11.5, lineHeight: 1.55 },
+        textStyle: { base: theme.textStyles.bodySmall, fontSize: 11.5, lineHeight: 1.55 },
       }),
       text({
         id: "corridors-side-3",
         frame: [880, 368, 330, 64],
         text: "Notice the spread: the busiest routes are not the longest ones. Frequency and a civilised departure time matter more than distance.",
-        style: { base: theme.textStyles.bodySmall, fontSize: 11.5, lineHeight: 1.55 },
+        textStyle: { base: theme.textStyles.bodySmall, fontSize: 11.5, lineHeight: 1.55 },
       }),
       hRule("corridors-side-rule-2", 880, 452, 336, theme.colors.hairline!),
-      text({ id: "corridors-side-label", frame: [880, 464, 300, 14], text: "DID YOU KNOW", style: theme.textStyles.kickerMuted }),
+      text({ id: "corridors-side-label", frame: [880, 464, 300, 14], text: "DID YOU KNOW", textStyle: theme.textStyles.kickerMuted }),
       text({
         id: "corridors-side-close",
         frame: [880, 482, 330, 70],
         text: "Every route in the top eight departs between 17:40 and 22:10 — late enough for dinner, early enough for a full night's sleep.",
-        style: { base: theme.textStyles.bodySmall, fontSize: 11.5, lineHeight: 1.55 },
+        textStyle: { base: theme.textStyles.bodySmall, fontSize: 11.5, lineHeight: 1.55 },
       }),
     ],
     notes: "Fig. 02 — native horizontal bar chart of the eight busiest routes. Categories are plotted ascending so the busiest sits at the top.",
@@ -204,28 +204,28 @@ export function travellerSlide(): Slide {
         id: "traveller-quote",
         frame: [658, 100, 560, 170],
         text: "“I don't want to arrive faster. I want to arrive differently.”",
-        style: { base: theme.textStyles.quote, fontSize: 44 },
+        textStyle: { base: theme.textStyles.quote, fontSize: 44 },
       }),
       hRule("traveller-quote-rule", 660, 286, 556, theme.colors.hairline!),
-      text({ id: "traveller-quote-attr", frame: [660, 298, 540, 14], text: "MARTA K. — VIENNA – VENICE, BERTH 12", style: theme.textStyles.label }),
+      text({ id: "traveller-quote-attr", frame: [660, 298, 540, 14], text: "MARTA K. — VIENNA – VENICE, BERTH 12", textStyle: theme.textStyles.label }),
       text({
         id: "traveller-note-1",
         frame: [660, 340, 520, 56],
         text: "One in three passengers names romance or cost as the single biggest reason for choosing the sleeper.",
-        style: { base: theme.textStyles.bodySmall, fontSize: 12, lineHeight: 1.55 },
+        textStyle: { base: theme.textStyles.bodySmall, fontSize: 12, lineHeight: 1.55 },
       }),
       text({
         id: "traveller-note-2",
         frame: [660, 404, 520, 56],
         text: "Under-35s now make up 46% of first-time sleeper passengers, up from 31% in 2021.",
-        style: { base: theme.textStyles.bodySmall, fontSize: 12, lineHeight: 1.55 },
+        textStyle: { base: theme.textStyles.bodySmall, fontSize: 12, lineHeight: 1.55 },
       }),
       hRule("traveller-note-rule", 660, 478, 556, theme.colors.hairline!),
       text({
         id: "traveller-note-3",
         frame: [660, 490, 520, 80],
         text: "Climate is the headline, but the sleeper's real advantage is that it solves two problems at once: it moves you, and it puts you to bed.",
-        style: { base: theme.textStyles.bodySmall, fontSize: 12, lineHeight: 1.55 },
+        textStyle: { base: theme.textStyles.bodySmall, fontSize: 12, lineHeight: 1.55 },
       }),
     ],
     notes: "Fig. 03 — native doughnut chart of survey reasons, with centred percentage labels and a serif pull quote.",
@@ -271,13 +271,13 @@ export function greenCaseSlide(): Slide {
         id: "green-side-close",
         frame: [880, 374, 330, 92],
         text: "The line to remember: roughly 7 kg of CO₂ saved for every 100 km. The longer the journey, the stronger the case for the sleeper.",
-        style: { base: theme.textStyles.bodySmall, fontSize: 11.5, lineHeight: 1.55 },
+        textStyle: { base: theme.textStyles.bodySmall, fontSize: 11.5, lineHeight: 1.55 },
       }),
       text({
         id: "green-side-highlight",
         frame: [880, 482, 330, 76],
         text: "Paris – Nice: 1,360 km, 97 kg saved, 286,000 passengers a year. Stockholm – Berlin: 1,500 km, 107 kg saved.",
-        style: { base: theme.textStyles.bodySmall, fontSize: 11.5, lineHeight: 1.55, color: theme.colors.oxblood! },
+        textStyle: { base: theme.textStyles.bodySmall, fontSize: 11.5, lineHeight: 1.55, color: theme.colors.oxblood! },
       }),
     ],
     notes: "Fig. 04 — native bubble chart: distance vs CO₂ saved, bubble size = passengers. One series per route so each bubble carries its own legend colour.",
@@ -318,12 +318,12 @@ export function buildOutSlide(): Slide {
       ...sideBlock({ id: "buildout-2023", y: 198, title: "2023", copy: "Four routes open as three operators order new carriages." }),
       ...sideBlock({ id: "buildout-2026", y: 304, title: "2026", copy: "35 routes in service. Four more are announced for 2027." }),
       hRule("buildout-side-rule", 880, 428, 336, theme.colors.hairline!),
-      text({ id: "buildout-stat", frame: [878, 434, 200, 54], text: "35", style: { base: theme.textStyles.subhead, fontSize: 44, color: theme.colors.oxblood! } }),
+      text({ id: "buildout-stat", frame: [878, 434, 200, 54], text: "35", textStyle: { base: theme.textStyles.subhead, fontSize: 44, color: theme.colors.oxblood! } }),
       text({
         id: "buildout-stat-copy",
         frame: [880, 486, 330, 48],
         text: "routes in service by the end of 2026 — 23 more than in 2019.",
-        style: { base: theme.textStyles.bodySmall, fontSize: 11.5, lineHeight: 1.55 },
+        textStyle: { base: theme.textStyles.bodySmall, fontSize: 11.5, lineHeight: 1.55 },
       }),
     ],
     notes: "Fig. 05 — native combo chart: columns for routes opened per year, line for routes in service. Both series share the same count axis.",

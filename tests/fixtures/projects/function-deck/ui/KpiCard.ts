@@ -8,8 +8,8 @@ export function KpiCard({ id, size, label, value }: { id: string; size: Size; la
     style: theme.shapeStyles.card,
     textFrame: {
       text: [
-        paragraph({ parts: [label], style: theme.textStyles.small }),
-        paragraph({ parts: [value], style: theme.textStyles.metric }),
+        paragraph({ parts: [label], textStyle: theme.textStyles.small }),
+        paragraph({ parts: [value], textStyle: theme.textStyles.metric }),
       ],
       verticalAnchor: "middle",
       padding: 20,

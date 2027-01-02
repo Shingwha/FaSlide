@@ -37,15 +37,15 @@ export function nightSlide() {
         accent: theme.colors[entry.accent]!,
         accent2: theme.colors[entry.accent2]!,
       }),
-      text({ id: `night-label-${index}`, frame: [x, y + 144, 214, 22], text: entry.label, style: { base: theme.textStyles.small, color: theme.colors.lightMuted! }, textAlign: "center" }),
+      text({ id: `night-label-${index}`, frame: [x, y + 144, 214, 22], text: entry.label, textStyle: { base: theme.textStyles.small, color: theme.colors.lightMuted! }, textAlign: "center" }),
     ];
   });
 
   const nodes: AuthorChild[] = [
     box("night-panel", 64, 218, 952, 764, { fill: theme.colors.ink!, radius: 44 }),
     ...tiles,
-    text({ id: "night-caption", frame: [104, 944, 620, 18], text: "NIGHT ICONS / SAME GRID · SAME STROKE", style: { base: theme.textStyles.label, fontSize: 11, color: theme.colors.lightMuted! } }),
-    text({ id: "night-caption-right", frame: [780, 944, 200, 18], text: "ICON SET 02", style: { base: theme.textStyles.label, fontSize: 11, color: theme.colors.lightMuted! }, textAlign: "end" }),
+    text({ id: "night-caption", frame: [104, 944, 620, 18], text: "NIGHT ICONS / SAME GRID · SAME STROKE", textStyle: { base: theme.textStyles.label, fontSize: 11, color: theme.colors.lightMuted! } }),
+    text({ id: "night-caption-right", frame: [780, 944, 200, 18], text: "ICON SET 02", textStyle: { base: theme.textStyles.label, fontSize: 11, color: theme.colors.lightMuted! }, textAlign: "right" }),
   ];
 
   return shotSlide({

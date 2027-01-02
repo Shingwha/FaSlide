@@ -1,4 +1,4 @@
-import { Slide, text, type AuthorChild } from "@faslide/sdk";
+import { defineSlide, type Slide, text, type AuthorChild } from "@faslide/sdk";
 import { box, dot } from "../lib/draw";
 import { renderIcon } from "../lib/icons";
 import theme from "../theme";
@@ -26,11 +26,11 @@ export function finaleSlide(): Slide {
     const x = 64 + index * 58;
     return [
       box(`finale-swatch-${index}`, x, 690, 40, 40, { fill: entry.color, stroke: entry.stroke, width: 1.5, radius: 12 }),
-      text({ id: `finale-swatch-hex-${index}`, frame: [x - 4, 738, 56, 14], text: entry.hex, style: { fontFamily: theme.fonts.display, fontSize: 9, lineHeight: 1.2, color: theme.colors.lightMuted!, letterSpacing: 0.6 } }),
+      text({ id: `finale-swatch-hex-${index}`, frame: [x - 4, 738, 56, 14], text: entry.hex, textStyle: { fontFamily: theme.fonts.display, fontSize: 9, lineHeight: 1.2, color: theme.colors.lightMuted!, letterSpacing: 0.6 } }),
     ];
   });
 
-  return Slide({
+  return defineSlide({
     id: "finale",
     transition: { effect: "fade" },
     background: theme.colors.ink,
@@ -48,24 +48,24 @@ export function finaleSlide(): Slide {
       ...renderIcon("plus", { id: "finale-plus", x: 588, y: 248, size: 56, line: theme.colors.lightMuted!, fill: theme.colors.ink!, accent: theme.colors.lightMuted!, accent2: theme.colors.lightMuted! }),
       ...([[588, 796], [620, 796], [652, 796], [588, 828], [620, 828], [652, 828]] as const).flatMap(([x, y], index) => [dot(`finale-grid-${index}`, x, y, 5, 5, "#2A3A58")]),
 
-      text({ id: "finale-kicker", frame: [64, 78, 520, 18], text: "11 / COLOPHON", style: { base: theme.textStyles.label, fontSize: 12, color: theme.colors.lightMuted! } }),
-      text({ id: "finale-title", frame: [56, 124, 640, 220], text: "MADE FROM\nSHAPES.", style: { base: theme.textStyles.display, fontSize: 104, color: "#FFFFFF" } }),
-      text({ id: "finale-cjk", frame: [64, 372, 560, 52], text: "没有一个像素是图片。", style: { fontFamily: theme.fonts.body, fontSize: 34, lineHeight: 1.3, color: theme.colors.lightText!, fontWeight: "bold" } }),
-      text({ id: "finale-desc", frame: [64, 444, 470, 92], text: "12 张画面：图标、构造、插画、界面与组件。全部由原生形状与文字拼成，可在 PowerPoint 中逐个编辑。", style: { fontFamily: theme.fonts.body, fontSize: 17, lineHeight: 1.7, color: theme.colors.lightMuted! } }),
+      text({ id: "finale-kicker", frame: [64, 78, 520, 18], text: "11 / COLOPHON", textStyle: { base: theme.textStyles.label, fontSize: 12, color: theme.colors.lightMuted! } }),
+      text({ id: "finale-title", frame: [56, 124, 640, 220], text: "MADE FROM\nSHAPES.", textStyle: { base: theme.textStyles.display, fontSize: 104, color: "#FFFFFF" } }),
+      text({ id: "finale-cjk", frame: [64, 372, 560, 52], text: "没有一个像素是图片。", textStyle: { fontFamily: theme.fonts.body, fontSize: 34, lineHeight: 1.3, color: theme.colors.lightText!, fontWeight: "bold" } }),
+      text({ id: "finale-desc", frame: [64, 444, 470, 92], text: "12 张画面：图标、构造、插画、界面与组件。全部由原生形状与文字拼成，可在 PowerPoint 中逐个编辑。", textStyle: { fontFamily: theme.fonts.body, fontSize: 17, lineHeight: 1.7, color: theme.colors.lightMuted! } }),
 
       ...stats.flatMap(([value, label], index) => {
         const x = 64 + index * 136;
         return [
-          text({ id: `finale-stat-${index}`, frame: [x, 552, 130, 48], text: value, style: { fontFamily: theme.fonts.display, fontSize: 40, lineHeight: 1.1, color: "#FFFFFF" } }),
-          text({ id: `finale-stat-label-${index}`, frame: [x, 602, 130, 16], text: label, style: { base: theme.textStyles.label, fontSize: 10, color: theme.colors.lightMuted!, letterSpacing: 1.4 } }),
+          text({ id: `finale-stat-${index}`, frame: [x, 552, 130, 48], text: value, textStyle: { fontFamily: theme.fonts.display, fontSize: 40, lineHeight: 1.1, color: "#FFFFFF" } }),
+          text({ id: `finale-stat-label-${index}`, frame: [x, 602, 130, 16], text: label, textStyle: { base: theme.textStyles.label, fontSize: 10, color: theme.colors.lightMuted!, letterSpacing: 1.4 } }),
         ];
       }),
 
-      text({ id: "finale-palette-label", frame: [64, 664, 300, 16], text: "PALETTE", style: { base: theme.textStyles.label, fontSize: 10, color: theme.colors.lightMuted!, letterSpacing: 1.4 } }),
+      text({ id: "finale-palette-label", frame: [64, 664, 300, 16], text: "PALETTE", textStyle: { base: theme.textStyles.label, fontSize: 10, color: theme.colors.lightMuted!, letterSpacing: 1.4 } }),
       ...paletteNodes,
-      text({ id: "finale-fonts-label", frame: [64, 790, 300, 16], text: "FONTS", style: { base: theme.textStyles.label, fontSize: 10, color: theme.colors.lightMuted!, letterSpacing: 1.4 } }),
-      text({ id: "finale-fonts", frame: [64, 812, 460, 22], text: "Liter · MiSans", style: { fontFamily: theme.fonts.body, fontSize: 15, lineHeight: 1.4, color: theme.colors.lightText! } }),
-      text({ id: "finale-made", frame: [64, 846, 460, 18], text: "MADE WITH FASLIDE · 2026", style: { base: theme.textStyles.label, fontSize: 11, color: theme.colors.lightMuted!, letterSpacing: 1.6 } }),
+      text({ id: "finale-fonts-label", frame: [64, 790, 300, 16], text: "FONTS", textStyle: { base: theme.textStyles.label, fontSize: 10, color: theme.colors.lightMuted!, letterSpacing: 1.4 } }),
+      text({ id: "finale-fonts", frame: [64, 812, 460, 22], text: "Liter · MiSans", textStyle: { fontFamily: theme.fonts.body, fontSize: 15, lineHeight: 1.4, color: theme.colors.lightText! } }),
+      text({ id: "finale-made", frame: [64, 846, 460, 18], text: "MADE WITH FASLIDE · 2026", textStyle: { base: theme.textStyles.label, fontSize: 11, color: theme.colors.lightMuted!, letterSpacing: 1.6 } }),
       ...footerNodes("finale", true),
     ],
   });

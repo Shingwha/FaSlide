@@ -1,4 +1,4 @@
-import { ellipse, path, type AuthorChild, type AuthorChildren, type ColorValue, type PathCommand } from "@faslide/sdk";
+import { ellipse, path, type AuthorChild, type ColorValue, type PathCommand } from "@faslide/sdk";
 import { clamp, cross, dot, grayscale, lerp, normalize, sub, type Vec3 } from "./math";
 import { projectPoint, type Camera, type ProjectedPoint } from "./projection";
 
@@ -45,7 +45,7 @@ function commandsFor(points: readonly ProjectedPoint[], closed: boolean): PathCo
   return commands;
 }
 
-export function renderFaces({ id, faces, camera, light = { x: -0.4, y: 0.8, z: 0.6 }, toneRange = [0.12, 0.92], opacity = 1, outline = false, wireframe = false, outlineColor = "#777777", outlineWidth = 0.8 }: RenderFacesOptions): AuthorChildren {
+export function renderFaces({ id, faces, camera, light = { x: -0.4, y: 0.8, z: 0.6 }, toneRange = [0.12, 0.92], opacity = 1, outline = false, wireframe = false, outlineColor = "#777777", outlineWidth = 0.8 }: RenderFacesOptions): AuthorChild {
   const ordered: DepthFace[] = faces.map((face, index) => ({
     face,
     index,
@@ -101,7 +101,7 @@ export interface Dot3D {
   tone?: number;
 }
 
-export function renderDots({ id, dots, camera, color = "#0B0B0B", opacity = 1 }: { id: string; dots: readonly Dot3D[]; camera: Camera; color?: ColorValue; opacity?: number }): AuthorChildren {
+export function renderDots({ id, dots, camera, color = "#0B0B0B", opacity = 1 }: { id: string; dots: readonly Dot3D[]; camera: Camera; color?: ColorValue; opacity?: number }): AuthorChild {
   return dots
     .map((dot, index) => ({ dot, index, projected: projectPoint(dot.point, camera) }))
     .sort((left, right) => left.projected.depth - right.projected.depth)

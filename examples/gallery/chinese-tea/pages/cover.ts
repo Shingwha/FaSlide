@@ -1,9 +1,9 @@
-import { Slide, picture, rect, text } from "@faslide/sdk";
+import { defineSlide, type Slide, picture, rect, text } from "@faslide/sdk";
 import { theme } from "../theme";
 import { seal } from "../ui/base";
 
 export function coverSlide(): Slide {
-  return Slide({
+  return defineSlide({
     id: "cover",
     notes: "封面：一盏中国茶。影像为杭州龙井茶园实拍（摄影：Chunry，Pexels）。引文出自陆羽《茶经·一之源》：“茶者，南方之嘉木也。”",
     transition: { effect: "fade", duration: 650 },
@@ -46,7 +46,7 @@ export function coverSlide(): Slide {
       text({
         frame: [72, 43, 760, 22],
         text: "A CUP OF CHINESE TEA   /   中国茶文化小览",
-        style: {
+        textStyle: {
           base: theme.textStyles.eyebrow,
           fontWeight: "normal",
           letterSpacing: 2.4,
@@ -56,13 +56,13 @@ export function coverSlide(): Slide {
       text({
         frame: [1100, 43, 108, 22],
         text: "01 / 12",
-        textAlign: "end",
-        style: { base: theme.textStyles.folio, color: theme.colors.onDarkMuted },
+        textAlign: "right",
+        textStyle: { base: theme.textStyles.folio, color: theme.colors.onDarkMuted },
       }),
       text({
         frame: [68, 152, 800, 150],
         text: "一盏中国茶",
-        style: {
+        textStyle: {
           base: theme.textStyles.display,
           fontSize: 112,
           color: theme.colors.onDark,
@@ -73,7 +73,7 @@ export function coverSlide(): Slide {
       text({
         frame: [74, 316, 620, 38],
         text: "从山野到杯中的东方风土",
-        style: {
+        textStyle: {
           base: theme.textStyles.lead,
           fontSize: 24,
           letterSpacing: 4,
@@ -84,7 +84,7 @@ export function coverSlide(): Slide {
       text({
         frame: [74, 392, 430, 80],
         text: "一片叶子，穿过山场、手艺与时间，\n最后停在一只杯子里。",
-        style: {
+        textStyle: {
           base: theme.textStyles.body,
           fontSize: 18,
           lineHeight: 1.85,
@@ -95,7 +95,7 @@ export function coverSlide(): Slide {
       text({
         frame: [74, 556, 360, 32],
         text: "“茶者，南方之嘉木也。”",
-        style: {
+        textStyle: {
           base: theme.textStyles.quote,
           fontSize: 21,
           letterSpacing: 1.2,
@@ -105,13 +105,13 @@ export function coverSlide(): Slide {
       text({
         frame: [74, 596, 360, 22],
         text: "—— 陆羽《茶经·一之源》",
-        style: { base: theme.textStyles.small, fontSize: 13, color: "#B8CABF" },
+        textStyle: { base: theme.textStyles.small, fontSize: 13, color: "#B8CABF" },
       }),
       text({
         frame: [820, 681, 388, 20],
         text: "杭州 · 龙井茶园   /   摄影 Chunry · Pexels",
-        textAlign: "end",
-        style: { base: theme.textStyles.note, fontSize: 10.5, color: "#C7D5CA" },
+        textAlign: "right",
+        textStyle: { base: theme.textStyles.note, fontSize: 10.5, color: "#C7D5CA" },
       }),
     ],
   });

@@ -19,20 +19,23 @@ afterAll(() => restoreFontCache());
 
 describe("public font contract", () => {
   it("accepts canonical library families and same-theme font references", async () => {
-    const theme = S.Theme({ colors: { ...COLORS }, fonts: { heading: "Source Han Serif CN", body: "MiSans" } });
-    const compiled = await compileDeck(deckOf(theme, [S.text({ id: "title", frame: [60, 60, 700, 100], text: "Canonical", style: { fontFamily: theme.fonts.heading } })]), { fonts });
+    const theme = S.defineTheme({
+  id: "font-api-test", colors: { ...COLORS }, fonts: { heading: "Source Han Serif CN", body: "MiSans" } });
+    const compiled = await compileDeck(deckOf(theme, [S.text({ id: "title", frame: [60, 60, 700, 100], text: "Canonical", textStyle: { fontFamily: theme.fonts.heading } })]), { fonts });
     expect(compiled.diagnostics).toEqual([]);
 
     for (const value of ["得意黑", "SmileySans-Oblique.ttf", "Smiley Sans ", { family: "Source Han Serif CN" }, { file: "assets/fonts/Custom.ttf", family: "Custom" }]) {
-      const invalid = S.Theme({ colors: { ...COLORS }, fonts: { heading: value as any } });
+      const invalid = S.defineTheme({
+  id: "font-api-test-1", colors: { ...COLORS }, fonts: { heading: value as any } });
       const result = await compileDeck(deckOf(invalid, []), { fonts });
       expect(result.diagnostics.map((item) => item.code), JSON.stringify(value)).toContain("THEME_UNKNOWN_FONT");
     }
   });
 
   it("rejects raw font role strings outside the theme", async () => {
-    const theme = S.Theme({ colors: { ...COLORS } });
-    const result = await compileDeck(deckOf(theme, [S.text({ id: "raw", frame: [60, 60, 700, 100], text: "Raw", style: { fontFamily: "body" as any } })]), { fonts });
+    const theme = S.defineTheme({
+  id: "font-api-test-2", colors: { ...COLORS } });
+    const result = await compileDeck(deckOf(theme, [S.text({ id: "raw", frame: [60, 60, 700, 100], text: "Raw", textStyle: { fontFamily: "body" as any } })]), { fonts });
     expect(result.diagnostics.map((item) => item.code)).toContain("VALUE_INVALID");
   });
 

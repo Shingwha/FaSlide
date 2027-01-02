@@ -87,7 +87,7 @@ export function scaleBar({
     const tx = x + (length * index) / divisions;
     nodes.push(line({ id: `${id}-tick-${index}`, from: [tx, y - tick / 2], to: [tx, y + tick / 2], style: { stroke: { color, width: 1.2 } } }));
   }
-  nodes.push(text({ id: `${id}-label`, frame: [x, y + 8, length + 80, 16], text: label, style: { base: theme.textStyles.tiny, color: textColor } }));
+  nodes.push(text({ id: `${id}-label`, frame: [x, y + 8, length + 80, 16], text: label, textStyle: { base: theme.textStyles.tiny, color: textColor } }));
   return nodes;
 }
 

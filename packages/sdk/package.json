@@ -1,14 +1,13 @@
 {
   "name": "@faslide/sdk",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./icons": "./src/icons-api.ts",
-    "./theme-defaults": "./src/theme-defaults.ts"
+    "./icons": "./src/icons-api.ts"
   },
   "dependencies": {
-    "@faslide/contracts": "0.2.2"
+    "@faslide/contracts": "0.3.0"
   }
 }

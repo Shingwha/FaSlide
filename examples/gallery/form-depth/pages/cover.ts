@@ -1,4 +1,4 @@
-import { group, line, Slide, text } from "@faslide/sdk";
+import { group, line, defineSlide, type Slide, text } from "@faslide/sdk";
 import { TAU, type Vec3 } from "../lib/math";
 import { twistedRibbonFaces } from "../lib/geometry";
 import { renderFaces, renderPolyline } from "../lib/render";
@@ -21,7 +21,7 @@ export function coverSlide(): Slide {
     z: Math.sin((index / 96) * TAU) * 300,
   }));
 
-  return Slide({
+  return defineSlide({
     id: "cover",
     transition: { effect: "fade" },
     background: theme.colors.inverse,
@@ -36,35 +36,35 @@ export function coverSlide(): Slide {
         id: "cover-kicker",
         frame: [72, 72, 520, 24],
         text: "SPATIAL STUDIES / 2026",
-        style: { base: theme.textStyles.label, color: theme.colors.inverseMuted },
+        textStyle: { base: theme.textStyles.label, color: theme.colors.inverseMuted },
         animation: { effect: "fade", duration: 500, delay: 120 },
       }),
       text({
         id: "cover-title",
         frame: [68, 166, 540, 220],
         text: "FORM\nDEPTH",
-        style: { base: theme.textStyles.display, fontSize: 86, lineHeight: 0.96, color: theme.colors.onInverse, letterSpacing: -1.8 },
+        textStyle: { base: theme.textStyles.display, fontSize: 86, lineHeight: 0.96, color: theme.colors.onInverse, letterSpacing: -1.8 },
         animation: { effect: "fade", duration: 700, delay: 180 },
       }),
       text({
         id: "cover-subtitle",
         frame: [72, 414, 500, 58],
         text: "A study in form, light, and space.",
-        style: { base: theme.textStyles.body, color: theme.colors.onInverse },
+        textStyle: { base: theme.textStyles.body, color: theme.colors.onInverse },
         animation: { effect: "fade", duration: 600, delay: 320 },
       }),
       text({
         id: "cover-cn",
         frame: [72, 474, 500, 30],
         text: "形体 · 光线 · 空间",
-        style: { base: theme.textStyles.caption, color: theme.colors.inverseMuted, letterSpacing: 2 },
+        textStyle: { base: theme.textStyles.caption, color: theme.colors.inverseMuted, letterSpacing: 2 },
       }),
       line({ id: "cover-rule", from: [72, 596], to: [520, 596], style: { stroke: { color: theme.colors.inverseLine!, width: 1 } } }),
       text({
         id: "cover-meta",
         frame: [72, 612, 520, 22],
         text: "12 SPATIAL STUDIES  /  MONOCHROME",
-        style: { base: theme.textStyles.small, color: theme.colors.inverseMuted, letterSpacing: 1.2 },
+        textStyle: { base: theme.textStyles.small, color: theme.colors.inverseMuted, letterSpacing: 1.2 },
       }),
     ],
   });
@@ -81,7 +81,7 @@ export function finaleSlide(): Slide {
     segments: 56,
     phase: 0.2,
   });
-  return Slide({
+  return defineSlide({
     id: "finale",
     transition: { effect: "fade" },
     background: theme.colors.background,
@@ -91,14 +91,14 @@ export function finaleSlide(): Slide {
         id: "finale-title",
         frame: [240, 402, 800, 82],
         text: "FORM DEPTH",
-        style: { base: theme.textStyles.display, fontSize: 58, letterSpacing: -0.8 },
+        textStyle: { base: theme.textStyles.display, fontSize: 58, letterSpacing: -0.8 },
         textAlign: "center",
       }),
       text({
         id: "finale-subtitle",
         frame: [240, 494, 800, 30],
         text: "A study in form, light, and space.",
-        style: { base: theme.textStyles.caption, color: theme.colors.mid },
+        textStyle: { base: theme.textStyles.caption, color: theme.colors.mid },
         textAlign: "center",
       }),
       line({ id: "finale-rule", from: [520, 552], to: [760, 552], style: { stroke: { color: theme.colors.line!, width: 1 } } }),
@@ -106,7 +106,7 @@ export function finaleSlide(): Slide {
         id: "finale-index",
         frame: [520, 572, 240, 22],
         text: "12 / 12",
-        style: { base: theme.textStyles.label, color: theme.colors.mid },
+        textStyle: { base: theme.textStyles.label, color: theme.colors.mid },
         textAlign: "center",
       }),
     ],

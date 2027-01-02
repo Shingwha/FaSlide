@@ -11,21 +11,16 @@ export interface NormalizeResult {
   doc: DeckDoc;
   diagnostics: Diagnostic[];
 }
-function assignIds(node: any, counter: { value: number }, pageId: string): void {
-  if (!node.id) node.id = `${pageId}:n${counter.value++}`;
-  if (Array.isArray(node.children)) for (const child of node.children) assignIds(child, counter, pageId);
-}
-
-function collectAnimations(ctx: AuthorThemeContext, node: any, pageId: string, slideSize: Size, sink: MotionSpec[]): void {
+function collectAnimations(ctx: AuthorThemeContext, node: any, slideId: string, slideSize: Size, sink: MotionSpec[]): void {
   if (Array.isArray(node.animations)) {
     const target = node.id as string;
     node.animations.forEach((raw: unknown, index: number) => {
-      const spec = normalizeMotionSpec(ctx, raw, target, `slide ${pageId} node ${target} animation[${index}]`, { pageId, nodeId: target }, slideSize);
+      const spec = normalizeMotionSpec(ctx, raw, target, `slide ${slideId} node ${target} animation[${index}]`, { slideId, nodeId: target }, slideSize);
       if (spec) sink.push(spec);
     });
     delete node.animations;
   }
-  if (Array.isArray(node.children)) for (const child of node.children) collectAnimations(ctx, child, pageId, slideSize, sink);
+  if (Array.isArray(node.children)) for (const child of node.children) collectAnimations(ctx, child, slideId, slideSize, sink);
 }
 
 function emptyDoc(): DeckDoc {
@@ -35,7 +30,7 @@ function emptyDoc(): DeckDoc {
 function normalizeAuthorDeckUnsafe(source: Presentation): NormalizeResult {
   const diagnostics: Diagnostic[] = [];
   if (!isRecord(source) || source.kind !== "presentation" || source.schemaVersion !== SCHEMA_VERSION) {
-    diagnostics.push(diagnostic("error", "DOC_INVALID", "compileDeck expects a Presentation returned by Presentation(...)."));
+    diagnostics.push(diagnostic("error", "DOC_INVALID", "compileDeck expects a Presentation returned by definePresentation(...).", { phase: "authoring", locator: { path: "presentation" } }));
     return { doc: emptyDoc(), diagnostics };
   }
   if (!isRecord(source.theme) || source.theme.kind !== "theme") {
@@ -73,52 +68,60 @@ function normalizeAuthorDeckUnsafe(source: Presentation): NormalizeResult {
     }
   }
   const sections: SectionDoc[] = [];
+  let slideNumber = 0;
   if (!Array.isArray(source.sections)) themeCtx.diag("DOC_INVALID", "presentation.sections must be an array.");
   const sectionList = Array.isArray(source.sections) ? source.sections : [];
   for (let sectionIndex = 0; sectionIndex < sectionList.length; sectionIndex++) {
     const rawSection = sectionList[sectionIndex];
     if (!isRecord(rawSection) || rawSection.kind !== "section") {
-      themeCtx.diag("DOC_INVALID", `presentation.sections[${sectionIndex}] must be a Section(...) value.`);
+      themeCtx.diag("DOC_INVALID", `presentation.sections[${sectionIndex}] must be a defineSection(...) value.`, undefined, `presentation.sections[${sectionIndex}]`, { received: rawSection });
       continue;
     }
     reportUnknown(themeCtx, rawSection, ["kind", "id", "title", "background", "slides"], `presentation.sections[${sectionIndex}]`);
     const sectionId = typeof rawSection.id === "string" && rawSection.id ? rawSection.id : `section-${sectionIndex + 1}`;
     const section: SectionDoc = { id: sectionId, slides: [] };
     if (typeof rawSection.title === "string" && rawSection.title) section.title = rawSection.title;
-    else if (rawSection.title !== undefined) themeCtx.diag("VALUE_INVALID", `presentation.sections[${sectionIndex}].title must be a string.`, { pageId: sectionId });
+    else if (rawSection.title !== undefined) themeCtx.diag("VALUE_INVALID", `presentation.sections[${sectionIndex}].title must be a string.`, { sectionId }, `presentation.sections[${sectionIndex}].title`, { received: rawSection.title });
     if (rawSection.background !== undefined) {
-      const background = normalizeBackground(themeCtx, rawSection.background, `presentation.sections[${sectionIndex}].background`, { pageId: sectionId });
+      const background = normalizeBackground(themeCtx, rawSection.background, `presentation.sections[${sectionIndex}].background`, { sectionId });
       if (background) section.background = background;
     }
-    if (!Array.isArray(rawSection.slides)) themeCtx.diag("DOC_INVALID", `presentation.sections[${sectionId}].slides must be an array.`, { pageId: sectionId });
+    if (!Array.isArray(rawSection.slides)) themeCtx.diag("DOC_INVALID", `presentation.sections[${sectionIndex}].slides must be an array.`, { sectionId }, `presentation.sections[${sectionIndex}].slides`, { received: rawSection.slides });
     const slideList = Array.isArray(rawSection.slides) ? rawSection.slides : [];
     for (let slideIndex = 0; slideIndex < slideList.length; slideIndex++) {
       const rawSlide = slideList[slideIndex];
       if (!isRecord(rawSlide) || rawSlide.kind !== "slide") {
-        themeCtx.diag("DOC_INVALID", `presentation.sections[${sectionId}].slides[${slideIndex}] must be a Slide(...) value.`, { pageId: sectionId });
+        themeCtx.diag("DOC_INVALID", `presentation.sections[${sectionIndex}].slides[${slideIndex}] must be a defineSlide(...) value.`, { sectionId, sectionSlideIndex: slideIndex }, `presentation.sections[${sectionIndex}].slides[${slideIndex}]`, { received: rawSlide });
         continue;
       }
-      const pageId = typeof rawSlide.id === "string" && rawSlide.id ? rawSlide.id : `${sectionId}-slide-${slideIndex + 1}`;
-      const pageAt = { pageId };
+      const slideId = typeof rawSlide.id === "string" && rawSlide.id ? rawSlide.id : `${sectionId}-slide-${slideIndex + 1}`;
+      slideNumber += 1;
+      const slideAt = { slideId, slideNumber, sectionId, sectionSlideIndex: slideIndex };
       const slideWhere = `presentation.sections[${sectionId}].slides[${slideIndex}]`;
-      reportUnknown(themeCtx, rawSlide, ["kind", "id", "background", "notes", "transition", "children"], slideWhere, pageAt);
-      const slide: SlideDoc = { id: pageId, nodes: [], animations: [] };
+      reportUnknown(themeCtx, rawSlide, ["kind", "id", "background", "notes", "transition", "children"], slideWhere, slideAt);
+      const slide: SlideDoc = { id: slideId, nodes: [], animations: [] };
       if (rawSlide.background !== undefined) {
-        const background = normalizeBackground(themeCtx, rawSlide.background, `${slideWhere}.background`, pageAt);
+        const background = normalizeBackground(themeCtx, rawSlide.background, `${slideWhere}.background`, slideAt);
         if (background) slide.background = background;
       }
       if (rawSlide.notes !== undefined) {
-        if (typeof rawSlide.notes !== "string") themeCtx.diag("VALUE_INVALID", `${slideWhere}.notes must be a string.`, pageAt);
+        if (typeof rawSlide.notes !== "string") themeCtx.diag("VALUE_INVALID", `${slideWhere}.notes must be a string.`, slideAt);
         else if (rawSlide.notes) slide.notes = rawSlide.notes;
       }
       if (rawSlide.transition !== undefined) {
-        const transition = normalizeTransition(themeCtx, rawSlide.transition, `${slideWhere}.transition`, pageAt);
+        const transition = normalizeTransition(themeCtx, rawSlide.transition, `${slideWhere}.transition`, slideAt);
         if (transition) slide.transition = transition;
       }
-      slide.nodes = normalizeChildren(themeCtx, rawSlide.children, `${slideWhere}.children`, pageAt, "slide");
-      const counter = { value: 0 };
-      for (const node of slide.nodes) assignIds(node, counter, pageId);
-      for (const node of slide.nodes) collectAnimations(themeCtx, node, pageId, size, slide.animations);
+      const scope = {
+        slideId,
+        slideNumber,
+        sectionId,
+        sectionSlideIndex: slideIndex,
+        counter: { value: 0 },
+        nodeOrder: { value: 0 },
+      };
+      slide.nodes = normalizeChildren(themeCtx, rawSlide.children, `${slideWhere}.children`, scope, "slide");
+      for (const node of slide.nodes) collectAnimations(themeCtx, node, slideId, size, slide.animations);
       section.slides.push(slide);
     }
     sections.push(section);

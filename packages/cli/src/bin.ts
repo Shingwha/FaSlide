@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseCommandArgs, type FlagSpec } from "./args";
-import { buildDeck, runFontsCli, runIconsCli, runRenderCli, runShapesCli, type RenderCliOptions, type RunOutcome } from "./cli";
+import { buildDeck, checkDeck, runFontsCli, runIconsCli, runRenderCli, runShapesCli, type RenderCliOptions, type RunOutcome } from "./cli";
 import { findInstallRoot, getCliVersion } from "./runtime";
 import { buildRuntimeSdkFiles } from "./runtime-map";
 import { runSkillCli } from "./skill";
@@ -31,7 +31,8 @@ const CLI_VERSION = getCliVersion();
 const HELP = `FaSlide ${CLI_VERSION} · Code-driven native editable PPTX
 
 Usage:
-  faslide build <deck.ts> [-o <out.pptx>]        Validate and generate a PPTX (defaults to the entry directory)
+  faslide build <deck-folder|deck.ts> [-o <out.pptx>]  Validate and generate a PPTX (default <deck>/<deck-name>.pptx)
+  faslide check <deck-folder|deck.ts> [--json]  Validate without writing a PPTX
   faslide render <deck> [options]               Render every page to PNG through the web renderer
   faslide --version                             Show the CLI version
   faslide update check [--dir <skills-dir>]     Check for CLI and Skill updates
@@ -46,23 +47,27 @@ Usage:
 
 Options:
   -o, --out <path>                              build: output .pptx path; render: output directory (default <deck>/render)
-      --name <stem>                             render: output filename prefix (default: exported PPT name)
+      --name <stem>                             render: output filename prefix (default: deck stem)
       --pages 1,3                               render: only the listed one-based pages
       --scale <n>                               render: screenshot scale factor (default: 1)
       --browser <path>                          render: Chrome/Edge/Chromium executable (or set FASLIDE_BROWSER)
-      --json                                    render: print a JSON summary
+      --json                                    build/check/render: print a machine-readable JSON summary
 
 Notes:
-  - The entry deck.ts default-exports Presentation(...) from the FaSlide SDK.
+  - The entry deck.ts default-exports a presentation created by definePresentation(...).
   - build validates first; on errors it writes no file, and on success it writes atomically.
   - build never downloads fonts. Use "faslide fonts fetch <family...>" with exact names from "faslide fonts list".
   - Resource lists print one canonical name per line. Use those names directly in the SDK.
   - Shapes are native built-in definitions and require no fetch.
-  - render uses a local Chrome/Edge/Chromium (headless) and writes <name>-01.png, <name>-02.png, ...
+  - render uses a local Chrome/Edge/Chromium (headless) and writes <prefix>-01.png, <prefix>-02.png, ...
 `;
 
 const BUILD_FLAGS: readonly FlagSpec[] = [
   { flag: "--out", alias: "-o", type: "string" },
+  { flag: "--json", type: "boolean" },
+];
+const CHECK_FLAGS: readonly FlagSpec[] = [
+  { flag: "--json", type: "boolean" },
 ];
 
 const RENDER_FLAGS: readonly FlagSpec[] = [
@@ -88,7 +93,13 @@ async function run(): Promise<RunOutcome> {
       const entry = parsed.positionals[0];
       if (!entry) return { exitCode: 1, stdout: "", stderr: `Missing entry file <deck.ts>\n\n${HELP}` };
       const output = parsed.strings["--out"];
-      return await buildDeck(entry, output !== undefined ? { output } : {});
+      return await buildDeck(entry, { ...(output !== undefined ? { output } : {}), ...(parsed.booleans["--json"] ? { json: true } : {}) });
+    }
+    if (command === "check") {
+      const parsed = parseCommandArgs(argv, CHECK_FLAGS);
+      const entry = parsed.positionals[0];
+      if (!entry) return { exitCode: 1, stdout: "", stderr: `Missing entry file <deck.ts>\n\n${HELP}` };
+      return await checkDeck(entry, parsed.booleans["--json"] ? { json: true } : {});
     }
     if (command === "render") {
       const parsed = parseCommandArgs(argv, RENDER_FLAGS);

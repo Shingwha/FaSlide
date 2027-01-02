@@ -1,4 +1,4 @@
-import { Theme } from "@faslide/sdk";
+import { defineTheme } from "@faslide/sdk";
 
 export const paletteHex = {
   paper: "#F5F1E6",
@@ -10,7 +10,7 @@ export const paletteHex = {
   cinnabar: "#C2402A",
 } as const;
 
-export default Theme({
+export default defineTheme({
   id: "traditional-colors",
   name: "传统色",
   colors: paletteHex,

@@ -1,4 +1,4 @@
-import { paragraph, rect, Slide, span, text, type AuthorChild, type BackgroundInput } from "@faslide/sdk";
+import { paragraph, rect, defineSlide, type Slide, span, text, type AuthorChild, type BackgroundInput } from "@faslide/sdk";
 import theme from "../theme";
 
 export const PAGE = { width: 1200, height: 800, margin: 56, contentWidth: 1088 };
@@ -49,8 +49,8 @@ export function plateSlide({
   const titleRow: AuthorChild[] = [];
   if (title) {
     titleRow.push(
-      text({ id: `${id}-fig`, frame: [PAGE.margin, 80, 40, 18], text: fig ?? "", style: light ? theme.textStyles.figLabel : theme.textStyles.figLabelOnNight }),
-      text({ id: `${id}-title`, frame: [92, 66, 680, 52], text: title, style: light ? theme.textStyles.plateTitle : theme.textStyles.plateTitleOnNight }),
+      text({ id: `${id}-fig`, frame: [PAGE.margin, 80, 40, 18], text: fig ?? "", textStyle: light ? theme.textStyles.figLabel : theme.textStyles.figLabelOnNight }),
+      text({ id: `${id}-title`, frame: [92, 66, 680, 52], text: title, textStyle: light ? theme.textStyles.plateTitle : theme.textStyles.plateTitleOnNight }),
     );
     if (cnTitle) {
       const parts = [span(cnTitle, { color: light ? theme.colors.ink! : theme.colors.lightOnNight!, fontWeight: "bold" })];
@@ -59,12 +59,12 @@ export function plateSlide({
         id: `${id}-subtitle`,
         frame: [94, 120, 1040, 22],
         text: [paragraph({ parts })],
-        style: light ? theme.textStyles.subtitle : theme.textStyles.subtitleOnNight,
+        textStyle: light ? theme.textStyles.subtitle : theme.textStyles.subtitleOnNight,
       }));
     }
   }
 
-  return Slide({
+  return defineSlide({
     id,
     transition: { effect: "fade" },
     background: background ?? (tone === "night" ? theme.colors.night : theme.colors.ground),
@@ -72,12 +72,12 @@ export function plateSlide({
     children: [
       ...children,
       ...titleRow,
-      text({ id: `${id}-header-label`, frame: [PAGE.margin, HEADER.labelY, 800, 16], text: headerLabel, style: { base: headerStyle, color: fg } }),
-      text({ id: `${id}-header-page`, frame: [1044, HEADER.labelY, 100, 16], text: page, style: { base: headerStyle, color: fg }, textAlign: "end" }),
+      text({ id: `${id}-header-label`, frame: [PAGE.margin, HEADER.labelY, 800, 16], text: headerLabel, textStyle: { base: headerStyle, color: fg } }),
+      text({ id: `${id}-header-page`, frame: [1044, HEADER.labelY, 100, 16], text: page, textStyle: { base: headerStyle, color: fg }, textAlign: "right" }),
       rect({ id: `${id}-header-rule`, frame: [PAGE.margin, HEADER.ruleY, PAGE.contentWidth, 1], style: { fill: rule, stroke: "none" } }),
       rect({ id: `${id}-footer-rule`, frame: [PAGE.margin, HEADER.footerRuleY, PAGE.contentWidth, 1], style: { fill: rule, stroke: "none" } }),
-      text({ id: `${id}-footer-left`, frame: [PAGE.margin, HEADER.footerY, 760, 16], text: footerLeft, style: { base: footerStyle, color: fg } }),
-      text({ id: `${id}-footer-right`, frame: [844, HEADER.footerY, 300, 16], text: footerRight, style: { base: footerStyle, color: fg }, textAlign: "end" }),
+      text({ id: `${id}-footer-left`, frame: [PAGE.margin, HEADER.footerY, 760, 16], text: footerLeft, textStyle: { base: footerStyle, color: fg } }),
+      text({ id: `${id}-footer-right`, frame: [844, HEADER.footerY, 300, 16], text: footerRight, textStyle: { base: footerStyle, color: fg }, textAlign: "right" }),
     ],
   });
 }

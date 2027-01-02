@@ -1,4 +1,4 @@
-import { ellipse, path, type AuthorChild, type AuthorChildren, type ColorValue, type PathCommand } from "@faslide/sdk";
+import { ellipse, path, type AuthorChild, type ColorValue, type PathCommand } from "@faslide/sdk";
 import { TAU, clamp, polar, seeded } from "./math";
 
 export interface FlowFieldOptions {
@@ -11,7 +11,7 @@ export interface FlowFieldOptions {
   steps?: number;
 }
 
-export function flowField({ id, width, height, palette, seed = 7, lines = 30, steps = 38 }: FlowFieldOptions): AuthorChildren {
+export function flowField({ id, width, height, palette, seed = 7, lines = 30, steps = 38 }: FlowFieldOptions): AuthorChild {
   const random = seeded(seed);
   const out: AuthorChild[] = [];
   for (let index = 0; index < lines; index++) {
@@ -47,7 +47,7 @@ export interface WaveOptions {
   waves?: number;
 }
 
-export function harmonicWaves({ id, width, height, palette, seed = 11, waves = 42 }: WaveOptions): AuthorChildren {
+export function harmonicWaves({ id, width, height, palette, seed = 11, waves = 42 }: WaveOptions): AuthorChild {
   const out: AuthorChild[] = [];
   for (let index = 0; index < waves; index++) {
     const phase = index * 0.19 + seed * 0.01;
@@ -80,7 +80,7 @@ export interface BloomOptions {
   maxRadius?: number;
 }
 
-export function radialBloom({ id, cx, cy, palette, seed = 19, petals = 84, minRadius = 150, maxRadius = 330 }: BloomOptions): AuthorChildren {
+export function radialBloom({ id, cx, cy, palette, seed = 19, petals = 84, minRadius = 150, maxRadius = 330 }: BloomOptions): AuthorChild {
   const random = seeded(seed);
   const out: AuthorChild[] = [];
   for (let index = 0; index < petals; index++) {
@@ -122,7 +122,7 @@ export interface DotMatrixOptions {
   rows?: number;
 }
 
-export function dotMatrix({ id, width, height, palette, seed = 5, columns = 34, rows = 17 }: DotMatrixOptions): AuthorChildren {
+export function dotMatrix({ id, width, height, palette, seed = 5, columns = 34, rows = 17 }: DotMatrixOptions): AuthorChild {
   const out: AuthorChild[] = [];
   const marginX = 54;
   const marginY = 76;
@@ -157,7 +157,7 @@ export interface ContourOptions {
   points?: number;
 }
 
-export function contourLines({ id, cx, cy, palette, seed = 13, rings = 26, points = 120 }: ContourOptions): AuthorChildren {
+export function contourLines({ id, cx, cy, palette, seed = 13, rings = 26, points = 120 }: ContourOptions): AuthorChild {
   const out: AuthorChild[] = [];
   for (let ring = 0; ring < rings; ring++) {
     const phase = ring * 0.16 + seed * 0.03;
@@ -190,7 +190,7 @@ export interface OrbitOptions {
   rings?: number;
 }
 
-export function orbitDots({ id, cx, cy, palette, seed = 23, rings = 5 }: OrbitOptions): AuthorChildren {
+export function orbitDots({ id, cx, cy, palette, seed = 23, rings = 5 }: OrbitOptions): AuthorChild {
   const random = seeded(seed);
   const out: AuthorChild[] = [];
   for (let ring = 0; ring < rings; ring++) {

@@ -24,17 +24,17 @@ function num(id: string, x: number, y: number, width: number, value: string, col
     id,
     frame: [x, y, width, size + 10],
     text: value,
-    style: { fontFamily: theme.fonts.heading, fontSize: size, lineHeight: 1.05, color },
+    textStyle: { fontFamily: theme.fonts.heading, fontSize: size, lineHeight: 1.05, color },
     textAlign: "center",
   });
 }
 
-function caption(id: string, x: number, y: number, width: number, value: string, align: "start" | "center" | "end" = "center"): AuthorChild {
+function caption(id: string, x: number, y: number, width: number, value: string, align: "left" | "center" | "right" = "center"): AuthorChild {
   return text({
     id,
     frame: [x, y, width, 24],
     text: value,
-    style: theme.textStyles.caption,
+    textStyle: theme.textStyles.caption,
     textAlign: align,
   });
 }
@@ -62,7 +62,7 @@ export function oddNumbersDiagram(): AuthorChild[] {
         id: `odd-ring-${k}-label`,
         frame: [0, (k - 1) * cell + 6, size, 28],
         text: String(2 * k - 1),
-        style: { fontFamily: theme.fonts.heading, fontSize: 22, lineHeight: 1.05, color: textColors[k - 1]! },
+        textStyle: { fontFamily: theme.fonts.heading, fontSize: 22, lineHeight: 1.05, color: textColors[k - 1]! },
         textAlign: "center",
       }),
     ];
@@ -77,7 +77,7 @@ export function oddNumbersDiagram(): AuthorChild[] {
   nodes.push(tickLine("odd-dim-a", x0, y0 + 200 + 12, x0, y0 + 200 + 24, K.muted, 1.2));
   nodes.push(tickLine("odd-dim-b", x0 + 200, y0 + 200 + 12, x0 + 200, y0 + 200 + 24, K.muted, 1.2));
   nodes.push(caption("odd-dim-label", x0, y0 + 200 + 24, 200, "n = 5"));
-  nodes.push(caption("odd-note", x0 + 220, y0 + 36, 320, "每层比上一层多 2 块", "start"));
+  nodes.push(caption("odd-note", x0 + 220, y0 + 36, 320, "每层比上一层多 2 块", "left"));
   return nodes;
 }
 
@@ -97,7 +97,7 @@ export function arithmeticDiagram(): AuthorChild[] {
       id: `arith-b-num-${row}`,
       frame: [row * cell, row * cell + 6, (6 - row) * cell, 28],
       text: String(6 - row),
-      style: { fontFamily: theme.fonts.heading, fontSize: 18, lineHeight: 1.05, color: K.white },
+      textStyle: { fontFamily: theme.fonts.heading, fontSize: 18, lineHeight: 1.05, color: K.white },
       textAlign: "center",
     }));
   }
@@ -108,8 +108,8 @@ export function arithmeticDiagram(): AuthorChild[] {
     children: complement,
   }));
   nodes.push(caption("arith-width", x0, y0 + 6 * cell + 14, 7 * cell, "n + 1 = 7"));
-  nodes.push(caption("arith-height", x0 - 78, y0 + 3 * cell - 12, 64, "n = 6", "end"));
-  nodes.push(caption("arith-note", x0 + 7 * cell + 18, y0 + 40, 100, "倒放一份", "start"));
+  nodes.push(caption("arith-height", x0 - 78, y0 + 3 * cell - 12, 64, "n = 6", "right"));
+  nodes.push(caption("arith-note", x0 + 7 * cell + 18, y0 + 40, 100, "倒放一份", "left"));
   return nodes;
 }
 
@@ -138,7 +138,7 @@ export function geometricSeriesDiagram(): AuthorChild[] {
           id: `geo-${piece.id}-label`,
           frame: [0, piece.h / 2 - 14, piece.w, piece.size + 10],
           text: piece.label,
-          style: { fontFamily: theme.fonts.heading, fontSize: piece.size, lineHeight: 1.05, color: piece.labelColor },
+          textStyle: { fontFamily: theme.fonts.heading, fontSize: piece.size, lineHeight: 1.05, color: piece.labelColor },
           textAlign: "center",
         }),
       ],
@@ -159,9 +159,9 @@ export function differenceSquaresDiagram(): AuthorChild[] {
     rectNode("diff-before-coral", bx, by, 160, 160, K.coral),
     rect({ id: "diff-before-missing", frame: [bx + 160, by, 120, 120], style: { fill: K.panel, stroke: { color: K.muted, width: 1.5, dasharray: "6 5" } } }),
     caption("diff-before-missing-label", bx + 160, by + 44, 120, "b²"),
-    text({ id: "diff-before-coral-label", frame: [bx, by + 68, 160, 24], text: "a − b = 4", style: { fontFamily: theme.fonts.heading, fontSize: 17, lineHeight: 1.2, color: K.white }, textAlign: "center" }),
-    text({ id: "diff-before-cobalt-label", frame: [bx, by + 208, 280, 24], text: "a = 7", style: { fontFamily: theme.fonts.heading, fontSize: 17, lineHeight: 1.2, color: K.white }, textAlign: "center" }),
-    caption("diff-before-a", bx, by - 28, 160, "a = 7", "start"),
+    text({ id: "diff-before-coral-label", frame: [bx, by + 68, 160, 24], text: "a − b = 4", textStyle: { fontFamily: theme.fonts.heading, fontSize: 17, lineHeight: 1.2, color: K.white }, textAlign: "center" }),
+    text({ id: "diff-before-cobalt-label", frame: [bx, by + 208, 280, 24], text: "a = 7", textStyle: { fontFamily: theme.fonts.heading, fontSize: 17, lineHeight: 1.2, color: K.white }, textAlign: "center" }),
+    caption("diff-before-a", bx, by - 28, 160, "a = 7", "left"),
     caption("diff-before-b", bx + 160, by - 28, 120, "b = 3"),
     // arrow
     line({ id: "diff-arrow", from: [OX + 298, OY + 230], to: [OX + 342, OY + 230], style: { stroke: { color: K.ink, width: 2 } }, endArrow: "triangle" }),
@@ -172,13 +172,13 @@ export function differenceSquaresDiagram(): AuthorChild[] {
   const after: AuthorChild[] = [
     rect({ id: "diff-after-cobalt", frame: [0, 0, 280, 160], style: { fill: K.cobalt, stroke: "none" } }),
     rect({ id: "diff-after-coral", frame: [280, 0, 120, 160], style: { fill: K.coral, stroke: "none" } }),
-    text({ id: "diff-after-inside", frame: [0, 68, 280, 24], text: "a − b = 4", style: { fontFamily: theme.fonts.heading, fontSize: 17, lineHeight: 1.2, color: K.white }, textAlign: "center" }),
-    text({ id: "diff-after-a", frame: [0, 168, 280, 24], text: "a = 7", style: { fontFamily: theme.fonts.heading, fontSize: 17, lineHeight: 1.2, color: K.muted }, textAlign: "center" }),
-    text({ id: "diff-after-b", frame: [280, 168, 120, 24], text: "b = 3", style: { fontFamily: theme.fonts.heading, fontSize: 17, lineHeight: 1.2, color: K.muted }, textAlign: "center" }),
+    text({ id: "diff-after-inside", frame: [0, 68, 280, 24], text: "a − b = 4", textStyle: { fontFamily: theme.fonts.heading, fontSize: 17, lineHeight: 1.2, color: K.white }, textAlign: "center" }),
+    text({ id: "diff-after-a", frame: [0, 168, 280, 24], text: "a = 7", textStyle: { fontFamily: theme.fonts.heading, fontSize: 17, lineHeight: 1.2, color: K.muted }, textAlign: "center" }),
+    text({ id: "diff-after-b", frame: [280, 168, 120, 24], text: "b = 3", textStyle: { fontFamily: theme.fonts.heading, fontSize: 17, lineHeight: 1.2, color: K.muted }, textAlign: "center" }),
     line({ id: "diff-after-dim", from: [0, 200], to: [400, 200], style: { stroke: { color: K.muted, width: 1.2 } } }),
     tickLine("diff-after-dim-a", 0, 194, 0, 206, K.muted, 1.2),
     tickLine("diff-after-dim-b", 400, 194, 400, 206, K.muted, 1.2),
-    text({ id: "diff-after-total", frame: [0, 208, 400, 24], text: "a + b = 10", style: { fontFamily: theme.fonts.heading, fontSize: 17, lineHeight: 1.2, color: K.muted }, textAlign: "center" }),
+    text({ id: "diff-after-total", frame: [0, 208, 400, 24], text: "a + b = 10", textStyle: { fontFamily: theme.fonts.heading, fontSize: 17, lineHeight: 1.2, color: K.muted }, textAlign: "center" }),
   ];
   nodes.push(group({
     id: "diff-after",
@@ -197,14 +197,14 @@ export function pythagorasDiagram(): AuthorChild[] {
     rect({ id: "pyth-left-frame", frame: [lx, y0, 280, 280], style: { fill: "none", stroke: { color: K.ink, width: 2 } } }),
     rectNode("pyth-a2", lx, y0, 120, 120, K.ochre),
     rectNode("pyth-b2", lx + 120, y0 + 120, 160, 160, K.sage),
-    text({ id: "pyth-a2-label", frame: [lx, y0 + 48, 120, 24], text: "a² = 9", style: { fontFamily: theme.fonts.heading, fontSize: 18, lineHeight: 1.2, color: K.ink }, textAlign: "center" }),
-    text({ id: "pyth-b2-label", frame: [lx + 120, y0 + 188, 160, 24], text: "b² = 16", style: { fontFamily: theme.fonts.heading, fontSize: 18, lineHeight: 1.2, color: K.white }, textAlign: "center" }),
+    text({ id: "pyth-a2-label", frame: [lx, y0 + 48, 120, 24], text: "a² = 9", textStyle: { fontFamily: theme.fonts.heading, fontSize: 18, lineHeight: 1.2, color: K.ink }, textAlign: "center" }),
+    text({ id: "pyth-b2-label", frame: [lx + 120, y0 + 188, 160, 24], text: "b² = 16", textStyle: { fontFamily: theme.fonts.heading, fontSize: 18, lineHeight: 1.2, color: K.white }, textAlign: "center" }),
     triNode("pyth-tri-1", [lx + 120, y0], [lx + 280, y0], [lx + 280, y0 + 120], K.coral),
     triNode("pyth-tri-2", [lx + 120, y0], [lx + 280, y0 + 120], [lx + 120, y0 + 120], K.coralLight),
     triNode("pyth-tri-3", [lx, y0 + 120], [lx + 120, y0 + 120], [lx + 120, y0 + 280], K.coral),
     triNode("pyth-tri-4", [lx, y0 + 120], [lx, y0 + 280], [lx + 120, y0 + 280], K.coralLight),
     caption("pyth-left-formula", lx, y0 + 288, 280, "a² + b² + 4T"),
-    text({ id: "pyth-equals", frame: [OX + 360, OY + 190, 44, 52], text: "=", style: { fontFamily: theme.fonts.heading, fontSize: 44, lineHeight: 1.0, color: K.ink }, textAlign: "center" }),
+    text({ id: "pyth-equals", frame: [OX + 360, OY + 190, 44, 52], text: "=", textStyle: { fontFamily: theme.fonts.heading, fontSize: 44, lineHeight: 1.0, color: K.ink }, textAlign: "center" }),
   ];
   const right: AuthorChild[] = [
     rect({ id: "pyth-right-frame", frame: [0, 0, 280, 280], style: { fill: "none", stroke: { color: K.ink, width: 2 } } }),
@@ -213,7 +213,7 @@ export function pythagorasDiagram(): AuthorChild[] {
     triNode("pyth-rtri-2", [280, 0], [280, 120], [120, 0], K.coralLight),
     triNode("pyth-rtri-3", [280, 280], [160, 280], [280, 120], K.coral),
     triNode("pyth-rtri-4", [0, 280], [0, 160], [160, 280], K.coralLight),
-    text({ id: "pyth-c2-label", frame: [72, 128, 140, 24], text: "c² = 25", style: { fontFamily: theme.fonts.heading, fontSize: 18, lineHeight: 1.2, color: K.white }, textAlign: "center" }),
+    text({ id: "pyth-c2-label", frame: [72, 128, 140, 24], text: "c² = 25", textStyle: { fontFamily: theme.fonts.heading, fontSize: 18, lineHeight: 1.2, color: K.white }, textAlign: "center" }),
   ];
   nodes.push(group({
     id: "pyth-right",
@@ -221,9 +221,9 @@ export function pythagorasDiagram(): AuthorChild[] {
     animation: { effect: "fade", start: "onClick", duration: 380 },
     children: right,
   }));
-  nodes.push(text({ id: "pyth-side-a", frame: [rx + 36, y0 - 26, 48, 22], text: "a", style: { fontFamily: theme.fonts.heading, fontSize: 18, fontStyle: "italic", lineHeight: 1.1, color: K.muted }, textAlign: "center" }));
-  nodes.push(text({ id: "pyth-side-b", frame: [rx - 28, y0 + 60, 24, 22], text: "b", style: { fontFamily: theme.fonts.heading, fontSize: 18, fontStyle: "italic", lineHeight: 1.1, color: K.muted }, textAlign: "center" }));
-  nodes.push(text({ id: "pyth-side-c", frame: [rx + 186, y0 + 36, 24, 22], text: "c", style: { fontFamily: theme.fonts.heading, fontSize: 18, fontStyle: "italic", lineHeight: 1.1, color: K.white }, textAlign: "center" }));
+  nodes.push(text({ id: "pyth-side-a", frame: [rx + 36, y0 - 26, 48, 22], text: "a", textStyle: { fontFamily: theme.fonts.heading, fontSize: 18, fontStyle: "italic", lineHeight: 1.1, color: K.muted }, textAlign: "center" }));
+  nodes.push(text({ id: "pyth-side-b", frame: [rx - 28, y0 + 60, 24, 22], text: "b", textStyle: { fontFamily: theme.fonts.heading, fontSize: 18, fontStyle: "italic", lineHeight: 1.1, color: K.muted }, textAlign: "center" }));
+  nodes.push(text({ id: "pyth-side-c", frame: [rx + 186, y0 + 36, 24, 22], text: "c", textStyle: { fontFamily: theme.fonts.heading, fontSize: 18, fontStyle: "italic", lineHeight: 1.1, color: K.white }, textAlign: "center" }));
   nodes.push(caption("pyth-right-formula", rx, y0 + 288, 280, "c² + 4T"));
   return nodes;
 }
@@ -243,9 +243,9 @@ export function circleAreaDiagram(): AuthorChild[] {
   }
   nodes.push(ellipse({ id: "circle-center", frame: [cx - 3, cy - 3, 6, 6], style: { fill: K.ink, stroke: "none" } }));
   nodes.push(line({ id: "circle-radius", from: [cx, cy], to: [cx + r, cy], style: { stroke: { color: K.coral, width: 2.4 } } }));
-  nodes.push(text({ id: "circle-radius-label", frame: [cx + 32, cy - 32, 30, 26], text: "r", style: { fontFamily: theme.fonts.heading, fontSize: 21, fontStyle: "italic", lineHeight: 1.1, color: K.coral }, textAlign: "center" }));
+  nodes.push(text({ id: "circle-radius-label", frame: [cx + 32, cy - 32, 30, 26], text: "r", textStyle: { fontFamily: theme.fonts.heading, fontSize: 21, fontStyle: "italic", lineHeight: 1.1, color: K.coral }, textAlign: "center" }));
   nodes.push(line({ id: "circle-arrow", from: [OX + 286, OY + 130], to: [OX + 332, OY + 130], style: { stroke: { color: K.ink, width: 1.6 } }, endArrow: "triangle" }));
-  nodes.push(text({ id: "circle-arrow-label", frame: [OX + 264, OY + 96, 128, 20], text: "UNROLL / 展开", style: { base: theme.textStyles.label, fontSize: 10, letterSpacing: 1.2 }, textAlign: "center" }));
+  nodes.push(text({ id: "circle-arrow-label", frame: [OX + 264, OY + 96, 128, 20], text: "UNROLL / 展开", textStyle: { base: theme.textStyles.label, fontSize: 10, letterSpacing: 1.2 }, textAlign: "center" }));
 
   const base = 2 * Math.PI * r;
   const barHeight = 9;
@@ -270,6 +270,6 @@ export function circleAreaDiagram(): AuthorChild[] {
     style: { stroke: { color: K.ink, width: 1.2, dasharray: "5 5" } },
   }));
   nodes.push(caption("circle-base-label", startX, bottomY + 10, base, "2πr"));
-  nodes.push(text({ id: "circle-height-label", frame: [startX + base + 10, bottomY - 66, 36, 26], text: "r", style: { fontFamily: theme.fonts.heading, fontSize: 20, fontStyle: "italic", lineHeight: 1.1, color: K.ink } }));
+  nodes.push(text({ id: "circle-height-label", frame: [startX + base + 10, bottomY - 66, 36, 26], text: "r", textStyle: { fontFamily: theme.fonts.heading, fontSize: 20, fontStyle: "italic", lineHeight: 1.1, color: K.ink } }));
   return nodes;
 }

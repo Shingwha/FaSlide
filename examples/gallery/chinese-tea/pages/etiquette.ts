@@ -1,4 +1,4 @@
-import { Slide, path, ellipse, rect, text } from "@faslide/sdk";
+import { defineSlide, type Slide, path, ellipse, rect, text } from "@faslide/sdk";
 import { theme } from "../theme";
 import { eyebrow, footer } from "../ui/base";
 
@@ -9,7 +9,7 @@ const rules = [
 ];
 
 export function etiquetteSlide(): Slide {
-  return Slide({
+  return defineSlide({
     id: "etiquette",
     background: theme.colors.bg,
     notes: "茶席礼俗因地域、民族与场合而异。本页取常见茶席礼仪：斟茶七分满（中国茶叶博物馆资料有“七分茶三分情”“茶满欺客”之说），双手奉茶，先客后主、长者为先（文化和旅游部关于传统制茶技艺及相关习俗的说明中亦提及“以茶待客、长者为先”）。核心不是繁文缛节，而是让主客都自在。碗中“七分”为示意图，非实物拍摄。",
@@ -19,7 +19,7 @@ export function etiquetteSlide(): Slide {
       text({
         frame: [72, 96, 610, 190],
         text: "七分茶，\n三分情。",
-        style: {
+        textStyle: {
           fontFamily: theme.fonts.heading,
           fontSize: 72,
           fontWeight: "bold",
@@ -31,7 +31,7 @@ export function etiquetteSlide(): Slide {
       text({
         frame: [74, 300, 570, 74],
         text: "茶斟七分，留三分从容；\n话留三分，让一席茶更自在。",
-        style: { base: theme.textStyles.lead, fontSize: 19, lineHeight: 1.72, color: theme.colors.inkSoft },
+        textStyle: { base: theme.textStyles.lead, fontSize: 19, lineHeight: 1.72, color: theme.colors.inkSoft },
       }),
       ...rules.flatMap((rule, i) => {
         const y = 392 + i * 64;
@@ -39,12 +39,12 @@ export function etiquetteSlide(): Slide {
           text({
             frame: [72, y + 3, 40, 22],
             text: rule.index,
-            style: { base: theme.textStyles.folio, fontSize: 12, letterSpacing: 1.4, color: theme.colors.gold },
+            textStyle: { base: theme.textStyles.folio, fontSize: 12, letterSpacing: 1.4, color: theme.colors.gold },
           }),
           text({
             frame: [114, y - 4, 184, 32],
             text: rule.name,
-            style: {
+            textStyle: {
               fontFamily: theme.fonts.heading,
               fontSize: 20,
               fontWeight: "bold",
@@ -56,7 +56,7 @@ export function etiquetteSlide(): Slide {
           text({
             frame: [302, y + 1, 350, 28],
             text: rule.desc,
-            style: { base: theme.textStyles.bodySm, fontSize: 14.5, lineHeight: 1.6, color: theme.colors.inkSoft },
+            textStyle: { base: theme.textStyles.bodySm, fontSize: 14.5, lineHeight: 1.6, color: theme.colors.inkSoft },
           }),
           i < rules.length - 1
             ? rect({ frame: [114, y + 48, 530, 1], style: { fill: { color: theme.colors.line!, opacity: 0.85 } } })
@@ -66,7 +66,7 @@ export function etiquetteSlide(): Slide {
       text({
         frame: [72, 598, 590, 40],
         text: "各地礼俗不尽相同，核心是让在座的人自在。",
-        style: { base: theme.textStyles.bodySm, fontSize: 13, lineHeight: 1.6, color: theme.colors.muted },
+        textStyle: { base: theme.textStyles.bodySm, fontSize: 13, lineHeight: 1.6, color: theme.colors.muted },
       }),
       ellipse({
         frame: [736, 128, 508, 508],
@@ -136,13 +136,13 @@ export function etiquetteSlide(): Slide {
         frame: [900, 310, 180, 24],
         text: "三分留白",
         textAlign: "center",
-        style: { base: theme.textStyles.bodySm, fontSize: 13, letterSpacing: 1.6, color: "#778576" },
+        textStyle: { base: theme.textStyles.bodySm, fontSize: 13, letterSpacing: 1.6, color: "#778576" },
       }),
       text({
         frame: [922, 400, 136, 46],
         text: "七分",
         textAlign: "center",
-        style: {
+        textStyle: {
           fontFamily: theme.fonts.heading,
           fontSize: 28,
           fontWeight: "bold",

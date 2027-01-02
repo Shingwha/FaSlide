@@ -1,4 +1,4 @@
-import { Presentation, Section } from "@faslide/sdk";
+import { definePresentation, defineSection } from "@faslide/sdk";
 import { paintSlide, puzzleSlide, terminalSlide } from "./pages/apps";
 import { coverSlide } from "./pages/cover";
 import { desktopSlide, fileManagerSlide, saveDialogSlide, startMenuSlide } from "./pages/desktop";
@@ -7,7 +7,7 @@ import { bootSlide, bsodSlide, shutdownSlide } from "./pages/system";
 import theme from "./theme";
 
 export function makeDeck() {
-  return Presentation({
+  return definePresentation({
     title: "PIXEL DESK",
     author: "FaSlide",
     subject: "A twelve-page retro desktop operating system drawn with native PowerPoint rectangles and pixel fonts.",
@@ -15,7 +15,7 @@ export function makeDeck() {
     theme,
     size: { width: 1024, height: 768 },
     fontEmbedding: "subset",
-    sections: [Section({
+    sections: [defineSection({
       id: "pixel-desk",
       title: "PIXEL DESK",
       slides: [

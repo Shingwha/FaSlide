@@ -1,4 +1,4 @@
-import { Slide, rect } from "@faslide/sdk";
+import { defineSlide, rect } from "@faslide/sdk";
 import theme from "../theme";
 import { castNode } from "../ui/cast";
 import { typeNode } from "../ui/type";
@@ -15,7 +15,7 @@ const seedDots = Array.from({ length: 8 }, (_, index) => {
 });
 
 export function focusSlide() {
-  return Slide({
+  return defineSlide({
     id: "focus",
     transition: { effect: "morph", duration: 1300 },
     notes:

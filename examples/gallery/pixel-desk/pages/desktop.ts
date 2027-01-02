@@ -1,4 +1,4 @@
-import { group, rect, Slide, text, type AuthorChild, type AnimationSpec } from "@faslide/sdk";
+import { group, rect, defineSlide, type Slide, text, type AuthorChild, type AnimationSpec } from "@faslide/sdk";
 import {
   cursorRows,
   desktopIconRows,
@@ -27,7 +27,7 @@ function cursorGroup(id: string, x: number, y: number, animation?: AnimationSpec
 }
 
 export function desktopSlide(): Slide {
-  return Slide({
+  return defineSlide({
     id: "desktop",
     transition: { effect: "fade" },
     background: theme.colors.teal,
@@ -44,7 +44,7 @@ export function desktopSlide(): Slide {
 
       rect({ id: "desktop-tooltip", frame: [148, 190, 156, 28], style: { fill: theme.colors.ink, stroke: "none" } }),
       rect({ id: "desktop-tooltip-notch", frame: [140, 198, 8, 8], style: { fill: theme.colors.ink, stroke: "none" } }),
-      text({ id: "desktop-tooltip-text", frame: [160, 192, 140, 24], text: "PIXEL PAINT", style: { base: theme.textStyles.uiSmall, color: theme.colors.white! } }),
+      text({ id: "desktop-tooltip-text", frame: [160, 192, 140, 24], text: "PIXEL PAINT", textStyle: { base: theme.textStyles.uiSmall, color: theme.colors.white! } }),
 
       cursorGroup("desktop-cursor", 420, 420, {
         effect: "motionPath",
@@ -98,14 +98,14 @@ export function startMenuSlide(): Slide {
           id: `submenu-label-${index}`,
           frame: [340, itemY + 7, 168, 26],
           text: item.label,
-          style: { base: theme.textStyles.uiSmall, color: index === 0 ? theme.colors.white! : theme.colors.ink! },
+          textStyle: { base: theme.textStyles.uiSmall, color: index === 0 ? theme.colors.white! : theme.colors.ink! },
         }),
       ];
     }),
     cursorGroup("submenu-cursor", 424, 434),
   ];
 
-  return Slide({
+  return defineSlide({
     id: "start-menu",
     transition: { effect: "fade" },
     background: theme.colors.teal,
@@ -126,7 +126,7 @@ export function startMenuSlide(): Slide {
         id: "start-banner-text",
         frame: [12, 430, 40, 240],
         text: "P\nI\nX\nE\nL\n \nD\nE\nS\nK",
-        style: { base: theme.textStyles.uiSmall, color: theme.colors.white! },
+        textStyle: { base: theme.textStyles.uiSmall, color: theme.colors.white! },
         textAlign: "center",
       }),
       rect({ id: "start-select", frame: [64, 400, 212, 38], style: { fill: theme.colors.paperShade, stroke: "none" } }),
@@ -134,12 +134,12 @@ export function startMenuSlide(): Slide {
         const itemY = 400 + index * 40;
         return [
           ...menuIcon(`start-icon-${index}`, item.icon, 72, itemY + 6),
-          text({ id: `start-label-${index}`, frame: [112, itemY + 6, 172, 32], text: item.label, style: theme.textStyles.ui }),
+          text({ id: `start-label-${index}`, frame: [112, itemY + 6, 172, 32], text: item.label, textStyle: theme.textStyles.ui }),
         ];
       }),
       rect({ id: "start-divider", frame: [68, 606, 204, 2], style: { fill: theme.colors.ink, stroke: "none" } }),
       ...menuIcon("start-icon-power", "power", 72, 620),
-      text({ id: "start-label-power", frame: [112, 620, 172, 32], text: "Shut Down", style: theme.textStyles.ui }),
+      text({ id: "start-label-power", frame: [112, 620, 172, 32], text: "Shut Down", textStyle: theme.textStyles.ui }),
 
       logicalGroup({
         id: "start-submenu",
@@ -163,15 +163,15 @@ export function saveDialogSlide(): Slide {
   const nodes: AuthorChild[] = [
     ...dialog.nodes,
     ...pixelArt({ id: "dialog-floppy", rows: floppyRows(), palette: PIXEL_PALETTE, x: client.x + 28, y: client.y + 48, cell: 5 }),
-    text({ id: "dialog-question", frame: [client.x + 140, client.y + 42, 336, 84], text: "Save changes to\nUNTITLED.BMP?", style: theme.textStyles.body }),
-    text({ id: "dialog-sub", frame: [client.x + 140, client.y + 126, 336, 24], text: "Your pixel masterpiece awaits.", style: { base: theme.textStyles.small, color: theme.colors.greyDark! } }),
+    text({ id: "dialog-question", frame: [client.x + 140, client.y + 42, 336, 84], text: "Save changes to\nUNTITLED.BMP?", textStyle: theme.textStyles.body }),
+    text({ id: "dialog-sub", frame: [client.x + 140, client.y + 126, 336, 24], text: "Your pixel masterpiece awaits.", textStyle: { base: theme.textStyles.small, color: theme.colors.greyDark! } }),
     ...pixelButton({ id: "dialog-yes", frame: [332, 452, 112, 44], label: "Yes", fill: theme.colors.coral!, color: theme.colors.white! }),
     ...pixelButton({ id: "dialog-no", frame: [456, 452, 112, 44], label: "No" }),
     ...pixelButton({ id: "dialog-cancel", frame: [580, 452, 112, 44], label: "Cancel" }),
     cursorGroup("dialog-cursor", 434, 464),
   ];
 
-  return Slide({
+  return defineSlide({
     id: "save-dialog",
     transition: { effect: "zoom" },
     background: theme.colors.teal,
@@ -227,7 +227,7 @@ export function fileManagerSlide(): Slide {
           id: `files-tree-label-${index}`,
           frame: [client.x + 50, itemY, 124, 24],
           text: label,
-          style: { base: theme.textStyles.small, color: selected ? theme.colors.white! : theme.colors.ink! },
+          textStyle: { base: theme.textStyles.small, color: selected ? theme.colors.white! : theme.colors.ink! },
         }),
       ];
     }),
@@ -235,7 +235,7 @@ export function fileManagerSlide(): Slide {
       id: "files-tree-foot",
       frame: [client.x + 28, client.y + client.height - 72, 150, 24],
       text: "C: 120 MB FREE",
-      style: { base: theme.textStyles.small, color: theme.colors.greyDark! },
+      textStyle: { base: theme.textStyles.small, color: theme.colors.greyDark! },
     }),
   ];
 
@@ -256,7 +256,7 @@ export function fileManagerSlide(): Slide {
         id: `files-label-${index}`,
         frame: [cellX - 7, cellY + 58, 184, 52],
         text: file.name,
-        style: { base: theme.textStyles.uiSmall, color: selected ? theme.colors.white! : theme.colors.ink! },
+        textStyle: { base: theme.textStyles.uiSmall, color: selected ? theme.colors.white! : theme.colors.ink! },
         textAlign: "center",
       }),
     ];
@@ -266,15 +266,15 @@ export function fileManagerSlide(): Slide {
     rect({ id: "files-pop-shadow", frame: [720, 244, 192, 156], style: { fill: theme.colors.ink, stroke: "none" } }),
     rect({ id: "files-pop-edge", frame: [712, 236, 192, 156], style: { fill: theme.colors.ink, stroke: "none" } }),
     rect({ id: "files-pop-face", frame: [716, 240, 184, 148], style: { fill: theme.colors.paper, stroke: "none" } }),
-    text({ id: "files-pop-title", frame: [728, 250, 164, 24], text: "PIXEL_DESK.PPTX", style: theme.textStyles.uiSmall }),
+    text({ id: "files-pop-title", frame: [728, 250, 164, 24], text: "PIXEL_DESK.PPTX", textStyle: theme.textStyles.uiSmall }),
     rect({ id: "files-pop-rule", frame: [728, 278, 160, 2], style: { fill: theme.colors.ink, stroke: "none" } }),
-    text({ id: "files-pop-1", frame: [728, 290, 168, 24], text: "12 pages", style: theme.textStyles.small }),
-    text({ id: "files-pop-2", frame: [728, 314, 168, 24], text: "1024 × 768 · 4:3", style: theme.textStyles.small }),
-    text({ id: "files-pop-3", frame: [728, 338, 168, 24], text: "Native shapes only", style: { base: theme.textStyles.small, color: theme.colors.teal! } }),
-    text({ id: "files-pop-4", frame: [728, 362, 168, 24], text: "0 images", style: { base: theme.textStyles.small, color: theme.colors.coral! } }),
+    text({ id: "files-pop-1", frame: [728, 290, 168, 24], text: "12 pages", textStyle: theme.textStyles.small }),
+    text({ id: "files-pop-2", frame: [728, 314, 168, 24], text: "1024 × 768 · 4:3", textStyle: theme.textStyles.small }),
+    text({ id: "files-pop-3", frame: [728, 338, 168, 24], text: "Native shapes only", textStyle: { base: theme.textStyles.small, color: theme.colors.teal! } }),
+    text({ id: "files-pop-4", frame: [728, 362, 168, 24], text: "0 images", textStyle: { base: theme.textStyles.small, color: theme.colors.coral! } }),
   ];
 
-  return Slide({
+  return defineSlide({
     id: "file-manager",
     transition: { effect: "fade" },
     background: theme.colors.teal,
@@ -287,12 +287,12 @@ export function fileManagerSlide(): Slide {
       pageMark({ id: "files-page", index: "08", color: theme.colors.white! }),
       ...win.nodes,
       rect({ id: "files-address", frame: [client.x + 12, client.y + 12, client.width - 24, 36], style: { fill: theme.colors.paperShade, stroke: "none" } }),
-      text({ id: "files-address-text", frame: [client.x + 26, client.y + 19, 520, 24], text: "C:\\FASLIDE\\GALLERY", style: theme.textStyles.uiSmall }),
-      text({ id: "files-address-count", frame: [client.x + client.width - 144, client.y + 19, 118, 24], text: "6 OBJECTS", style: { base: theme.textStyles.uiSmall, color: theme.colors.greyDark! }, textAlign: "end" }),
+      text({ id: "files-address-text", frame: [client.x + 26, client.y + 19, 520, 24], text: "C:\\FASLIDE\\GALLERY", textStyle: theme.textStyles.uiSmall }),
+      text({ id: "files-address-count", frame: [client.x + client.width - 144, client.y + 19, 118, 24], text: "6 OBJECTS", textStyle: { base: theme.textStyles.uiSmall, color: theme.colors.greyDark! }, textAlign: "right" }),
       ...treeNodes,
       ...gridNodes,
       rect({ id: "files-status", frame: [client.x, client.y + client.height - 32, client.width, 32], style: { fill: theme.colors.paperShade, stroke: "none" } }),
-      text({ id: "files-status-text", frame: [client.x + 14, client.y + client.height - 25, 500, 24], text: "6 objects · 3.1 MB · 0 images", style: theme.textStyles.uiSmall }),
+      text({ id: "files-status-text", frame: [client.x + 14, client.y + client.height - 25, 500, 24], text: "6 objects · 3.1 MB · 0 images", textStyle: theme.textStyles.uiSmall }),
       logicalGroup({
         id: "files-popover",
         frame: [712, 236, 200, 164],

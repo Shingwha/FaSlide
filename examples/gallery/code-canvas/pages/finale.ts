@@ -1,11 +1,11 @@
-import { ellipse, Slide, text } from "@faslide/sdk";
+import { ellipse, defineSlide, type Slide, text } from "@faslide/sdk";
 import { config, palette } from "../lib/config";
 import { radialBloom } from "../lib/fields";
 import theme from "../theme";
 import { SlideFrame } from "../ui/frame";
 
 export function finaleSlide(): Slide {
-  return Slide({
+  return defineSlide({
     id: "finale",
     transition: { effect: "fade" },
     background: {
@@ -24,7 +24,7 @@ export function finaleSlide(): Slide {
         id: "finale-title",
         frame: [475, 270, 330, 120],
         text: "INFINITE\nCOMPOSITIONS",
-        style: { base: theme.textStyles.center, fontSize: 30, color: theme.colors.text },
+        textStyle: { base: theme.textStyles.center, fontSize: 30, color: theme.colors.text },
         textAlign: "center",
         verticalAnchor: "middle",
       }),

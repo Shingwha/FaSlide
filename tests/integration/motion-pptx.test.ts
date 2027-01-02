@@ -11,12 +11,13 @@ beforeAll(async () => {
   fonts = await createTestFonts();
 });
 
-const theme = S.Theme({
+const theme = S.defineTheme({
+  id: "motion-pptx-test",
   colors: { ...COLORS, blue: "#1D4ED8" },
   fonts: { heading: "Source Han Serif CN", body: "MiSans" },
 });
 
-async function slideXml(children: S.AuthorChildren): Promise<string> {
+async function slideXml(children: S.AuthorChild): Promise<string> {
   const result = await compileOk(theme, children, { fonts });
   const { bytes } = await writePptx({ scene: result.scene, assets: result.assets, fonts }, { deterministic: true });
   return strFromU8(unzipSync(bytes)["ppt/slides/slide1.xml"]!);
@@ -190,7 +191,7 @@ describe("object animation XML", () => {
   });
 
   it("reports structured diagnostics for invalid animations and targets", async () => {
-    const codes = async (children: S.AuthorChildren): Promise<string[]> =>
+    const codes = async (children: S.AuthorChild): Promise<string[]> =>
       (await compileDeck(deckOf(theme, children), { fonts })).diagnostics.map((item) => item.code);
     expect(await codes([rect("x", { effect: "wobble" } as any)])).toContain("MOTION_EFFECT_UNSUPPORTED");
     expect(await codes([rect("x", { effect: "wheel", spokes: 12 } as any)])).toContain("MOTION_PARAM_INVALID");

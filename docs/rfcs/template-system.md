@@ -1,6 +1,6 @@
-# FaSlide 模板系统设计
+# FaSlide 模板系统设计（草案）
 
-> Status: draft（尚未实现）。
+> Status: Draft — not implemented. This is an internal design draft, not public documentation and not part of the FaSlide CLI. Every `faslide template ...` command and every code block below is a proposed format only.
 
 状态：设计已收敛，尚未实现。本文记录模板包契约、分发模型和后续阶段，作为实现依据。
 
@@ -39,24 +39,23 @@ FaSlide 模板是一套可复制的 TypeScript 模块包，可以包含：
 模板使用后复制到 deck 目录内：
 
 ```text
-.faslide/
-  sales-deck/
-    deck.ts
-    theme.ts
-    pages/
-    templates/
-      acme-brand/
-        TEMPLATE.md
-        index.ts
-        theme.ts
-        components/
-          KpiCard.ts
-        layouts/
-          CoverSlide.ts
-        assets/
-          logo.svg
-        example/
-          deck.ts
+sales-deck/
+  deck.ts
+  theme.ts
+  pages/
+  templates/
+    acme-brand/
+      TEMPLATE.md
+      index.ts
+      theme.ts
+      components/
+        KpiCard.ts
+      layouts/
+        CoverSlide.ts
+      assets/
+        logo.svg
+      example/
+        deck.ts
 ```
 
 模板快照放在 deck 内，使 TS 导入和素材路径都保持普通相对路径，同时符合 Compiler 的资源边界：
@@ -196,7 +195,7 @@ picture({
 模板导出普通 Theme：
 
 ```ts
-export const theme = Theme({
+export const theme = defineTheme({
   id: "acme-brand",
   colors: { ... },
   fonts: { ... },
@@ -206,7 +205,7 @@ export const theme = Theme({
 });
 ```
 
-第一版不新增 `Theme.extend`。项目需要定制时，可以创建新的 Theme，或由模板导出接受覆盖参数的主题工厂函数。
+第一版不新增 `Theme.extend`。项目需要定制时，可以创建新的 Theme，或由模板导出接受覆盖参数的主题工厂函数。组件签名中的主题参数应接受 `Theme` 句柄或模板导出的具体主题类型；不要把颜色字面量复制进模板组件。
 
 ### 7.2 Components
 
@@ -302,9 +301,9 @@ asset: SHA256
 
 Market CI 固定 `faslideVersion`，避免 FaSlide 升级意外改变所有模板预览。
 
-## 9. CLI
+## 9. CLI（拟议，尚未实现）
 
-建议的最小命令集：
+建议的最小命令集（当前 CLI 不包含 `template` 命令）：
 
 ```text
 faslide template list

@@ -1,4 +1,4 @@
-import { paragraph, Slide, span, text } from "@faslide/sdk";
+import { paragraph, defineSlide, type Slide, span, text } from "@faslide/sdk";
 import { ISSUE } from "../data/issue";
 import { theme } from "../theme";
 import { barcode, coverPanel } from "../ui/art";
@@ -11,7 +11,7 @@ const COVER_LINES = [
 ] as const;
 
 export function coverSlide(): Slide {
-  return Slide({
+  return defineSlide({
     id: "cover",
     transition: { effect: "fade" },
     background: theme.colors.paper!,
@@ -22,27 +22,27 @@ export function coverSlide(): Slide {
         id: "cover-panel-caption",
         frame: [700, 664, 580, 14],
         text: "NOCTURNE — DEPART AT DUSK. ARRIVE AT DAWN.",
-        style: theme.textStyles.kickerGold,
+        textStyle: theme.textStyles.kickerGold,
         textAlign: "center",
       }),
 
-      text({ id: "cover-masthead", frame: [60, 34, 630, 112], text: "MERIDIAN", style: theme.textStyles.masthead }),
+      text({ id: "cover-masthead", frame: [60, 34, 630, 112], text: "MERIDIAN", textStyle: theme.textStyles.masthead }),
       hRule("cover-masthead-rule", 64, 150, 588, theme.colors.ink!, 2),
-      text({ id: "cover-tagline", frame: [64, 160, 340, 14], text: "THE TRAVEL & DESIGN QUARTERLY", style: theme.textStyles.label }),
-      text({ id: "cover-issue", frame: [352, 160, 300, 14], text: "ISSUE 12 · WINTER 2026", style: theme.textStyles.label, textAlign: "end" }),
+      text({ id: "cover-tagline", frame: [64, 160, 340, 14], text: "THE TRAVEL & DESIGN QUARTERLY", textStyle: theme.textStyles.label }),
+      text({ id: "cover-issue", frame: [352, 160, 300, 14], text: "ISSUE 12 · WINTER 2026", textStyle: theme.textStyles.label, textAlign: "right" }),
 
-      text({ id: "cover-kicker", frame: [64, 204, 560, 14], text: "COVER STORY — THE NIGHT TRAIN ISSUE", style: theme.textStyles.kicker }),
+      text({ id: "cover-kicker", frame: [64, 204, 560, 14], text: "COVER STORY — THE NIGHT TRAIN ISSUE", textStyle: theme.textStyles.kicker }),
       text({
         id: "cover-title",
         frame: [62, 224, 610, 140],
         text: "The Night Train\nRenaissance",
-        style: { base: theme.textStyles.display, fontSize: 64 },
+        textStyle: { base: theme.textStyles.display, fontSize: 64 },
       }),
       text({
         id: "cover-deck",
         frame: [64, 374, 566, 62],
         text: "Europe fell out of love with the sleeper car once. A new generation of night trains — and of travellers — is bringing it back.",
-        style: { base: theme.textStyles.deck, fontSize: 14.5 },
+        textStyle: { base: theme.textStyles.deck, fontSize: 14.5 },
       }),
 
       ...COVER_LINES.flatMap((item, index) => {
@@ -60,28 +60,28 @@ export function coverSlide(): Slide {
                 ],
               }),
             ],
-            style: { base: theme.textStyles.body, lineHeight: 1.3 },
+            textStyle: { base: theme.textStyles.body, lineHeight: 1.3 },
           }),
-          text({ id: `cover-line-cap-${index}`, frame: [64, y + 33, 588, 16], text: item.caption, style: { base: theme.textStyles.caption, fontSize: 10.5 } }),
+          text({ id: `cover-line-cap-${index}`, frame: [64, y + 33, 588, 16], text: item.caption, textStyle: { base: theme.textStyles.caption, fontSize: 10.5 } }),
         ];
       }),
 
       hRule("cover-bottom-rule", 64, 644, 588, theme.colors.ink!, 1.2),
-      text({ id: "cover-price", frame: [64, 654, 320, 14], text: `${ISSUE.price} · ${ISSUE.url}`, style: theme.textStyles.label }),
-      text({ id: "cover-total", frame: [452, 654, 200, 14], text: "14 PAGES · 5 CHARTS", style: theme.textStyles.label, textAlign: "end" }),
+      text({ id: "cover-price", frame: [64, 654, 320, 14], text: `${ISSUE.price} · ${ISSUE.url}`, textStyle: theme.textStyles.label }),
+      text({ id: "cover-total", frame: [452, 654, 200, 14], text: "14 PAGES · 5 CHARTS", textStyle: theme.textStyles.label, textAlign: "right" }),
       ...barcode({ id: "cover-barcode", x: 64, y: 684, w: 110, h: 18 }),
       text({
         id: "cover-barcode-digits",
         frame: [186, 688, 200, 12],
         text: "9 771234 560012",
-        style: { base: theme.textStyles.caption, fontSize: 8.5, letterSpacing: 1.2 },
+        textStyle: { base: theme.textStyles.caption, fontSize: 8.5, letterSpacing: 1.2 },
       }),
       text({
         id: "cover-credit",
         frame: [420, 688, 232, 12],
         text: "ILLUSTRATION: MERIDIAN STUDIO",
-        style: { base: theme.textStyles.caption, fontSize: 7.5, letterSpacing: 1.2 },
-        textAlign: "end",
+        textStyle: { base: theme.textStyles.caption, fontSize: 7.5, letterSpacing: 1.2 },
+        textAlign: "right",
       }),
     ],
   });

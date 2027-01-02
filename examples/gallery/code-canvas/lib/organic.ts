@@ -1,4 +1,4 @@
-import { ellipse, line, path, type AuthorChild, type AuthorChildren, type ColorValue, type PathCommand } from "@faslide/sdk";
+import { ellipse, line, path, type AuthorChild, type ColorValue, type PathCommand } from "@faslide/sdk";
 import { TAU, seeded } from "./math";
 
 interface Point {
@@ -16,7 +16,7 @@ export interface FractalTreeOptions {
   length?: number;
 }
 
-export function fractalTree({ id, cx, baseY, palette, seed = 17, depth = 8, length = 150 }: FractalTreeOptions): AuthorChildren {
+export function fractalTree({ id, cx, baseY, palette, seed = 17, depth = 8, length = 150 }: FractalTreeOptions): AuthorChild {
   const random = seeded(seed);
   const out: AuthorChild[] = [];
   let counter = 0;
@@ -57,7 +57,7 @@ export interface DragonCurveOptions {
   iterations?: number;
 }
 
-export function dragonCurve({ id, x, y, width, height, palette, iterations = 11 }: DragonCurveOptions): AuthorChildren {
+export function dragonCurve({ id, x, y, width, height, palette, iterations = 11 }: DragonCurveOptions): AuthorChild {
   let turns = [1];
   for (let iteration = 0; iteration < iterations; iteration++) {
     turns = [...turns, 1, ...turns.slice().reverse().map((turn) => -turn)];
@@ -104,7 +104,7 @@ export interface MoireOptions {
   rings?: number;
 }
 
-export function moire({ id, cx, cy, palette, seed = 41, rings = 64 }: MoireOptions): AuthorChildren {
+export function moire({ id, cx, cy, palette, seed = 41, rings = 64 }: MoireOptions): AuthorChild {
   const out: AuthorChild[] = [];
   for (let index = 0; index < rings; index++) {
     const radius = 26 + index * 4.2;
@@ -131,7 +131,7 @@ export interface ParticleNetworkOptions {
   maxDistance?: number;
 }
 
-export function particleNetwork({ id, x, y, width, height, palette, seed = 53, count = 78, maxDistance = 145 }: ParticleNetworkOptions): AuthorChildren {
+export function particleNetwork({ id, x, y, width, height, palette, seed = 53, count = 78, maxDistance = 145 }: ParticleNetworkOptions): AuthorChild {
   const random = seeded(seed);
   const points: Point[] = Array.from({ length: count }, () => ({ x: x + 30 + random() * (width - 60), y: y + 30 + random() * (height - 60) }));
   const out: AuthorChild[] = [];
@@ -171,7 +171,7 @@ export interface SpirographOptions {
   points?: number;
 }
 
-export function spirograph({ id, cx, cy, palette, layers = 7, points = 720 }: SpirographOptions): AuthorChildren {
+export function spirograph({ id, cx, cy, palette, layers = 7, points = 720 }: SpirographOptions): AuthorChild {
   const out: AuthorChild[] = [];
   for (let layer = 0; layer < layers; layer++) {
     const big = 190 + layer * 7;

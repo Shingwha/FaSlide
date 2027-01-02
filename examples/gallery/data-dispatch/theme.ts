@@ -1,6 +1,6 @@
-import { Theme } from "@faslide/sdk";
+import { defineTheme } from "@faslide/sdk";
 
-export default Theme({
+export default defineTheme({
   id: "data-dispatch",
   name: "SOLAR DISPATCH",
   colors: {
@@ -36,8 +36,8 @@ export default Theme({
   },
   tableStyles: {
     report: {
-      header: { fill: "ink", text: { fontFamily: "body", fontSize: 13, color: "white", fontWeight: "bold" } },
-      body: { fill: "surface", text: { fontFamily: "body", fontSize: 13, color: "ink" }, stripeFill: "soft", stripeRows: true },
+      header: { fill: "ink", textStyle: { fontFamily: "body", fontSize: 13, color: "white", fontWeight: "bold" } },
+      body: { fill: "surface", textStyle: { fontFamily: "body", fontSize: 13, color: "ink" }, stripeFill: "soft", stripeRows: true },
       border: { color: "border", width: 1 },
       padding: { top: 9, right: 12, bottom: 9, left: 12 },
     },

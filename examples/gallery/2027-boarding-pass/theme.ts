@@ -1,6 +1,6 @@
-import { Theme } from "@faslide/sdk";
+import { defineTheme } from "@faslide/sdk";
 
-export default Theme({
+export default defineTheme({
   id: "boarding-pass",
   name: "BOARDING PASS",
   colors: {

@@ -75,26 +75,6 @@ export const DEFAULT_SHAPE_STYLES = {
   plain: {},
 } as const;
 
-export const DEFAULT_TABLE_STYLES = {
-  default: {
-    header: { fill: "primary", text: "tableHeader" },
-    body: { fill: "surface", text: "tableBody", stripeFill: "background" },
-    border: { color: "border", width: 1 },
-    padding: { top: 10, right: 14, bottom: 10, left: 14 },
-  },
-} as const;
-
-export const DEFAULT_CHART_STYLES = {
-  default: {
-    fontFamily: "body",
-    title: { fontSize: 20, color: "text" },
-    label: { fontSize: 13, color: "text" },
-    axis: { fontSize: 12, color: "muted" },
-    legend: { fontSize: 13, color: "text" },
-    grid: { color: "border" },
-  },
-} as const;
-
 export const DEFAULT_THEME_PARTS = {
   colors: DEFAULT_COLORS,
   fonts: DEFAULT_FONTS,
@@ -104,6 +84,4 @@ export const DEFAULT_THEME_PARTS = {
   shadows: DEFAULT_SHADOWS,
   textStyles: DEFAULT_TEXT_STYLES,
   shapeStyles: DEFAULT_SHAPE_STYLES,
-  tableStyles: DEFAULT_TABLE_STYLES,
-  chartStyles: DEFAULT_CHART_STYLES,
 } as const;

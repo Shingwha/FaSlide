@@ -1,10 +1,10 @@
-import { Slide, rect } from "@faslide/sdk";
+import { defineSlide, rect } from "@faslide/sdk";
 import theme from "../theme";
 import { castNode } from "../ui/cast";
 import { typeNode } from "../ui/type";
 
 export function swapSlide() {
-  return Slide({
+  return defineSlide({
     id: "swap",
     transition: { effect: "morph", duration: 1400 },
     notes:

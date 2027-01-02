@@ -1,6 +1,6 @@
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
-import { basename, dirname, extname, resolve } from "node:path";
-import { compileProject } from "@faslide/compiler";
+import { dirname, join, resolve } from "node:path";
+import { compileProject, deckStem } from "@faslide/compiler";
 import { diagnostic, type CapabilityReport, type Diagnostic, type FontEmbeddingReport } from "@faslide/contracts";
 
 import { writePptx } from "@faslide/pptx";
@@ -27,8 +27,28 @@ export type BuildResult =
     };
 
 function defaultOutput(entry: string, entryPath: string): string {
-  if (extname(entry)) return resolve(entry).replace(/\.[^.]+$/, ".pptx");
-  return resolve(dirname(entryPath), `${basename(entryPath, extname(entryPath))}.pptx`);
+  const rootDir = dirname(entryPath);
+  return join(rootDir, `${deckStem(entry, rootDir)}.pptx`);
+}
+
+export type CheckResult = {
+  ok: boolean;
+  diagnostics: Diagnostic[];
+  capabilities?: CapabilityReport;
+};
+
+/** Compile and validate a project without writing a PPTX. */
+export async function checkProject(entry: string, options: { allowFontDownload?: boolean } = {}): Promise<CheckResult> {
+  try {
+    const compilation = await compileProject(entry, { allowFontDownload: options.allowFontDownload === true });
+    const errors = compilation.diagnostics.filter((item) => item.severity === "error");
+    return { ok: errors.length === 0, diagnostics: compilation.diagnostics, capabilities: compilation.capabilities };
+  } catch (error) {
+    return {
+      ok: false,
+      diagnostics: [diagnostic("error", "CHECK_FAILED", error instanceof Error ? error.message : String(error), { phase: "build" })],
+    };
+  }
 }
 
 async function atomicWrite(path: string, bytes: Uint8Array): Promise<void> {
@@ -73,6 +93,7 @@ export async function buildProject(entry: string, options: BuildOptions = {}): P
       return {
         ok: false,
         diagnostics: [diagnostic("error", "OUTPUT_WRITE_FAILED", `Could not write ${outputPath}: ${message}${lockHint}`, {
+          phase: "build",
           details: { outputPath, code },
         })],
       };
@@ -81,7 +102,7 @@ export async function buildProject(entry: string, options: BuildOptions = {}): P
   } catch (error) {
     return {
       ok: false,
-      diagnostics: [diagnostic("error", "BUILD_FAILED", error instanceof Error ? error.message : String(error))],
+      diagnostics: [diagnostic("error", "BUILD_FAILED", error instanceof Error ? error.message : String(error), { phase: "build" })],
     };
   }
 }

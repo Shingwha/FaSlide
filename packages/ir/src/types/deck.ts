@@ -1,4 +1,4 @@
-import type { ArrowType, ConnectorAxis, ConnectorRoute, ConnectorRouting, ConnectorSide, Crop, HexColor, Insets, PathCommand, PresetShapeName, Rect, SchemaVersion, Size, TransitionSpec } from "@faslide/contracts";
+import type { ArrowType, ConnectorAxis, ConnectorRoute, ConnectorRouting, ConnectorSide, Crop, HexColor, Insets, NodeOrigin, PathCommand, PresetShapeName, Rect, SchemaVersion, Size, TransitionSpec } from "@faslide/contracts";
 import type { MotionSpec } from "./motion";
 import type { ShadowTokenDef, Theme, TypeStyleDef } from "./theme";
 import type { ColorRole, GlowDef, GradientStopDef, PaintDef, ResolvedStroke, ShadowDef, StrokeDef } from "./values";
@@ -28,7 +28,7 @@ export interface BackgroundDef {
   layers: BackgroundLayerDef[];
 }
 
-export type TextAlign = "start" | "center" | "end";
+export type TextAlign = "left" | "center" | "right";
 export type TextVerticalAlign = "top" | "middle" | "bottom";
 
 /** 普通文字 run。 */
@@ -114,6 +114,8 @@ export type SceneGeometryDef =
 export interface NodeBase {
   /** Stable id. SDK helpers may omit it; the compiler assigns deterministic ids. */
   id?: string;
+  /** Authoring provenance; assigned by normalization, never copied into Scene. */
+  origin?: NodeOrigin;
   frame?: Rect;
   name?: string;
   tags?: string[];
@@ -380,6 +382,7 @@ export interface EquationNodeDef extends NodeBase {
 
 export interface LayoutBoxBase {
   id?: string;
+  origin?: NodeOrigin;
   frame: Rect;
   name?: string;
   tags?: string[];
@@ -449,4 +452,3 @@ export interface DeckDoc {
   defaults?: DeckDefaults;
   sections: SectionDoc[];
 }
-

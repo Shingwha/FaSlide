@@ -1,6 +1,7 @@
-import { Presentation, Section, Slide, text, Theme } from "@faslide/sdk";
+import { definePresentation, defineSection, defineSlide, text, defineTheme } from "@faslide/sdk";
 
-const theme = Theme({
+const theme = defineTheme({
+  id: "deck",
   colors: {
     background: "#FFFFFF",
     surface: "#FFFFFF",
@@ -12,11 +13,11 @@ const theme = Theme({
   },
 });
 
-export default Presentation({
+export default definePresentation({
   title: "Invalid geometry",
   theme,
-  sections: [Section({
-    slides: [Slide({
+  sections: [defineSection({
+    slides: [defineSlide({
       children: [text({ frame: [80, 80, 160, -20], text: "Invalid" })],
     })],
   })],

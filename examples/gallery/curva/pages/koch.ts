@@ -52,10 +52,10 @@ export function kochSlide() {
         id: `koch-label-${stage.key}`,
         frame: [stage.cx - 110, 640, 220, 16],
         text: stage.label,
-        style: { base: theme.textStyles.tiny, fontSize: 9.5, color: theme.colors.muted, letterSpacing: 1.2 },
+        textStyle: { base: theme.textStyles.tiny, fontSize: 9.5, color: theme.colors.muted, letterSpacing: 1.2 },
         textAlign: "center",
       })),
-      text({ id: "koch-caption", frame: [PLATE.x + 16, PLATE.y + PLATE.height - 26, 480, 16], text: "EVERY ROUND REPLACES EACH SEGMENT WITH FOUR", style: { base: theme.textStyles.tiny, fontSize: 9.5, color: theme.colors.muted, letterSpacing: 1.3 } }),
+      text({ id: "koch-caption", frame: [PLATE.x + 16, PLATE.y + PLATE.height - 26, 480, 16], text: "EVERY ROUND REPLACES EACH SEGMENT WITH FOUR", textStyle: { base: theme.textStyles.tiny, fontSize: 9.5, color: theme.colors.muted, letterSpacing: 1.3 } }),
     ],
   });
 }

@@ -2,10 +2,11 @@
 
 ## Requirements
 
-- Node.js 22 or newer.
-- npm is not required to install or run FaSlide.
-- Windows: PowerShell.
-- Linux/macOS: `curl` or `wget`, `unzip`, and a SHA-256 utility.
+- Node.js 22 or newer on `PATH` — required to run the CLI, including packaged runtimes. npm is not required.
+- A local Chrome, Edge, or Chromium for `faslide render`.
+- No PowerPoint or LibreOffice installation is required to build or preview.
+
+Runtime packages bundle the JS dependencies, not Node; font binaries are downloaded explicitly with `faslide fonts fetch` and cached under `~/.faslide/assets/fonts`.
 
 ## Install the CLI
 
@@ -21,9 +22,7 @@ Linux or macOS:
 curl -fsSL https://raw.githubusercontent.com/Shingwha/FaSlide/main/install.sh | sh
 ```
 
-The installer downloads a prebuilt runtime from the latest GitHub Release, verifies
-`SHA256SUMS`, installs under `~/.faslide/cli`, and writes the `faslide` launcher.
-It does not run npm or build from source.
+Verify with `faslide --version`. `faslide update check` reports whether a newer CLI or Skill is available.
 
 ## Install the Skill
 
@@ -31,178 +30,71 @@ It does not run npm or build from source.
 faslide skill install
 ```
 
-The default destination is `~/.agents/skills/faslide`. Use `--dir` to install into
-another agent skills directory.
+The default destination is `~/.agents/skills/faslide`; use `--dir` to target another agents skills directory. The Skill is self-contained: it carries `SKILL.md` plus the API, recipes and design references.
 
 ## Create your first deck
 
-Create a project folder:
+Create a project folder and add the starter files from [recipes §1](../skill/faslide/references/recipes.md#1-minimal-deck): `theme.ts` (palette, fonts and named styles) and `deck.ts` (metadata, sections and pages). The compiler entry is `deck.ts`; the standard authoring workflow keeps visual variables and styles in `theme.ts`. See the [project layout](../skill/faslide/SKILL.md#project-layout) for the full convention.
 
-```text
-my-deck/
-  deck.ts
-  theme.ts
-  assets/
-```
-
-`deck.ts`:
-
-```ts
-import {
-  Theme, Presentation, Section, Slide,
-  text, roundRect, container,
-} from "@faslide/sdk";
-
-const theme = Theme({
-  id: "brand",
-  colors: {
-    background: "#F6F2EA",
-    surface: "#FFFDF8",
-    text: "#1C2A2E",
-    muted: "#52646A",
-    primary: "#0C615F",
-    onPrimary: "#FFFFFF",
-    accent: "#D05B3D",
-    border: "#D9D2C4",
-  },
-  fonts: {
-    heading: "Source Han Serif CN",
-    body: "MiSans",
-  },
-  textStyles: {
-    title: { fontFamily: "heading", fontSize: 64, lineHeight: 1.12, color: "text" },
-    body: { fontFamily: "body", fontSize: 24, lineHeight: 1.5, color: "text" },
-  },
-  shapeStyles: {
-    card: {
-      fill: "surface",
-      stroke: { color: "border", width: 1 },
-      boxShadow: "soft",
-      borderRadius: 20,
-      padding: 24,
-    },
-  },
-});
-
-export default Presentation({
-  title: "Launch Review",
-  author: "Product Strategy",
-  language: "en-US",
-  theme,
-  sections: [
-    Section({
-      id: "review",
-      slides: [
-        Slide({
-          id: "cover",
-          children: [
-            text({
-              frame: [88, 148, 1000, 170],
-              text: "Launch Review",
-              style: theme.textStyles.title,
-            }),
-            text({
-              frame: [88, 250, 1000, 70],
-              text: "Ready to ship",
-              style: theme.textStyles.body,
-            }),
-            container({
-              frame: [88, 420, 1000, 160],
-              display: "flex",
-              flexDirection: "row",
-              gap: 24,
-              children: [
-                roundRect({
-                  size: { width: 480, height: 160 },
-                  style: theme.shapeStyles.card,
-                  textFrame: {
-                    text: "Margin",
-                    style: theme.textStyles.body,
-                    verticalAnchor: "middle",
-                  },
-                }),
-                roundRect({
-                  size: { width: 480, height: 160 },
-                  style: theme.shapeStyles.card,
-                  textFrame: {
-                    text: "Activation",
-                    style: theme.textStyles.body,
-                    verticalAnchor: "middle",
-                  },
-                }),
-              ],
-            }),
-          ],
-        }),
-      ],
-    }),
-  ],
-});
-```
-
-Fetch the fonts used by the example, then build and render:
+Fetch the starter fonts, then check, build and preview:
 
 ```powershell
 faslide fonts fetch "Source Han Serif CN" MiSans
-faslide build my-deck/deck.ts -o my-deck/my-deck.pptx
-faslide render my-deck/deck.ts
+faslide check my-deck
+faslide build my-deck
+faslide render my-deck
 ```
 
-`build` is offline. Missing fonts produce a diagnostic instead of being downloaded
-implicitly. Validation errors block writing and leave an existing output untouched.
+`check` runs the same validation as `build` without writing a PPTX. `build` writes `my-deck/my-deck.pptx` by default, writes atomically, and leaves an existing output untouched when validation fails. Builds are offline: fonts must already be cached or supplied as local `{ file }` fonts. `render` compiles the same Scene through the web renderer and writes one PNG per page to `my-deck/render/my-deck-01.png`, `-02.png`, …; open every page image before delivery. The complete workflow (brief, scaffold, author, build, render, inspect, deliver) is in [SKILL.md](../skill/faslide/SKILL.md).
 
-`render` compiles the same deck through the web renderer and writes one PNG per page to
-`my-deck/render/my-deck-01.png`, `-02.png`, …. It needs a local Chrome, Edge, or
-Chromium and the deck fonts in the local cache; it does not need PowerPoint or
-LibreOffice. Useful options:
+## CLI reference
 
-```text
--o, --out <dir>     Output directory (default: <deck>/render)
-    --name <stem>   Filename prefix (default: exported PPT name)
-    --pages 1,3     Render only the listed one-based pages
-    --scale <n>     Screenshot scale factor (default: 1)
-    --browser <path>  Explicit Chrome/Edge/Chromium executable (or FASLIDE_BROWSER)
-```
+### Build, check, render
 
-Author the whole deck before building and rendering. Inspect the rendered PNGs before
-delivery. The browser preview approximates a few native effects (glow, pattern fills);
-`render` reports `PREVIEW_APPROXIMATION` warnings for pages that use them.
+| Command | What it does |
+|---|---|
+| `faslide build <deck-folder\|deck.ts> [-o <out.pptx>] [--json]` | Validate and write a native PPTX. Default output: `<deck-folder>/<deck-folder-name>.pptx`. |
+| `faslide check <deck-folder\|deck.ts> [--json]` | Validate without writing a PPTX. |
+| `faslide render <deck-folder\|deck.ts> [-o <dir>] [--name <stem>] [--pages 1,3] [--scale <n>] [--browser <path>] [--json]` | Render preview PNGs through headless Chrome/Edge/Chromium. |
 
-## Project layout
+Options:
 
-A larger project can use:
+| Option | Meaning |
+|---|---|
+| `-o`, `--out` | Build: output `.pptx` path. Render: output directory (default `<deck>/render`). |
+| `--name <stem>` | Render filename prefix (default: deck stem). |
+| `--pages 1,3` | Render only the listed one-based pages. |
+| `--scale <n>` | Screenshot scale factor (default: 1). |
+| `--browser <path>` | Chrome/Edge/Chromium executable (or set `FASLIDE_BROWSER`). |
+| `--json` | Print a machine-readable result instead of human-readable output. |
 
-```text
-project/
-  deck.ts
-  theme.ts
-  data/
-  lib/
-  ui/
-  pages/
-  assets/
-    images/
-    fonts/
-```
+Output rules:
 
-Use `lib/` for pure data and automation functions, `ui/` for reusable visuals, and
-`pages/` for slide factories. Assets are project-root-relative. Each build evaluates
-the imported module graph fresh.
+- `build` derives the default output name from the deck folder: a `deck.ts` or `index.ts` entry uses the containing folder name, another entry uses its file stem. Validation errors do not overwrite an existing output.
+- `render` uses the same deck stem as its default prefix; `--name` overrides it. The prefix is independent of `build -o`.
+- A full render removes stale PNGs for that prefix. A partial render removes only PNGs past the current page count.
+- `--json` returns machine-readable diagnostics and results for build, check and render. Reported validation or render failures use `{ ok: false, diagnostics }` and a non-zero exit code. See [API Reference §12](../skill/faslide/references/api.md#12-build-diagnostics-and-preview-fidelity) for JSON shapes, diagnostics and preview fidelity.
 
-## CLI maintenance
+### Resources, Skill and updates
 
-Check versions:
+| Command | What it does |
+|---|---|
+| `faslide fonts list` / `faslide fonts fetch <family...>` | List built-in font families / fetch named fonts into the local cache. |
+| `faslide icons list` | List built-in icon names. |
+| `faslide shapes list` | List built-in preset shape names with descriptions and adjustment hints. |
+| `faslide skill status [--dir <skills-dir>]` | Show whether the installed Skill is current, outdated or locally modified. |
+| `faslide skill install [--dir <skills-dir>] [--force]` | Install or update the bundled Skill. |
+| `faslide skill uninstall [--dir <skills-dir>] [--yes]` | Uninstall the Skill after a preview; `--yes` performs the removal. |
+| `faslide update check [--dir <skills-dir>] [--force] [--json]` | Check for newer CLI and Skill versions. |
+
+## Update and uninstall
+
+Check versions and update the CLI with the same installer used for the first install, then update the Skill:
 
 ```powershell
 faslide --version
 faslide update check
 faslide skill status
-```
-
-Update the CLI with the same installer used for the first install, then update the
-Skill:
-
-```powershell
 irm https://raw.githubusercontent.com/Shingwha/FaSlide/main/install.ps1 | iex
 faslide skill install
 ```
@@ -212,41 +104,25 @@ curl -fsSL https://raw.githubusercontent.com/Shingwha/FaSlide/main/install.sh | 
 faslide skill install
 ```
 
-Uninstall the Skill first, then the CLI:
+The uninstall scripts live in the repository, not in the CLI installation. First uninstall the Skill, then download and run the CLI uninstaller (from a checkout, run the script directly):
 
 ```powershell
 faslide skill uninstall --yes
-powershell -ExecutionPolicy Bypass -File uninstall.ps1 -Yes
+irm https://raw.githubusercontent.com/Shingwha/FaSlide/main/uninstall.ps1 -OutFile uninstall.ps1
+powershell -ExecutionPolicy Bypass -File .\uninstall.ps1 -Yes
 ```
 
 ```bash
 faslide skill uninstall --yes
+curl -fsSL https://raw.githubusercontent.com/Shingwha/FaSlide/main/uninstall.sh -o uninstall.sh
 sh uninstall.sh --yes
 ```
 
-Both uninstallers preview their actions unless `--yes` / `-Yes` is supplied.
-Downloaded fonts are preserved by default; use `--purge-font-cache` /
-`-PurgeFontCache` to remove them too.
-
-## Runtime package contents
-
-Each platform runtime ZIP contains:
-
-- the prebuilt `bin/faslide.mjs` CLI and `bin/render-runtime.json` (prebundled scene-web app);
-- production `node_modules`;
-- the SDK and Core source files needed at runtime;
-- the bundled Skill;
-- font registry and licenses;
-- `VERSION.json`, README, and third-party notices.
-
-Font binaries are not included. They are downloaded explicitly with
-`faslide fonts fetch` and cached under `~/.faslide/assets/fonts`.
+Both uninstallers preview their actions unless `--yes` / `-Yes` is supplied. Downloaded fonts are preserved by default; use `--purge-font-cache` / `-PurgeFontCache` to remove them too.
 
 ## Next steps
 
-- [Authoring Skill](../skill/faslide/SKILL.md)
-- [API Reference](../skill/faslide/references/api.md)
-- [Recipes](../skill/faslide/references/recipes.md)
-- [Design Guide](../skill/faslide/references/design.md)
-- [Architecture](architecture.md)
-- [Development](development.md)
+- Authoring workflow and project layout: [SKILL.md](../skill/faslide/SKILL.md)
+- Copyable patterns: [Recipes](../skill/faslide/references/recipes.md)
+- Exact types, defaults and diagnostics: [API Reference](../skill/faslide/references/api.md)
+- Visual direction and page design: [Design Guide](../skill/faslide/references/design.md)

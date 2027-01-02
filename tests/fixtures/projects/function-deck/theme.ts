@@ -1,6 +1,7 @@
-import { Theme } from "@faslide/sdk";
+import { defineTheme } from "@faslide/sdk";
 
-export default Theme({
+export default defineTheme({
+  id: "theme",
   name: "Function Review",
   colors: {
     background: "#F7F3EB",
@@ -24,13 +25,12 @@ export default Theme({
       fill: "surface",
       stroke: { color: "border", width: 1 },
       borderRadius: 18,
-      padding: 20,
     },
   },
   tableStyles: {
     report: {
-      header: { fill: "primary", text: { fontFamily: "body", fontSize: 14, color: "onPrimary" } },
-      body: { fill: "surface", text: { fontFamily: "body", fontSize: 14, color: "text" }, stripeFill: "background", stripeRows: true },
+      header: { fill: "primary", textStyle: { fontFamily: "body", fontSize: 14, color: "onPrimary" } },
+      body: { fill: "surface", textStyle: { fontFamily: "body", fontSize: 14, color: "text" }, stripeFill: "background", stripeRows: true },
       border: { color: "border", width: 1 },
       padding: { top: 8, right: 12, bottom: 8, left: 12 },
     },

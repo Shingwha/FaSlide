@@ -1,4 +1,4 @@
-import { diagnostic, layoutTextBlock, LIST_BULLET_CHARS, normalizeInsets, powerPointBaseline, quantizePoints, type Diagnostic, type Insets, type Rect } from "@faslide/contracts";
+import { diagnostic, layoutTextBlock, LIST_BULLET_CHARS, normalizeInsets, originLocator, powerPointBaseline, quantizePoints, type Diagnostic, type Insets, type NodeOrigin, type Rect } from "@faslide/contracts";
 import { type FontStackDef, type HexColor, type MarkStyleDef, type ParagraphDef, type ResolvedGlyph, type ResolvedLine, type ResolvedParagraph, type ResolvedTextBody, type ResolvedTextSpan, type RunDef, type TextAlign, type TextBodyDef, type Theme, type TypeStyleDef } from "@faslide/ir";
 
 import { getColorRole } from "@faslide/ir";
@@ -14,6 +14,7 @@ export interface TextLayoutContext {
   diagnostics: Diagnostic[];
   pageId?: string;
   nodeId?: string;
+  origin?: NodeOrigin;
 }
 
 export interface TextLayoutResult {
@@ -62,7 +63,13 @@ interface FormulaToken {
   height: number;
 }
 
-type Token = TextToken | FormulaToken;
+interface BreakToken {
+  kind: "break";
+  style: ResolvedStyle;
+  width: 0;
+}
+
+type Token = TextToken | FormulaToken | BreakToken;
 
 const CJK_RE = /[\u1100-\u11ff\u2e80-\u303f\u3040-\u30ff\u3100-\u312f\u3130-\u318f\u31a0-\u31bf\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/;
 const OPEN_PUNCT = new Set(Array.from("（【《「『〔〖〈“‘"));
@@ -81,8 +88,19 @@ function failStyle(
   code: string,
   message: string,
   details?: Record<string, unknown>,
+  hint?: string,
 ): void {
-  ctx.diagnostics.push(diagnostic("error", code, message, { pageId: ctx.pageId, nodeId: ctx.nodeId, details }));
+  const locator = ctx.origin
+    ? originLocator(ctx.origin)
+    : ctx.pageId !== undefined || ctx.nodeId !== undefined
+      ? { ...(ctx.pageId !== undefined ? { slideId: ctx.pageId } : {}), ...(ctx.nodeId !== undefined ? { nodeId: ctx.nodeId } : {}) }
+      : undefined;
+  ctx.diagnostics.push(diagnostic("error", code, message, {
+    phase: "compile",
+    ...(locator ? { locator } : {}),
+    ...(details ? { details } : {}),
+    ...(hint ? { hint } : {}),
+  }));
 }
 
 function resolveRoleStyle(
@@ -186,6 +204,11 @@ function pushTokens(
   let i = 0;
   while (i < text.length) {
     const ch = text[i]!;
+    if (ch === "\n") {
+      out.push({ kind: "break", style });
+      i++;
+      continue;
+    }
     let j = i + 1;
     let kind: TextTokenKind;
     if (isSpace(ch)) {
@@ -231,7 +254,12 @@ interface RawFormulaToken {
   style: ResolvedStyle;
 }
 
-type RawToken = RawTextToken | RawFormulaToken;
+interface RawBreakToken {
+  kind: "break";
+  style: ResolvedStyle;
+}
+
+type RawToken = RawTextToken | RawFormulaToken | RawBreakToken;
 
 function shapeTextToken(ctx: TextLayoutContext, raw: RawTextToken): TextToken | null {
   const font: FontFaceRuntime | undefined = ctx.fonts.has(raw.style.fontFaceId) ? ctx.fonts.get(raw.style.fontFaceId) : undefined;
@@ -239,6 +267,7 @@ function shapeTextToken(ctx: TextLayoutContext, raw: RawTextToken): TextToken | 
   const shaped = shapeText(font, raw.text, raw.style.fontSize, 0);
   const glyphs: TextToken["glyphs"] = [];
   let advance = 0;
+  const missing = new Map<string, string>();
   for (let i = 0; i < shaped.glyphs.length; i++) {
     const g = shaped.glyphs[i]!;
     glyphs.push({
@@ -249,11 +278,25 @@ function shapeTextToken(ctx: TextLayoutContext, raw: RawTextToken): TextToken | 
     });
     advance += g.xAdvance + raw.style.tracking;
     if (g.glyphId === 0 && raw.tokenKind !== "space" && raw.text.trim() !== "") {
-      failStyle(ctx, "FONT_MISSING_GLYPH", `Font ${font.familyName} lacks glyphs for ${JSON.stringify(raw.text)}.`, {
-        fontFaceId: raw.style.fontFaceId,
-        text: raw.text,
-      });
+      const next = shaped.glyphs[i + 1];
+      const end = next && next.cluster > g.cluster ? next.cluster : Math.min(raw.text.length, g.cluster + 2);
+      const segment = raw.text.slice(g.cluster, end) || raw.text.slice(g.cluster, g.cluster + 1);
+      for (const ch of Array.from(segment)) {
+        if (/\s/.test(ch)) continue;
+        const cp = ch.codePointAt(0)!;
+        missing.set(ch, `U+${cp.toString(16).toUpperCase().padStart(4, "0")}`);
+      }
     }
+  }
+  if (missing.size > 0) {
+    const chars = [...missing.entries()].map(([ch, cp]) => `${JSON.stringify(ch)} (${cp})`).join(", ");
+    failStyle(
+      ctx,
+      "FONT_MISSING_GLYPH",
+      `Font ${font.familyName} lacks glyphs for ${chars} in ${JSON.stringify(raw.text)}.`,
+      { fontFaceId: raw.style.fontFaceId, text: raw.text, missing: [...missing.entries()].map(([char, codepoint]) => ({ char, codepoint })) },
+      "Use inlineMath()/equation() for mathematical symbols, choose a font that covers these characters, or remove the unsupported character.",
+    );
   }
   return { text: raw.text, kind: raw.tokenKind, style: raw.style, width: advance, shaped, glyphs };
 }
@@ -263,13 +306,7 @@ function shapeTextToken(ctx: TextLayoutContext, raw: RawTextToken): TextToken | 
  * `\(原始 LaTeX\)` 作为普通文字保留在正文流中，避免整段文字丢失。
  */
 function formulaFallbackTokens(ctx: TextLayoutContext, raw: RawFormulaToken, message: string): TextToken[] {
-  ctx.diagnostics.push(
-    diagnostic("error", "FORMULA_INVALID", `Inline formula could not be parsed: ${message}`, {
-      pageId: ctx.pageId,
-      nodeId: ctx.nodeId,
-      details: { latex: raw.latex },
-    }),
-  );
+  failStyle(ctx, "FORMULA_INVALID", `Inline formula could not be parsed: ${message}`, { latex: raw.latex });
   const stack = ctx.theme.fontStacks[raw.style.fontStack] ?? { latin: raw.style.fontFaceId };
   const fallbackRaw: RawToken[] = [];
   pushTokens(fallbackRaw, `\\(${raw.latex}\\)`, raw.style, stack, ctx);
@@ -316,11 +353,37 @@ function spanStyleKey(style: ResolvedStyle): string {
   ].join("|");
 }
 
-function lineFromTokens(tokens: Token[], lineWidth: number): { spans: ResolvedTextSpan[] } {
+function lineFromTokens(tokens: Token[], lineWidth: number, includeBreaks = false): { spans: ResolvedTextSpan[] } {
   const spans: ResolvedTextSpan[] = [];
   const spanKeys: string[] = [];
   let x = 0;
   for (const token of tokens) {
+    if (token.kind === "break") {
+      if (includeBreaks) {
+        const last = spans[spans.length - 1];
+        if (last && !last.formula) {
+          last.text += "\n";
+        } else {
+          spans.push({
+            text: "\n",
+            fontFaceId: token.style.fontFaceId,
+            fontFamily: token.style.fontFamily,
+            fontSize: token.style.fontSize,
+            fontWeight: token.style.fontWeight,
+            italic: token.style.italic,
+            underline: token.style.underline,
+            strike: token.style.strike,
+            color: token.style.color,
+            tracking: token.style.tracking,
+            x,
+            width: 0,
+            glyphs: [],
+          });
+          spanKeys.push(spanStyleKey(token.style));
+        }
+      }
+      continue;
+    }
     if (token.kind === "formula") {
       // 公式永远独占一个 span：不与相邻同色文字合并，也不写入 glyphs（由 MathML/OMML 原生绘制）。
       spans.push({
@@ -423,6 +486,14 @@ function wrapTokens(tokens: Token[], maxWidth: number): Token[][] {
   let i = 0;
   while (i < tokens.length) {
     const token = tokens[i]!;
+    if (token.kind === "break") {
+      while (current.length && current[current.length - 1]!.kind === "space") current.pop();
+      lines.push(current);
+      current = [];
+      width = 0;
+      i++;
+      continue;
+    }
     if (token.kind === "space") {
       if (!current.length) {
         i++;
@@ -438,7 +509,7 @@ function wrapTokens(tokens: Token[], maxWidth: number): Token[][] {
         j++;
       }
       const next = tokens[j];
-      if (!next) {
+      if (!next || next.kind === "break") {
         i = j;
         continue;
       }
@@ -490,10 +561,9 @@ function wrapTokens(tokens: Token[], maxWidth: number): Token[][] {
     width += token.width;
     i++;
   }
-  if (current.length || lines.length === 0) {
-    while (current.length && current[current.length - 1]!.kind === "space") current.pop();
-    lines.push(current);
-  }
+  // A trailing hard break leaves an empty final line (and an empty paragraph yields one line).
+  while (current.length && current[current.length - 1]!.kind === "space") current.pop();
+  lines.push(current);
   return lines;
 }
 
@@ -514,7 +584,7 @@ export function layoutTextBody(
   const innerWidth = Math.max(0, frame.width - inset.left - inset.right);
   const innerHeight = Math.max(0, frame.height - inset.top - inset.bottom);
   const baseRole = body.role ?? "body";
-  const baseAlign: TextAlign = body.align ?? "start";
+  const baseAlign: TextAlign = body.align ?? "left";
   const verticalAlign = body.verticalAlign ?? "top";
   const fit = body.fit ?? "fixed";
   const resolvedParagraphs: ResolvedParagraph[] = [];
@@ -539,6 +609,8 @@ export function layoutTextBody(
     for (const raw of rawTokens) {
       if (raw.kind === "formula") {
         tokens.push(...shapeFormulaToken(ctx, raw));
+      } else if (raw.kind === "break") {
+        tokens.push({ kind: "break", style: raw.style, width: 0 });
       } else {
         const token = shapeTextToken(ctx, raw);
         if (token) tokens.push(token);
@@ -605,7 +677,7 @@ export function layoutTextBody(
     // Logical content keeps every authored run and whitespace character. PowerPoint performs the
     // native wrapping; measured lines below are only used for overflow diagnostics and geometry.
     const logicalWidth = tokens.reduce((sum, token) => sum + token.width, 0);
-    const logicalRuns = tokens.length ? lineFromTokens(tokens, logicalWidth).spans : [];
+    const logicalRuns = tokens.length ? lineFromTokens(tokens, logicalWidth, true).spans : [];
     const paragraphMaxFontSize = tokens.reduce((max, token) => Math.max(max, token.style.fontSize), fontSize);
     const paragraphLineHeight = quantizePoints(Math.max(1, paragraphMaxFontSize * style.lineHeight));
     const lines: ResolvedLine[] = [];
@@ -627,7 +699,7 @@ export function layoutTextBody(
         if (needed > paragraphLineHeight) lineHeightPx = Math.round(needed * 100) / 100;
       }
       const available = innerWidth - listIndent;
-      const offset = align === "center" ? (available - lineWidth) / 2 : align === "end" ? available - lineWidth : 0;
+      const offset = align === "center" ? (available - lineWidth) / 2 : align === "right" ? available - lineWidth : 0;
       lines.push({
         x: inset.left + listIndent + offset,
         top: 0,

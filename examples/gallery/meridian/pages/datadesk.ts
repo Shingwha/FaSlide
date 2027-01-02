@@ -1,4 +1,4 @@
-import { paragraph, rect, Slide, text, type AuthorChild } from "@faslide/sdk";
+import { paragraph, rect, type Slide, text, type AuthorChild } from "@faslide/sdk";
 import { paletteSwatches } from "../data/issue";
 import { theme } from "../theme";
 import { editorialSlide, hRule, vRule } from "../ui/frame";
@@ -19,7 +19,7 @@ function paragraphs(copies: readonly string[]) {
   return copies.map((copy, index) =>
     paragraph({
       parts: [copy],
-      style: { base: theme.textStyles.body, fontSize: 12.5, lineHeight: 1.62 },
+      textStyle: { base: theme.textStyles.body, fontSize: 12.5, lineHeight: 1.62 },
       spaceAfter: index < copies.length - 1 ? 10 : 0,
     }),
   );
@@ -30,8 +30,8 @@ export function dataDeskSlide(): Slide {
     const x = 840 + index * 63;
     return [
       rect({ id: `datadesk-swatch-${index}`, frame: [x, 324, 50, 50], style: { fill: swatch.hex, stroke: { color: theme.colors.hairline!, width: 0.75 } } }),
-      text({ id: `datadesk-swatch-name-${index}`, frame: [x, 380, 60, 11], text: swatch.name, style: { base: theme.textStyles.label, fontSize: 7.5, letterSpacing: 1.2 } }),
-      text({ id: `datadesk-swatch-hex-${index}`, frame: [x, 393, 60, 12], text: swatch.hex, style: { base: theme.textStyles.caption, fontSize: 7.5, letterSpacing: 0.4 } }),
+      text({ id: `datadesk-swatch-name-${index}`, frame: [x, 380, 60, 11], text: swatch.name, textStyle: { base: theme.textStyles.label, fontSize: 7.5, letterSpacing: 1.2 } }),
+      text({ id: `datadesk-swatch-hex-${index}`, frame: [x, 393, 60, 12], text: swatch.hex, textStyle: { base: theme.textStyles.caption, fontSize: 7.5, letterSpacing: 0.4 } }),
     ];
   });
 
@@ -41,49 +41,49 @@ export function dataDeskSlide(): Slide {
     section: "THE DATA DESK",
     notes: "Colophon and honesty note: the issue is a fictional concept, every figure is illustrative, and every chart is a native editable PowerPoint chart.",
     children: [
-      text({ id: "datadesk-kicker", frame: [64, 72, 500, 14], text: "THE DATA DESK — COLOPHON", style: theme.textStyles.kicker }),
-      text({ id: "datadesk-headline", frame: [62, 86, 800, 58], text: "About these figures", style: { base: theme.textStyles.title, fontSize: 50 } }),
+      text({ id: "datadesk-kicker", frame: [64, 72, 500, 14], text: "THE DATA DESK — COLOPHON", textStyle: theme.textStyles.kicker }),
+      text({ id: "datadesk-headline", frame: [62, 86, 800, 58], text: "About these figures", textStyle: { base: theme.textStyles.title, fontSize: 50 } }),
       text({
         id: "datadesk-deck",
         frame: [64, 148, 720, 44],
         text: "What is real on these pages, what is invented, and how every chart was made.",
-        style: { base: theme.textStyles.deck, fontSize: 15 },
+        textStyle: { base: theme.textStyles.deck, fontSize: 15 },
       }),
 
-      text({ id: "datadesk-col-1", frame: [64, 208, 350, 440], text: paragraphs(COLUMN_ONE), style: { base: theme.textStyles.body, fontSize: 12.5, lineHeight: 1.62 } }),
-      text({ id: "datadesk-col-2", frame: [438, 208, 350, 440], text: paragraphs(COLUMN_TWO), style: { base: theme.textStyles.body, fontSize: 12.5, lineHeight: 1.62 } }),
+      text({ id: "datadesk-col-1", frame: [64, 208, 350, 440], text: paragraphs(COLUMN_ONE), textStyle: { base: theme.textStyles.body, fontSize: 12.5, lineHeight: 1.62 } }),
+      text({ id: "datadesk-col-2", frame: [438, 208, 350, 440], text: paragraphs(COLUMN_TWO), textStyle: { base: theme.textStyles.body, fontSize: 12.5, lineHeight: 1.62 } }),
 
       vRule("datadesk-divider", 812, 66, 582, theme.colors.hairline!),
 
-      text({ id: "datadesk-colophon-kicker", frame: [840, 208, 320, 14], text: "COLOPHON", style: theme.textStyles.kicker }),
-      text({ id: "datadesk-type-label", frame: [840, 236, 320, 12], text: "TYPE", style: theme.textStyles.label }),
+      text({ id: "datadesk-colophon-kicker", frame: [840, 208, 320, 14], text: "COLOPHON", textStyle: theme.textStyles.kicker }),
+      text({ id: "datadesk-type-label", frame: [840, 236, 320, 12], text: "TYPE", textStyle: theme.textStyles.label }),
       text({
         id: "datadesk-type-copy",
         frame: [840, 252, 350, 40],
         text: "Oranienbaum — display\nHedvig Letters Sans — text",
-        style: { base: theme.textStyles.bodySmall, fontSize: 11.5, lineHeight: 1.5 },
+        textStyle: { base: theme.textStyles.bodySmall, fontSize: 11.5, lineHeight: 1.5 },
       }),
 
-      text({ id: "datadesk-palette-label", frame: [840, 306, 320, 12], text: "PALETTE", style: theme.textStyles.label }),
+      text({ id: "datadesk-palette-label", frame: [840, 306, 320, 12], text: "PALETTE", textStyle: theme.textStyles.label }),
       ...swatches,
 
-      text({ id: "datadesk-next-label", frame: [840, 428, 320, 12], text: "NEXT ISSUE", style: theme.textStyles.label }),
+      text({ id: "datadesk-next-label", frame: [840, 428, 320, 12], text: "NEXT ISSUE", textStyle: theme.textStyles.label }),
       text({
         id: "datadesk-next-copy",
         frame: [840, 444, 350, 44],
         text: "The Slow City — on sale March 2026. A study of places that ask you to stay longer.",
-        style: { base: theme.textStyles.bodySmall, fontSize: 11.5, lineHeight: 1.5 },
+        textStyle: { base: theme.textStyles.bodySmall, fontSize: 11.5, lineHeight: 1.5 },
       }),
 
-      text({ id: "datadesk-web-label", frame: [840, 504, 320, 12], text: "WEB", style: theme.textStyles.label }),
-      text({ id: "datadesk-web-copy", frame: [840, 520, 350, 18], text: "meridian-journal.com", style: { base: theme.textStyles.bodySmall, fontSize: 11.5 } }),
+      text({ id: "datadesk-web-label", frame: [840, 504, 320, 12], text: "WEB", textStyle: theme.textStyles.label }),
+      text({ id: "datadesk-web-copy", frame: [840, 520, 350, 18], text: "meridian-journal.com", textStyle: { base: theme.textStyles.bodySmall, fontSize: 11.5 } }),
 
       hRule("datadesk-colophon-rule", 840, 558, 376, theme.colors.hairline!),
       text({
         id: "datadesk-colophon-copy",
         frame: [840, 570, 352, 56],
         text: "Printed on paper that does not exist. Set in Oranienbaum and Hedvig Letters Sans. Built with FaSlide as a native PPTX.",
-        style: { base: theme.textStyles.caption, fontSize: 10, lineHeight: 1.5 },
+        textStyle: { base: theme.textStyles.caption, fontSize: 10, lineHeight: 1.5 },
       }),
     ],
   });

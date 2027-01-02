@@ -1,4 +1,4 @@
-import { group, line, Slide } from "@faslide/sdk";
+import { group, line, defineSlide, type Slide } from "@faslide/sdk";
 import { boxFaces, cylinderFaces, sphereFaces, sphereGridLines, torusFaces } from "../lib/geometry";
 import { groundShadow, renderFaces, renderPolyline, type Face } from "../lib/render";
 import theme from "../theme";
@@ -18,7 +18,7 @@ export function lightSlide(): Slide {
     { x: 0.8, y: 0.25, z: -0.7 },
   ];
   const labels = ["KEY", "TOP", "RIM"];
-  return Slide({
+  return defineSlide({
     id: "light",
     transition: { effect: "fade" },
     background: theme.colors.background,
@@ -42,7 +42,7 @@ export function materialSlide(): Slide {
     { yaw: -0.35, pitch: 0.2, scale: 1, centerX: 1010, centerY: 380 },
   ];
   const glassCamera = cameras[2]!;
-  return Slide({
+  return defineSlide({
     id: "material",
     transition: { effect: "fade" },
     background: theme.colors.background,
@@ -74,7 +74,7 @@ export function motionSlide(): Slide {
   const faces = torusFaces({ x: 0, y: 0, z: 0 }, 82, 26, 24, 8);
   const centers = [180, 486, 792, 1098];
   const yaws = [-0.95, -0.32, 0.32, 0.95];
-  return Slide({
+  return defineSlide({
     id: "motion",
     transition: { effect: "fade" },
     background: theme.colors.background,
@@ -113,7 +113,7 @@ export function compositionSlide(): Slide {
     ...torusFaces({ x: 40, y: -150, z: 80 }, 90, 22, 28, 8),
   ];
   const camera = { yaw: -0.55, pitch: 0.28, scale: 0.95, centerX: 835, centerY: 360, distance: 1050, perspective: true };
-  return Slide({
+  return defineSlide({
     id: "composition",
     transition: { effect: "fade" },
     background: theme.colors.inverse,

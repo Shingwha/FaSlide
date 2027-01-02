@@ -1,4 +1,4 @@
-import { rect, Slide, text, type AuthorChild, type BackgroundInput, type ColorValue, type TransitionSpec } from "@faslide/sdk";
+import { rect, defineSlide, type Slide, text, type AuthorChild, type BackgroundInput, type ColorValue, type TransitionSpec } from "@faslide/sdk";
 import { theme } from "../theme";
 
 export const PAGE = { w: 1280, h: 720, m: 64, cw: 1152 };
@@ -41,19 +41,19 @@ export function editorialSlide({
   const sectionStyle = dark ? theme.textStyles.kickerGold : theme.textStyles.kicker;
   const ruleWidth = contentRight - PAGE.m;
 
-  return Slide({
+  return defineSlide({
     id,
     transition,
     background: background ?? (dark ? theme.colors.midnight! : theme.colors.paper!),
     notes,
     children: [
       ...children,
-      text({ id: `${id}-section`, frame: [PAGE.m, HEADER.labelY, 400, 14], text: section, style: sectionStyle }),
-      text({ id: `${id}-brand`, frame: [contentRight - 440, HEADER.labelY, 440, 14], text: "MERIDIAN — ISSUE 12 · WINTER 2026", style: labelStyle, textAlign: "end" }),
+      text({ id: `${id}-section`, frame: [PAGE.m, HEADER.labelY, 400, 14], text: section, textStyle: sectionStyle }),
+      text({ id: `${id}-brand`, frame: [contentRight - 440, HEADER.labelY, 440, 14], text: "MERIDIAN — ISSUE 12 · WINTER 2026", textStyle: labelStyle, textAlign: "right" }),
       hRule(`${id}-hrule`, PAGE.m, HEADER.ruleY, ruleWidth, ruleColor),
       hRule(`${id}-frule`, PAGE.m, HEADER.footerRuleY, ruleWidth, ruleColor),
-      text({ id: `${id}-foot-left`, frame: [PAGE.m, HEADER.footerY, 400, 14], text: "THE NIGHT TRAIN ISSUE", style: labelStyle }),
-      text({ id: `${id}-foot-right`, frame: [contentRight - 200, HEADER.footerY, 200, 14], text: `${page} / 14`, style: labelStyle, textAlign: "end" }),
+      text({ id: `${id}-foot-left`, frame: [PAGE.m, HEADER.footerY, 400, 14], text: "THE NIGHT TRAIN ISSUE", textStyle: labelStyle }),
+      text({ id: `${id}-foot-right`, frame: [contentRight - 200, HEADER.footerY, 200, 14], text: `${page} / 14`, textStyle: labelStyle, textAlign: "right" }),
     ],
   });
 }

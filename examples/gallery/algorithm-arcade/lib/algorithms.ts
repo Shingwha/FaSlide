@@ -67,7 +67,7 @@ export function quickFrames(input: readonly number[]): QuickFrame[] {
   return frames;
 }
 
-export function lifeFrames(rows = 8, columns = 14, generations = 4): boolean[][] {
+export function lifeFrames(rows = 8, columns = 14, generations = 4): boolean[][][] {
   let grid = Array.from({ length: rows }, () => Array<boolean>(columns).fill(false));
   const seed: Point[] = [
     { x: 1, y: 1 }, { x: 2, y: 1 }, { x: 1, y: 2 }, { x: 2, y: 2 },
@@ -76,7 +76,7 @@ export function lifeFrames(rows = 8, columns = 14, generations = 4): boolean[][]
   ];
   for (const cell of seed) grid[cell.y]![cell.x] = true;
 
-  const frames: boolean[][] = [];
+  const frames: boolean[][][] = [];
   for (let generation = 0; generation < generations; generation += 1) {
     frames.push(grid.map((row) => [...row]));
     const next = Array.from({ length: rows }, () => Array<boolean>(columns).fill(false));
@@ -91,7 +91,8 @@ export function lifeFrames(rows = 8, columns = 14, generations = 4): boolean[][]
             if (nx >= 0 && nx < columns && ny >= 0 && ny < rows && grid[ny]![nx]) neighbors += 1;
           }
         }
-        next[y]![x] = neighbors === 3 || (grid[y]![x] && neighbors === 2);
+        const alive = grid[y]![x] === true;
+        next[y]![x] = neighbors === 3 || (alive && neighbors === 2);
       }
     }
     grid = next;

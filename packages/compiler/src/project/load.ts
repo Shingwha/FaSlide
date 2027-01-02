@@ -90,7 +90,7 @@ export async function loadDeckEntry(entry: string): Promise<LoadedAuthorDeck> {
     let source = mod.default as any;
     if (source && typeof source === "object" && "default" in source && source.default) source = source.default;
     if (!source || typeof source !== "object" || (source as Record<string, unknown>).kind !== "presentation" || !Array.isArray(source.sections)) {
-      throw new Error("The entry module must default-export a Presentation created by Presentation(...).");
+      throw new Error("The entry module must default-export a Presentation created by definePresentation(...).");
     }
     return { source: source as Presentation, entryPath, rootDir: dirname(entryPath) };
   } finally {

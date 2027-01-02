@@ -19,17 +19,17 @@ export function modesSlide() {
     page: "09 / 12",
     notes: "七种调式：同样的十二个半音，从不同音级出发得到不同音阶。以 C 为根音，圆点表示音阶内的音，彩色圆点是该调式的特征音。",
     children: [
-      text({ id: "modes-title", frame: [56, 76, 900, 50], text: "七种调式，七种心情", style: theme.textStyles.titleCjk }),
-      text({ id: "modes-latin", frame: [56, 128, 900, 28], text: "Seven modes, seven colours — same twelve notes, a different centre.", style: { base: theme.textStyles.caption, fontSize: 17 } }),
+      text({ id: "modes-title", frame: [56, 76, 900, 50], text: "七种调式，七种心情", textStyle: theme.textStyles.titleCjk }),
+      text({ id: "modes-latin", frame: [56, 128, 900, 28], text: "Seven modes, seven colours — same twelve notes, a different centre.", textStyle: { base: theme.textStyles.caption, fontSize: 17 } }),
       ...Array.from({ length: 12 }, (_, semitone) => [
-        text({ id: `modes-col-${semitone}`, frame: [gridX + semitone * colW, top - 26, colW, 20], text: String(semitone), style: { fontFamily: theme.fonts.label, fontSize: 11.5, color: semitone === 0 ? theme.colors.butter! : theme.colors.muted!, fontWeight: "bold" }, textAlign: "center" }),
+        text({ id: `modes-col-${semitone}`, frame: [gridX + semitone * colW, top - 26, colW, 20], text: String(semitone), textStyle: { fontFamily: theme.fonts.label, fontSize: 11.5, color: semitone === 0 ? theme.colors.butter! : theme.colors.muted!, fontWeight: "bold" }, textAlign: "center" }),
       ]),
       ...MODES.flatMap((mode, rowIndex) => {
         const y = top + rowIndex * rowH;
         const nodes: AuthorChild[] = [
-          text({ id: `modes-${mode.name}-name`, frame: [56, y + 2, 152, 32], text: mode.name, style: { fontFamily: theme.fonts.display, fontSize: 21, color: theme.colors.paper! } }),
-          text({ id: `modes-${mode.name}-cjk`, frame: [214, y + 6, 70, 22], text: mode.cjk, style: { base: theme.textStyles.small, fontSize: 12.5, color: theme.colors.muted! } }),
-          text({ id: `modes-${mode.name}-steps`, frame: [56, y + 30, 200, 18], text: mode.steps, style: { fontFamily: theme.fonts.label, fontSize: 10.5, color: theme.colors.muted!, letterSpacing: 1.2 } }),
+          text({ id: `modes-${mode.name}-name`, frame: [56, y + 2, 152, 32], text: mode.name, textStyle: { fontFamily: theme.fonts.display, fontSize: 21, color: theme.colors.paper! } }),
+          text({ id: `modes-${mode.name}-cjk`, frame: [214, y + 6, 70, 22], text: mode.cjk, textStyle: { base: theme.textStyles.small, fontSize: 12.5, color: theme.colors.muted! } }),
+          text({ id: `modes-${mode.name}-steps`, frame: [56, y + 30, 200, 18], text: mode.steps, textStyle: { fontFamily: theme.fonts.label, fontSize: 10.5, color: theme.colors.muted!, letterSpacing: 1.2 } }),
           rect({ id: `modes-${mode.name}-rule`, frame: [56, y + rowH - 8, 746, 1], style: { fill: theme.colors.lineSoft!, stroke: "none" } }),
         ];
         for (let semitone = 0; semitone < 12; semitone++) {
@@ -49,13 +49,13 @@ export function modesSlide() {
         }
         return nodes;
       }),
-      text({ id: "modes-copy", frame: [830, 176, 394, 96], text: "同样七个音，从不同的音开始，就得到完全不同的调式。以 C 为根音：Ionian 是大调，Aeolian 是自然小调，其余五种各有各的“怪音”。", style: theme.textStyles.body }),
+      text({ id: "modes-copy", frame: [830, 176, 394, 96], text: "同样七个音，从不同的音开始，就得到完全不同的调式。以 C 为根音：Ionian 是大调，Aeolian 是自然小调，其余五种各有各的“怪音”。", textStyle: theme.textStyles.body }),
       ellipse({ id: "modes-legend-root", frame: [830, 296, 24, 24], style: { fill: theme.colors.paper!, stroke: { color: theme.colors.ink!, width: 2 } } }),
-      text({ id: "modes-legend-root-label", frame: [864, 298, 340, 22], text: "根音（第 1 级）", style: theme.textStyles.small }),
+      text({ id: "modes-legend-root-label", frame: [864, 298, 340, 22], text: "根音（第 1 级）", textStyle: theme.textStyles.small }),
       ellipse({ id: "modes-legend-char", frame: [830, 332, 24, 24], style: { fill: theme.colors.coral!, stroke: { color: theme.colors.ink!, width: 2 } } }),
-      text({ id: "modes-legend-char-label", frame: [864, 334, 340, 22], text: "特征音：决定这个调式的性格", style: theme.textStyles.small }),
+      text({ id: "modes-legend-char-label", frame: [864, 334, 340, 22], text: "特征音：决定这个调式的性格", textStyle: theme.textStyles.small }),
       ellipse({ id: "modes-legend-on", frame: [833, 371, 18, 18], style: { fill: theme.colors.surfaceSoft!, stroke: { color: theme.colors.line!, width: 1.5 } } }),
-      text({ id: "modes-legend-on-label", frame: [864, 370, 340, 22], text: "音阶内的其他音", style: theme.textStyles.small }),
+      text({ id: "modes-legend-on-label", frame: [864, 370, 340, 22], text: "音阶内的其他音", textStyle: theme.textStyles.small }),
       ...([
         ["Dorian", "小调 + 大六度（6）：爵士与凯尔特音乐"],
         ["Phrygian", "小调 + 小二级（b2）：弗拉门戈的味道"],
@@ -67,8 +67,8 @@ export function modesSlide() {
         const mode = MODES.find((entry) => entry.name === name)!;
         return [
           ellipse({ id: `modes-note-${name}-dot`, frame: [830, y + 7, 10, 10], style: { fill: mode.color, stroke: "none" } }),
-          text({ id: `modes-note-${name}-name`, frame: [848, y, 120, 22], text: name, style: { fontFamily: theme.fonts.label, fontSize: 12, color: theme.colors.paper!, fontWeight: "bold" } }),
-          text({ id: `modes-note-${name}-copy`, frame: [960, y, 264, 22], text: copy, style: { base: theme.textStyles.small, fontSize: 12 } }),
+          text({ id: `modes-note-${name}-name`, frame: [848, y, 120, 22], text: name, textStyle: { fontFamily: theme.fonts.label, fontSize: 12, color: theme.colors.paper!, fontWeight: "bold" } }),
+          text({ id: `modes-note-${name}-copy`, frame: [960, y, 264, 22], text: copy, textStyle: { base: theme.textStyles.small, fontSize: 12 } }),
         ];
       }),
     ],
@@ -106,8 +106,8 @@ export function timbreSlide() {
     page: "10 / 12",
     notes: "音色：波形由泛音配方决定。正弦波只有基音；方波只有奇次泛音（1/n）；锯齿波包含所有泛音（1/n）；三角波只有奇次泛音（1/n²）。",
     children: [
-      text({ id: "timbre-title", frame: [56, 76, 900, 50], text: "音色：泛音的配方", style: theme.textStyles.titleCjk }),
-      text({ id: "timbre-latin", frame: [56, 128, 900, 28], text: "Timbre is just a recipe of overtones.", style: { base: theme.textStyles.caption, fontSize: 17 } }),
+      text({ id: "timbre-title", frame: [56, 76, 900, 50], text: "音色：泛音的配方", textStyle: theme.textStyles.titleCjk }),
+      text({ id: "timbre-latin", frame: [56, 128, 900, 28], text: "Timbre is just a recipe of overtones.", textStyle: { base: theme.textStyles.caption, fontSize: 17 } }),
       ...TIMBRES.flatMap((card, index) => {
         const x = 56 + (index % 2) * 596;
         const y = 172 + Math.floor(index / 2) * 246;
@@ -116,8 +116,8 @@ export function timbreSlide() {
         const barBase = y + 188;
         return [
           roundRect({ id: `timbre-${card.key}-bg`, frame: [x, y, 572, 230], style: { fill: theme.colors.surface!, stroke: { color: theme.colors.line!, width: 1.5 }, borderRadius: 16 } }),
-          text({ id: `timbre-${card.key}-index`, frame: [x + 24, y + 18, 200, 18], text: `WAVEFORM ${card.index}`, style: theme.textStyles.labelMuted }),
-          text({ id: `timbre-${card.key}-name`, frame: [x + 24, y + 42, 240, 36], text: `${card.name} · ${card.cjk}`, style: { base: theme.textStyles.headingCjk, fontSize: 22, color: theme.colors.paper! } }),
+          text({ id: `timbre-${card.key}-index`, frame: [x + 24, y + 18, 200, 18], text: `WAVEFORM ${card.index}`, textStyle: theme.textStyles.labelMuted }),
+          text({ id: `timbre-${card.key}-name`, frame: [x + 24, y + 42, 240, 36], text: `${card.name} · ${card.cjk}`, textStyle: { base: theme.textStyles.headingCjk, fontSize: 22, color: theme.colors.paper! } }),
           rect({ id: `timbre-${card.key}-wave-bg`, frame: [waveX, waveY - 54, 244, 108], style: { fill: theme.colors.ground!, stroke: { color: theme.colors.lineSoft!, width: 1 } } }),
           line({ id: `timbre-${card.key}-axis`, from: [waveX, waveY], to: [waveX + 244, waveY], style: { stroke: { color: theme.colors.line!, width: 1 } } }),
           path({
@@ -127,17 +127,17 @@ export function timbreSlide() {
             commands: signalCommands(0, 50, 232, 36, card.cycles, card.shape, 200),
             style: { fill: "none", stroke: { color: card.color, width: 2.5, linejoin: "round" } },
           }),
-          text({ id: `timbre-${card.key}-instruments`, frame: [x + 290, y + 22, 262, 22], text: card.instruments, style: { base: theme.textStyles.labelCjk, color: card.color } }),
-          text({ id: `timbre-${card.key}-recipe`, frame: [x + 290, y + 50, 262, 40], text: card.recipe, style: { base: theme.textStyles.small, fontSize: 12.5 } }),
+          text({ id: `timbre-${card.key}-instruments`, frame: [x + 290, y + 22, 262, 22], text: card.instruments, textStyle: { base: theme.textStyles.labelCjk, color: card.color } }),
+          text({ id: `timbre-${card.key}-recipe`, frame: [x + 290, y + 50, 262, 40], text: card.recipe, textStyle: { base: theme.textStyles.small, fontSize: 12.5 } }),
           ...card.harmonics.flatMap((value, harmonic) => {
             const bx = x + 292 + harmonic * 26;
             const height = Math.max(2, value * 56);
             return [
               rect({ id: `timbre-${card.key}-bar-${harmonic + 1}`, frame: [bx, barBase - height, 16, height], style: { fill: value > 0 ? card.color : theme.colors.lineSoft!, stroke: "none" } }),
-              text({ id: `timbre-${card.key}-bar-${harmonic + 1}-label`, frame: [bx - 2, barBase + 4, 20, 16], text: String(harmonic + 1), style: { fontFamily: theme.fonts.label, fontSize: 9.5, color: theme.colors.muted! }, textAlign: "center" }),
+              text({ id: `timbre-${card.key}-bar-${harmonic + 1}-label`, frame: [bx - 2, barBase + 4, 20, 16], text: String(harmonic + 1), textStyle: { fontFamily: theme.fonts.label, fontSize: 9.5, color: theme.colors.muted! }, textAlign: "center" }),
             ];
           }),
-          text({ id: `timbre-${card.key}-bars-caption`, frame: [x + 290, barBase - 78, 262, 16], text: "HARMONICS 1–8 / 泛音强度", style: { fontFamily: theme.fonts.body, fontSize: 10, color: theme.colors.muted!, letterSpacing: 1.4 } }),
+          text({ id: `timbre-${card.key}-bars-caption`, frame: [x + 290, barBase - 78, 262, 16], text: "HARMONICS 1–8 / 泛音强度", textStyle: { fontFamily: theme.fonts.body, fontSize: 10, color: theme.colors.muted!, letterSpacing: 1.4 } }),
         ];
       }),
     ],
@@ -162,31 +162,31 @@ export function tuningSlide() {
     page: "11 / 12",
     notes: "调音：A4 = 440 Hz 是 ISO 16 标准；十二平均律下每个音的频率为 440 × 2^((m−69)/12)。",
     children: [
-      text({ id: "tuning-title", frame: [56, 76, 900, 50], text: "调音：A4 = 440 Hz", style: theme.textStyles.titleCjk }),
-      text({ id: "tuning-latin", frame: [56, 128, 900, 28], text: "One number tunes the world.", style: { base: theme.textStyles.caption, fontSize: 17 } }),
+      text({ id: "tuning-title", frame: [56, 76, 900, 50], text: "调音：A4 = 440 Hz", textStyle: theme.textStyles.titleCjk }),
+      text({ id: "tuning-latin", frame: [56, 128, 900, 28], text: "One number tunes the world.", textStyle: { base: theme.textStyles.caption, fontSize: 17 } }),
       table({
         id: "tuning-table",
         frame: [56, 172, 640, 486],
         columns: [130, 100, 190, 220],
         rowHeights: [38, ...Array.from({ length: 13 }, () => 34)],
         style: {
-          header: { fill: theme.colors.butter!, text: { fontFamily: theme.fonts.body, fontSize: 11.5, color: theme.colors.ink!, fontWeight: "bold", letterSpacing: 1 } },
-          body: { fill: theme.colors.surface!, text: { fontFamily: theme.fonts.body, fontSize: 12.5, color: theme.colors.paper! }, stripeFill: theme.colors.surfaceSoft!, stripeRows: true },
+          header: { fill: theme.colors.butter!, textStyle: { fontFamily: theme.fonts.body, fontSize: 11.5, color: theme.colors.ink!, fontWeight: "bold", letterSpacing: 1 } },
+          body: { fill: theme.colors.surface!, textStyle: { fontFamily: theme.fonts.body, fontSize: 12.5, color: theme.colors.paper! }, stripeFill: theme.colors.surfaceSoft!, stripeRows: true },
           border: { color: theme.colors.line!, width: 1 },
           padding: { top: 5, right: 12, bottom: 5, left: 14 },
         },
         rows: [
           [cell({ text: "NOTE" }), cell({ text: "MIDI" }), cell({ text: "FREQUENCY (Hz)" }), cell({ text: "RATIO TO C4" })],
           ...rows.map(([note, midi, freq, ratio]) => [
-            cell({ text: note!, style: { fontFamily: theme.fonts.body, fontSize: 13.5, color: note === "A4" ? theme.colors.butter! : theme.colors.paper!, fontWeight: "bold" } }),
+            cell({ text: note!, textStyle: { fontFamily: theme.fonts.body, fontSize: 13.5, color: note === "A4" ? theme.colors.butter! : theme.colors.paper!, fontWeight: "bold" } }),
             cell({ text: midi! }),
             cell({ text: `${freq} Hz` }),
             cell({ text: ratio! }),
           ]),
         ],
       }),
-      text({ id: "tuning-a4", frame: [740, 166, 484, 88], text: "A4 = 440 Hz", style: { fontFamily: theme.fonts.display, fontSize: 62, color: theme.colors.butter! } }),
-      text({ id: "tuning-a4-label", frame: [744, 252, 480, 20], text: "ISO 16 · 1939 年国际会议建议，1955 年成为国际标准", style: { base: theme.textStyles.labelCjk, color: theme.colors.muted! } }),
+      text({ id: "tuning-a4", frame: [740, 166, 484, 88], text: "A4 = 440 Hz", textStyle: { fontFamily: theme.fonts.display, fontSize: 62, color: theme.colors.butter! } }),
+      text({ id: "tuning-a4-label", frame: [744, 252, 480, 20], text: "ISO 16 · 1939 年国际会议建议，1955 年成为国际标准", textStyle: { base: theme.textStyles.labelCjk, color: theme.colors.muted! } }),
       // Tuning fork.
       roundRect({ id: "fork-prong-left", frame: [fork.cx - 46, fork.top, 16, 122], style: { fill: "#C6C9CF", stroke: { color: theme.colors.ink!, width: 2 }, borderRadius: 8 } }),
       roundRect({ id: "fork-prong-right", frame: [fork.cx + 30, fork.top, 16, 122], style: { fill: "#C6C9CF", stroke: { color: theme.colors.ink!, width: 2 }, borderRadius: 8 } }),
@@ -217,13 +217,13 @@ export function tuningSlide() {
       ] as const).flatMap(([value, label], index) => {
         const y = 292 + index * 60;
         return [
-          text({ id: `tuning-std-${index}-value`, frame: [744, y - 2, 150, 44], text: value, style: { fontFamily: theme.fonts.display, fontSize: 30, color: theme.colors.paper! } }),
-          text({ id: `tuning-std-${index}-label`, frame: [744, y + 40, 190, 20], text: label, style: { base: theme.textStyles.small, fontSize: 11.5 } }),
+          text({ id: `tuning-std-${index}-value`, frame: [744, y - 2, 150, 44], text: value, textStyle: { fontFamily: theme.fonts.display, fontSize: 30, color: theme.colors.paper! } }),
+          text({ id: `tuning-std-${index}-label`, frame: [744, y + 40, 190, 20], text: label, textStyle: { base: theme.textStyles.small, fontSize: 11.5 } }),
         ];
       }),
-      text({ id: "tuning-copy", frame: [744, 486, 480, 70], text: "巴洛克时期 A4 大约在 415 Hz，十九世纪各城市在 430–450 Hz 之间各自为政。今天 440 Hz 是通用标准，部分乐团则定在 442 Hz。", style: theme.textStyles.small }),
-      equation({ id: "tuning-formula", frame: [744, 566, 480, 46], latex: "f = 440 \\times 2^{(m-69)/12}", fontSize: 22, color: theme.colors.butter!, textAlign: "start" }),
-      text({ id: "tuning-formula-note", frame: [744, 612, 480, 36], text: "m 为 MIDI 音高编号：A4 = 69，C4 = 60。", style: theme.textStyles.caption }),
+      text({ id: "tuning-copy", frame: [744, 486, 480, 70], text: "巴洛克时期 A4 大约在 415 Hz，十九世纪各城市在 430–450 Hz 之间各自为政。今天 440 Hz 是通用标准，部分乐团则定在 442 Hz。", textStyle: theme.textStyles.small }),
+      equation({ id: "tuning-formula", frame: [744, 566, 480, 46], latex: "f = 440 \\times 2^{(m-69)/12}", fontSize: 22, color: theme.colors.butter!, textAlign: "left" }),
+      text({ id: "tuning-formula-note", frame: [744, 612, 480, 36], text: "m 为 MIDI 音高编号：A4 = 69，C4 = 60。", textStyle: theme.textStyles.caption }),
     ],
   });
 }
@@ -245,14 +245,14 @@ export function finaleSlide() {
     page: "12 / 12",
     notes: "终页：十二个音，够写一辈子。放映时在键盘页、五度圈、泛音页与布鲁斯页点击，可以看到对应的动画。",
     children: [
-      text({ id: "temper-finale-kicker", frame: [56, 110, 800, 20], text: "EPILOGUE", style: theme.textStyles.label }),
-      text({ id: "temper-finale-quote", frame: [56, 144, 900, 84], text: "十二个音，够写一辈子。", style: { base: theme.textStyles.titleCjk, fontSize: 58 } }),
-      text({ id: "temper-finale-en", frame: [56, 236, 900, 60], text: "Twelve notes are enough for a lifetime.", style: { fontFamily: theme.fonts.display, fontSize: 42, color: theme.colors.butter! } }),
+      text({ id: "temper-finale-kicker", frame: [56, 110, 800, 20], text: "EPILOGUE", textStyle: theme.textStyles.label }),
+      text({ id: "temper-finale-quote", frame: [56, 144, 900, 84], text: "十二个音，够写一辈子。", textStyle: { base: theme.textStyles.titleCjk, fontSize: 58 } }),
+      text({ id: "temper-finale-en", frame: [56, 236, 900, 60], text: "Twelve notes are enough for a lifetime.", textStyle: { fontFamily: theme.fonts.display, fontSize: 42, color: theme.colors.butter! } }),
       text({
         id: "temper-finale-copy",
         frame: [56, 320, 760, 96],
         text: "TEMPER 是一份关于十二平均律的音乐可视化手册：十二页，从毕达哥拉斯的五度到 A4 = 440 Hz。键盘、五度圈、泛音、和弦与布鲁斯，都变成了可以用眼睛“看”的图形。",
-        style: theme.textStyles.body,
+        textStyle: theme.textStyles.body,
       }),
       ...([
         ["12", "半音 / OCTAVE"],
@@ -263,8 +263,8 @@ export function finaleSlide() {
         const x = 56 + index * 190;
         return [
           rect({ id: `temper-finale-stat-${index}-rule`, frame: [x, 444, 164, 1.5], style: { fill: theme.colors.line!, stroke: "none" } }),
-          text({ id: `temper-finale-stat-${index}-value`, frame: [x, 456, 180, 50], text: value, style: { fontFamily: theme.fonts.display, fontSize: 34, color: theme.colors.butter! } }),
-          text({ id: `temper-finale-stat-${index}-label`, frame: [x, 504, 184, 20], text: label, style: { base: theme.textStyles.small, fontSize: 11.5 } }),
+          text({ id: `temper-finale-stat-${index}-value`, frame: [x, 456, 180, 50], text: value, textStyle: { fontFamily: theme.fonts.display, fontSize: 34, color: theme.colors.butter! } }),
+          text({ id: `temper-finale-stat-${index}-label`, frame: [x, 504, 184, 20], text: label, textStyle: { base: theme.textStyles.small, fontSize: 11.5 } }),
         ];
       }),
       ...Array.from({ length: 12 }, (_, index) => {
@@ -275,9 +275,9 @@ export function finaleSlide() {
         ellipse({ id: `temper-finale-dot-${index}`, frame: [x - 13, y - 13, 26, 26], style: { fill: colors[index % colors.length]!, stroke: { color: theme.colors.ink!, width: 2 } } }),
       ]),
       ellipse({ id: "temper-finale-ring-center", frame: [ring.cx - 62, ring.cy - 62, 124, 124], style: { fill: theme.colors.ground!, stroke: { color: theme.colors.line!, width: 1.5 } } }),
-      text({ id: "temper-finale-ring-label", frame: [ring.cx - 50, ring.cy - 38, 100, 64], text: "12", style: { fontFamily: theme.fonts.display, fontSize: 44, color: theme.colors.butter! }, textAlign: "center" }),
-      text({ id: "temper-finale-ring-sub", frame: [ring.cx - 50, ring.cy + 18, 100, 18], text: "NOTES", style: { fontFamily: theme.fonts.label, fontSize: 10, color: theme.colors.muted!, letterSpacing: 2 }, textAlign: "center" }),
-      text({ id: "temper-finale-colophon", frame: [56, 616, 760, 24], text: "FASLIDE — TEMPER / VOL. 01 · 12 PAGES · 1280 × 720 · A4 = 440 Hz", style: { base: theme.textStyles.labelMuted, fontSize: 10.5 } }),
+      text({ id: "temper-finale-ring-label", frame: [ring.cx - 50, ring.cy - 38, 100, 64], text: "12", textStyle: { fontFamily: theme.fonts.display, fontSize: 44, color: theme.colors.butter! }, textAlign: "center" }),
+      text({ id: "temper-finale-ring-sub", frame: [ring.cx - 50, ring.cy + 18, 100, 18], text: "NOTES", textStyle: { fontFamily: theme.fonts.label, fontSize: 10, color: theme.colors.muted!, letterSpacing: 2 }, textAlign: "center" }),
+      text({ id: "temper-finale-colophon", frame: [56, 616, 760, 24], text: "FASLIDE — TEMPER / VOL. 01 · 12 PAGES · 1280 × 720 · A4 = 440 Hz", textStyle: { base: theme.textStyles.labelMuted, fontSize: 10.5 } }),
     ],
   });
 }

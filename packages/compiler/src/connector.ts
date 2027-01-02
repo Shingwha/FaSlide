@@ -5,12 +5,14 @@ import {
   pickConnectionSite,
   type ConnectorSide,
   type Diagnostic,
+  type DiagnosticLocator,
   type PresetShapeName,
   type Rect,
 } from "@faslide/contracts";
 import type { ConnectorAnchorDef, ConnectorAxis, ConnectorBind, SceneGeometryDef } from "@faslide/ir";
 
 import type { FramedVisualNode } from "./layout/index";
+import { nodeDiagnosticLocator } from "./locator";
 
 export interface ResolvedConnector {
   frame: Rect;
@@ -55,13 +57,13 @@ function presetForShape(target: FramedVisualNode): { name: PresetShapeName; adju
   }
 }
 
-function resolveEndpoint(anchor: ConnectorAnchorDef, defaultSide: ConnectorSide, selfId: string, byId: Map<string, FramedVisualNode>, ctx: ConnectorContext): Endpoint | undefined {
+function resolveEndpoint(anchor: ConnectorAnchorDef, defaultSide: ConnectorSide, selfId: string, byId: Map<string, FramedVisualNode>, ctx: ConnectorContext, locator?: DiagnosticLocator): Endpoint | undefined {
   if (!("node" in anchor)) return { x: anchor.x, y: anchor.y };
   const target = byId.get(anchor.node);
   if (!target) {
     ctx.diagnostics.push(diagnostic("error", "CONNECTOR_ANCHOR", `Connector ${selfId} references missing node ${JSON.stringify(anchor.node)}.`, {
-      pageId: ctx.pageId,
-      nodeId: selfId,
+      phase: "compile",
+      ...(locator ? { locator } : {}),
     }));
     return undefined;
   }
@@ -80,14 +82,14 @@ function resolveEndpoint(anchor: ConnectorAnchorDef, defaultSide: ConnectorSide,
       };
     }
     ctx.diagnostics.push(diagnostic("warning", "CONNECTOR_UNBOUND", `Connector ${selfId}: site ${anchor.site} is not a valid connection site on ${anchor.node}; anchoring visually.`, {
-      pageId: ctx.pageId,
-      nodeId: selfId,
+      phase: "compile",
+      ...(locator ? { locator } : {}),
     }));
     return { ...sidePoint(target.frame, requestedSide), side: requestedSide };
   }
   ctx.diagnostics.push(diagnostic("warning", "CONNECTOR_UNBOUND", `Connector ${selfId} anchors visually to ${anchor.node}; only top-level rect, roundRect, ellipse, and preset shapes expose native connection sites.`, {
-    pageId: ctx.pageId,
-    nodeId: selfId,
+    phase: "compile",
+    ...(locator ? { locator } : {}),
   }));
   return { ...sidePoint(target.frame, requestedSide), side: requestedSide };
 }
@@ -100,8 +102,9 @@ export function resolveConnectors(nodes: FramedVisualNode[], ctx: ConnectorConte
   for (const node of nodes) {
     if (node.kind !== "shape" || node.geometry.kind !== "connector") continue;
     const selfId = node.id ?? "connector";
-    const from = resolveEndpoint(node.geometry.from, "right", selfId, byId, ctx);
-    const to = resolveEndpoint(node.geometry.to, "left", selfId, byId, ctx);
+    const locator = nodeDiagnosticLocator(node.origin, ctx.pageId, node.id);
+    const from = resolveEndpoint(node.geometry.from, "right", selfId, byId, ctx, locator);
+    const to = resolveEndpoint(node.geometry.to, "left", selfId, byId, ctx, locator);
     if (!from || !to) continue;
     const routing = node.geometry.routing;
     const axis: ConnectorAxis = from.side ? sideAxis(from.side) : to.side ? sideAxis(to.side) : "horizontal";

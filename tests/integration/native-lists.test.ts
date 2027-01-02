@@ -11,7 +11,8 @@ beforeAll(async () => {
   fonts = await createTestFonts();
 });
 
-const theme = SDK.Theme({
+const theme = SDK.defineTheme({
+  id: "native-lists-test",
   colors: {
     background: "#FFFFFF", surface: "#FFFFFF", text: "#111827", muted: "#52606D",
     primary: "#1F3A93", onPrimary: "#FFFFFF", border: "#D7DDE8",
@@ -22,7 +23,7 @@ describe("native list and logical paragraph contract", () => {
   it("keeps logical content in Scene and exports native bullets, numbering, and run restarts in one paragraph per item", async () => {
     const firstText = "First long item that should wrap across multiple native visual lines while keeping one logical native paragraph for numbering and continuation";
     const result = await compileOk(theme, [
-      SDK.text({ id: "list", frame: [50, 50, 600, 620], style: { fontSize: 20, lineHeight: 1.5 }, text: [
+      SDK.text({ id: "list", frame: [50, 50, 600, 620], textStyle: { fontSize: 20, lineHeight: 1.5 }, text: [
         SDK.paragraph({ parts: [firstText], list: { type: "number" } }),
         SDK.paragraph({ parts: ["Second"], list: { type: "number" } }),
         SDK.paragraph({ parts: ["Sub bullet"], list: { type: "bullet", level: 1 } }),
@@ -94,7 +95,7 @@ describe("native list and logical paragraph contract", () => {
 
   it("isolates adjacent restarted runs that reuse a native start value while keeping authored geometry", async () => {
     const result = await compileOk(theme, [SDK.text({
-      id: "restarts", frame: [50, 50, 760, 560], style: { fontSize: 20, lineHeight: 1.5 },
+      id: "restarts", frame: [50, 50, 760, 560], textStyle: { fontSize: 20, lineHeight: 1.5 },
       text: [
         SDK.paragraph({ parts: ["First run one"], list: { type: "number" } }),
         SDK.paragraph({ parts: ["First run two"], list: { type: "number" } }),
@@ -147,9 +148,9 @@ describe("native list and logical paragraph contract", () => {
     ];
     for (const [name, list, code, spaceBefore] of cases) {
       const paragraph = SDK.paragraph({ parts: ["item"], list: list as any, ...(spaceBefore !== undefined ? { spaceBefore } : {}) });
-      const result = await compileDeck(SDK.Presentation({
+      const result = await compileDeck(SDK.definePresentation({
         title: "List diagnostics", theme,
-        sections: [SDK.Section({ slides: [SDK.Slide({ children: [SDK.text({ frame: [20, 20, 600, 100], text: [paragraph] })] })] })],
+        sections: [SDK.defineSection({ slides: [SDK.defineSlide({ children: [SDK.text({ frame: [20, 20, 600, 100], text: [paragraph] })] })] })],
       }), { fonts });
       expect(result.diagnostics.map((item) => item.code), name).toContain(code);
       for (const item of result.diagnostics) expect(item.message, name).not.toMatch(/[\u4e00-\u9fff]/);

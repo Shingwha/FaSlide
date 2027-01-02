@@ -43,7 +43,7 @@ export function surfaceSlide() {
       layer("surface-x-base", family(xBase), theme.colors.ink!, 0.9, 0.46),
       layer("surface-y-highlight", family(yHighlight), theme.colors.ink!, 1.5, 0.8),
       layer("surface-x-highlight", family(xHighlight), theme.colors.ultra!, 1.6, 0.9),
-      text({ id: "surface-caption", frame: [PLATE.x + 16, PLATE.y + PLATE.height - 26, 480, 16], text: "z = sin√(x² + y²) · 37 × 37 LINES · 64 SAMPLES", style: { base: theme.textStyles.tiny, fontSize: 9.5, color: theme.colors.muted, letterSpacing: 1.3 } }),
+      text({ id: "surface-caption", frame: [PLATE.x + 16, PLATE.y + PLATE.height - 26, 480, 16], text: "z = sin√(x² + y²) · 37 × 37 LINES · 64 SAMPLES", textStyle: { base: theme.textStyles.tiny, fontSize: 9.5, color: theme.colors.muted, letterSpacing: 1.3 } }),
     ],
   });
 }

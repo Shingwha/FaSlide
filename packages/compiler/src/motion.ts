@@ -1,4 +1,4 @@
-import { diagnostic, scheduleMotion, type Diagnostic } from "@faslide/contracts";
+import { diagnostic, originLocator, scheduleMotion, type Diagnostic, type NodeOrigin } from "@faslide/contracts";
 import type { MotionSpec, ResolvedMotion, SceneMotion } from "@faslide/ir";
 
 /** Facts about a top-level Scene node needed to validate animation targets. */
@@ -9,6 +9,8 @@ export interface MotionTargetInfo {
 
 export interface MotionResolveContext {
   pageId: string;
+  /** Authored nodes by id (used to locate targets). */
+  origins?: ReadonlyMap<string, NodeOrigin>;
   /** Top-level Scene nodes that can be referenced by `p:timing`. */
   targets: ReadonlyMap<string, MotionTargetInfo>;
   /** Ids of layout containers (expanded into multiple nodes). */
@@ -34,7 +36,9 @@ export function resolveSlideMotion(specs: readonly MotionSpec[], ctx: MotionReso
   const resolved: ResolvedMotion[] = [];
   for (const spec of specs) {
     const target = spec.target;
-    const fail = (code: string, message: string) => diagnostics.push(diagnostic("error", code, message, { pageId: ctx.pageId, nodeId: target }));
+    const origin = ctx.origins?.get(target);
+    const locator = origin ? originLocator(origin) : { slideId: ctx.pageId, nodeId: target };
+    const fail = (code: string, message: string) => diagnostics.push(diagnostic("error", code, message, { phase: "compile", locator }));
     const info = ctx.targets.get(target);
     if (!info) {
       if (ctx.containerIds?.has(target)) fail("MOTION_TARGET_UNSUPPORTED", `Target ${target} is a layout container; animate its expanded visual nodes instead.`);

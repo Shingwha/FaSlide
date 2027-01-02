@@ -1,4 +1,4 @@
-import { Slide, rect, type ColorValue } from "@faslide/sdk";
+import { defineSlide, rect, type ColorValue } from "@faslide/sdk";
 import theme from "../theme";
 import { castNode } from "../ui/cast";
 import { typeNode } from "../ui/type";
@@ -38,7 +38,7 @@ const wave = specs.map((spec, index) => {
 });
 
 export function orderSlide() {
-  return Slide({
+  return defineSlide({
     id: "order",
     transition: { effect: "morph", duration: 1600 },
     notes:

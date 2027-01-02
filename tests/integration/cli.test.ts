@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadFontLibraryRegistry } from "@faslide/fonts";
 import { LIBRARY_ICON_NAMES } from "../../packages/sdk/src/icon-library";
 import { PRESET_SHAPE_NAMES } from "@faslide/contracts";
-import { buildDeck, runFontsCli, runIconsCli, runShapesCli } from "../../packages/cli/src/cli";
+import { buildDeck, checkDeck, runFontsCli, runIconsCli, runShapesCli } from "../../packages/cli/src/cli";
 import { BROKEN_FIXTURE, FIXTURE, FUNCTION_FIXTURE, INVALID_FIXTURE } from "../support/compiler";
 import { useTinyFontCache } from "../support/font-cache";
 import { TINY_TTF } from "../support/fonts";
@@ -45,6 +45,22 @@ describe("CLI project pipeline", () => {
       expect(result.exitCode, result.stderr).toBe(0);
       expect(result.stdout).toContain("Generated");
       expect(readFileSync(output).subarray(0, 2).toString("latin1")).toBe("PK");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("defaults output to the deck folder name and supports check JSON", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "faslide-cli-default-"));
+    try {
+      const deck = join(dir, "my-deck");
+      cpSync(FIXTURE, deck, { recursive: true });
+      const built = await buildDeck(deck);
+      expect(built.exitCode, built.stderr).toBe(0);
+      expect(existsSync(join(deck, "my-deck.pptx"))).toBe(true);
+      const checked = await checkDeck(deck, { json: true });
+      expect(checked.exitCode).toBe(0);
+      expect(JSON.parse(checked.stdout)).toMatchObject({ ok: true, diagnostics: [] });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

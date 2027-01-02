@@ -1,4 +1,4 @@
-import { rect, Slide, text } from "@faslide/sdk";
+import { rect, defineSlide, type Slide, text } from "@faslide/sdk";
 import { COLORS } from "../data/colors";
 import { MARGIN, pageChrome, sealNode } from "../ui/frame";
 import theme, { paletteHex } from "../theme";
@@ -18,12 +18,12 @@ export function coverSlide(): Slide {
     const y = GRID_Y + row * (CHIP_H + LABEL_H + GAP_Y);
     return [
       rect({ id: `cover-chip-${entry.id}`, frame: [x, y, CHIP_W, CHIP_H], style: { fill: entry.hex, stroke: { color: paletteHex.ink, width: 1, opacity: 0.16 } } }),
-      text({ id: `cover-name-${entry.id}`, frame: [x, y + CHIP_H + 8, 120, 24], text: entry.name, style: { base: theme.textStyles.chipName, fontSize: 20 } }),
-      text({ id: `cover-hex-${entry.id}`, frame: [x + 120, y + CHIP_H + 10, CHIP_W - 120, 20], text: entry.hex, style: { base: theme.textStyles.latinSmall, fontSize: 12, color: paletteHex.muted }, textAlign: "end" }),
+      text({ id: `cover-name-${entry.id}`, frame: [x, y + CHIP_H + 8, 120, 24], text: entry.name, textStyle: { base: theme.textStyles.chipName, fontSize: 20 } }),
+      text({ id: `cover-hex-${entry.id}`, frame: [x + 120, y + CHIP_H + 10, CHIP_W - 120, 20], text: entry.hex, textStyle: { base: theme.textStyles.latinSmall, fontSize: 12, color: paletteHex.muted }, textAlign: "right" }),
     ];
   });
 
-  return Slide({
+  return defineSlide({
     id: "cover",
     transition: { effect: "fade" },
     background: theme.colors.paper,
@@ -40,12 +40,12 @@ export function coverSlide(): Slide {
         footerLeft: "传统色 · 十二色",
         footerRight: "FASLIDE / 2026",
       }),
-      text({ id: "cover-title", frame: [MARGIN - 6, 120, 800, 260], text: "传统色", style: theme.textStyles.cover }),
-      text({ id: "cover-latin", frame: [MARGIN, 430, 860, 40], text: "CHINESE TRADITIONAL COLORS", style: { base: theme.textStyles.latin, letterSpacing: 8 } }),
-      text({ id: "cover-lead", frame: [MARGIN, 478, 860, 44], text: "十二种传统色 · 色名 · 色值 · 古诗 · 浓淡五阶", style: theme.textStyles.note }),
+      text({ id: "cover-title", frame: [MARGIN - 6, 120, 800, 260], text: "传统色", textStyle: theme.textStyles.cover }),
+      text({ id: "cover-latin", frame: [MARGIN, 430, 860, 40], text: "CHINESE TRADITIONAL COLORS", textStyle: { base: theme.textStyles.latin, letterSpacing: 8 } }),
+      text({ id: "cover-lead", frame: [MARGIN, 478, 860, 44], text: "十二种传统色 · 色名 · 色值 · 古诗 · 浓淡五阶", textStyle: theme.textStyles.note }),
       ...chips,
       ...sealNode("cover-seal", MARGIN, 1208, 40, "色"),
-      text({ id: "cover-seal-note", frame: [MARGIN + 54, 1214, 520, 44], text: "取意于传统色名与古诗文", style: theme.textStyles.note }),
+      text({ id: "cover-seal-note", frame: [MARGIN + 54, 1214, 520, 44], text: "取意于传统色名与古诗文", textStyle: theme.textStyles.note }),
     ],
   });
 }

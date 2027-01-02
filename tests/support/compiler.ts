@@ -58,17 +58,17 @@ export async function createTestFonts(): Promise<FontRegistry> {
   );
 }
 
-export function deckOf(theme: SDK.Theme, children: SDK.AuthorChildren, title = "Test deck") {
-  return SDK.Presentation({
+export function deckOf(theme: SDK.Theme, children: SDK.AuthorChild, title = "Test deck") {
+  return SDK.definePresentation({
     title,
     theme,
-    sections: [SDK.Section({ id: "main", slides: [SDK.Slide({ id: "page", children })] })],
+    sections: [SDK.defineSection({ id: "main", slides: [SDK.defineSlide({ id: "page", children })] })],
   });
 }
 
 export async function compileOk(
   theme: SDK.Theme,
-  children: SDK.AuthorChildren,
+  children: SDK.AuthorChild,
   dependencies: { fonts: FontRegistry; assets?: AssetTable },
 ): Promise<Compilation> {
   const result = await compileDeck(deckOf(theme, children), dependencies);

@@ -1,6 +1,7 @@
-import { Theme } from "@faslide/sdk";
+import { defineTheme } from "@faslide/sdk";
 
-export default Theme({
+export default defineTheme({
+  id: "theme",
   name: "CODE CANVAS",
   colors: {
     background: "#0A0D12",

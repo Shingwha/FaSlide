@@ -1,4 +1,4 @@
-import { line, text, type AuthorChildren } from "@faslide/sdk";
+import { line, text, type AuthorChild } from "@faslide/sdk";
 import theme from "../theme";
 
 export interface SlideFrameOptions {
@@ -9,7 +9,7 @@ export interface SlideFrameOptions {
   inverse?: boolean;
 }
 
-export function SlideFrame({ id, index, title, caption, inverse = false }: SlideFrameOptions): AuthorChildren {
+export function SlideFrame({ id, index, title, caption, inverse = false }: SlideFrameOptions): AuthorChild {
   const foreground = inverse ? theme.colors.onInverse : theme.colors.ink;
   const muted = inverse ? theme.colors.inverseMuted : theme.colors.mid;
   const rule = inverse ? theme.colors.inverseLine! : theme.colors.line!;
@@ -19,14 +19,14 @@ export function SlideFrame({ id, index, title, caption, inverse = false }: Slide
       id: `${id}-label`,
       frame: [56, 36, 760, 22],
       text: `${index} / ${title.toUpperCase()}`,
-      style: { base: theme.textStyles.label, color: muted },
+      textStyle: { base: theme.textStyles.label, color: muted },
     }),
     text({
       id: `${id}-index`,
       frame: [1116, 24, 108, 64],
       text: index,
-      style: { base: theme.textStyles.index, color: foreground },
-      textAlign: "end",
+      textStyle: { base: theme.textStyles.index, color: foreground },
+      textAlign: "right",
       opacity: 0.18,
     }),
     line({
@@ -40,7 +40,7 @@ export function SlideFrame({ id, index, title, caption, inverse = false }: Slide
           id: `${id}-caption`,
           frame: [56, 666, 1120, 22],
           text: caption,
-          style: { base: theme.textStyles.small, color: muted },
+          textStyle: { base: theme.textStyles.small, color: muted },
         })
       : null,
   ];

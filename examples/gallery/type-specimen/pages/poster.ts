@@ -1,8 +1,8 @@
-import { container, line, paragraph, presetShape, rect, Slide, span, text } from "@faslide/sdk";
+import { container, line, paragraph, presetShape, rect, defineSlide, type Slide, span, text } from "@faslide/sdk";
 import theme from "../theme";
 
 export function posterSlide(): Slide {
-  return Slide({
+  return defineSlide({
     id: "type-specimen-poster",
     background: theme.colors.background,
     notes: [
@@ -12,16 +12,16 @@ export function posterSlide(): Slide {
     ].join("\n"),
     children: [
       rect({ id: "type-accent-edge", frame: [1060, 0, 20, 1620], style: { fill: theme.colors.acid, stroke: "none" } }),
-      text({ id: "type-kicker", frame: [64, 60, 600, 22], text: "TYPE SPECIMEN / 001", style: theme.textStyles.label }),
-      text({ id: "type-top-meta", frame: [720, 60, 296, 22], text: "03 FONTS / 100% NATIVE", style: theme.textStyles.micro, textAlign: "end" }),
+      text({ id: "type-kicker", frame: [64, 60, 600, 22], text: "TYPE SPECIMEN / 001", textStyle: theme.textStyles.label }),
+      text({ id: "type-top-meta", frame: [720, 60, 296, 22], text: "03 FONTS / 100% NATIVE", textStyle: theme.textStyles.micro, textAlign: "right" }),
       line({ id: "type-top-rule", from: [64, 104], to: [1016, 104], style: { stroke: { color: theme.colors.line!, width: 1 } } }),
-      text({ id: "type-display", frame: [56, 150, 968, 250], text: "TYPE", style: theme.textStyles.display }),
-      text({ id: "type-cjk-display", frame: [614, 356, 402, 420], text: "字", style: theme.textStyles.cjkDisplay, textAlign: "center" }),
+      text({ id: "type-display", frame: [56, 150, 968, 250], text: "TYPE", textStyle: theme.textStyles.display }),
+      text({ id: "type-cjk-display", frame: [614, 356, 402, 420], text: "字", textStyle: theme.textStyles.cjkDisplay, textAlign: "center" }),
       text({
         id: "type-intro",
         frame: [64, 462, 500, 164],
         text: "汉字与拉丁字母，\n在同一套原生排版系统里相遇。",
-        style: theme.textStyles.body,
+        textStyle: theme.textStyles.body,
       }),
       text({
         id: "type-mixed-line",
@@ -34,16 +34,16 @@ export function posterSlide(): Slide {
             span("  ×  ", { fontFamily: theme.fonts.latin, fontSize: 38, color: theme.colors.muted }),
             span("EDITABLE", { fontFamily: theme.fonts.latin, fontSize: 52, fontWeight: "bold", color: theme.colors.paper }),
           ],
-          style: theme.textStyles.body,
+          textStyle: theme.textStyles.body,
         }),
       }),
       text({
         id: "type-mixed-note",
         frame: [64, 770, 900, 44],
         text: "不是图片。每个字母都是可编辑、可重排、可嵌入字体的原生文本。",
-        style: theme.textStyles.small,
+        textStyle: theme.textStyles.small,
       }),
-      text({ id: "type-specimen-label", frame: [64, 860, 900, 22], text: "SPECIMEN / 字体样本", style: theme.textStyles.labelCjk }),
+      text({ id: "type-specimen-label", frame: [64, 860, 900, 22], text: "SPECIMEN / 字体样本", textStyle: theme.textStyles.labelCjk }),
       line({ id: "type-specimen-rule", from: [64, 900], to: [1016, 900], style: { stroke: { color: theme.colors.line!, width: 1 } } }),
       line({ id: "type-grid-rule-1", from: [376, 930], to: [376, 1198], style: { stroke: { color: theme.colors.line!, width: 1 } } }),
       line({ id: "type-grid-rule-2", from: [702, 930], to: [702, 1198], style: { stroke: { color: theme.colors.line!, width: 1 } } }),
@@ -61,10 +61,10 @@ export function posterSlide(): Slide {
             flexDirection: "column",
             gap: 14,
             children: [
-              text({ id: "type-latin-label", size: { width: 299, height: 20 }, text: "01 / LATIN", style: theme.textStyles.label }),
-              text({ id: "type-latin-sample", size: { width: 299, height: 74 }, text: "Aa Bb Cc", style: theme.textStyles.specimen }),
-              text({ id: "type-latin-numbers", size: { width: 299, height: 44 }, text: "0123456789", style: { base: theme.textStyles.specimen, fontSize: 30, color: theme.colors.muted } }),
-              text({ id: "type-latin-name", size: { width: 299, height: 22 }, text: "QUATTROCENTO SANS", style: theme.textStyles.micro }),
+              text({ id: "type-latin-label", size: { width: 299, height: 20 }, text: "01 / LATIN", textStyle: theme.textStyles.label }),
+              text({ id: "type-latin-sample", size: { width: 299, height: 74 }, text: "Aa Bb Cc", textStyle: theme.textStyles.specimen }),
+              text({ id: "type-latin-numbers", size: { width: 299, height: 44 }, text: "0123456789", textStyle: { base: theme.textStyles.specimen, fontSize: 30, color: theme.colors.muted } }),
+              text({ id: "type-latin-name", size: { width: 299, height: 22 }, text: "QUATTROCENTO SANS", textStyle: theme.textStyles.micro }),
             ],
           }),
           container({
@@ -74,10 +74,10 @@ export function posterSlide(): Slide {
             flexDirection: "column",
             gap: 14,
             children: [
-              text({ id: "type-cjk-label", size: { width: 299, height: 20 }, text: "02 / CJK", style: theme.textStyles.label }),
-              text({ id: "type-cjk-sample", size: { width: 299, height: 74 }, text: "字觉山海", style: theme.textStyles.specimenCjk }),
-              text({ id: "type-cjk-copy", size: { width: 299, height: 52 }, text: "汉字结构 / 原生排版", style: theme.textStyles.small }),
-              text({ id: "type-cjk-name", size: { width: 299, height: 22 }, text: "ALIMAMA SHUHEITI", style: theme.textStyles.micro }),
+              text({ id: "type-cjk-label", size: { width: 299, height: 20 }, text: "02 / CJK", textStyle: theme.textStyles.label }),
+              text({ id: "type-cjk-sample", size: { width: 299, height: 74 }, text: "字觉山海", textStyle: theme.textStyles.specimenCjk }),
+              text({ id: "type-cjk-copy", size: { width: 299, height: 52 }, text: "汉字结构 / 原生排版", textStyle: theme.textStyles.small }),
+              text({ id: "type-cjk-name", size: { width: 299, height: 22 }, text: "ALIMAMA SHUHEITI", textStyle: theme.textStyles.micro }),
             ],
           }),
           container({
@@ -87,10 +87,10 @@ export function posterSlide(): Slide {
             flexDirection: "column",
             gap: 10,
             children: [
-              text({ id: "type-system-label", size: { width: 299, height: 20 }, text: "03 / SYSTEM", style: theme.textStyles.label }),
-              text({ id: "type-system-native", size: { width: 299, height: 54 }, text: "NATIVE", style: { base: theme.textStyles.title, fontSize: 42, color: theme.colors.acid } }),
-              text({ id: "type-system-editable", size: { width: 299, height: 54 }, text: "EDITABLE", style: { base: theme.textStyles.title, fontSize: 42 } }),
-              text({ id: "type-system-embedded", size: { width: 299, height: 54 }, text: "EMBEDDED", style: { base: theme.textStyles.title, fontSize: 42, color: theme.colors.muted } }),
+              text({ id: "type-system-label", size: { width: 299, height: 20 }, text: "03 / SYSTEM", textStyle: theme.textStyles.label }),
+              text({ id: "type-system-native", size: { width: 299, height: 54 }, text: "NATIVE", textStyle: { base: theme.textStyles.title, fontSize: 42, color: theme.colors.acid } }),
+              text({ id: "type-system-editable", size: { width: 299, height: 54 }, text: "EDITABLE", textStyle: { base: theme.textStyles.title, fontSize: 42 } }),
+              text({ id: "type-system-embedded", size: { width: 299, height: 54 }, text: "EMBEDDED", textStyle: { base: theme.textStyles.title, fontSize: 42, color: theme.colors.muted } }),
             ],
           }),
         ],
@@ -100,12 +100,12 @@ export function posterSlide(): Slide {
         id: "type-bottom-statement",
         frame: [64, 1300, 760, 70],
         text: "Every letter remains\na native PowerPoint text object.",
-        style: { base: theme.textStyles.body, fontSize: 24, lineHeight: 1.35 },
+        textStyle: { base: theme.textStyles.body, fontSize: 24, lineHeight: 1.35 },
       }),
-      text({ id: "type-bottom-note", frame: [64, 1390, 760, 44], text: "字体嵌入 · 混排 span · 字距 · 字重 · 原生文本", style: theme.textStyles.small }),
-      presetShape({ id: "type-accent-star", name: "star4", frame: [880, 1300, 120, 120], style: { fill: theme.colors.acid, stroke: "none" } }),
-      text({ id: "type-footer", frame: [64, 1530, 760, 22], text: "FaSlide / type specimen poster", style: theme.textStyles.micro }),
-      text({ id: "type-folio", frame: [900, 1530, 116, 22], text: "01 / 01", style: theme.textStyles.micro, textAlign: "end" }),
+      text({ id: "type-bottom-note", frame: [64, 1390, 760, 44], text: "字体嵌入 · 混排 span · 字距 · 字重 · 原生文本", textStyle: theme.textStyles.small }),
+      presetShape({ id: "type-accent-star", preset: "star4", frame: [880, 1300, 120, 120], style: { fill: theme.colors.acid, stroke: "none" } }),
+      text({ id: "type-footer", frame: [64, 1530, 760, 22], text: "FaSlide / type specimen poster", textStyle: theme.textStyles.micro }),
+      text({ id: "type-folio", frame: [900, 1530, 116, 22], text: "01 / 01", textStyle: theme.textStyles.micro, textAlign: "right" }),
     ],
   });
 }

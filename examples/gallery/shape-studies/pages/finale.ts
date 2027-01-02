@@ -21,8 +21,8 @@ export function finaleSlide() {
     background: theme.colors.ice,
     notes: "结尾：SHAPE 标题、色板与制作说明。",
     children: [
-      text({ id: "finale-title", frame: [64, 112, 920, 220], text: "SHAPE", style: { base: theme.textStyles.display, fontSize: 170, lineHeight: 0.86, letterSpacing: -6 } }),
-      text({ id: "finale-subtitle", frame: [72, 330, 480, 80], text: config.subtitle, style: { base: theme.textStyles.lead, fontSize: 18, lineHeight: 1.5, color: theme.colors.muted } }),
+      text({ id: "finale-title", frame: [64, 112, 920, 220], text: "SHAPE", textStyle: { base: theme.textStyles.display, fontSize: 170, lineHeight: 0.86, letterSpacing: -6 } }),
+      text({ id: "finale-subtitle", frame: [72, 330, 480, 80], text: config.subtitle, textStyle: { base: theme.textStyles.lead, fontSize: 18, lineHeight: 1.5, color: theme.colors.muted } }),
       ...palette.map((color, i) => rect({
         id: `finale-swatch-${color.name}`,
         frame: [72 + i * 84, 470, 64, 64],
@@ -32,10 +32,10 @@ export function finaleSlide() {
         id: `finale-swatch-label-${color.name}`,
         frame: [72 + i * 84, 548, 76, 14],
         text: color.name.toUpperCase(),
-        style: { base: theme.textStyles.mono, fontSize: 8, letterSpacing: 0.8 },
+        textStyle: { base: theme.textStyles.mono, fontSize: 8, letterSpacing: 0.8 },
       })),
-      text({ id: "finale-meta", frame: [72, 612, 600, 14], text: config.meta.join("  /  "), style: { base: theme.textStyles.label, color: theme.colors.ink!, letterSpacing: 1.6 } }),
-      text({ id: "finale-colophon", frame: [72, 640, 600, 14], text: config.colophon, style: theme.textStyles.mono }),
+      text({ id: "finale-meta", frame: [72, 612, 600, 14], text: config.meta.join("  /  "), textStyle: { base: theme.textStyles.label, color: theme.colors.ink!, letterSpacing: 1.6 } }),
+      text({ id: "finale-colophon", frame: [72, 640, 600, 14], text: config.colophon, textStyle: theme.textStyles.mono }),
     ],
   });
 }

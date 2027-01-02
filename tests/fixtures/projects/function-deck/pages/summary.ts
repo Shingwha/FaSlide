@@ -1,15 +1,15 @@
-import { cell, container, Slide, table, text } from "@faslide/sdk";
+import { cell, container, defineSlide, type Slide, table, text } from "@faslide/sdk";
 import { sumValues, type ReportData } from "../lib/report";
 import theme from "../theme";
 import { KpiCard } from "../ui/KpiCard";
 
 export function summarySlide(data: ReportData): Slide {
-  return Slide({
+  return defineSlide({
     id: "summary",
     children: [
-      text({ id: "summary-title", frame: [80, 60, 1000, 80], text: data.title, style: theme.textStyles.title }),
+      text({ id: "summary-title", frame: [80, 60, 1000, 80], text: data.title, textStyle: theme.textStyles.title }),
       [
-        text({ id: "summary-total", frame: [80, 150, 1000, 50], text: `Total: ${sumValues(data.rows)}`, style: theme.textStyles.body }),
+        text({ id: "summary-total", frame: [80, 150, 1000, 50], text: `Total: ${sumValues(data.rows)}`, textStyle: theme.textStyles.body }),
         null,
         false,
       ],

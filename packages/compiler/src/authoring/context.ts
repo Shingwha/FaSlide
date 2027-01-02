@@ -1,4 +1,4 @@
-import { type Insets } from "@faslide/contracts";
+import { type DiagnosticLocator, type Insets } from "@faslide/contracts";
 import {
   isStrictHex6,
   type GlowDef,
@@ -13,9 +13,16 @@ import {
 } from "@faslide/ir";
 import type { ThemeDefinition } from "@faslide/sdk";
 import { shortHash } from "../hash";
+import { unknownOptionHint } from "./fields";
 
 export type ValueMode = "local" | "theme";
-export type StyleLocation = { pageId?: string; nodeId?: string };
+export type StyleLocation = Omit<DiagnosticLocator, "path" | "source">;
+export interface DiagnosticInfo {
+  received?: unknown;
+  expected?: string;
+  hint?: string;
+  details?: Record<string, unknown>;
+}
 export type CompleteTypeStyle = TypeStyleDef & { tracking: number; italic: boolean; underline: boolean; fontWeight: number; strike: boolean };
 
 export interface TextStylePatch {
@@ -36,7 +43,6 @@ export interface NormalizedShapeStyle {
   boxShadow?: ShadowTokenDef | null;
   glow?: GlowDef | null;
   borderRadius?: number;
-  padding?: Insets;
 }
 
 export interface NormalizedTableStyle {
@@ -111,7 +117,7 @@ export interface AuthorThemeContext {
   shapeStyles: Map<string, NormalizedShapeStyle>;
   tableStyles: Map<string, NormalizedTableStyle>;
   chartStyles: Map<string, NormalizedChartStyle>;
-  diag(code: string, message: string, where?: StyleLocation & { details?: Record<string, unknown> }): void;
+  diag(code: string, message: string, at?: StyleLocation, path?: string, info?: DiagnosticInfo): void;
   resolveColor(value: unknown, where: string, mode: ValueMode, at?: StyleLocation): string | undefined;
   resolveFontStack(value: unknown, where: string, mode: ValueMode, at?: StyleLocation): string | undefined;
   resolveNumber(value: unknown, bucket: "spacing" | "radii" | "strokeWidths", where: string, mode: ValueMode, at?: StyleLocation): number | undefined;
@@ -133,7 +139,7 @@ export const THEME_ROOT_KEYS = new Set([
 ]);
 export const TEXT_KEYS = ["base", "fontFamily", "fontSize", "fontWeight", "fontStyle", "lineHeight", "letterSpacing", "color", "textDecoration"] as const;
 export const SHADOW_KEYS = ["color", "blur", "offsetX", "offsetY", "opacity"] as const;
-export const SHAPE_KEYS = ["base", "fill", "stroke", "boxShadow", "glow", "borderRadius", "padding"] as const;
+export const SHAPE_KEYS = ["base", "fill", "stroke", "boxShadow", "glow", "borderRadius"] as const;
 export const TABLE_KEYS = ["base", "header", "body", "border", "padding"] as const;
 export const CHART_KEYS = ["base", "palette", "fontFamily", "title", "label", "axis", "legend", "chartArea", "plotArea", "grid", "axes", "series", "dataLabels"] as const;
 const INSET_SIDES = ["top", "right", "bottom", "left"] as const;
@@ -168,7 +174,10 @@ export function reportUnknownKeys(
 ): void {
   const allow = allowed instanceof Set ? allowed : new Set(allowed);
   for (const key of Object.keys(value)) {
-    if (!allow.has(key)) ctx.diag("UNKNOWN_OPTION", `Unknown option "${key}" in ${where}. Supported options: ${[...allow].join(", ")}.`, { ...(at ?? {}) });
+    if (!allow.has(key)) {
+      const hint = unknownOptionHint(key);
+      ctx.diag("UNKNOWN_OPTION", `Unknown option "${key}" in ${where}. Supported options: ${[...allow].join(", ")}.`, at ?? {}, where, hint ? { hint } : undefined);
+    }
   }
 }
 
@@ -244,25 +253,16 @@ export function resolveColorIn(ctx: AuthorThemeContext, value: unknown, where: s
   const ref = refInfo(value);
   if (ref) {
     if (ref.themeId !== ctx.definition.id) {
-      ctx.diag("THEME_REFERENCE_FOREIGN", `${where} references a value from another theme.`, at);
+      ctx.diag("THEME_REFERENCE_FOREIGN", `${where} references a value from another theme.`, at, where, { received: value, expected: `a color reference from theme ${JSON.stringify(ctx.definition.id)}`, hint: "Use theme.colors.* from the current theme; theme references cannot cross theme ids." });
       return undefined;
     }
     if (ref.group !== "colors") {
-      if (ref.group === "chartPalettes") {
-        const match = /^categorical\.(\d+)$/.exec(ref.key);
-        const color = match ? ctx.definition.chartPalettes?.categorical?.[Number(match[1])] : undefined;
-        if (typeof color !== "string") {
-          ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown chart palette color ${JSON.stringify(ref.key)}.`, at);
-          return undefined;
-        }
-        return normalizedHex(color);
-      }
-      ctx.diag("VALUE_INVALID", `${where} requires a color reference.`, at);
+      ctx.diag("VALUE_INVALID", `${where} requires a color reference.`, at, where, { received: value, expected: "a ColorRef from theme.colors" });
       return undefined;
     }
     const color = ctx.theme.colors.default!.tokens[ref.key as keyof ThemePalette];
     if (typeof color !== "string") {
-      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown theme color ${JSON.stringify(ref.key)}.`, at);
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown theme color ${JSON.stringify(ref.key)}.`, at, where, { received: value, expected: "a color token defined in theme.colors" });
       return undefined;
     }
     return normalizedHex(color);
@@ -273,10 +273,24 @@ export function resolveColorIn(ctx: AuthorThemeContext, value: unknown, where: s
       const token = ctx.theme.colors.default!.tokens[value as keyof ThemePalette];
       if (typeof token === "string") return normalizedHex(token);
     }
-    ctx.diag(mode === "theme" ? "THEME_UNKNOWN_ROLE" : "VALUE_INVALID", `${where} must be a strict #RRGGBB color or a same-theme color reference.`, at);
+    const available = [...new Set([...Object.keys(ctx.theme.colors.default!.tokens), ...Object.keys(ctx.definition.colors ?? {})])];
+    ctx.diag(
+      mode === "theme" ? "THEME_UNKNOWN_ROLE" : "VALUE_INVALID",
+      mode === "theme"
+        ? `${where} must be a #RRGGBB color or a color token defined in theme.colors. Found ${JSON.stringify(value)}.`
+        : `${where} must be a strict #RRGGBB color or a theme.colors reference. Found ${JSON.stringify(value)}.`,
+      at,
+      where,
+      mode === "theme"
+        ? { received: value, expected: "#RRGGBB or a token in theme.colors", hint: `Known color tokens: ${available.join(", ")}.` }
+        : { received: value, expected: "#RRGGBB or theme.colors.*", hint: mode === "local" ? "Bare token names are valid only inside defineTheme(...); outside use theme.colors.<token> or a hex literal." : undefined },
+    );
     return undefined;
   }
-  ctx.diag("VALUE_INVALID", `${where} must be a color value.`, at);
+  const hint = value === undefined
+    ? "Received undefined. Check the variable or theme token path; a missing theme color is usually undefined."
+    : undefined;
+  ctx.diag("VALUE_INVALID", `${where} must be a color value; received ${String(value)}.`, at, where, { received: value, expected: "#RRGGBB or theme.colors.*", hint });
   return undefined;
 }
 
@@ -284,22 +298,22 @@ export function resolveFontStackIn(ctx: AuthorThemeContext, value: unknown, wher
   const ref = refInfo(value);
   if (ref) {
     if (ref.themeId !== ctx.definition.id) {
-      ctx.diag("THEME_REFERENCE_FOREIGN", `${where} references a font from another theme.`, at);
+      ctx.diag("THEME_REFERENCE_FOREIGN", `${where} references a font from another theme.`, at, where);
       return undefined;
     }
     if (ref.group !== "fonts") {
-      ctx.diag("VALUE_INVALID", `${where} requires a font reference.`, at);
+      ctx.diag("VALUE_INVALID", `${where} requires a font reference.`, at, where);
       return undefined;
     }
     const stack = ctx.theme.fontStacks[ref.key];
     if (!stack) {
-      ctx.diag("THEME_UNKNOWN_FONT", `${where} references unknown theme font ${JSON.stringify(ref.key)}.`, at);
+      ctx.diag("THEME_UNKNOWN_FONT", `${where} references unknown theme font ${JSON.stringify(ref.key)}.`, at, where);
       return undefined;
     }
     return ref.key;
   }
   if (typeof value === "string" && mode === "theme" && ctx.theme.fontStacks[value]) return value;
-  ctx.diag(mode === "theme" ? "THEME_UNKNOWN_FONT" : "VALUE_INVALID", `${where} must be a same-theme font reference.`, at);
+  ctx.diag(mode === "theme" ? "THEME_UNKNOWN_FONT" : "VALUE_INVALID", `${where} must be a same-theme font reference.`, at, where);
   return undefined;
 }
 
@@ -308,23 +322,23 @@ export function resolveNumberIn(ctx: AuthorThemeContext, value: unknown, bucket:
   const ref = refInfo(value);
   if (ref) {
     if (ref.themeId !== ctx.definition.id) {
-      ctx.diag("THEME_REFERENCE_FOREIGN", `${where} references a token from another theme.`, at);
+      ctx.diag("THEME_REFERENCE_FOREIGN", `${where} references a token from another theme.`, at, where);
       return undefined;
     }
     if (ref.group !== bucket) {
-      ctx.diag("VALUE_INVALID", `${where} requires a ${bucket} reference.`, at);
+      ctx.diag("VALUE_INVALID", `${where} requires a ${bucket} reference.`, at, where);
       return undefined;
     }
     const token = store[ref.key];
     if (typeof token !== "number") {
-      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown theme token ${JSON.stringify(ref.key)}.`, at);
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown theme token ${JSON.stringify(ref.key)}.`, at, where);
       return undefined;
     }
     return token;
   }
   if (isFiniteNumber(value) && value >= 0) return value;
   if (typeof value === "string" && mode === "theme" && typeof store[value] === "number") return store[value];
-  ctx.diag("VALUE_INVALID", `${where} must be a non-negative finite number or a same-theme token.`, at);
+  ctx.diag("VALUE_INVALID", `${where} must be a non-negative finite number or a same-theme token.`, at, where);
   return undefined;
 }
 
@@ -333,12 +347,12 @@ export function resolveInsetsIn(ctx: AuthorThemeContext, value: unknown, where: 
   const ref = refInfo(value);
   if (ref) {
     if (ref.themeId !== ctx.definition.id || ref.group !== "spacing") {
-      ctx.diag("VALUE_INVALID", `${where} requires a same-theme spacing reference.`, at);
+      ctx.diag("VALUE_INVALID", `${where} requires a same-theme spacing reference.`, at, where);
       return undefined;
     }
     const token = ctx.theme.space[ref.key];
     if (typeof token !== "number") {
-      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown spacing token ${JSON.stringify(ref.key)}.`, at);
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown spacing token ${JSON.stringify(ref.key)}.`, at, where);
       return undefined;
     }
     return { top: token, right: token, bottom: token, left: token };
@@ -348,7 +362,7 @@ export function resolveInsetsIn(ctx: AuthorThemeContext, value: unknown, where: 
     return { top: token, right: token, bottom: token, left: token };
   }
   if (!isRecord(value)) {
-    ctx.diag("VALUE_INVALID", `${where} must be a number, spacing reference, or inset object.`, at);
+    ctx.diag("VALUE_INVALID", `${where} must be a number, spacing reference, or inset object.`, at, where);
     return undefined;
   }
   reportUnknownKeys(ctx, value, INSET_SIDES, where, at);
@@ -360,4 +374,3 @@ export function resolveInsetsIn(ctx: AuthorThemeContext, value: unknown, where: 
   }
   return out;
 }
-

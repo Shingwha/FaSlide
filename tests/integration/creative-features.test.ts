@@ -11,9 +11,10 @@ beforeAll(async () => {
   fonts = await createTestFonts();
 });
 
-const theme = SDK.Theme({ colors: { ...COLORS } });
+const theme = SDK.defineTheme({
+  id: "creative-features-test", colors: { ...COLORS } });
 
-async function slideXml(children: SDK.AuthorChildren): Promise<{ xml: string; nodes: any[] }> {
+async function slideXml(children: SDK.AuthorChild): Promise<{ xml: string; nodes: any[] }> {
   const result = await compileOk(theme, children, { fonts });
   const { bytes } = await writePptx({ scene: result.scene, assets: result.assets, fonts }, { deterministic: true });
   return { xml: strFromU8(unzipSync(bytes)["ppt/slides/slide1.xml"]!), nodes: result.scene.pages[0]!.nodes as any[] };
@@ -58,7 +59,7 @@ describe("connectors", () => {
     expect(result.diagnostics.map((item) => item.code)).toContain("CONNECTOR_UNBOUND");
 
     const preset = await compileDeck(deckOf(theme, [
-      SDK.presetShape({ id: "star", name: "star5", frame: [40, 40, 120, 120] }),
+      SDK.presetShape({ id: "star", preset: "star5", frame: [40, 40, 120, 120] }),
       SDK.connector({ id: "star-wire", from: { node: "star", side: "right" }, to: [400, 100] }),
     ]), { fonts });
     expect(preset.diagnostics.map((item) => item.code)).not.toContain("CONNECTOR_UNBOUND");
@@ -102,10 +103,10 @@ describe("radial gradients, patterns, and glow", () => {
 describe("boolean shapes", () => {
   it("resolves every operation into an editable path", async () => {
     const { xml, nodes } = await slideXml([
-      SDK.boolean({ op: "union", id: "union", shapes: [SDK.rect({ frame: [0, 0, 100, 100] }), SDK.ellipse({ frame: [50, 50, 100, 100] })] }),
-      SDK.boolean({ op: "subtract", id: "cut", shapes: [SDK.rect({ frame: [40, 40, 240, 160] }), SDK.ellipse({ frame: [100, 80, 120, 120] })], style: { fill: "#1F3A93" } }),
-      SDK.boolean({ op: "intersect", id: "both", shapes: [SDK.presetShape({ name: "heart", frame: [300, 40, 120, 120] }), SDK.roundRect({ frame: [340, 40, 120, 120], style: { borderRadius: theme.radii.lg } })] }),
-      SDK.boolean({ op: "combine", id: "xor", shapes: [SDK.rect({ frame: [0, 220, 120, 100] }), SDK.rect({ frame: [60, 260, 120, 100] })] }),
+      SDK.booleanOp({ op: "union", id: "union", shapes: [SDK.rect({ frame: [0, 0, 100, 100] }), SDK.ellipse({ frame: [50, 50, 100, 100] })] }),
+      SDK.booleanOp({ op: "subtract", id: "cut", shapes: [SDK.rect({ frame: [40, 40, 240, 160] }), SDK.ellipse({ frame: [100, 80, 120, 120] })], style: { fill: "#1F3A93" } }),
+      SDK.booleanOp({ op: "intersect", id: "both", shapes: [SDK.presetShape({ preset: "heart", frame: [300, 40, 120, 120] }), SDK.roundRect({ frame: [340, 40, 120, 120], style: { borderRadius: theme.radii.lg } })] }),
+      SDK.booleanOp({ op: "combine", id: "xor", shapes: [SDK.rect({ frame: [0, 220, 120, 100] }), SDK.rect({ frame: [60, 260, 120, 100] })] }),
     ]);
     for (const id of ["union", "cut", "both", "xor"]) {
       expect(nodes.find((node) => node.id === id)?.geometry.kind, id).toBe("path");
@@ -116,8 +117,8 @@ describe("boolean shapes", () => {
 
   it("reports invalid operands as diagnostics", async () => {
     const result = await compileDeck(deckOf(theme, [
-      SDK.boolean({ op: "union", shapes: [SDK.rect({}), SDK.rect({ frame: [0, 0, 100, 100] })] }),
-      SDK.boolean({ op: "union", shapes: [SDK.line({ from: [0, 0], to: [100, 100] }), SDK.rect({ frame: [0, 0, 100, 100] })] }),
+      SDK.booleanOp({ op: "union", shapes: [SDK.rect({}), SDK.rect({ frame: [0, 0, 100, 100] })] }),
+      SDK.booleanOp({ op: "union", shapes: [SDK.line({ from: [0, 0], to: [100, 100] }), SDK.rect({ frame: [0, 0, 100, 100] })] }),
     ]), { fonts });
     const errors = result.diagnostics.filter((item) => item.severity === "error").map((item) => item.code);
     expect(errors).toContain("VALUE_INVALID");

@@ -111,8 +111,8 @@ export function kanizsaProof(id: string): AuthorChild[] {
     commands: polygon(triangle),
     style: { fill: "none", stroke: { color: theme.colors.red!, width: 2.5, dasharray: "6 4" } },
   }));
-  nodes.push(text({ id: `${id}-note-1`, frame: [268, 56, 236, 22], text: "红色虚线：并不存在的三角形", style: theme.textStyles.proofCaption }));
-  nodes.push(text({ id: `${id}-note-2`, frame: [268, 82, 236, 22], text: "实际只画了 3 个缺角圆 + 3 个 V", style: theme.textStyles.proofCaption }));
+  nodes.push(text({ id: `${id}-note-1`, frame: [268, 56, 236, 22], text: "红色虚线：并不存在的三角形", textStyle: theme.textStyles.proofCaption }));
+  nodes.push(text({ id: `${id}-note-2`, frame: [268, 82, 236, 22], text: "实际只画了 3 个缺角圆 + 3 个 V", textStyle: theme.textStyles.proofCaption }));
   return nodes;
 }
 
@@ -120,9 +120,9 @@ export function checkerProof(id: string): AuthorChild[] {
   const nodes: AuthorChild[] = [
     rect({ id: `${id}-swatch-a`, frame: [166, 28, 84, 84], style: { fill: CHECKER_DARK, stroke: "none" } }),
     rect({ id: `${id}-swatch-b`, frame: [266, 28, 84, 84], style: { fill: CHECKER_DARK, stroke: "none" } }),
-    text({ id: `${id}-label-a`, frame: [166, 28, 84, 84], text: "A", style: { fontFamily: theme.fonts.display, fontSize: 38, fontWeight: "bold", color: theme.colors.paper! }, textAlign: "center", verticalAnchor: "middle" }),
-    text({ id: `${id}-label-b`, frame: [266, 28, 84, 84], text: "B", style: { fontFamily: theme.fonts.display, fontSize: 38, fontWeight: "bold", color: theme.colors.paper! }, textAlign: "center", verticalAnchor: "middle" }),
-    text({ id: `${id}-equals`, frame: [250, 28, 16, 84], text: "=", style: { fontFamily: theme.fonts.label, fontSize: 28, color: theme.colors.muted! }, textAlign: "center", verticalAnchor: "middle" }),
+    text({ id: `${id}-label-a`, frame: [166, 28, 84, 84], text: "A", textStyle: { fontFamily: theme.fonts.display, fontSize: 38, fontWeight: "bold", color: theme.colors.paper! }, textAlign: "center", verticalAnchor: "middle" }),
+    text({ id: `${id}-label-b`, frame: [266, 28, 84, 84], text: "B", textStyle: { fontFamily: theme.fonts.display, fontSize: 38, fontWeight: "bold", color: theme.colors.paper! }, textAlign: "center", verticalAnchor: "middle" }),
+    text({ id: `${id}-equals`, frame: [250, 28, 16, 84], text: "=", textStyle: { fontFamily: theme.fonts.label, fontSize: 28, color: theme.colors.muted! }, textAlign: "center", verticalAnchor: "middle" }),
   ];
   return nodes;
 }
@@ -131,7 +131,7 @@ export function contrastProof(id: string): AuthorChild[] {
   return [
     rect({ id: `${id}-swatch-a`, frame: [150, 34, 100, 88], style: { fill: CONTRAST_GREY, stroke: { color: theme.colors.ink!, width: 2 } } }),
     rect({ id: `${id}-swatch-b`, frame: [254, 34, 100, 88], style: { fill: CONTRAST_GREY, stroke: { color: theme.colors.ink!, width: 2 } } }),
-    text({ id: `${id}-equals`, frame: [244, 34, 20, 88], text: "=", style: { fontFamily: theme.fonts.label, fontSize: 28, color: theme.colors.muted! }, textAlign: "center", verticalAnchor: "middle" }),
+    text({ id: `${id}-equals`, frame: [244, 34, 20, 88], text: "=", textStyle: { fontFamily: theme.fonts.label, fontSize: 28, color: theme.colors.muted! }, textAlign: "center", verticalAnchor: "middle" }),
   ];
 }
 
@@ -162,8 +162,8 @@ export function hermannProof(id: string): AuthorChild[] {
     rect({ id: `${id}-sq-bl`, frame: [64, 98, 80, 48], style: { fill: theme.colors.ink!, stroke: "none" } }),
     rect({ id: `${id}-sq-br`, frame: [184, 98, 80, 48], style: { fill: theme.colors.ink!, stroke: "none" } }),
     ellipse({ id: `${id}-ring`, frame: [147, 61, 34, 34], style: { fill: "none", stroke: { color: theme.colors.red!, width: 2.5, dasharray: "5 4" } } }),
-    text({ id: `${id}-note-1`, frame: [300, 46, 204, 22], text: "放大看：交叉点只有纸色", style: { base: theme.textStyles.proofCaption, color: theme.colors.inkSoft! } }),
-    text({ id: `${id}-note-2`, frame: [300, 74, 204, 22], text: "灰点只出现在余光里", style: theme.textStyles.proofCaption }),
+    text({ id: `${id}-note-1`, frame: [300, 46, 204, 22], text: "放大看：交叉点只有纸色", textStyle: { base: theme.textStyles.proofCaption, color: theme.colors.inkSoft! } }),
+    text({ id: `${id}-note-2`, frame: [300, 74, 204, 22], text: "灰点只出现在余光里", textStyle: theme.textStyles.proofCaption }),
   ];
   return nodes;
 }

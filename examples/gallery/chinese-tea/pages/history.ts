@@ -1,10 +1,10 @@
-import { Slide, rect, line, ellipse, text } from "@faslide/sdk";
+import { defineSlide, type Slide, rect, line, ellipse, text } from "@faslide/sdk";
 import { theme } from "../theme";
 import { eyebrow, footer } from "../ui/base";
 import { historyBeats } from "../data/content";
 
 export function historySlide(): Slide {
-  return Slide({
+  return defineSlide({
     id: "history",
     notes: "饮法简史：唐煎煮、宋点茶、明清撮泡，并非彼此截然替代，而是因茶品、阶层、地域与用途不同而并行消长（中国茶叶学会《茶的饮法演变》）。陆羽《茶经》系统总结唐代茶事；2022 年“中国传统制茶技艺及其相关习俗”列入 UNESCO 人类非遗代表作名录。",
     transition: { effect: "fade", duration: 520 },
@@ -21,7 +21,7 @@ export function historySlide(): Slide {
         frame: [930, 118, 360, 440],
         text: "茶",
         textAlign: "center",
-        style: {
+        textStyle: {
           fontFamily: theme.fonts.heading,
           fontSize: 352,
           fontWeight: "bold",
@@ -30,11 +30,11 @@ export function historySlide(): Slide {
         },
       }),
       eyebrow("05   /   饮法简史", { color: theme.colors.goldLight }),
-      text({ frame: [72, 76, 820, 76], text: "饮法三变，茶味千年", style: theme.textStyles.h1Dark }),
+      text({ frame: [72, 76, 820, 76], text: "饮法三变，茶味千年", textStyle: theme.textStyles.h1Dark }),
       text({
         frame: [74, 146, 830, 30],
         text: "煮、点、泡并非简单替代，而是在不同茶品与场景中并行消长。",
-        style: { base: theme.textStyles.body, fontSize: 17, color: theme.colors.onDarkMuted },
+        textStyle: { base: theme.textStyles.body, fontSize: 17, color: theme.colors.onDarkMuted },
       }),
       line({
         from: [72, 220],
@@ -62,7 +62,7 @@ export function historySlide(): Slide {
           text({
             frame: [x, 238, 200, 88],
             text: beat.era,
-            style: {
+            textStyle: {
               fontFamily: theme.fonts.heading,
               fontSize: 64,
               fontWeight: "bold",
@@ -74,7 +74,7 @@ export function historySlide(): Slide {
           text({
             frame: [x + (beat.era.length > 1 ? 150 : 82), 285, 110, 34],
             text: beat.stage,
-            style: {
+            textStyle: {
               fontFamily: theme.fonts.heading,
               fontSize: 23,
               fontWeight: "bold",
@@ -86,7 +86,7 @@ export function historySlide(): Slide {
           text({
             frame: [x, 334, 200, 24],
             text: beat.when,
-            style: {
+            textStyle: {
               base: theme.textStyles.body,
               fontSize: 12,
               fontWeight: "bold",
@@ -98,7 +98,7 @@ export function historySlide(): Slide {
           text({
             frame: [x, 370, 190, 122],
             text: beat.desc,
-            style: {
+            textStyle: {
               base: theme.textStyles.body,
               fontSize: 15,
               lineHeight: 1.75,
@@ -111,7 +111,7 @@ export function historySlide(): Slide {
       text({
         frame: [72, 556, 790, 76],
         text: "一片叶子，经过炭火、茶筅与沸水，\n变成一套关于分寸的生活学问。",
-        style: {
+        textStyle: {
           fontFamily: theme.fonts.heading,
           fontSize: 24,
           lineHeight: 1.55,
@@ -122,7 +122,7 @@ export function historySlide(): Slide {
       text({
         frame: [72, 642, 860, 18],
         text: "资料：中国茶叶学会《茶的饮法演变》 · 文化和旅游部 · UNESCO（2022）",
-        style: { base: theme.textStyles.note, fontSize: 10, color: theme.colors.onDarkMuted },
+        textStyle: { base: theme.textStyles.note, fontSize: 10, color: theme.colors.onDarkMuted },
       }),
       footer(5, { dark: true }),
     ],

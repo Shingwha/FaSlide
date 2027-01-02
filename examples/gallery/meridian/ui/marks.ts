@@ -48,7 +48,7 @@ export function sparkBars({
           id: `${id}-year-${index}`,
           frame: [Math.round(barX - 6), y + h + 7, Math.round(barWidth + 12), 12],
           text: labels[index]!,
-          style: { base: theme.textStyles.caption, fontSize: 8.5 },
+          textStyle: { base: theme.textStyles.caption, fontSize: 8.5 },
           textAlign: "center",
         }),
       );
@@ -70,7 +70,7 @@ export function monogram({ id, x, y, size, initials }: { id: string; x: number; 
       id: `${id}-initials`,
       frame: [x, y, size, size],
       text: initials,
-      style: { base: theme.textStyles.subhead, fontSize: 18, color: theme.colors.oxblood! },
+      textStyle: { base: theme.textStyles.subhead, fontSize: 18, color: theme.colors.oxblood! },
       textAlign: "center",
       verticalAnchor: "middle",
     }),

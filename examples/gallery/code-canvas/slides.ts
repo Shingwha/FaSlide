@@ -1,4 +1,4 @@
-import { Slide, type AuthorChildren, type ColorValue } from "@faslide/sdk";
+import { defineSlide, type AuthorChild, type ColorValue } from "@faslide/sdk";
 import { palette } from "./lib/config";
 import { contourLines, dotMatrix, flowField, harmonicWaves, radialBloom } from "./lib/fields";
 import { voxelCity } from "./lib/isometric";
@@ -12,7 +12,7 @@ interface PatternSpec {
   title: string;
   seed: number;
   code: string;
-  render: (colors: readonly ColorValue[], seed: number) => AuthorChildren;
+  render: (colors: readonly ColorValue[], seed: number) => AuthorChild;
 }
 
 const patterns: PatternSpec[] = [
@@ -116,7 +116,7 @@ const patterns: PatternSpec[] = [
   },
 ];
 
-export const patternSlides = patterns.map((pattern, index) => Slide({
+export const patternSlides = patterns.map((pattern, index) => defineSlide({
   id: pattern.id,
   transition: { effect: "fade" },
   background: theme.colors.background,

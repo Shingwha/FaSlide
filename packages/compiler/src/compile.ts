@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { CAPABILITIES, diagnostic, SCHEMA_VERSION, sortDiagnostics, transitionEffectDef, type Capability, type CapabilityReport, type CapabilityUsage, type Crop, type Diagnostic, type Rect } from "@faslide/contracts";
+import { CAPABILITIES, diagnostic, SCHEMA_VERSION, sortDiagnostics, transitionEffectDef, type Capability, type CapabilityReport, type CapabilityUsage, type Crop, type Diagnostic, type DiagnosticLocator, type NodeOrigin, type Rect } from "@faslide/contracts";
 import { type AssetTable, type BackgroundDef, type ChartSpecDef, type ChartExSpecDef, type ChartNodeDef, type CompileResult, type DeckDoc, type DeckMeta, type DocNode, type EquationNodeDef, type GroupNodeDef, type HexColor, type PictureNodeDef, type LoadedAsset, type MotionSpec, type PaintDef, type ResolvedBackgroundLayer, type ResolvedGlow, type ResolvedPaint, type ResolvedShadow, type ResolvedStroke, type Scene, type SceneAssetManifest, type SceneGeometryDef, type ScenePictureNode, type SceneEquationNode, type SceneGroupNode, type SceneNode, type ScenePage, type SceneShapeNode, type SceneTableNode, type ShadowDef, type ShapeNodeDef, type StrokeDef, type TableNodeDef, type Theme } from "@faslide/ir";
 
 import { resolveColor, getColorRole } from "@faslide/ir";
@@ -23,6 +23,7 @@ import {
   type FramedVisualNode,
 } from "./layout/index";
 import { collectDocumentImageRefs, isLayoutKind, walkDocNodes } from "./walk";
+import { nodeDiagnosticLocator } from "./locator";
 
 export interface CompileOptions {
   assets?: AssetTable;
@@ -117,13 +118,14 @@ function resolveChartNode(
   }
   if (node.spec.type === "treemap" || node.spec.type === "sunburst") {
     const resolved = resolveChartExSpec(node.spec as ChartExSpecDef, chartTheme, ctx.schemeName);
+    const locator = nodeDiagnosticLocator(ctx.origin, ctx.pageId, ctx.nodeId);
     for (const item of resolved.diagnostics) {
-      ctx.diagnostics.push({ ...item, pageId: ctx.pageId, nodeId: ctx.nodeId });
+      ctx.diagnostics.push({ ...item, phase: "compile", ...(locator ? { locator: item.locator ?? locator } : {}) });
     }
     if (!resolved.chart || resolved.diagnostics.some((item) => item.severity === "error")) return null;
     ctx.diagnostics.push(diagnostic("info", "CAPABILITY_VERSION", `${node.spec.type} uses ChartEx and requires modern desktop PowerPoint.`, {
-      pageId: ctx.pageId,
-      nodeId: ctx.nodeId,
+      phase: "compile",
+      ...(locator ? { locator } : {}),
       details: { minimumPowerPoint: "2016", fallback: "image" },
     }));
     return {
@@ -139,14 +141,15 @@ function resolveChartNode(
     };
   }
   const resolved = resolveChartSpec(node.spec as ChartSpecDef, chartTheme, ctx.schemeName);
+  const locator = nodeDiagnosticLocator(ctx.origin, ctx.pageId, ctx.nodeId);
   for (const item of resolved.diagnostics) {
-    ctx.diagnostics.push({ ...item, pageId: ctx.pageId, nodeId: ctx.nodeId });
+    ctx.diagnostics.push({ ...item, phase: "compile", ...(locator ? { locator: item.locator ?? locator } : {}) });
   }
   if (!resolved.chart || resolved.diagnostics.some((item) => item.severity === "error")) return null;
   if (resolved.chart.type === "waterfall") {
     ctx.diagnostics.push(diagnostic("warning", "CAPABILITY_APPROXIMATION", "Waterfall is exported as a stacked-column approximation.", {
-      pageId: ctx.pageId,
-      nodeId: ctx.nodeId,
+      phase: "compile",
+      ...(locator ? { locator } : {}),
     }));
   }
   return {
@@ -167,14 +170,14 @@ class DiagnosticsBag {
   add(item: Diagnostic): void {
     this.items.push(item);
   }
-  error(code: string, message: string, where: { pageId?: string; nodeId?: string; details?: Record<string, unknown> } = {}): void {
-    this.items.push(diagnostic("error", code, message, where));
+  error(code: string, message: string, input: { locator?: DiagnosticLocator; details?: Record<string, unknown> } = {}): void {
+    this.items.push(diagnostic("error", code, message, { phase: "compile", ...(input.locator ? { locator: input.locator } : {}), ...(input.details ? { details: input.details } : {}) }));
   }
   uniqueSorted(): Diagnostic[] {
     const seen = new Set<string>();
     const out: Diagnostic[] = [];
     for (const item of this.items) {
-      const key = [item.severity, item.code, item.pageId ?? "", item.nodeId ?? "", item.message].join("|");
+      const key = [item.severity, item.code, JSON.stringify(item.locator ?? {}), item.message].join("|");
       if (seen.has(key)) continue;
       seen.add(key);
       out.push(item);
@@ -275,6 +278,7 @@ interface ResolveCtx {
   assets: AssetTable;
   pageId: string;
   nodeId?: string;
+  origin?: NodeOrigin;
   /** Slide box used to resolve background image fit/crop once for every renderer. */
   slideSize?: { width: number; height: number };
 }
@@ -283,8 +287,7 @@ function colorRoleOrDiag(ctx: ResolveCtx, role: string): string {
   const value = getColorRole(ctx.theme, ctx.schemeName, role);
   if (!value) {
     ctx.bag.error("THEME_UNKNOWN_ROLE", `Color role ${JSON.stringify(role)} does not exist in scheme ${JSON.stringify(ctx.schemeName)}.`, {
-      pageId: ctx.pageId,
-      nodeId: ctx.nodeId,
+      locator: nodeDiagnosticLocator(ctx.origin, ctx.pageId, ctx.nodeId),
     });
     return "#ff00ff";
   }
@@ -319,7 +322,7 @@ function resolveShadow(shadow: ShapeNodeDef["shadow"], ctx: ResolveCtx): Resolve
   if (typeof shadow === "string") {
     const token = ctx.theme.shadows[shadow];
     if (!token) {
-      ctx.bag.error("THEME_UNKNOWN_SHADOW", `Unknown shadow token ${JSON.stringify(shadow)}.`, { pageId: ctx.pageId, nodeId: ctx.nodeId });
+      ctx.bag.error("THEME_UNKNOWN_SHADOW", `Unknown shadow token ${JSON.stringify(shadow)}.`, { locator: nodeDiagnosticLocator(ctx.origin, ctx.pageId, ctx.nodeId) });
       return undefined;
     }
     def = { ...token };
@@ -356,7 +359,7 @@ function resolveBackground(
     } else {
       const asset = ctx.assets.get(layer.asset);
       if (!asset) {
-        ctx.bag.error("ASSET_MISSING", `Missing background image asset: ${layer.asset}.`, { pageId: ctx.pageId });
+        ctx.bag.error("ASSET_MISSING", `Missing background image asset: ${layer.asset}.`, { locator: { slideId: ctx.pageId } });
         continue;
       }
       const dims = asset.width && asset.height ? { width: asset.width, height: asset.height } : null;
@@ -401,8 +404,8 @@ function resolveShape(node: ShapeNodeDef & { frame: Rect }, ctx: ComposeContext,
             "LAYOUT_OVERFLOW",
             `Text may overflow shape ${node.id ?? ""}: required height ${laid.requiredHeight.toFixed(1)}px, available ${textFrame.height.toFixed(1)}px. PowerPoint may render text outside the box.`,
             {
-              pageId: ctx.pageId,
-              nodeId: node.id,
+              phase: "compile",
+              locator: nodeDiagnosticLocator(node.origin, ctx.pageId, node.id),
               details: { kind: "text", axis: "y", required: laid.requiredHeight, available: textFrame.height },
             },
           ),
@@ -415,8 +418,8 @@ function resolveShape(node: ShapeNodeDef & { frame: Rect }, ctx: ComposeContext,
             "LAYOUT_OVERFLOW",
             `Text may overflow shape ${node.id ?? ""} horizontally: longest line ${laid.maxLineWidth.toFixed(1)}px, available ${laid.innerWidth.toFixed(1)}px.`,
             {
-              pageId: ctx.pageId,
-              nodeId: node.id,
+              phase: "compile",
+              locator: nodeDiagnosticLocator(node.origin, ctx.pageId, node.id),
               details: { kind: "text", axis: "x", required: laid.maxLineWidth, available: laid.innerWidth },
             },
           ),
@@ -450,11 +453,11 @@ function resolveShape(node: ShapeNodeDef & { frame: Rect }, ctx: ComposeContext,
 function resolvePicture(node: PictureNodeDef & { frame: Rect }, resolve: ResolveCtx): ScenePictureNode | null {
   const asset = resolve.assets.get(node.asset);
   if (!asset) {
-    resolve.bag.error("ASSET_MISSING", `Missing image asset: ${node.asset}.`, { pageId: resolve.pageId, nodeId: resolve.nodeId });
+    resolve.bag.error("ASSET_MISSING", `Missing image asset: ${node.asset}.`, { locator: nodeDiagnosticLocator(node.origin, resolve.pageId, resolve.nodeId) });
     return null;
   }
   if (asset.kind !== "image") {
-    resolve.bag.error("ASSET_UNSUPPORTED", `Asset ${node.asset} is not a supported image.`, { pageId: resolve.pageId, nodeId: resolve.nodeId });
+    resolve.bag.error("ASSET_UNSUPPORTED", `Asset ${node.asset} is not a supported image.`, { locator: nodeDiagnosticLocator(node.origin, resolve.pageId, resolve.nodeId) });
     return null;
   }
   const dims = asset.width && asset.height ? { width: asset.width, height: asset.height } : null;
@@ -488,7 +491,7 @@ function resolvePicture(node: PictureNodeDef & { frame: Rect }, resolve: Resolve
 }
 
 function resolveTable(node: TableNodeDef & { frame: Rect }, ctx: ComposeContext, resolve: ResolveCtx): SceneTableNode {
-  const result = layoutTable(node, node.frame, { ...ctx, pageId: resolve.pageId, nodeId: resolve.nodeId });
+  const result = layoutTable(node, node.frame, { ...ctx, pageId: resolve.pageId, nodeId: resolve.nodeId, origin: node.origin });
   return {
     kind: "table",
     id: node.id ?? "table",
@@ -530,8 +533,8 @@ function resolveEquation(node: EquationNodeDef & { frame: Rect }, ctx: ComposeCo
   } catch (error) {
     ctx.diagnostics.push(
       diagnostic("error", "FORMULA_INVALID", `Formula node ${node.id ?? ""} could not be parsed: ${error instanceof Error ? error.message : String(error)}`, {
-        pageId: resolve.pageId,
-        nodeId: node.id,
+        phase: "compile",
+        locator: nodeDiagnosticLocator(node.origin, resolve.pageId, node.id),
       }),
     );
     return null;
@@ -553,7 +556,7 @@ function resolveGroup(node: GroupNodeDef & { frame: Rect }, ctx: ComposeContext,
     if (child.kind === "group") {
       return buildGroup(child as unknown as GroupNodeDef & { frame: Rect }, { ...child.frame });
     }
-    return resolveVisualNode({ ...child, frame: { ...child.frame } } as FramedVisualNode, { ...ctx, nodeId: child.id ?? ctx.nodeId }, { ...resolve, nodeId: child.id ?? resolve.nodeId });
+    return resolveVisualNode({ ...child, frame: { ...child.frame } } as FramedVisualNode, { ...ctx, nodeId: child.id ?? ctx.nodeId, origin: child.origin }, { ...resolve, nodeId: child.id ?? resolve.nodeId, origin: child.origin });
   };
 
   const buildGroup = (absNode: GroupNodeDef & { frame: Rect }, sceneFrame: Rect): SceneGroupNode => {
@@ -571,7 +574,8 @@ function resolveGroup(node: GroupNodeDef & { frame: Rect }, ctx: ComposeContext,
       }
       if (!raw.frame) {
         ctx.diagnostics.push(diagnostic("error", "DOC_MISSING_FRAME", `Child ${raw.id ?? ""} of group ${absNode.id ?? ""} has no valid frame.`, {
-          pageId: resolve.pageId, nodeId: raw.id ?? absNode.id,
+          phase: "compile",
+          locator: nodeDiagnosticLocator(raw.origin ?? absNode.origin, resolve.pageId, raw.id ?? absNode.id),
         }));
         continue;
       }
@@ -600,21 +604,24 @@ function resolveGroup(node: GroupNodeDef & { frame: Rect }, ctx: ComposeContext,
 
 function resolveVisualNode(node: FramedVisualNode, ctx: ComposeContext, resolve: ResolveCtx): SceneNode | null {
   resolve.nodeId = node.kind === "shape" || node.kind === "picture" || node.kind === "table" || node.kind === "equation" ? node.id : undefined;
+  resolve.origin = node.origin;
+  const localCtx: ComposeContext = { ...ctx, nodeId: node.id, origin: node.origin };
   switch (node.kind) {
     case "shape":
-      return resolveShape(node as ShapeNodeDef & { frame: Rect }, { ...ctx, nodeId: node.id }, resolve);
+      return resolveShape(node as ShapeNodeDef & { frame: Rect }, localCtx, resolve);
     case "picture":
       return resolvePicture(node as PictureNodeDef & { frame: Rect }, resolve);
     case "table":
-      return resolveTable(node as TableNodeDef & { frame: Rect }, ctx, resolve);
+      return resolveTable(node as TableNodeDef & { frame: Rect }, localCtx, resolve);
     case "chart": {
-      const chart = resolveChartNode(node as ChartNodeDef & { frame: Rect }, ctx);
+      const chart = resolveChartNode(node as ChartNodeDef & { frame: Rect }, localCtx);
       if (chart) return chart;
-      if (!ctx.diagnostics.some((d) => d.severity === "error" && d.nodeId === node.id && d.pageId === resolve.pageId)) {
+      const locator = nodeDiagnosticLocator(node.origin, resolve.pageId, node.id);
+      if (!ctx.diagnostics.some((d) => d.severity === "error" && d.locator?.nodeId === node.id && d.locator?.slideId === resolve.pageId)) {
         ctx.diagnostics.push(
           diagnostic("error", "CAPABILITY_UNSUPPORTED", `Chart node ${node.id ?? ""} has an unsupported chart type.`, {
-            pageId: resolve.pageId,
-            nodeId: node.id,
+            phase: "compile",
+            ...(locator ? { locator } : {}),
           }),
         );
       }
@@ -623,7 +630,7 @@ function resolveVisualNode(node: FramedVisualNode, ctx: ComposeContext, resolve:
     case "equation":
       return resolveEquation(node as EquationNodeDef & { frame: Rect }, ctx, resolve);
     case "group":
-      return resolveGroup(node as GroupNodeDef & { frame: Rect }, ctx, resolve);
+      return resolveGroup(node as GroupNodeDef & { frame: Rect }, localCtx, resolve);
   }
 }
 
@@ -732,23 +739,30 @@ export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOption
       if (ids.has(section.id)) bag.error("DOC_DUPLICATE_ID", `Duplicate section id: ${section.id}.`);
       ids.add(section.id);
     }
-    for (const slide of section.slides) {
+    for (let sectionSlideIndex = 0; sectionSlideIndex < section.slides.length; sectionSlideIndex++) {
+      const slide = section.slides[sectionSlideIndex]!;
+      const slideNumber = pages.length + 1;
+      const slideLocator = { slideId: slide.id, slideNumber, sectionId: section.id, sectionSlideIndex };
       const schemeName = doc.theme.defaultScheme;
       if (!doc.theme.colors?.[schemeName]?.tokens) {
-        bag.error("THEME_UNKNOWN_SCHEME", `Unknown theme color scheme: ${schemeName}.`, { pageId: slide.id });
+        bag.error("THEME_UNKNOWN_SCHEME", `Unknown theme color scheme: ${schemeName}.`, { locator: slideLocator });
       }
-      if (!slide.id) bag.error("DOC_INVALID", "Slide id must be non-empty.", { pageId: slide.id });
+      if (!slide.id) bag.error("DOC_INVALID", "Slide id must be non-empty.", { locator: slideLocator });
       if (slide.id) {
-        if (ids.has(slide.id)) bag.error("DOC_DUPLICATE_ID", `Duplicate section or slide id: ${slide.id}.`, { pageId: slide.id });
+        if (ids.has(slide.id)) bag.error("DOC_DUPLICATE_ID", `Duplicate section or slide id: ${slide.id}.`, { locator: slideLocator });
         ids.add(slide.id);
       }
       const nodeIds: string[] = [];
+      const originById = new Map<string, NodeOrigin>();
       walkDocNodes(slide.nodes, (node) => {
-        if (node.id) nodeIds.push(node.id);
+        if (node.id) {
+          nodeIds.push(node.id);
+          if (node.origin) originById.set(node.id, node.origin);
+        }
       });
       const seenNodes = new Set<string>();
       for (const id of nodeIds) {
-        if (seenNodes.has(id)) bag.error("DOC_DUPLICATE_ID", `Duplicate node id on the same page: ${id}.`, { pageId: slide.id, nodeId: id });
+        if (seenNodes.has(id)) bag.error("DOC_DUPLICATE_ID", `Duplicate node id on the same slide: ${id}.`, { locator: nodeDiagnosticLocator(originById.get(id), slide.id, id) });
         seenNodes.add(id);
       }
       const ctx: ComposeContext = {
@@ -778,7 +792,7 @@ export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOption
           if (!connector) continue;
           current = { ...node, frame: connector.frame, geometry: connector.geometry } as unknown as FramedVisualNode;
         }
-        const ctxForNode = { ...ctx, nodeId: current.id };
+        const ctxForNode = { ...ctx, nodeId: current.id, origin: current.origin };
         const sceneNode = resolveVisualNode(current, ctxForNode, {
           theme: doc.theme,
           schemeName,
@@ -786,6 +800,7 @@ export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOption
           assets,
           pageId: slide.id,
           nodeId: current.id,
+          origin: current.origin,
         });
         if (sceneNode) resolved.push(sceneNode);
       }
@@ -827,7 +842,7 @@ export async function compileNormalizedDeck(doc: DeckDoc, options: CompileOption
       if (authorAnimations.length > 0) {
         const targets = new Map<string, MotionTargetInfo>();
         for (const node of ordered) targets.set(node.id, { kind: node.kind, hasText: node.kind === "shape" && node.text !== undefined });
-        const motionResult = resolveSlideMotion(authorAnimations, { pageId: slide.id, targets, containerIds, groupChildIds });
+        const motionResult = resolveSlideMotion(authorAnimations, { pageId: slide.id, targets, containerIds, groupChildIds, origins: originById });
         for (const item of motionResult.diagnostics) bag.add(item);
         if (motionResult.motion) page.motion = motionResult.motion;
       }

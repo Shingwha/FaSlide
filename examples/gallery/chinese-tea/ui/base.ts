@@ -2,7 +2,7 @@ import {
   rect,
   text,
   roundRect,
-  type AuthorChildren,
+  type AuthorChild,
   type ColorValue,
 } from "@faslide/sdk";
 import { theme } from "../theme";
@@ -21,7 +21,7 @@ interface FooterOptions {
 }
 
 /** 统一的页脚：细分隔线、刊物式页名与 Oranienbaum 页码。 */
-export function footer(page: number, options: FooterOptions = {}): AuthorChildren {
+export function footer(page: number, options: FooterOptions = {}): AuthorChild {
   const { dark = false, x = M, width = 1136, total = TOTAL_PAGES } = options;
   return [
     rect({
@@ -31,7 +31,7 @@ export function footer(page: number, options: FooterOptions = {}): AuthorChildre
     text({
       frame: [x, 679, Math.max(180, width - 140), 18],
       text: "一盏中国茶  /  A CUP OF CHINESE TEA",
-      style: {
+      textStyle: {
         base: theme.textStyles.footer,
         color: dark ? theme.colors.onDarkMuted : theme.colors.muted,
       },
@@ -39,8 +39,8 @@ export function footer(page: number, options: FooterOptions = {}): AuthorChildre
     text({
       frame: [x + width - 140, 675, 140, 24],
       text: `${pad2(page)} / ${pad2(total)}`,
-      textAlign: "end",
-      style: {
+      textAlign: "right",
+      textStyle: {
         base: theme.textStyles.folio,
         color: dark ? theme.colors.goldLight : theme.colors.muted,
       },
@@ -57,7 +57,7 @@ interface EyebrowOptions {
 }
 
 /** 细金线 + 小号大写的中英文眉标。 */
-export function eyebrow(label: string, options: EyebrowOptions = {}): AuthorChildren {
+export function eyebrow(label: string, options: EyebrowOptions = {}): AuthorChild {
   const { x = M, y = 48, color = theme.colors.gold, line = true, width = 700 } = options;
   return [
     line
@@ -69,24 +69,24 @@ export function eyebrow(label: string, options: EyebrowOptions = {}): AuthorChil
     text({
       frame: [line ? x + 38 : x, y, width, 22],
       text: label,
-      style: { base: theme.textStyles.eyebrow, color },
+      textStyle: { base: theme.textStyles.eyebrow, color },
     }),
   ];
 }
 
 /** 朱砂小印。 */
-export function seal(char: string, x: number, y: number, size = 44, fontSize = 24): AuthorChildren {
+export function seal(char: string, x: number, y: number, size = 44, fontSize = 24): AuthorChild {
   return roundRect({
     frame: [x, y, size, size],
     style: {
       fill: theme.colors.seal,
       borderRadius: 3,
-      padding: 0,
       boxShadow: { color: "#000000", blur: 18, offsetY: 6, opacity: 0.18 },
     },
     textFrame: {
       text: char,
-      style: {
+      padding: 0,
+      textStyle: {
         fontFamily: theme.fonts.heading,
         fontSize,
         fontWeight: "bold",

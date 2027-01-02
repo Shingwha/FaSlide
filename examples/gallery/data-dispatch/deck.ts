@@ -1,4 +1,4 @@
-import { Presentation, Section } from "@faslide/sdk";
+import { definePresentation, defineSection } from "@faslide/sdk";
 import { coverSlide } from "./pages/cover";
 import { findingsSlide } from "./pages/findings";
 import { formulaSlide } from "./pages/formula";
@@ -14,14 +14,14 @@ import { temperatureSlide } from "./pages/temperature";
 import theme from "./theme";
 
 export function makeDeck() {
-  return Presentation({
+  return definePresentation({
     title: "SOLAR DISPATCH",
     author: "Data Desk",
     language: "zh-CN",
     theme,
     size: { width: 1280, height: 720 },
     fontEmbedding: "subset",
-    sections: [Section({
+    sections: [defineSection({
       id: "data-dispatch",
       title: "SOLAR DISPATCH",
       slides: [

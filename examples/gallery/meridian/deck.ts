@@ -1,4 +1,4 @@
-import { Presentation, Section } from "@faslide/sdk";
+import { definePresentation, defineSection } from "@faslide/sdk";
 import { adSlide } from "./pages/ad";
 import { bigIdeaSlide } from "./pages/bigidea";
 import { contentsSlide } from "./pages/contents";
@@ -12,7 +12,7 @@ import { timetableSlide } from "./pages/timetable";
 import theme from "./theme";
 
 export function makeDeck() {
-  return Presentation({
+  return definePresentation({
     title: "MERIDIAN — The Night Train Issue",
     author: "FaSlide",
     subject: "A fictional fourteen-page magazine concept issue with five native editable PowerPoint charts, a native timetable table and vector cover art.",
@@ -20,7 +20,7 @@ export function makeDeck() {
     theme,
     size: { width: 1280, height: 720 },
     fontEmbedding: "subset",
-    sections: [Section({
+    sections: [defineSection({
       id: "meridian-12",
       title: "MERIDIAN — Issue 12, Winter 2026",
       slides: [

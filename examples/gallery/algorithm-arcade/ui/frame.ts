@@ -1,4 +1,4 @@
-import { group, line, rect, roundRect, Slide, text, type AuthorChildren, type AuthorNode, type TransitionSpec } from "@faslide/sdk";
+import { group, line, rect, roundRect, defineSlide, type AnimationSpec, type Slide, text, type AuthorChild, type AuthorNode, type TransitionSpec } from "@faslide/sdk";
 import theme from "../theme";
 
 function stripAnimations(value: unknown): unknown {
@@ -13,12 +13,12 @@ function stripAnimations(value: unknown): unknown {
   return value;
 }
 
-export function pageGroup({ id, children }: { id: string; children: AuthorChildren }): AuthorNode {
+export function pageGroup({ id, children }: { id: string; children: AuthorChild }): AuthorNode {
   return group({
     id,
     frame: [0, 0, 1280, 720],
     animation: { effect: "fade", start: "withPrevious", duration: 450 },
-    children: stripAnimations(children) as AuthorChildren,
+    children: stripAnimations(children) as AuthorChild,
   });
 }
 
@@ -67,15 +67,15 @@ export function logicalGroup({
 }: {
   id: string;
   frame: [number, number, number, number];
-  children: AuthorChildren;
+  children: AuthorChild;
   animation: { effect: "fade" | "wipe" | "zoom"; start?: "onClick" | "withPrevious" | "afterPrevious"; duration?: number; delay?: number };
 }): AuthorNode {
-  const [x, y, width, height] = frame;
+  const [x, y] = frame;
   return group({
     id,
     frame,
     animation,
-    children: stripAnimations(localizeNode(children, x, y)) as AuthorChildren,
+    children: stripAnimations(localizeNode(children, x, y)) as AuthorChild,
   });
 }
 
@@ -83,19 +83,19 @@ export function stagger(_index: number, _step = 120, duration = 350) {
   return { effect: "fade" as const, start: "onClick" as const, duration };
 }
 
-export function ArcadeHeader({ index, label }: { index: string; label: string }): AuthorChildren {
+export function ArcadeHeader({ index, label }: { index: string; label: string }): AuthorChild[] {
   return [
-    text({ id: `header-${index}-label`, frame: [48, 30, 940, 24], text: label, style: theme.textStyles.label }),
-    text({ id: `header-${index}-number`, frame: [1100, 22, 132, 44], text: index, style: theme.textStyles.digital, textAlign: "end" }),
+    text({ id: `header-${index}-label`, frame: [48, 30, 940, 24], text: label, textStyle: theme.textStyles.label }),
+    text({ id: `header-${index}-number`, frame: [1100, 22, 132, 44], text: index, textStyle: theme.textStyles.digital, textAlign: "right" }),
     line({ id: `header-${index}-rule`, from: [48, 66], to: [1232, 66], style: { stroke: { color: theme.colors.ink, width: 2 } } }),
   ];
 }
 
-export function ArcadeFooter({ index, code }: { index: string; code: string }): AuthorChildren {
+export function ArcadeFooter({ index, code }: { index: string; code: string }): AuthorChild[] {
   return [
     line({ id: `footer-${index}-rule`, from: [48, 672], to: [1232, 672], style: { stroke: { color: theme.colors.ink, width: 2 } } }),
-    text({ id: `footer-${index}-code`, frame: [48, 684, 980, 20], text: code, style: theme.textStyles.code }),
-    text({ id: `footer-${index}-page`, frame: [1120, 682, 112, 20], text: `${index} / 12`, style: theme.textStyles.code, textAlign: "end" }),
+    text({ id: `footer-${index}-code`, frame: [48, 684, 980, 20], text: code, textStyle: theme.textStyles.code }),
+    text({ id: `footer-${index}-page`, frame: [1120, 682, 112, 20], text: `${index} / 12`, textStyle: theme.textStyles.code, textAlign: "right" }),
   ];
 }
 
@@ -112,18 +112,18 @@ export function arcadeSlide({
   index: string;
   label: string;
   code: string;
-  children: AuthorChildren;
+  children: AuthorChild;
   notes?: string;
   transition?: TransitionSpec;
 }): Slide {
-  return Slide({
+  return defineSlide({
     id,
     transition,
     background: theme.colors.background,
     notes,
     children: [
       ...ArcadeHeader({ index, label }),
-      ...children,
+      ...(Array.isArray(children) ? children : [children]),
       ...ArcadeFooter({ index, code }),
     ],
   });
@@ -142,8 +142,8 @@ export function PixelButton({
   label: string;
   fill?: "red" | "blue" | "yellow" | "ink";
   textColor?: "white" | "ink";
-  animation?: { effect: "fade" | "pulse" | "zoom"; start?: "onClick" | "withPrevious" | "afterPrevious"; duration?: number; delay?: number };
-}): AuthorChildren {
+  animation?: Extract<AnimationSpec, { effect: "fade" | "pulse" | "zoom" }>;
+}): AuthorChild[] {
   const [x, y, width, height] = frame;
   const color = theme.colors[fill];
   return [
@@ -151,10 +151,11 @@ export function PixelButton({
     roundRect({
       id,
       frame,
-      style: { fill: color, stroke: { color: theme.colors.ink, width: 3 }, borderRadius: 8, padding: 12 },
+      style: { fill: color, stroke: { color: theme.colors.ink, width: 3 }, borderRadius: 8 },
       textFrame: {
+        padding: 12,
         text: label,
-        style: { base: theme.textStyles.digital, color: theme.colors[textColor], fontSize: 24 },
+        textStyle: { base: theme.textStyles.digital, color: theme.colors[textColor], fontSize: 24 },
         textAlign: "center",
         verticalAnchor: "middle",
       },
@@ -163,7 +164,7 @@ export function PixelButton({
   ];
 }
 
-export function KeyCap({ id, frame, label, active = false }: { id: string; frame: [number, number, number, number]; label: string; active?: boolean }): AuthorChildren {
+export function KeyCap({ id, frame, label, active = false }: { id: string; frame: [number, number, number, number]; label: string; active?: boolean }): AuthorChild {
   return roundRect({
     id,
     frame,
@@ -171,11 +172,12 @@ export function KeyCap({ id, frame, label, active = false }: { id: string; frame
       fill: active ? theme.colors.yellow : theme.colors.surface,
       stroke: { color: theme.colors.ink, width: 2 },
       borderRadius: 6,
-      padding: 6,
+
     },
     textFrame: {
+      padding: 6,
       text: label,
-      style: { base: theme.textStyles.digital, fontSize: 20, color: theme.colors.ink },
+      textStyle: { base: theme.textStyles.digital, fontSize: 20, color: theme.colors.ink },
       textAlign: "center",
       verticalAnchor: "middle",
     },

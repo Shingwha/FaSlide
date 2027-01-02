@@ -25,7 +25,7 @@ export function musicSlide() {
       },
       radius: 44,
     }),
-    text({ id: "music-studio-label", frame: [104, 250, 320, 18], text: "STUDIO 33 / SIDE A", style: { base: theme.textStyles.label, fontSize: 11, color: theme.colors.lightMuted!, letterSpacing: 1.8 } }),
+    text({ id: "music-studio-label", frame: [104, 250, 320, 18], text: "STUDIO 33 / SIDE A", textStyle: { base: theme.textStyles.label, fontSize: 11, color: theme.colors.lightMuted!, letterSpacing: 1.8 } }),
 
     // sleeve
     box("music-sleeve-shadow", 108, 420, 312, 312, { fill: "#060B14", opacity: 0.55, radius: 24 }),
@@ -35,9 +35,9 @@ export function musicSlide() {
     dot("music-cover-ring", 310, 520, 36, 36, "none", { stroke: "#F7FAFF", width: 12 }),
     box("music-cover-pill", 238, 588, 90, 28, { fill: theme.colors.amber!, radius: 14 }),
     dot("music-cover-dot", 364, 462, 9, 9, "#0E1726"),
-    text({ id: "music-cover-title-a", frame: [136, 622, 220, 28], text: "MIDNIGHT", style: { fontFamily: theme.fonts.display, fontSize: 24, lineHeight: 1.1, color: "#FFFFFF", letterSpacing: 0.6 } }),
-    text({ id: "music-cover-title-b", frame: [136, 648, 220, 28], text: "SHAPES", style: { fontFamily: theme.fonts.display, fontSize: 24, lineHeight: 1.1, color: "#FFFFFF", letterSpacing: 0.6 } }),
-    text({ id: "music-cover-meta", frame: [136, 686, 240, 14], text: "SHAPE SYSTEM · 33 RPM", style: { base: theme.textStyles.label, fontSize: 8, color: "#FFF2EE", letterSpacing: 1.4 } }),
+    text({ id: "music-cover-title-a", frame: [136, 622, 220, 28], text: "MIDNIGHT", textStyle: { fontFamily: theme.fonts.display, fontSize: 24, lineHeight: 1.1, color: "#FFFFFF", letterSpacing: 0.6 } }),
+    text({ id: "music-cover-title-b", frame: [136, 648, 220, 28], text: "SHAPES", textStyle: { fontFamily: theme.fonts.display, fontSize: 24, lineHeight: 1.1, color: "#FFFFFF", letterSpacing: 0.6 } }),
+    text({ id: "music-cover-meta", frame: [136, 686, 240, 14], text: "SHAPE SYSTEM · 33 RPM", textStyle: { base: theme.textStyles.label, fontSize: 8, color: "#FFF2EE", letterSpacing: 1.4 } }),
 
     // vinyl record sliding out of the sleeve
     dot("music-record-shadow", 482, 608, 148, 148, "#060B14", { opacity: 0.55 }),
@@ -65,8 +65,8 @@ export function musicSlide() {
     }),
     dot("music-label", 482, 596, 48, 48, theme.colors.coral!),
     dot("music-label-ring", 482, 596, 38, 38, "none", { stroke: "#FF9B86", width: 1.5 }),
-    text({ id: "music-label-title", frame: [454, 570, 56, 12], text: "SHAPE", style: { fontFamily: theme.fonts.display, fontSize: 8, lineHeight: 1.2, color: "#FFF2EE", letterSpacing: 1.6 }, textAlign: "center" }),
-    text({ id: "music-label-speed", frame: [454, 606, 56, 12], text: "33 RPM", style: { fontFamily: theme.fonts.display, fontSize: 7, lineHeight: 1.2, color: "#FFE3DC", letterSpacing: 1.2 }, textAlign: "center" }),
+    text({ id: "music-label-title", frame: [454, 570, 56, 12], text: "SHAPE", textStyle: { fontFamily: theme.fonts.display, fontSize: 8, lineHeight: 1.2, color: "#FFF2EE", letterSpacing: 1.6 }, textAlign: "center" }),
+    text({ id: "music-label-speed", frame: [454, 606, 56, 12], text: "33 RPM", textStyle: { fontFamily: theme.fonts.display, fontSize: 7, lineHeight: 1.2, color: "#FFE3DC", letterSpacing: 1.2 }, textAlign: "center" }),
     dot("music-hole", 482, 596, 4, 4, "#0B1424"),
     dot("music-spindle", 482, 596, 1.8, 1.8, "#DCE7F5"),
 
@@ -76,14 +76,14 @@ export function musicSlide() {
     dot("music-art-circle", 724, 404, 26, 26, theme.colors.blue!),
     dot("music-art-ring", 748, 424, 12, 12, "none", { stroke: "#FFFFFF", width: 4 }),
     box("music-art-pill", 700, 440, 60, 12, { fill: theme.colors.amber!, radius: 6 }),
-    text({ id: "music-card-kicker", frame: [812, 354, 150, 14], text: "NOW PLAYING", style: { base: theme.textStyles.label, fontSize: 8, color: theme.colors.blue!, letterSpacing: 1.6 } }),
-    text({ id: "music-track", frame: [812, 368, 150, 24], text: "Midnight Shapes", style: { fontFamily: theme.fonts.body, fontSize: 17, lineHeight: 1.3, color: theme.colors.ink!, fontWeight: "bold" } }),
-    text({ id: "music-artist", frame: [812, 394, 150, 18], text: "Shape System", style: { base: theme.textStyles.tiny, fontSize: 12 } }),
+    text({ id: "music-card-kicker", frame: [812, 354, 150, 14], text: "NOW PLAYING", textStyle: { base: theme.textStyles.label, fontSize: 8, color: theme.colors.blue!, letterSpacing: 1.6 } }),
+    text({ id: "music-track", frame: [812, 368, 150, 24], text: "Midnight Shapes", textStyle: { fontFamily: theme.fonts.body, fontSize: 17, lineHeight: 1.3, color: theme.colors.ink!, fontWeight: "bold" } }),
+    text({ id: "music-artist", frame: [812, 394, 150, 18], text: "Shape System", textStyle: { base: theme.textStyles.tiny, fontSize: 12 } }),
     box("music-progress-track", 812, 426, 148, 6, { fill: theme.colors.line!, radius: 3 }),
     box("music-progress-fill", 812, 426, 53, 6, { fill: theme.colors.blue!, radius: 3 }),
     dot("music-progress-knob", 865, 429, 5.5, 5.5, theme.colors.ink!),
-    text({ id: "music-time-a", frame: [812, 438, 50, 14], text: "1:24", style: { base: theme.textStyles.tiny, fontSize: 10 } }),
-    text({ id: "music-time-b", frame: [910, 438, 50, 14], text: "3:58", style: { base: theme.textStyles.tiny, fontSize: 10 }, textAlign: "end" }),
+    text({ id: "music-time-a", frame: [812, 438, 50, 14], text: "1:24", textStyle: { base: theme.textStyles.tiny, fontSize: 10 } }),
+    text({ id: "music-time-b", frame: [910, 438, 50, 14], text: "3:58", textStyle: { base: theme.textStyles.tiny, fontSize: 10 }, textAlign: "right" }),
     box("music-prev-bar", 844, 476, 3, 14, { fill: theme.colors.ink!, radius: 1.5 }),
     path({ id: "music-prev-tri", frame: [849, 476, 10, 14], viewBox: { width: 10, height: 14 }, commands: [{ type: "M", x: 10, y: 0 }, { type: "L", x: 0, y: 7 }, { type: "L", x: 10, y: 14 }, { type: "Z" }], style: { fill: theme.colors.ink!, stroke: "none" } }),
     dot("music-play", 898, 483, 16, 16, theme.colors.blue!),
@@ -93,16 +93,16 @@ export function musicSlide() {
 
     // tracklist card
     box("music-tracklist", 664, 536, 316, 284, { fill: "#16233B", stroke: "#24324D", width: 1.5, radius: 26 }),
-    text({ id: "music-tracklist-label", frame: [688, 556, 160, 16], text: "TRACKLIST", style: { base: theme.textStyles.label, fontSize: 10, color: theme.colors.lightMuted!, letterSpacing: 1.8 } }),
-    text({ id: "music-tracklist-side", frame: [800, 556, 156, 16], text: "SIDE A · 16:40", style: { base: theme.textStyles.label, fontSize: 10, color: theme.colors.lightMuted!, letterSpacing: 1.4 }, textAlign: "end" }),
+    text({ id: "music-tracklist-label", frame: [688, 556, 160, 16], text: "TRACKLIST", textStyle: { base: theme.textStyles.label, fontSize: 10, color: theme.colors.lightMuted!, letterSpacing: 1.8 } }),
+    text({ id: "music-tracklist-side", frame: [800, 556, 156, 16], text: "SIDE A · 16:40", textStyle: { base: theme.textStyles.label, fontSize: 10, color: theme.colors.lightMuted!, letterSpacing: 1.4 }, textAlign: "right" }),
     box("music-tracklist-rule", 688, 580, 268, 1, { fill: "#24324D" }),
     ...tracks.flatMap((track, index) => {
       const y = 588 + index * 52;
       const textColor = track.active ? "#FFFFFF" : "#C7D3E6";
       return [
         ...(track.active ? [box(`music-row-active-${index}`, 684, y, 276, 44, { fill: { color: "#4D8BFF", opacity: 0.16 }, radius: 12 })] : []),
-        text({ id: `music-row-no-${index}`, frame: [696, y + 13, 28, 18], text: track.no, style: { fontFamily: theme.fonts.display, fontSize: 11, lineHeight: 1.2, color: track.active ? theme.colors.blue! : theme.colors.lightMuted!, letterSpacing: 0.8 } }),
-        text({ id: `music-row-title-${index}`, frame: [728, y + 10, 150, 22], text: track.title, style: { fontFamily: theme.fonts.body, fontSize: 14, lineHeight: 1.4, color: textColor, fontWeight: track.active ? "bold" : "normal" } }),
+        text({ id: `music-row-no-${index}`, frame: [696, y + 13, 28, 18], text: track.no, textStyle: { fontFamily: theme.fonts.display, fontSize: 11, lineHeight: 1.2, color: track.active ? theme.colors.blue! : theme.colors.lightMuted!, letterSpacing: 0.8 } }),
+        text({ id: `music-row-title-${index}`, frame: [728, y + 10, 150, 22], text: track.title, textStyle: { fontFamily: theme.fonts.body, fontSize: 14, lineHeight: 1.4, color: textColor, fontWeight: track.active ? "bold" : "normal" } }),
         ...(track.active
           ? [
               box("music-eq-a", 882, y + 21, 3, 8, { fill: theme.colors.blue!, radius: 1.5 }),
@@ -110,13 +110,13 @@ export function musicSlide() {
               box("music-eq-c", 894, y + 19, 3, 10, { fill: theme.colors.blue!, radius: 1.5 }),
             ]
           : []),
-        text({ id: `music-row-time-${index}`, frame: [908, y + 13, 44, 18], text: track.time, style: { fontFamily: theme.fonts.display, fontSize: 11, lineHeight: 1.2, color: track.active ? "#FFFFFF" : theme.colors.lightMuted! }, textAlign: "end" }),
+        text({ id: `music-row-time-${index}`, frame: [908, y + 13, 44, 18], text: track.time, textStyle: { fontFamily: theme.fonts.display, fontSize: 11, lineHeight: 1.2, color: track.active ? "#FFFFFF" : theme.colors.lightMuted! }, textAlign: "right" }),
       ];
     }),
-    text({ id: "music-vinyl-note", frame: [688, 796, 268, 14], text: "VINYL · 180 G · 33 RPM · STEREO", style: { base: theme.textStyles.label, fontSize: 8, color: theme.colors.lightMuted!, letterSpacing: 1.4 } }),
+    text({ id: "music-vinyl-note", frame: [688, 796, 268, 14], text: "VINYL · 180 G · 33 RPM · STEREO", textStyle: { base: theme.textStyles.label, fontSize: 8, color: theme.colors.lightMuted!, letterSpacing: 1.4 } }),
 
-    text({ id: "music-caption", frame: [104, 944, 620, 18], text: "STUDIO 33 / 60+ NATIVE SHAPES · 0 IMAGES", style: { base: theme.textStyles.label, fontSize: 11, color: theme.colors.lightMuted!, letterSpacing: 1.4 } }),
-    text({ id: "music-caption-right", frame: [780, 944, 200, 18], text: "ILLUSTRATION 02", style: { base: theme.textStyles.label, fontSize: 11, color: theme.colors.lightMuted!, letterSpacing: 1.4 }, textAlign: "end" }),
+    text({ id: "music-caption", frame: [104, 944, 620, 18], text: "STUDIO 33 / 60+ NATIVE SHAPES · 0 IMAGES", textStyle: { base: theme.textStyles.label, fontSize: 11, color: theme.colors.lightMuted!, letterSpacing: 1.4 } }),
+    text({ id: "music-caption-right", frame: [780, 944, 200, 18], text: "ILLUSTRATION 02", textStyle: { base: theme.textStyles.label, fontSize: 11, color: theme.colors.lightMuted!, letterSpacing: 1.4 }, textAlign: "right" }),
   ];
 
   return shotSlide({

@@ -11,7 +11,8 @@ beforeAll(async () => {
   fonts = await createTestFonts();
 });
 
-const theme = S.Theme({
+const theme = S.defineTheme({
+  id: "font-embedding-test",
   name: "Embedding",
   colors: { ...COLORS },
   fonts: { heading: "Source Han Serif CN", body: "MiSans" },
@@ -22,12 +23,12 @@ const theme = S.Theme({
 });
 
 async function exportDeck(mode?: "none" | "subset" | "full") {
-  const spec = S.Presentation({
+  const spec = S.definePresentation({
     title: "Embedding",
     theme,
     ...(mode ? { fontEmbedding: mode } : {}),
-    sections: [S.Section({ id: "s", slides: [S.Slide({ id: "p", children: [
-      S.text({ id: "title", frame: [80, 80, 900, 100], text: "Embedded fonts", style: theme.textStyles.title }),
+    sections: [S.defineSection({ id: "s", slides: [S.defineSlide({ id: "p", children: [
+      S.text({ id: "title", frame: [80, 80, 900, 100], text: "Embedded fonts", textStyle: theme.textStyles.title }),
     ] })] })],
   });
   const result = await compileDeck(spec, { fonts, assets: new Map() });
@@ -67,7 +68,7 @@ describe("deck-level font embedding", () => {
     expect(fontParts(full.zip)).toEqual(["ppt/fonts/font1.fntdata"]);
     expect(eotFlags(full.zip["ppt/fonts/font1.fntdata"]!)).toBe(0x4);
 
-    const invalid = await compileDeck(S.Presentation({ title: "Invalid", theme, fontEmbedding: "all" as any, sections: [] }), { fonts });
+    const invalid = await compileDeck(S.definePresentation({ title: "Invalid", theme, fontEmbedding: "all" as any, sections: [] }), { fonts });
     expect(invalid.diagnostics.map((item) => item.code)).toContain("DOC_INVALID");
   });
 });

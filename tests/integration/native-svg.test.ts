@@ -10,7 +10,8 @@ beforeAll(async () => {
   fonts = await createTestFonts();
 });
 
-const theme = SDK.Theme({ colors: { ...COLORS } });
+const theme = SDK.defineTheme({
+  id: "native-svg-test", colors: { ...COLORS } });
 const SVG = new TextEncoder().encode(
   '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180">' +
   '<defs><linearGradient id="g"><stop stop-color="#1F3A93"/><stop offset="1" stop-color="#8A4B0F"/></linearGradient></defs>' +

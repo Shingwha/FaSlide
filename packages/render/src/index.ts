@@ -1,6 +1,6 @@
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
-import { basename, dirname, extname, join, resolve } from "node:path";
-import { compileProject, type Compilation } from "@faslide/compiler";
+import { mkdirSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+import { compileProject, deckStem, type Compilation } from "@faslide/compiler";
 import { diagnostic, type Diagnostic } from "@faslide/contracts";
 
 import { capturePages, findBrowser } from "./browser";
@@ -10,7 +10,7 @@ import { previewApproximationDiagnostics } from "./approximations";
 
 export interface RenderOptions {
   outDir?: string;
-  /** Output filename prefix; defaults to the deck's exported PPT name. */
+  /** Output filename prefix; defaults to the deck stem (the build output basename). */
   name?: string;
   /** One-based page numbers; defaults to every page. */
   pages?: readonly number[];
@@ -41,16 +41,10 @@ function buildResources(compilation: Compilation): RenderResources {
   return { fonts, images };
 }
 
-function resolvePrefix(rootDir: string, entry: string, sectionIds: readonly string[], explicit?: string): string {
+function resolvePrefix(rootDir: string, entry: string, explicit?: string): string {
   const requested = explicit?.trim();
   if (requested) return requested;
-  const absolute = resolve(entry);
-  const pptx = readdirSync(rootDir).filter((file) => file.toLowerCase().endsWith(".pptx") && !file.startsWith("~$"));
-  if (pptx.length === 1) return basename(pptx[0]!, extname(pptx[0]!));
-  const sectionId = sectionIds.find((id) => !/^section-\d+$/.test(id));
-  if (sectionId) return sectionId;
-  const stem = basename(absolute, extname(absolute));
-  return /^(?:deck|index)$/i.test(stem) ? basename(rootDir) : stem;
+  return deckStem(entry, rootDir);
 }
 
 function resolvePageIndexes(requested: readonly number[] | undefined, count: number): number[] | undefined {
@@ -70,20 +64,20 @@ export async function renderDeck(entry: string, options: RenderOptions = {}): Pr
   if (errors.length) return { ok: false, diagnostics: compilation.diagnostics };
   const pages = compilation.scene.pages;
   if (pages.length === 0) {
-    return { ok: false, diagnostics: [diagnostic("error", "RENDER_FAILED", "Presentation has no pages to render.")] };
+    return { ok: false, diagnostics: [diagnostic("error", "RENDER_FAILED", "Presentation has no pages to render.", { phase: "render" })] };
   }
   const indexes = resolvePageIndexes(options.pages, pages.length);
   if (!indexes) {
-    return { ok: false, diagnostics: [diagnostic("error", "RENDER_FAILED", `--pages must list page numbers between 1 and ${pages.length}.`)] };
+    return { ok: false, diagnostics: [diagnostic("error", "RENDER_FAILED", `--pages must list page numbers between 1 and ${pages.length}.`, { phase: "render" })] };
   }
   const renderedPageIds = new Set(indexes.map((index) => pages[index]!.id));
   const diagnostics = [...compilation.diagnostics, ...previewApproximationDiagnostics(compilation.scene, renderedPageIds)];
   const scale = options.scale ?? 1;
   if (!Number.isFinite(scale) || scale <= 0) {
-    return { ok: false, diagnostics: [diagnostic("error", "RENDER_FAILED", "--scale must be a positive number.")] };
+    return { ok: false, diagnostics: [diagnostic("error", "RENDER_FAILED", "--scale must be a positive number.", { phase: "render" })] };
   }
   const rootDir = compilation.source?.rootDir ?? dirname(resolve(entry));
-  const prefix = resolvePrefix(rootDir, entry, compilation.sectionIds, options.name);
+  const prefix = resolvePrefix(rootDir, entry, options.name);
   const outDir = options.outDir ? resolve(options.outDir) : join(rootDir, "render");
   const runtime = await getBrowserRuntime();
   const html = renderHtml(compilation.scene, buildResources(compilation), runtime);
@@ -103,6 +97,18 @@ export async function renderDeck(entry: string, options: RenderOptions = {}): Pr
     const file = join(outDir, `${prefix}-${String(index + 1).padStart(width, "0")}.png`);
     writeFileSync(file, shots.get(index)!);
     files.push(file);
+  }
+  // Drop stale PNGs from this prefix: all of them on a full render, only pages past the current count on a partial render.
+  const written = new Set(files.map((file) => basename(file)));
+  for (const name of readdirSync(outDir)) {
+    if (!name.startsWith(`${prefix}-`) || !name.endsWith(".png")) continue;
+    if (written.has(name)) continue;
+    const suffix = name.slice(prefix.length + 1, -4);
+    if (!/^\d+$/.test(suffix)) continue;
+    const pageNumber = Number(suffix);
+    if (options.pages === undefined || pageNumber > pages.length) {
+      try { unlinkSync(join(outDir, name)); } catch { /* ignore cleanup races */ }
+    }
   }
   return { ok: true, prefix, files, diagnostics };
 }

@@ -56,7 +56,7 @@ function renderEquation(node: SceneEquationNode): HTMLElement {
   el.dataset.nodeKind = "equation";
   el.style.display = "flex";
   el.style.alignItems = "center";
-  el.style.justifyContent = node.align === "start" ? "flex-start" : node.align === "end" ? "flex-end" : "center";
+  el.style.justifyContent = node.align === "left" ? "flex-start" : node.align === "right" ? "flex-end" : "center";
   el.style.color = node.color;
   el.style.fontSize = `${node.fontSize}px`;
   el.style.lineHeight = "1.25";

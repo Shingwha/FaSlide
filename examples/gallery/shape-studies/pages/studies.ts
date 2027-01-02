@@ -4,9 +4,9 @@ import { StudySlide } from "../ui/frame";
 
 function StudyIntro({ id, index, title, caption }: { id: string; index: string; title: string; caption: string }) {
   return [
-    text({ id: `${id}-plate`, frame: [72, 112, 240, 14], text: `PLATE ${index}`, style: theme.textStyles.label }),
-    text({ id: `${id}-title`, frame: [68, 134, 320, 72], text: title, style: { base: theme.textStyles.title, fontSize: 64, lineHeight: 0.96 } }),
-    text({ id: `${id}-caption`, frame: [74, 216, 230, 64], text: caption, style: { base: theme.textStyles.body, fontSize: 14, lineHeight: 1.55, color: theme.colors.muted } }),
+    text({ id: `${id}-plate`, frame: [72, 112, 240, 14], text: `PLATE ${index}`, textStyle: theme.textStyles.label }),
+    text({ id: `${id}-title`, frame: [68, 134, 320, 72], text: title, textStyle: { base: theme.textStyles.title, fontSize: 64, lineHeight: 0.96 } }),
+    text({ id: `${id}-caption`, frame: [74, 216, 230, 64], text: caption, textStyle: { base: theme.textStyles.body, fontSize: 14, lineHeight: 1.55, color: theme.colors.muted } }),
     line({ id: `${id}-rule`, from: [72, 300], to: [220, 300], style: { stroke: { color: theme.colors.ink!, width: 1, opacity: 0.15 } } }),
   ];
 }
@@ -74,7 +74,7 @@ export function balanceSlide() {
     children: [
       ...StudyIntro({ id: "balance", index: "02", title: "Balance", caption: "A circle settles on a single point." }),
       ellipse({ id: "balance-circle", frame: [540, 100, 300, 300], style: { fill: theme.colors.vermilion!, stroke: "none" } }),
-      presetShape({ id: "balance-triangle", name: "triangle", frame: [490, 400, 400, 210], style: { fill: theme.colors.cobalt!, stroke: "none" } }),
+      presetShape({ id: "balance-triangle", preset: "triangle", frame: [490, 400, 400, 210], style: { fill: theme.colors.cobalt!, stroke: "none" } }),
     ],
   });
 }

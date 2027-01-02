@@ -1,4 +1,4 @@
-import { Slide, path, ellipse, text } from "@faslide/sdk";
+import { defineSlide, type Slide, path, ellipse, text } from "@faslide/sdk";
 import { theme } from "../theme";
 import { eyebrow, footer } from "../ui/base";
 
@@ -47,18 +47,18 @@ const chapters = [
 ] as const;
 
 export function journeySlide(): Slide {
-  return Slide({
+  return defineSlide({
     id: "journey",
     background: theme.colors.bg,
     notes: "全篇总览：以“四重门”串起四个章节——山场（P.04）、时间（P.05）、手艺（P.06–07）、杯盏（P.08–11）。这条金色曲线既是阅读路线，也是一杯茶从土地走向日常的路径。",
     transition: { effect: "fade", duration: 520 },
     children: [
       eyebrow("03   /   四重门"),
-      text({ frame: [72, 74, 1060, 76], text: "一杯茶，要走过四重门", style: theme.textStyles.h1 }),
+      text({ frame: [72, 74, 1060, 76], text: "一杯茶，要走过四重门", textStyle: theme.textStyles.h1 }),
       text({
         frame: [74, 145, 960, 30],
         text: "从山场到杯盏，风土、时间、手艺与感官，缺一不可。",
-        style: { base: theme.textStyles.body, fontSize: 17, color: theme.colors.inkSoft },
+        textStyle: { base: theme.textStyles.body, fontSize: 17, color: theme.colors.inkSoft },
       }),
       path({
         frame: [0, 0, 1280, 720],
@@ -92,7 +92,7 @@ export function journeySlide(): Slide {
             },
             textFrame: {
               text: c.index,
-              style: {
+              textStyle: {
                 fontFamily: theme.fonts.numeral,
                 fontSize: 28,
                 lineHeight: 1.0,
@@ -105,18 +105,18 @@ export function journeySlide(): Slide {
           text({
             frame: [left, ny + 62, 100, 20],
             text: c.index,
-            style: { base: theme.textStyles.folio, fontSize: 12, letterSpacing: 1.4, color: theme.colors.gold },
+            textStyle: { base: theme.textStyles.folio, fontSize: 12, letterSpacing: 1.4, color: theme.colors.gold },
           }),
           text({
             frame: [left + 62, ny + 63, 170, 18],
             text: c.ref,
-            textAlign: "end",
-            style: { base: theme.textStyles.note, fontSize: 10, letterSpacing: 1.4, color: theme.colors.muted },
+            textAlign: "right",
+            textStyle: { base: theme.textStyles.note, fontSize: 10, letterSpacing: 1.4, color: theme.colors.muted },
           }),
           text({
             frame: [left, ny + 80, 232, 44],
             text: c.name,
-            style: {
+            textStyle: {
               fontFamily: theme.fonts.heading,
               fontSize: 36,
               fontWeight: "bold",
@@ -128,7 +128,7 @@ export function journeySlide(): Slide {
           text({
             frame: [left, ny + 126, 232, 60],
             text: c.desc,
-            style: {
+            textStyle: {
               base: theme.textStyles.bodySm,
               fontSize: 15,
               lineHeight: 1.68,

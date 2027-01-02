@@ -41,7 +41,7 @@ import {
 
 export function normalizeFontSize(ctx: AuthorThemeContext, value: unknown, where: string, at?: StyleLocation): number | undefined {
   if (!isFiniteNumber(value) || value <= 0) {
-    ctx.diag("VALUE_INVALID", `${where} must be a positive finite number.`, at);
+    ctx.diag("VALUE_INVALID", `${where} must be a positive finite number.`, at, where);
     return undefined;
   }
   return value;
@@ -49,7 +49,7 @@ export function normalizeFontSize(ctx: AuthorThemeContext, value: unknown, where
 
 export function normalizeLetterSpacing(ctx: AuthorThemeContext, value: unknown, where: string, at?: StyleLocation): number | undefined {
   if (!isFiniteNumber(value)) {
-    ctx.diag("VALUE_INVALID", `${where} must be a finite number.`, at);
+    ctx.diag("VALUE_INVALID", `${where} must be a finite number.`, at, where);
     return undefined;
   }
   return value;
@@ -59,7 +59,7 @@ export function normalizeFontWeight(ctx: AuthorThemeContext, value: unknown, whe
   if (value === "normal") return 400;
   if (value === "bold") return 700;
   if (isFiniteNumber(value) && value >= 100 && value <= 900) return value;
-  ctx.diag("VALUE_INVALID", `${where} must be "normal", "bold", or a number from 100 through 900.`, at);
+  ctx.diag("VALUE_INVALID", `${where} must be "normal", "bold", or a number from 100 through 900.`, at, where);
   return undefined;
 }
 
@@ -75,7 +75,7 @@ function parseTextPatch(ctx: AuthorThemeContext, input: Record<string, unknown>,
     if (size !== undefined) patch.size = size;
   }
   if (input.lineHeight !== undefined) {
-    if (!isFiniteNumber(input.lineHeight) || input.lineHeight <= 0) ctx.diag("VALUE_INVALID", `${where}.lineHeight must be a positive finite number.`, at);
+    if (!isFiniteNumber(input.lineHeight) || input.lineHeight <= 0) ctx.diag("VALUE_INVALID", `${where}.lineHeight must be a positive finite number.`, at, where);
     else patch.lineHeight = input.lineHeight;
   }
   if (input.letterSpacing !== undefined) {
@@ -89,7 +89,7 @@ function parseTextPatch(ctx: AuthorThemeContext, input: Record<string, unknown>,
   if (input.fontStyle !== undefined) {
     if (input.fontStyle === "normal") patch.italic = false;
     else if (input.fontStyle === "italic") patch.italic = true;
-    else ctx.diag("VALUE_INVALID", `${where}.fontStyle must be "normal" or "italic".`, at);
+    else ctx.diag("VALUE_INVALID", `${where}.fontStyle must be "normal" or "italic".`, at, where);
   }
   if (input.textDecoration !== undefined) {
     if (input.textDecoration === "none") {
@@ -102,7 +102,7 @@ function parseTextPatch(ctx: AuthorThemeContext, input: Record<string, unknown>,
       patch.underline = false;
       patch.strike = true;
     } else {
-      ctx.diag("VALUE_INVALID", `${where}.textDecoration must be "none", "underline", or "line-through".`, at);
+      ctx.diag("VALUE_INVALID", `${where}.textDecoration must be "none", "underline", or "line-through".`, at, where);
     }
   }
   if (input.fontWeight !== undefined) {
@@ -116,16 +116,16 @@ function namedTextPatch(ctx: AuthorThemeContext, value: unknown, where: string, 
   const ref = refInfo(value);
   if (ref) {
     if (ref.themeId !== ctx.definition.id) {
-      ctx.diag("THEME_REFERENCE_FOREIGN", `${where} references a text style from another theme.`, at);
+      ctx.diag("THEME_REFERENCE_FOREIGN", `${where} references a text style from another theme.`, at, where);
       return undefined;
     }
     if (ref.group !== "textStyles") {
-      ctx.diag("VALUE_INVALID", `${where} requires a text style reference.`, at);
+      ctx.diag("VALUE_INVALID", `${where} requires a text style reference.`, at, where);
       return undefined;
     }
     const role = ctx.textStyles.get(ref.key);
     if (!role) {
-      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown text style ${JSON.stringify(ref.key)}.`, at);
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown text style ${JSON.stringify(ref.key)}.`, at, where);
       return undefined;
     }
     return rolePatch(role);
@@ -133,12 +133,12 @@ function namedTextPatch(ctx: AuthorThemeContext, value: unknown, where: string, 
   if (typeof value === "string" && mode === "theme") {
     const role = ctx.textStyles.get(value);
     if (!role) {
-      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown text style ${JSON.stringify(value)}.`, at);
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown text style ${JSON.stringify(value)}.`, at, where);
       return undefined;
     }
     return rolePatch(role);
   }
-  ctx.diag("VALUE_INVALID", `${where} requires a same-theme text style reference.`, at);
+  ctx.diag("VALUE_INVALID", `${where} requires a same-theme text style reference.`, at, where);
   return undefined;
 }
 
@@ -146,7 +146,7 @@ export function resolveTextStyleIn(ctx: AuthorThemeContext, value: unknown, wher
   if (value === undefined) return undefined;
   if (refInfo(value) || typeof value === "string") return namedTextPatch(ctx, value, `${where}.base`, mode, at);
   if (!isRecord(value)) {
-    ctx.diag("VALUE_INVALID", `${where} must be a text style patch or text style reference.`, at);
+    ctx.diag("VALUE_INVALID", `${where} must be a text style patch or text style reference.`, at, where);
     return undefined;
   }
   let patch: TextStylePatch = {};
@@ -177,10 +177,6 @@ function parseShapeStyle(ctx: AuthorThemeContext, input: Record<string, unknown>
     const radius = resolveNumberIn(ctx, input.borderRadius, "radii", `${where}.borderRadius`, mode, at);
     if (radius !== undefined) out.borderRadius = radius;
   }
-  if (input.padding !== undefined) {
-    const padding = resolveInsetsIn(ctx, input.padding, `${where}.padding`, mode, at);
-    if (padding !== undefined) out.padding = padding;
-  }
   return out;
 }
 
@@ -189,22 +185,22 @@ export function resolveShapeStyleIn(ctx: AuthorThemeContext, value: unknown, whe
   const ref = refInfo(value);
   if (ref) {
     if (ref.themeId !== ctx.definition.id) {
-      ctx.diag("THEME_REFERENCE_FOREIGN", `${where} references a shape style from another theme.`, at);
+      ctx.diag("THEME_REFERENCE_FOREIGN", `${where} references a shape style from another theme.`, at, where);
       return undefined;
     }
     if (ref.group !== "shapeStyles") {
-      ctx.diag("VALUE_INVALID", `${where} requires a shape style reference.`, at);
+      ctx.diag("VALUE_INVALID", `${where} requires a shape style reference.`, at, where);
       return undefined;
     }
     const style = ctx.shapeStyles.get(ref.key);
     if (!style) {
-      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown shape style ${JSON.stringify(ref.key)}.`, at);
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown shape style ${JSON.stringify(ref.key)}.`, at, where);
       return undefined;
     }
     return cloneShapeStyle(style);
   }
   if (!isRecord(value)) {
-    ctx.diag("VALUE_INVALID", `${where} must be a shape style patch or reference.`, at);
+    ctx.diag("VALUE_INVALID", `${where} must be a shape style patch or reference.`, at, where);
     return undefined;
   }
   let out: NormalizedShapeStyle = {};
@@ -219,12 +215,12 @@ function namedShapeStyle(ctx: AuthorThemeContext, value: unknown, where: string,
   const ref = refInfo(value);
   if (ref) {
     if (ref.themeId !== ctx.definition.id || ref.group !== "shapeStyles") {
-      ctx.diag("VALUE_INVALID", `${where} requires a same-theme shape style reference.`, at);
+      ctx.diag("VALUE_INVALID", `${where} requires a same-theme shape style reference.`, at, where);
       return undefined;
     }
     const style = ctx.shapeStyles.get(ref.key);
     if (!style) {
-      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown shape style ${JSON.stringify(ref.key)}.`, at);
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown shape style ${JSON.stringify(ref.key)}.`, at, where);
       return undefined;
     }
     return cloneShapeStyle(style);
@@ -232,12 +228,12 @@ function namedShapeStyle(ctx: AuthorThemeContext, value: unknown, where: string,
   if (typeof value === "string" && mode === "theme") {
     const style = ctx.shapeStyles.get(value);
     if (!style) {
-      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown shape style ${JSON.stringify(value)}.`, at);
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown shape style ${JSON.stringify(value)}.`, at, where);
       return undefined;
     }
     return cloneShapeStyle(style);
   }
-  ctx.diag("VALUE_INVALID", `${where} requires a same-theme shape style reference.`, at);
+  ctx.diag("VALUE_INVALID", `${where} requires a same-theme shape style reference.`, at, where);
   return undefined;
 }
 
@@ -264,37 +260,37 @@ function parseTableStyle(ctx: AuthorThemeContext, input: Record<string, unknown>
   reportUnknownKeys(ctx, input, TABLE_KEYS, where, at);
   const out = neutralTableStyle();
   if (input.header !== undefined) {
-    if (!isRecord(input.header)) ctx.diag("VALUE_INVALID", `${where}.header must be an object.`, at);
+    if (!isRecord(input.header)) ctx.diag("VALUE_INVALID", `${where}.header must be an object.`, at, where);
     else {
-      reportUnknownKeys(ctx, input.header, ["fill", "text"], `${where}.header`, at);
+      reportUnknownKeys(ctx, input.header, ["fill", "textStyle"], `${where}.header`, at);
       if (input.header.fill !== undefined) {
         const fill = normalizeFillIn(ctx, input.header.fill, `${where}.header.fill`, mode, at);
         if (fill !== undefined) out.headerFill = fill;
       }
-      if (input.header.text !== undefined) {
+      if (input.header.textStyle !== undefined) {
         const fallback = completeRole(ctx.theme.type[out.headerRoleKey] ?? { ...neutralBaseline(), color: "#ffffff" });
-        out.headerRoleKey = ctx.registerRole(tableRole(ctx, input.header.text, fallback, `${where}.header.text`, mode, at));
+        out.headerRoleKey = ctx.registerRole(tableRole(ctx, input.header.textStyle, fallback, `${where}.header.textStyle`, mode, at));
       }
     }
   }
   if (input.body !== undefined) {
-    if (!isRecord(input.body)) ctx.diag("VALUE_INVALID", `${where}.body must be an object.`, at);
+    if (!isRecord(input.body)) ctx.diag("VALUE_INVALID", `${where}.body must be an object.`, at, where);
     else {
-      reportUnknownKeys(ctx, input.body, ["fill", "text", "stripeFill", "stripeRows"], `${where}.body`, at);
+      reportUnknownKeys(ctx, input.body, ["fill", "textStyle", "stripeFill", "stripeRows"], `${where}.body`, at);
       if (input.body.fill !== undefined) {
         const fill = normalizeFillIn(ctx, input.body.fill, `${where}.body.fill`, mode, at);
         if (fill !== undefined) out.bodyFill = fill;
       }
-      if (input.body.text !== undefined) {
+      if (input.body.textStyle !== undefined) {
         const fallback = completeRole(ctx.theme.type[out.bodyRoleKey] ?? neutralBaseline());
-        out.bodyRoleKey = ctx.registerRole(tableRole(ctx, input.body.text, fallback, `${where}.body.text`, mode, at));
+        out.bodyRoleKey = ctx.registerRole(tableRole(ctx, input.body.textStyle, fallback, `${where}.body.textStyle`, mode, at));
       }
       if (input.body.stripeFill !== undefined) {
         const fill = normalizeFillIn(ctx, input.body.stripeFill, `${where}.body.stripeFill`, mode, at);
         if (fill !== undefined) out.stripeFill = fill;
       }
       if (input.body.stripeRows !== undefined) {
-        if (typeof input.body.stripeRows !== "boolean") ctx.diag("VALUE_INVALID", `${where}.body.stripeRows must be a boolean.`, at);
+        if (typeof input.body.stripeRows !== "boolean") ctx.diag("VALUE_INVALID", `${where}.body.stripeRows must be a boolean.`, at, where);
         else out.stripeRows = input.body.stripeRows;
       }
     }
@@ -314,12 +310,12 @@ function namedTableStyle(ctx: AuthorThemeContext, value: unknown, where: string,
   const ref = refInfo(value);
   if (ref) {
     if (ref.themeId !== ctx.definition.id || ref.group !== "tableStyles") {
-      ctx.diag("VALUE_INVALID", `${where} requires a same-theme table style reference.`, at);
+      ctx.diag("VALUE_INVALID", `${where} requires a same-theme table style reference.`, at, where);
       return undefined;
     }
     const style = ctx.tableStyles.get(ref.key);
     if (!style) {
-      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown table style ${JSON.stringify(ref.key)}.`, at);
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown table style ${JSON.stringify(ref.key)}.`, at, where);
       return undefined;
     }
     return cloneTableStyle(style);
@@ -327,12 +323,12 @@ function namedTableStyle(ctx: AuthorThemeContext, value: unknown, where: string,
   if (typeof value === "string" && mode === "theme") {
     const style = ctx.tableStyles.get(value);
     if (!style) {
-      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown table style ${JSON.stringify(value)}.`, at);
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown table style ${JSON.stringify(value)}.`, at, where);
       return undefined;
     }
     return cloneTableStyle(style);
   }
-  ctx.diag("VALUE_INVALID", `${where} requires a same-theme table style reference.`, at);
+  ctx.diag("VALUE_INVALID", `${where} requires a same-theme table style reference.`, at, where);
   return undefined;
 }
 
@@ -341,7 +337,7 @@ export function resolveTableStyleIn(ctx: AuthorThemeContext, value: unknown, whe
   const ref = refInfo(value);
   if (ref) return namedTableStyle(ctx, value, where, mode, at);
   if (!isRecord(value)) {
-    ctx.diag("VALUE_INVALID", `${where} must be a table style patch or reference.`, at);
+    ctx.diag("VALUE_INVALID", `${where} must be a table style patch or reference.`, at, where);
     return undefined;
   }
   let out = neutralTableStyle();
@@ -380,12 +376,12 @@ function namedChartStyle(ctx: AuthorThemeContext, value: unknown, where: string,
   const ref = refInfo(value);
   if (ref) {
     if (ref.themeId !== ctx.definition.id || ref.group !== "chartStyles") {
-      ctx.diag("VALUE_INVALID", `${where} requires a same-theme chart style reference.`, at);
+      ctx.diag("VALUE_INVALID", `${where} requires a same-theme chart style reference.`, at, where);
       return undefined;
     }
     const style = ctx.chartStyles.get(ref.key);
     if (!style) {
-      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown chart style ${JSON.stringify(ref.key)}.`, at);
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown chart style ${JSON.stringify(ref.key)}.`, at, where);
       return undefined;
     }
     return cloneChartStyle(style);
@@ -393,12 +389,12 @@ function namedChartStyle(ctx: AuthorThemeContext, value: unknown, where: string,
   if (typeof value === "string" && mode === "theme") {
     const style = ctx.chartStyles.get(value);
     if (!style) {
-      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown chart style ${JSON.stringify(value)}.`, at);
+      ctx.diag("THEME_UNKNOWN_ROLE", `${where} references unknown chart style ${JSON.stringify(value)}.`, at, where);
       return undefined;
     }
     return cloneChartStyle(style);
   }
-  ctx.diag("VALUE_INVALID", `${where} requires a same-theme chart style reference.`, at);
+  ctx.diag("VALUE_INVALID", `${where} requires a same-theme chart style reference.`, at, where);
   return undefined;
 }
 
@@ -407,14 +403,14 @@ export function resolveChartStyleIn(ctx: AuthorThemeContext, value: unknown, whe
   const ref = refInfo(value);
   if (ref) return namedChartStyle(ctx, value, where, mode, at);
   if (!isRecord(value)) {
-    ctx.diag("VALUE_INVALID", `${where} must be a chart style patch or reference.`, at);
+    ctx.diag("VALUE_INVALID", `${where} must be a chart style patch or reference.`, at, where);
     return undefined;
   }
   const out: NormalizedChartStyle = value.base !== undefined
     ? namedChartStyle(ctx, value.base, `${where}.base`, mode, at) ?? defaultChartStyle()
     : defaultChartStyle();
   if (value.palette !== undefined) {
-    if (!Array.isArray(value.palette) || value.palette.length === 0) ctx.diag("VALUE_INVALID", `${where}.palette must be a non-empty color array.`, at);
+    if (!Array.isArray(value.palette) || value.palette.length === 0) ctx.diag("VALUE_INVALID", `${where}.palette must be a non-empty color array.`, at, where);
     else {
       const palette: string[] = [];
       for (let index = 0; index < value.palette.length; index++) {
@@ -438,7 +434,7 @@ export function resolveChartStyleIn(ctx: AuthorThemeContext, value: unknown, whe
   }
   const parseSurface = (raw: unknown, label: string): NormalizedChartSurface | undefined => {
     if (!isRecord(raw)) {
-      ctx.diag("VALUE_INVALID", `${where}.${label} must be an object.`, at);
+      ctx.diag("VALUE_INVALID", `${where}.${label} must be an object.`, at, where);
       return undefined;
     }
     reportUnknownKeys(ctx, raw, ["fill", "stroke", "boxShadow"], `${where}.${label}`, at);
@@ -466,7 +462,7 @@ export function resolveChartStyleIn(ctx: AuthorThemeContext, value: unknown, whe
     if (surface) out.plotArea = surface;
   }
   if (value.grid !== undefined) {
-    if (!isRecord(value.grid)) ctx.diag("VALUE_INVALID", `${where}.grid must be an object.`, at);
+    if (!isRecord(value.grid)) ctx.diag("VALUE_INVALID", `${where}.grid must be an object.`, at, where);
     else {
       reportUnknownKeys(ctx, value.grid, ["color", "width", "dasharray", "visible"], `${where}.grid`, at);
       if (value.grid.color !== undefined) {
@@ -478,30 +474,30 @@ export function resolveChartStyleIn(ctx: AuthorThemeContext, value: unknown, whe
         if (width !== undefined) out.gridWidth = width;
       }
       if (value.grid.dasharray !== undefined) {
-        if (typeof value.grid.dasharray !== "string" || !isValidDasharray(value.grid.dasharray)) ctx.diag("VALUE_INVALID", `${where}.grid.dasharray must be an OOXML preset or numeric dash/gap lengths such as "8 5".`, at);
+        if (typeof value.grid.dasharray !== "string" || !isValidDasharray(value.grid.dasharray)) ctx.diag("VALUE_INVALID", `${where}.grid.dasharray must be an OOXML preset or numeric dash/gap lengths such as "8 5".`, at, where);
         else out.gridDasharray = value.grid.dasharray;
       }
       if (value.grid.visible !== undefined) {
-        if (typeof value.grid.visible !== "boolean") ctx.diag("VALUE_INVALID", `${where}.grid.visible must be a boolean.`, at);
+        if (typeof value.grid.visible !== "boolean") ctx.diag("VALUE_INVALID", `${where}.grid.visible must be a boolean.`, at, where);
         else out.gridVisible = value.grid.visible;
       }
     }
   }
   if (value.axes !== undefined) {
-    if (!isRecord(value.axes)) ctx.diag("VALUE_INVALID", `${where}.axes must be an object.`, at);
+    if (!isRecord(value.axes)) ctx.diag("VALUE_INVALID", `${where}.axes must be an object.`, at, where);
     else {
       reportUnknownKeys(ctx, value.axes, ["category", "value"], `${where}.axes`, at);
       for (const axisName of ["category", "value"] as const) {
         const raw = value.axes[axisName];
         if (raw === undefined) continue;
         if (!isRecord(raw)) {
-          ctx.diag("VALUE_INVALID", `${where}.axes.${axisName} must be an object.`, at);
+          ctx.diag("VALUE_INVALID", `${where}.axes.${axisName} must be an object.`, at, where);
           continue;
         }
         reportUnknownKeys(ctx, raw, ["visible", "line", "ticks"], `${where}.axes.${axisName}`, at);
         const axis = out.axes[axisName];
         if (raw.visible !== undefined) {
-          if (typeof raw.visible !== "boolean") ctx.diag("VALUE_INVALID", `${where}.axes.${axisName}.visible must be a boolean.`, at);
+          if (typeof raw.visible !== "boolean") ctx.diag("VALUE_INVALID", `${where}.axes.${axisName}.visible must be a boolean.`, at, where);
           else axis.visible = raw.visible;
         }
         if (raw.line !== undefined) {
@@ -509,14 +505,14 @@ export function resolveChartStyleIn(ctx: AuthorThemeContext, value: unknown, whe
           if (line !== undefined) axis.line = line;
         }
         if (raw.ticks !== undefined) {
-          if (raw.ticks !== "none" && raw.ticks !== "outside" && raw.ticks !== "inside") ctx.diag("VALUE_INVALID", `${where}.axes.${axisName}.ticks must be none, outside, or inside.`, at);
+          if (raw.ticks !== "none" && raw.ticks !== "outside" && raw.ticks !== "inside") ctx.diag("VALUE_INVALID", `${where}.axes.${axisName}.ticks must be none, outside, or inside.`, at, where);
           else axis.ticks = raw.ticks;
         }
       }
     }
   }
   if (value.series !== undefined) {
-    if (!isRecord(value.series)) ctx.diag("VALUE_INVALID", `${where}.series must be an object.`, at);
+    if (!isRecord(value.series)) ctx.diag("VALUE_INVALID", `${where}.series must be an object.`, at, where);
     else {
       reportUnknownKeys(ctx, value.series, ["fill", "stroke", "lineWidth", "dasharray", "gapWidth", "overlap", "marker"], `${where}.series`, at);
       if (value.series.fill !== undefined) {
@@ -532,28 +528,28 @@ export function resolveChartStyleIn(ctx: AuthorThemeContext, value: unknown, whe
         if (width !== undefined) out.series.lineWidth = width;
       }
       if (value.series.dasharray !== undefined) {
-        if (typeof value.series.dasharray !== "string" || !isValidDasharray(value.series.dasharray)) ctx.diag("VALUE_INVALID", `${where}.series.dasharray must be an OOXML preset or numeric dash/gap lengths such as "8 5".`, at);
+        if (typeof value.series.dasharray !== "string" || !isValidDasharray(value.series.dasharray)) ctx.diag("VALUE_INVALID", `${where}.series.dasharray must be an OOXML preset or numeric dash/gap lengths such as "8 5".`, at, where);
         else out.series.dasharray = value.series.dasharray;
       }
       if (value.series.gapWidth !== undefined) {
-        if (!isFiniteNumber(value.series.gapWidth) || value.series.gapWidth < 0 || value.series.gapWidth > 500) ctx.diag("VALUE_INVALID", `${where}.series.gapWidth must be between 0 and 500.`, at);
+        if (!isFiniteNumber(value.series.gapWidth) || value.series.gapWidth < 0 || value.series.gapWidth > 500) ctx.diag("VALUE_INVALID", `${where}.series.gapWidth must be between 0 and 500.`, at, where);
         else out.series.gapWidth = value.series.gapWidth;
       }
       if (value.series.overlap !== undefined) {
-        if (!isFiniteNumber(value.series.overlap) || value.series.overlap < -100 || value.series.overlap > 100) ctx.diag("VALUE_INVALID", `${where}.series.overlap must be between -100 and 100.`, at);
+        if (!isFiniteNumber(value.series.overlap) || value.series.overlap < -100 || value.series.overlap > 100) ctx.diag("VALUE_INVALID", `${where}.series.overlap must be between -100 and 100.`, at, where);
         else out.series.overlap = value.series.overlap;
       }
       if (value.series.marker !== undefined) {
-        if (!isRecord(value.series.marker)) ctx.diag("VALUE_INVALID", `${where}.series.marker must be an object.`, at);
+        if (!isRecord(value.series.marker)) ctx.diag("VALUE_INVALID", `${where}.series.marker must be an object.`, at, where);
         else {
           reportUnknownKeys(ctx, value.series.marker, ["symbol", "size"], `${where}.series.marker`, at);
           if (value.series.marker.symbol !== undefined) {
             const symbol = value.series.marker.symbol;
-            if (symbol !== "circle" && symbol !== "square" && symbol !== "diamond" && symbol !== "triangle" && symbol !== "none") ctx.diag("VALUE_INVALID", `${where}.series.marker.symbol is invalid.`, at);
+            if (symbol !== "circle" && symbol !== "square" && symbol !== "diamond" && symbol !== "triangle" && symbol !== "none") ctx.diag("VALUE_INVALID", `${where}.series.marker.symbol is invalid.`, at, where);
             else out.series.markerSymbol = symbol;
           }
           if (value.series.marker.size !== undefined) {
-            if (!isFiniteNumber(value.series.marker.size) || value.series.marker.size < 2 || value.series.marker.size > 72) ctx.diag("VALUE_INVALID", `${where}.series.marker.size must be between 2 and 72.`, at);
+            if (!isFiniteNumber(value.series.marker.size) || value.series.marker.size < 2 || value.series.marker.size > 72) ctx.diag("VALUE_INVALID", `${where}.series.marker.size must be between 2 and 72.`, at, where);
             else out.series.markerSize = value.series.marker.size;
           }
         }
@@ -561,23 +557,23 @@ export function resolveChartStyleIn(ctx: AuthorThemeContext, value: unknown, whe
     }
   }
   if (value.dataLabels !== undefined) {
-    if (!isRecord(value.dataLabels)) ctx.diag("VALUE_INVALID", `${where}.dataLabels must be an object.`, at);
+    if (!isRecord(value.dataLabels)) ctx.diag("VALUE_INVALID", `${where}.dataLabels must be an object.`, at, where);
     else {
       reportUnknownKeys(ctx, value.dataLabels, ["position", "showValue", "showCategoryName", "showSeriesName", "showPercent", "showBubbleSize", "numberFormat"], `${where}.dataLabels`, at);
       if (value.dataLabels.position !== undefined) {
         const position = value.dataLabels.position;
-        if (position !== "outEnd" && position !== "inEnd" && position !== "center" && position !== "insideBase" && position !== "t") ctx.diag("VALUE_INVALID", `${where}.dataLabels.position is invalid.`, at);
+        if (position !== "outEnd" && position !== "inEnd" && position !== "center" && position !== "insideBase" && position !== "t") ctx.diag("VALUE_INVALID", `${where}.dataLabels.position is invalid.`, at, where);
         else out.dataLabels.position = position;
       }
       for (const key of ["showValue", "showCategoryName", "showSeriesName", "showPercent", "showBubbleSize"] as const) {
         if (value.dataLabels[key] !== undefined) {
-          if (typeof value.dataLabels[key] !== "boolean") ctx.diag("VALUE_INVALID", `${where}.dataLabels.${key} must be a boolean.`, at);
+          if (typeof value.dataLabels[key] !== "boolean") ctx.diag("VALUE_INVALID", `${where}.dataLabels.${key} must be a boolean.`, at, where);
           else out.dataLabels[key] = value.dataLabels[key];
         }
       }
       if (value.dataLabels.numberFormat !== undefined) {
         const format = value.dataLabels.numberFormat;
-        if (format !== "number" && format !== "percent" && format !== "integer") ctx.diag("VALUE_INVALID", `${where}.dataLabels.numberFormat is invalid.`, at);
+        if (format !== "number" && format !== "percent" && format !== "integer") ctx.diag("VALUE_INVALID", `${where}.dataLabels.numberFormat is invalid.`, at, where);
         else out.dataLabels.numberFormat = format;
       }
     }
@@ -585,4 +581,3 @@ export function resolveChartStyleIn(ctx: AuthorThemeContext, value: unknown, whe
   reportUnknownKeys(ctx, value, CHART_KEYS, where, at);
   return out;
 }
-

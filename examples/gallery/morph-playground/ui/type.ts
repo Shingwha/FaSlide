@@ -34,7 +34,7 @@ export function typeNode(theme: DeckTheme, options: TypeNodeOptions) {
     frame: options.frame,
     text: options.text,
     ...(options.textAlign !== undefined ? { textAlign: options.textAlign } : {}),
-    style: {
+    textStyle: {
       base,
       fontSize: options.fontSize,
       lineHeight: options.lineHeight ?? 1.0,

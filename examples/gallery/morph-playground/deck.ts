@@ -1,4 +1,4 @@
-import { Presentation, Section } from "@faslide/sdk";
+import { definePresentation, defineSection } from "@faslide/sdk";
 import theme from "./theme";
 import { coverSlide } from "./pages/01-cover";
 import { circleSlide } from "./pages/02-circle";
@@ -16,14 +16,14 @@ import { orderSlide } from "./pages/13-order";
 import { nextSlide } from "./pages/14-next";
 import { growSlide } from "./pages/15-grow";
 
-export default Presentation({
+export default definePresentation({
   title: "MORPH · 圆 方 色 字 · 词 句 · 聚散成页",
   subject: "Fifteen-frame Morph study in three acts of five",
   language: "zh-CN",
   theme,
   size: { width: 1280, height: 720 },
   sections: [
-    Section({
+    defineSection({
       id: "morph-study",
       title: "MORPH / 平滑",
       slides: [

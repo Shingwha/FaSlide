@@ -33,13 +33,14 @@ describe("native chart authoring and export", () => {
   it("preserves theme and local palettes and honors an explicit series color", async () => {
     const palette = ["#2447FF", "#FF5C5C", "#00A878", "#F4B400"];
     const adapted = ["#AA2200", "#007755", "#2244CC"];
-    const theme = S.Theme({
+    const theme = S.defineTheme({
+  id: "native-charts-test",
       colors: { ...COLORS },
       chartStyles: { light: { palette, label: { color: "#1F2937", fontSize: 16 } } },
       chartPalettes: { categorical: adapted as any },
     });
     const local: S.ChartStyleInput = {
-      palette: theme.chartPalettes.categorical,
+      palette: palette.map((color) => color as `#${string}`),
       fontFamily: theme.fonts.heading,
       label: { color: theme.colors.text, fontSize: 15 },
     };
@@ -50,25 +51,29 @@ describe("native chart authoring and export", () => {
       S.chart({ id: "local-donut", type: "doughnut", categories, series: [{ name: "Share", values }], style: local, showDataLabels: true, frame: [310, 20, 280, 180] }),
       S.chart({ id: "local-column", type: "column", categories, series: [{ name: "Score", values: [3, 5, 2, 4] }], style: local, frame: [600, 20, 280, 180] }),
       S.chart({ id: "explicit-donut", type: "doughnut", categories, series: [{ name: "Share", values, color: theme.colors.accent }], style: theme.chartStyles.light, frame: [890, 20, 280, 180] }),
+      S.chart({ id: "default-donut", type: "doughnut", categories, series: [{ name: "Share", values }], showDataLabels: true, frame: [20, 220, 280, 180] }),
     ]);
     const byId = new Map((result.scene.pages[0]!.nodes as any[]).map((node) => [node.id, node]));
     const lowerPalette = palette.map((color) => color.toLowerCase());
     const lowerAdapted = adapted.map((color) => color.toLowerCase());
     expect(byId.get("theme-donut").chart.sliceColors).toEqual(lowerPalette);
-    expect(byId.get("local-donut").chart.sliceColors).toEqual([...lowerAdapted, lowerAdapted[0]]);
+    expect(byId.get("local-donut").chart.sliceColors).toEqual(lowerPalette);
     expect(byId.get("explicit-donut").chart.sliceColors).toEqual(Array(4).fill(COLORS.accent.toLowerCase()));
+    expect(byId.get("default-donut").chart.sliceColors).toEqual([...lowerAdapted, lowerAdapted[0]]);
     const column = byId.get("local-column").chart;
-    expect(column.series[0].color).toBe("#aa2200");
+    expect(column.series[0].color).toBe("#2447ff");
     expect(column.style).toMatchObject({ fontStack: "heading", labelColor: "#111827", labelSize: 15 });
 
     expect(piePointColors(chartXml(zip, 1))).toEqual(lowerPalette);
-    expect(piePointColors(chartXml(zip, 2))).toEqual([...lowerAdapted, lowerAdapted[0]]);
-    expect(chartXml(zip, 3)).toMatch(/<c:barChart>.*<c:spPr><a:solidFill><a:srgbClr val="AA2200"\/>/s);
+    expect(piePointColors(chartXml(zip, 2))).toEqual(lowerPalette);
+    expect(chartXml(zip, 3)).toMatch(/<c:barChart>.*<c:spPr><a:solidFill><a:srgbClr val="2447FF"\/>/s);
     expect(piePointColors(chartXml(zip, 4))).toEqual(Array(4).fill("#8a4b0f"));
+    expect(piePointColors(chartXml(zip, 5))).toEqual([...lowerAdapted, lowerAdapted[0]]);
   });
 
   it("resolves complete chart text roles, plain role patches, fonts, and legend colors consistently", async () => {
-    const styleTheme = S.Theme({
+    const styleTheme = S.defineTheme({
+  id: "native-charts-test-1",
       colors: { ...COLORS, text: "#223344", accent: "#AA2200" },
       fonts: { heading: "Source Han Serif CN", body: "MiSans" },
       chartStyles: {
@@ -137,7 +142,8 @@ describe("native chart authoring and export", () => {
   });
 
   it("writes percentage labels for circular charts and formatted custom waterfall labels", async () => {
-    const theme = S.Theme({ colors: { ...COLORS } });
+    const theme = S.defineTheme({
+  id: "native-charts-test-2", colors: { ...COLORS } });
     const { zip } = await exportZip(theme, [
       S.chart({ id: "percent-donut", type: "doughnut", categories: ["One", "Two", "Three"], series: [{ name: "Share", values: [0.38, 0.42, 0.2] }], showDataLabels: true, yAxis: { numberFormat: "percent" }, frame: [20, 20, 280, 220] }),
       S.chart({ id: "waterfall-percent", type: "waterfall", categories: ["Growth", "More", "Drop"], series: [{ name: "Net", values: [0.25, 0.1, -0.05] }], showDataLabels: true, yAxis: { numberFormat: "percent" }, frame: [320, 20, 360, 240] }),
@@ -158,7 +164,8 @@ describe("native chart authoring and export", () => {
   });
 
   it("exports treemap and sunburst as deterministic native ChartEx with embedded hierarchy workbooks", async () => {
-    const theme = S.Theme({
+    const theme = S.defineTheme({
+  id: "native-charts-test-3",
       colors: { ...COLORS },
       chartStyles: { brand: { palette: ["#2563EB", "#F59E0B", "#10B981"], label: { fontSize: 14 } } },
     });
@@ -168,9 +175,9 @@ describe("native chart authoring and export", () => {
       { name: "South", children: [{ name: "Guangzhou", value: 15 }] },
     ] }];
     const children: S.AuthorNode[] = [
-      S.chart({ id: "tree", type: "treemap", nodes, name: "Revenue", title: "Regional revenue", style: theme.chartStyles.brand, frame: [30, 30, 500, 300] }),
+      S.chart({ id: "tree", type: "treemap", nodes, seriesName: "Revenue", title: "Regional revenue", style: theme.chartStyles.brand, frame: [30, 30, 500, 300] }),
       S.chart({ id: "column", type: "column", categories: ["A", "B"], series: [{ name: "Income", values: [1, 2] }], frame: [550, 30, 260, 180] }),
-      S.chart({ id: "sun", type: "sunburst", nodes, name: "Revenue", title: "Regional revenue", style: theme.chartStyles.brand, frame: [560, 240, 360, 300] }),
+      S.chart({ id: "sun", type: "sunburst", nodes, seriesName: "Revenue", title: "Regional revenue", style: theme.chartStyles.brand, frame: [560, 240, 360, 300] }),
     ];
     const first = await exportZip(theme, children);
     const second = await exportZip(theme, children);
@@ -221,7 +228,8 @@ describe("native chart authoring and export", () => {
   });
 
   it("writes radar series without the invalid smooth element", async () => {
-    const theme = S.Theme({ colors: { ...COLORS } });
+    const theme = S.defineTheme({
+  id: "native-charts-test-4", colors: { ...COLORS } });
     const { zip } = await exportZip(theme, [
       S.chart({ id: "radar", type: "radar", categories: ["A", "B", "C"], series: [{ name: "One", values: [2, 4, 3] }], radarStyle: "marker", frame: [20, 20, 360, 280] }),
     ]);
@@ -229,7 +237,8 @@ describe("native chart authoring and export", () => {
   });
 
   it("fills area series without an outline and strokes only the top edge with a hidden companion line", async () => {
-    const theme = S.Theme({ colors: { ...COLORS } });
+    const theme = S.defineTheme({
+  id: "native-charts-test-5", colors: { ...COLORS } });
     const { zip } = await exportZip(theme, [
       S.chart({ id: "area", type: "area", categories: ["A", "B", "C"], series: [
         { name: "One", values: [1, 3, 2] },
@@ -261,7 +270,8 @@ describe("native chart authoring and export", () => {
   });
 
   it("guards chart-type-specific data label positions and maps semantic names", async () => {
-    const theme = S.Theme({
+    const theme = S.defineTheme({
+  id: "native-charts-test-6",
       colors: { ...COLORS },
       chartStyles: { unsafe: { dataLabels: { position: "outEnd" } } },
     });
@@ -302,14 +312,15 @@ describe("native chart authoring and export", () => {
   });
 
   it("rolls up hierarchy levels and rejects malformed trees", async () => {
-    const theme = S.Theme({ colors: { ...COLORS } });
+    const theme = S.defineTheme({
+  id: "native-charts-test-7", colors: { ...COLORS } });
     const nodes = [{ name: "Company", children: [
       { name: "East", children: [{ name: "Shanghai", value: 20 }, { name: "Hangzhou", value: 25 }] },
       { name: "North", value: 30 },
       { name: "South", children: [{ name: "Guangzhou", value: 15 }] },
     ] }];
     const rolled = await compileOk(theme, [
-      S.chart({ id: "rolled", type: "treemap", nodes, name: "Revenue", maxDepth: 2, showDataLabels: false, frame: [20, 20, 400, 240] }),
+      S.chart({ id: "rolled", type: "treemap", nodes, seriesName: "Revenue", maxDepth: 2, showDataLabels: false, frame: [20, 20, 400, 240] }),
     ], { fonts });
     const out = rolled.scene.pages[0]!.nodes[0] as any;
     expect(out.chart.depth).toBe(2);
@@ -332,7 +343,7 @@ describe("native chart authoring and export", () => {
         maxDepth: 0,
       }),
     ]), { fonts });
-    expect(invalid.diagnostics.map((item) => [item.code, item.nodeId, item.details?.field, item.details?.id])).toEqual([
+    expect(invalid.diagnostics.map((item) => [item.code, item.locator?.nodeId, item.details?.field, item.details?.id])).toEqual([
       ["CHART_INVALID_DATA", "bad", "nodes", "dup"],
       ["CHART_INVALID_DATA", "bad", "maxDepth", undefined],
       ["CHART_INVALID_DATA", "bad", "nodes", undefined],

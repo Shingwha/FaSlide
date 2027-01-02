@@ -1,4 +1,4 @@
-import type { AuthorChild, AuthorChildren, ColorValue } from "@faslide/sdk";
+import type { AuthorChild, ColorValue } from "@faslide/sdk";
 import { TAU, type Vec3 } from "./math";
 import { cameraPoint, type Camera } from "./projection";
 import { renderDots, renderPolyline, type Dot3D } from "./render";
@@ -21,7 +21,7 @@ function orbitPoint(center: Vec3, radius: number, angle: number): Vec3 {
   };
 }
 
-export function renderOrbits({ id, center, camera, orbits, color = "#0B0B0B", lineColor = "#777777", lineOpacity = 0.42, dotOpacity = 0.9 }: { id: string; center: Vec3; camera: Camera; orbits: readonly OrbitSpec[]; color?: ColorValue; lineColor?: ColorValue; lineOpacity?: number; dotOpacity?: number }): AuthorChildren {
+export function renderOrbits({ id, center, camera, orbits, color = "#0B0B0B", lineColor = "#777777", lineOpacity = 0.42, dotOpacity = 0.9 }: { id: string; center: Vec3; camera: Camera; orbits: readonly OrbitSpec[]; color?: ColorValue; lineColor?: ColorValue; lineOpacity?: number; dotOpacity?: number }): AuthorChild {
   const viewCamera: Camera = {
     scale: camera.scale,
     centerX: camera.centerX,

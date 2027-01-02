@@ -1,10 +1,10 @@
-import { Slide, paragraph, rect, span } from "@faslide/sdk";
+import { defineSlide, paragraph, rect, span } from "@faslide/sdk";
 import theme from "../theme";
 import { castNode } from "../ui/cast";
 import { typeNode } from "../ui/type";
 
 export function morphSlide() {
-  return Slide({
+  return defineSlide({
     id: "morph",
     transition: { effect: "morph", duration: 1500, by: "character" },
     notes:

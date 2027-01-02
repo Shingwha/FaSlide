@@ -1,4 +1,4 @@
-import { group, type AnimationSpec, type AuthorChildren, type AuthorNode } from "@faslide/sdk";
+import { group, type AnimationSpec, type AuthorChild, type AuthorNode } from "@faslide/sdk";
 
 function stripAnimations(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(stripAnimations);
@@ -57,7 +57,7 @@ export function logicalGroup({
 }: {
   id: string;
   frame: [number, number, number, number];
-  children: AuthorChildren;
+  children: AuthorChild;
   animation?: AnimationSpec;
 }): AuthorNode {
   const [x, y] = frame;
@@ -65,6 +65,6 @@ export function logicalGroup({
     id,
     frame,
     ...(animation ? { animation } : {}),
-    children: stripAnimations(localizeNode(children, x, y)) as AuthorChildren,
+    children: stripAnimations(localizeNode(children, x, y)) as AuthorChild,
   });
 }

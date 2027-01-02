@@ -10,9 +10,8 @@ import {
   type ThemePalette,
   type TypeStyleDef,
 } from "@faslide/ir";
-import { diagnostic, type Diagnostic } from "@faslide/contracts";
+import { DEFAULT_THEME_PARTS, diagnostic, type Diagnostic, type DiagnosticLocator } from "@faslide/contracts";
 import type { ThemeDefinition } from "@faslide/sdk";
-import { DEFAULT_THEME_PARTS } from "@faslide/sdk/theme-defaults";
 
 import {
   IDENTIFIER_RE,
@@ -23,6 +22,8 @@ import {
   isRecord,
   neutralBaseline,
   normalizedHex,
+  own,
+  refInfo,
   registerRoleIn,
   reportUnknownKeys,
   resolveColorIn,
@@ -64,53 +65,70 @@ function themeMaterializationBaseline(ctx: AuthorThemeContext): CompleteTypeStyl
   };
 }
 
+/** Explicit base target of a style definition, if any. */
+function styleDependency(value: unknown, group: string, allowAlias: boolean): string | undefined {
+  const ref = refInfo(value);
+  if (ref) return allowAlias && ref.group === group ? ref.key : undefined;
+  if (typeof value === "string") return allowAlias ? value : undefined;
+  if (isRecord(value) && value.base !== undefined) {
+    const baseRef = refInfo(value.base);
+    if (baseRef) return baseRef.group === group ? baseRef.key : undefined;
+    if (typeof value.base === "string") return value.base;
+  }
+  return undefined;
+}
+
 export function materializeTheme(definition: ThemeDefinition, bag: Diagnostic[]): AuthorThemeContext {
-  const diag: AuthorThemeContext["diag"] = (code, message, where = {}) => {
-    bag.push(diagnostic("error", code, message, where));
+  const diag: AuthorThemeContext["diag"] = (code, message, where = {}, path, info) => {
+    const locator = { ...(where as DiagnosticLocator), ...(path ? { path } : {}) };
+    const hasLocator = Object.keys(locator).length > 0;
+    bag.push(diagnostic("error", code, message, { phase: "authoring", ...(hasLocator ? { locator } : {}), ...(info ?? {}) }));
   };
-  if (!isRecord(definition) || definition.kind !== "theme") diag("THEME_INVALID", "Presentation.theme must be a theme definition.");
+  const fail: AuthorThemeContext["diag"] = (code, message, _where, path, info) => diag(code, message, {}, path, info);
+  if (!isRecord(definition) || definition.kind !== "theme") fail("THEME_INVALID", "Presentation.theme must be a theme definition.", undefined, "theme");
   const raw = (isRecord(definition) ? definition : {}) as Record<string, unknown>;
-  const themeId = typeof raw.id === "string" && raw.id.trim() ? raw.id.trim() : "default";
+  const rawId = raw.id;
+  if (typeof rawId !== "string" || !rawId.trim()) fail("THEME_INVALID", "theme.id must be a non-empty string.", undefined, "theme.id", { received: rawId });
+  const themeId = typeof rawId === "string" && rawId.trim() ? rawId.trim() : "default";
   const themeName = typeof raw.name === "string" && raw.name.trim() ? raw.name.trim() : "Deck theme";
   reportUnknownKeys({ diag }, raw, THEME_ROOT_KEYS, "theme");
 
-  const tokenValues: Record<string, string> = { ...DEFAULT_THEME_PARTS.colors };
+  const inputColors: Record<string, string> = {};
   if (raw.colors !== undefined) {
-    if (!isRecord(raw.colors)) diag("THEME_INVALID_COLOR", "theme.colors must be an object of #RRGGBB values.");
+    if (!isRecord(raw.colors)) fail("THEME_INVALID_COLOR", "theme.colors must be an object of #RRGGBB values.", undefined, "theme.colors", { received: raw.colors });
     else {
       for (const [key, value] of Object.entries(raw.colors)) {
         if (!IDENTIFIER_RE.test(key)) {
-          diag("THEME_INVALID_COLOR", `theme.colors.${key} is not a valid token name.`);
+          fail("THEME_INVALID_COLOR", `theme.colors.${key} is not a valid token name.`, undefined, `theme.colors.${key}`, { received: key });
           continue;
         }
         if (!isStrictHex6(value)) {
-          diag("THEME_INVALID_COLOR", `theme.colors.${key} must be a strict #RRGGBB color.`);
+          fail("THEME_INVALID_COLOR", `theme.colors.${key} must be a strict #RRGGBB color.`, undefined, `theme.colors.${key}`, { received: value, expected: "#RRGGBB" });
           continue;
         }
-        tokenValues[key] = normalizedHex(value);
+        inputColors[key] = normalizedHex(value);
       }
     }
   }
-  const background = tokenValues.background!;
-  const primary = tokenValues.primary!;
-  const states = defaultStateColors(background);
+  const baseColors = { ...DEFAULT_THEME_PARTS.colors, ...inputColors };
+  const states = defaultStateColors(baseColors.background);
+  const accent = inputColors.accent ?? baseColors.primary;
   const tokens: ThemePalette = {
-    ...tokenValues,
-    background,
-    surface: tokenValues.surface!,
-    text: tokenValues.text!,
-    muted: tokenValues.muted!,
-    primary,
-    onPrimary: tokenValues.onPrimary!,
-    accent: tokenValues.accent ?? primary,
-    onAccent: tokenValues.onAccent ?? deriveOnAccent(tokenValues.accent ?? primary),
-    border: tokenValues.border!,
-    positive: tokenValues.positive ?? states.positive,
-    warning: tokenValues.warning ?? states.warning,
-    danger: tokenValues.danger ?? states.danger,
-    info: tokenValues.info ?? states.info,
+    ...baseColors,
+    background: baseColors.background,
+    surface: baseColors.surface,
+    text: baseColors.text,
+    muted: baseColors.muted,
+    primary: baseColors.primary,
+    onPrimary: baseColors.onPrimary,
+    accent,
+    onAccent: inputColors.onAccent ?? deriveOnAccent(accent),
+    border: baseColors.border,
+    positive: inputColors.positive ?? states.positive,
+    warning: inputColors.warning ?? states.warning,
+    danger: inputColors.danger ?? states.danger,
+    info: inputColors.info ?? states.info,
   };
-  for (const [key, value] of Object.entries(tokens)) tokenValues[key] = value;
   const scheme: ColorScheme = { tokens, data: NEUTRAL_CHART_DATA };
   const theme: Theme = {
     name: themeName,
@@ -160,18 +178,19 @@ export function materializeTheme(definition: ThemeDefinition, bag: Diagnostic[])
     ...DEFAULT_THEME_PARTS.fonts,
     ...(isRecord(raw.fonts) ? raw.fonts : {}),
   };
-  if (raw.fonts !== undefined && !isRecord(raw.fonts)) diag("VALUE_INVALID", "theme.fonts must be an object of font definitions.");
+  if (raw.fonts !== undefined && !isRecord(raw.fonts)) fail("VALUE_INVALID", "theme.fonts must be an object of font definitions.", undefined, "theme.fonts", { received: raw.fonts });
   const fontFaces: Record<string, FontFaceDef> = {};
   const fontStacks: Theme["fontStacks"] = Object.create(null) as Theme["fontStacks"];
   for (const [name, value] of Object.entries(fontConfig)) {
+    const path = `theme.fonts.${name}`;
     if (!IDENTIFIER_RE.test(name)) {
-      diag("THEME_UNKNOWN_FONT", `Font role ${JSON.stringify(name)} is not a valid token name.`);
+      fail("THEME_UNKNOWN_FONT", `Font role ${JSON.stringify(name)} is not a valid token name.`, undefined, path, { received: name });
       continue;
     }
     if (typeof value === "string") {
       const meta = findBuiltinFontMeta(value);
       if (!meta) {
-        diag("THEME_UNKNOWN_FONT", `theme.fonts.${name} references unknown library font ${JSON.stringify(value)}.`);
+        fail("THEME_UNKNOWN_FONT", `theme.fonts.${name} references unknown library font ${JSON.stringify(value)}.`, undefined, path, { received: value });
         continue;
       }
       const id = `lib.${meta.file.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9_-]/g, "-")}`;
@@ -179,22 +198,22 @@ export function materializeTheme(definition: ThemeDefinition, bag: Diagnostic[])
       fontStacks[name] = { latin: id, cjk: id };
     } else if (isRecord(value)) {
       const extra = Object.keys(value).filter((key) => key !== "file");
-      if (extra.length) reportUnknownKeys({ diag }, value, ["file"], `theme.fonts.${name}`);
+      if (extra.length) reportUnknownKeys({ diag }, value, ["file"], path);
       const file = typeof value.file === "string" ? value.file.trim() : "";
       const lower = file.toLowerCase();
       if (extra.length === 0 && file && (lower.endsWith(".ttf") || lower.endsWith(".otf"))) {
         if (file.startsWith("/") || /^[A-Za-z]:[\\/]/.test(file) || file.split(/[\\/]/).includes("..")) {
-          diag("ASSET_UNSUPPORTED", `theme.fonts.${name}.file must be a relative path inside the project.`);
+          fail("ASSET_UNSUPPORTED", `theme.fonts.${name}.file must be a relative path inside the project.`, undefined, `${path}.file`, { received: file });
           continue;
         }
         const id = `custom.${name}.${file.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9_-]/g, "-")}`;
         fontFaces[id] ??= { id, family: file.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, ""), weight: 400, style: "normal", format: lower.endsWith(".otf") ? "otf" : "ttf", source: file, embed: true };
         fontStacks[name] = { latin: id, cjk: id };
       } else if (extra.length === 0) {
-        diag("THEME_UNKNOWN_FONT", `theme.fonts.${name}.file must be a non-empty relative .ttf or .otf path.`);
+        fail("THEME_UNKNOWN_FONT", `theme.fonts.${name}.file must be a non-empty relative .ttf or .otf path.`, undefined, `${path}.file`, { received: value.file });
       }
     } else {
-      diag("THEME_UNKNOWN_FONT", `theme.fonts.${name} must be an exact library family name or { file } descriptor.`);
+      fail("THEME_UNKNOWN_FONT", `theme.fonts.${name} must be an exact library family name or { file } descriptor.`, undefined, path, { received: value });
     }
   }
   const baselineMeta = findBuiltinFontMeta("MiSans")!;
@@ -208,16 +227,16 @@ export function materializeTheme(definition: ThemeDefinition, bag: Diagnostic[])
     const bucket = raw[rawKey];
     if (bucket === undefined) continue;
     if (!isRecord(bucket)) {
-      diag("VALUE_INVALID", `theme.${rawKey} must be an object of non-negative finite numbers.`);
+      fail("VALUE_INVALID", `theme.${rawKey} must be an object of non-negative finite numbers.`, undefined, `theme.${rawKey}`, { received: bucket });
       continue;
     }
     for (const [key, value] of Object.entries(bucket)) {
       if (!IDENTIFIER_RE.test(key)) {
-        diag("VALUE_INVALID", `theme.${rawKey}.${key} is not a valid token name.`);
+        fail("VALUE_INVALID", `theme.${rawKey}.${key} is not a valid token name.`, undefined, `theme.${rawKey}.${key}`, { received: key });
         continue;
       }
       if (!isFiniteNumber(value) || value < 0) {
-        diag("VALUE_INVALID", `theme.${rawKey}.${key} must be a non-negative finite number.`);
+        fail("VALUE_INVALID", `theme.${rawKey}.${key} must be a non-negative finite number.`, undefined, `theme.${rawKey}.${key}`, { received: value });
         continue;
       }
       theme[storeKey][key] = value;
@@ -249,12 +268,33 @@ export function materializeTheme(definition: ThemeDefinition, bag: Diagnostic[])
     resolveChartStyle: (value, where, at, mode) => resolveChartStyleIn(ctx, value, where, at, mode),
   };
 
+  if (raw.chartPalettes !== undefined) {
+    if (!isRecord(raw.chartPalettes)) {
+      fail("VALUE_INVALID", "theme.chartPalettes must be an object with a categorical color array.", undefined, "theme.chartPalettes", { received: raw.chartPalettes });
+    } else {
+      reportUnknownKeys({ diag }, raw.chartPalettes, ["categorical"], "theme.chartPalettes");
+      const categorical = raw.chartPalettes.categorical;
+      if (categorical !== undefined) {
+        if (!Array.isArray(categorical) || categorical.length === 0) {
+          fail("VALUE_INVALID", "theme.chartPalettes.categorical must be a non-empty array of colors.", undefined, "theme.chartPalettes.categorical", { received: categorical });
+        } else {
+          const colors: string[] = [];
+          for (let index = 0; index < categorical.length; index++) {
+            const color = resolveColorIn(ctx, categorical[index], `theme.chartPalettes.categorical[${index}]`, "theme");
+            if (color) colors.push(color);
+          }
+          if (colors.length) scheme.data = { ...NEUTRAL_CHART_DATA, categorical: colors };
+        }
+      }
+    }
+  }
+
   if (raw.shadows !== undefined) {
-    if (!isRecord(raw.shadows)) diag("VALUE_INVALID", "theme.shadows must be an object of shadow definitions.");
+    if (!isRecord(raw.shadows)) fail("VALUE_INVALID", "theme.shadows must be an object of shadow definitions.", undefined, "theme.shadows", { received: raw.shadows });
     else {
       for (const [name, value] of Object.entries(raw.shadows)) {
         if (!IDENTIFIER_RE.test(name)) {
-          diag("VALUE_INVALID", `theme.shadows.${name} is not a valid token name.`);
+          fail("VALUE_INVALID", `theme.shadows.${name} is not a valid token name.`, undefined, `theme.shadows.${name}`, { received: name });
           continue;
         }
         const shadow = normalizeShadowIn(ctx, value, `theme.shadows.${name}`, "theme");
@@ -263,50 +303,117 @@ export function materializeTheme(definition: ThemeDefinition, bag: Diagnostic[])
     }
   }
 
-  const textConfig: Record<string, unknown> = { ...DEFAULT_THEME_PARTS.textStyles, ...(isRecord(raw.textStyles) ? raw.textStyles : {}) };
-  if (raw.textStyles !== undefined && !isRecord(raw.textStyles)) diag("VALUE_INVALID", "theme.textStyles must be an object of text styles.");
-  for (const [name, value] of Object.entries(textConfig)) {
-    if (!IDENTIFIER_RE.test(name)) {
-      diag("THEME_INVALID", `theme.textStyles.${name} is not a valid role name.`);
-      continue;
-    }
+  // Seed built-in text/shape styles. User definitions with the same name patch these defaults.
+  for (const [name, value] of Object.entries(DEFAULT_THEME_PARTS.textStyles)) {
     const patch = resolveTextStyleIn(ctx, value, `theme.textStyles.${name}`, undefined, "theme") ?? {};
     const role = applyRolePatch(themeMaterializationBaseline(ctx), patch);
     theme.type[name] = role;
     ctx.textStyles.set(name, role);
   }
+  for (const [name, value] of Object.entries(DEFAULT_THEME_PARTS.shapeStyles)) {
+    ctx.shapeStyles.set(name, resolveShapeStyleIn(ctx, value, `theme.shapeStyles.${name}`, undefined, "theme") ?? {});
+  }
 
-  const shapeConfig: Record<string, unknown> = { ...DEFAULT_THEME_PARTS.shapeStyles, ...(isRecord(raw.shapeStyles) ? raw.shapeStyles : {}) };
-  if (raw.shapeStyles !== undefined && !isRecord(raw.shapeStyles)) diag("VALUE_INVALID", "theme.shapeStyles must be an object of shape styles.");
-  for (const [name, value] of Object.entries(shapeConfig)) {
+  const userText = raw.textStyles;
+  if (userText !== undefined && !isRecord(userText)) fail("VALUE_INVALID", "theme.textStyles must be an object of text styles.", undefined, "theme.textStyles", { received: userText });
+  const textDefs = isRecord(userText) ? userText : {};
+  const resolvedText = new Set<string>();
+  const resolveUserText = (name: string, stack: string[]): void => {
+    const path = `theme.textStyles.${name}`;
+    if (resolvedText.has(name)) return;
+    if (stack.includes(name)) {
+      fail("VALUE_INVALID", `${path}.base creates a circular reference.`, undefined, `${path}.base`, { received: name });
+      resolvedText.add(name);
+      return;
+    }
+    const value = textDefs[name];
+    const dep = styleDependency(value, "textStyles", true);
+    if (dep && own(textDefs, dep)) resolveUserText(dep, [...stack, name]);
+    const alias = typeof value === "string" || !!refInfo(value);
+    const hasBase = isRecord(value) && value.base !== undefined;
+    const patch = resolveTextStyleIn(ctx, value, path, undefined, "theme") ?? {};
+    const baseRole = !alias && !hasBase && ctx.textStyles.has(name) ? ctx.textStyles.get(name)! : themeMaterializationBaseline(ctx);
+    const role = applyRolePatch(baseRole, patch);
+    ctx.textStyles.set(name, role);
+    theme.type[name] = role;
+    resolvedText.add(name);
+  };
+  for (const name of Object.keys(textDefs)) {
     if (!IDENTIFIER_RE.test(name)) {
-      diag("THEME_INVALID", `theme.shapeStyles.${name} is not a valid style name.`);
+      fail("THEME_INVALID", `theme.textStyles.${name} is not a valid role name.`, undefined, `theme.textStyles.${name}`, { received: name });
       continue;
     }
-    const style = resolveShapeStyleIn(ctx, value, `theme.shapeStyles.${name}`, undefined, "theme") ?? {};
+    resolveUserText(name, []);
+  }
+
+  const userShape = raw.shapeStyles;
+  if (userShape !== undefined && !isRecord(userShape)) fail("VALUE_INVALID", "theme.shapeStyles must be an object of shape styles.", undefined, "theme.shapeStyles", { received: userShape });
+  const shapeDefs = isRecord(userShape) ? userShape : {};
+  const resolvedShape = new Set<string>();
+  const resolveUserShape = (name: string, stack: string[]): void => {
+    const path = `theme.shapeStyles.${name}`;
+    if (resolvedShape.has(name)) return;
+    if (stack.includes(name)) {
+      fail("VALUE_INVALID", `${path}.base creates a circular reference.`, undefined, `${path}.base`, { received: name });
+      resolvedShape.add(name);
+      return;
+    }
+    const value = shapeDefs[name];
+    const dep = styleDependency(value, "shapeStyles", false);
+    if (dep && own(shapeDefs, dep)) resolveUserShape(dep, [...stack, name]);
+    const resolved = resolveShapeStyleIn(ctx, value, path, undefined, "theme") ?? {};
+    const alias = !!refInfo(value);
+    const hasBase = isRecord(value) && value.base !== undefined;
+    const prior = ctx.shapeStyles.get(name);
+    const style = !alias && !hasBase && isRecord(value) && prior ? { ...prior, ...resolved } : resolved;
     ctx.shapeStyles.set(name, style);
-  }
-
-  const tableConfig: Record<string, unknown> = { ...DEFAULT_THEME_PARTS.tableStyles, ...(isRecord(raw.tableStyles) ? raw.tableStyles : {}) };
-  if (raw.tableStyles !== undefined && !isRecord(raw.tableStyles)) diag("VALUE_INVALID", "theme.tableStyles must be an object of table styles.");
-  for (const [name, value] of Object.entries(tableConfig)) {
+    resolvedShape.add(name);
+  };
+  for (const name of Object.keys(shapeDefs)) {
     if (!IDENTIFIER_RE.test(name)) {
-      diag("THEME_INVALID", `theme.tableStyles.${name} is not a valid style name.`);
+      fail("THEME_INVALID", `theme.shapeStyles.${name} is not a valid style name.`, undefined, `theme.shapeStyles.${name}`, { received: name });
       continue;
     }
-    ctx.tableStyles.set(name, resolveTableStyleIn(ctx, value, `theme.tableStyles.${name}`, undefined, "theme") ?? neutralTableStyle());
+    resolveUserShape(name, []);
   }
 
-  const chartConfig: Record<string, unknown> = { ...DEFAULT_THEME_PARTS.chartStyles, ...(isRecord(raw.chartStyles) ? raw.chartStyles : {}) };
-  if (raw.chartStyles !== undefined && !isRecord(raw.chartStyles)) diag("VALUE_INVALID", "theme.chartStyles must be an object of chart styles.");
-  for (const [name, value] of Object.entries(chartConfig)) {
-    if (!IDENTIFIER_RE.test(name)) {
-      diag("THEME_INVALID", `theme.chartStyles.${name} is not a valid style name.`);
-      continue;
+  const resolveStyleGroup = (
+    group: "tableStyles" | "chartStyles",
+    resolve: (value: unknown, path: string) => unknown,
+    fallback: () => unknown,
+  ): void => {
+    const rawGroup = raw[group];
+    if (rawGroup !== undefined && !isRecord(rawGroup)) {
+      fail("VALUE_INVALID", `theme.${group} must be an object of style definitions.`, undefined, `theme.${group}`, { received: rawGroup });
     }
-    ctx.chartStyles.set(name, resolveChartStyleIn(ctx, value, `theme.chartStyles.${name}`, undefined, "theme") ?? defaultChartStyle());
-  }
+    const defs = isRecord(rawGroup) ? rawGroup : {};
+    const resolved = new Set<string>();
+    const map = group === "tableStyles" ? ctx.tableStyles : ctx.chartStyles;
+    const run = (name: string, stack: string[]): void => {
+      const path = `theme.${group}.${name}`;
+      if (resolved.has(name)) return;
+      if (stack.includes(name)) {
+        fail("VALUE_INVALID", `${path}.base creates a circular reference.`, undefined, `${path}.base`, { received: name });
+        resolved.add(name);
+        return;
+      }
+      const value = defs[name];
+      const dep = styleDependency(value, group, false);
+      if (dep && own(defs, dep)) run(dep, [...stack, name]);
+      const style = resolve(value, path) ?? fallback();
+      map.set(name, style as never);
+      resolved.add(name);
+    };
+    for (const name of Object.keys(defs)) {
+      if (!IDENTIFIER_RE.test(name)) {
+        fail("THEME_INVALID", `theme.${group}.${name} is not a valid style name.`, undefined, `theme.${group}.${name}`, { received: name });
+        continue;
+      }
+      run(name, []);
+    }
+  };
+  resolveStyleGroup("tableStyles", (value, path) => resolveTableStyleIn(ctx, value, path, undefined, "theme"), neutralTableStyle);
+  resolveStyleGroup("chartStyles", (value, path) => resolveChartStyleIn(ctx, value, path, undefined, "theme"), defaultChartStyle);
 
   return ctx;
 }
-

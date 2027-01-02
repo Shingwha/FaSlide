@@ -1,10 +1,22 @@
 import { sortDiagnostics } from "@faslide/contracts";
 import { type AssetTable, type LoadedAsset } from "@faslide/ir";
+import { statSync } from "node:fs";
+import { basename, extname, resolve } from "node:path";
 
 import { collectCapabilityReport, compileNormalizedDeck, type Compilation } from "../compile";
 import { normalizeAuthorDeck } from "../authoring/normalize";
 import { loadAssets } from "./assets";
 import { loadDeckEntry } from "./load";
+
+/** Predictable deck name used for default PPTX output and render PNG prefixes. */
+export function deckStem(entry: string, rootDir: string): string {
+  const absolute = resolve(entry);
+  let isDirectory = false;
+  try { isDirectory = statSync(absolute).isDirectory(); } catch { isDirectory = false; }
+  if (isDirectory) return basename(absolute);
+  const stem = basename(absolute, extname(absolute));
+  return /^(?:deck|index)$/i.test(stem) ? basename(rootDir) : stem;
+}
 
 export async function compileProject(
   entry: string,

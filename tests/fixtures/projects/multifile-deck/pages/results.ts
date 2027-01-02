@@ -1,4 +1,4 @@
-import { cell, chart, container, paragraph, roundRect, Slide, span, table, text } from "@faslide/sdk";
+import { cell, chart, container, paragraph, roundRect, defineSlide, span, table, text } from "@faslide/sdk";
 import type { AuthorNode, Size } from "@faslide/sdk";
 import theme from "../theme";
 
@@ -11,14 +11,14 @@ function StatCard({ id, size, label, value }: StatCardProps): AuthorNode {
     style: theme.shapeStyles.card,
     textFrame: {
       text: [
-        paragraph({ parts: [span(label, { color: theme.colors.muted })], style: { fontSize: 16, lineHeight: 1.45 } }),
-        paragraph({ parts: [value], style: { fontSize: 34, lineHeight: 1.2 } }),
+        paragraph({ parts: [span(label, { color: theme.colors.muted })], textStyle: { fontSize: 16, lineHeight: 1.45 } }),
+        paragraph({ parts: [value], textStyle: { fontSize: 34, lineHeight: 1.2 } }),
       ],
     },
   });
 }
 
-export default Slide({
+export default defineSlide({
   id: "results",
   children: [container({
     id: "results-layout",
@@ -27,7 +27,7 @@ export default Slide({
     flexDirection: "column",
     gap: 24,
     children: [
-      text({ id: "results-title", size: { width: 900, height: 90 }, text: "Results", style: theme.textStyles.cover }),
+      text({ id: "results-title", size: { width: 900, height: 90 }, text: "Results", textStyle: theme.textStyles.cover }),
       container({
         size: { width: 1100, height: 160 },
         display: "flex",

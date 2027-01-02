@@ -11,7 +11,8 @@ beforeAll(async () => {
   fonts = await createTestFonts();
 });
 
-const theme = S.Theme({
+const theme = S.defineTheme({
+  id: "kernel-contract-test",
   colors: { ...COLORS, blue: "#1D4ED8" },
   fonts: { heading: "Source Han Serif CN", body: "MiSans" },
 });
@@ -70,7 +71,8 @@ describe("kernel contract", () => {
   });
 
   it("preserves chart stroke caps, joins, and preset or custom dashes", async () => {
-    const strokeTheme = S.Theme({
+    const strokeTheme = S.defineTheme({
+  id: "kernel-contract-test-1",
       colors: { ...COLORS, blue: "#1D4ED8" },
       chartStyles: {
         strokes: {
@@ -83,7 +85,7 @@ describe("kernel contract", () => {
     });
     const result = await compileOk(strokeTheme, [
       S.chart({ id: "stroke-line", type: "line", categories: ["A", "B"], series: [{ name: "Value", values: [1, 2] }], style: strokeTheme.chartStyles.strokes, frame: [20, 20, 520, 320] }),
-      S.rect({ id: "stroke-shape", frame: [580, 20, 160, 160], style: { fill: "none", stroke: { color: theme.colors.accent, width: 2, dasharray: "8 5", linecap: "round", linejoin: "bevel" } } }),
+      S.rect({ id: "stroke-shape", frame: [580, 20, 160, 160], style: { fill: "none", stroke: { color: strokeTheme.colors.accent, width: 2, dasharray: "8 5", linecap: "round", linejoin: "bevel" } } }),
     ], { fonts });
     const { bytes } = await writePptx({ scene: result.scene, assets: result.assets, fonts }, { deterministic: true });
     const zip = unzipSync(bytes);
@@ -103,7 +105,8 @@ describe("kernel contract", () => {
   });
 
   it("rejects invalid chart dasharrays", async () => {
-    const badTheme = S.Theme({ colors: { ...COLORS }, chartStyles: { bad: { grid: { dasharray: "8 5 3" } } } });
+    const badTheme = S.defineTheme({
+  id: "kernel-contract-test-2", colors: { ...COLORS }, chartStyles: { bad: { grid: { dasharray: "8 5 3" } } } });
     const result = await compileDeck(deckOf(badTheme, [
       S.chart({ id: "bad-dash", type: "column", categories: ["A"], series: [{ name: "Value", values: [1] }], style: badTheme.chartStyles.bad, frame: [20, 20, 320, 240] }),
     ]), { fonts });
@@ -132,17 +135,17 @@ describe("kernel contract", () => {
   });
 
   it("returns a font embedding report", async () => {
-    const result = await compileOk(theme, [S.text({ id: "text", frame: [40, 40, 600, 80], text: "Kernel contract", style: theme.textStyles.body })], { fonts });
+    const result = await compileOk(theme, [S.text({ id: "text", frame: [40, 40, 600, 80], text: "Kernel contract", textStyle: theme.textStyles.body })], { fonts });
     const written = await writePptx({ scene: result.scene, assets: result.assets, fonts }, { deterministic: true });
     expect(written.fontEmbedding.mode).toBe("subset");
     expect(written.fontEmbedding.faces.some((face) => face.used && face.embedded && (face.bytes ?? 0) > 0)).toBe(true);
   });
 
   it("writes a schema-correct notes master reference", async () => {
-    const result = await compileDeck(S.Presentation({
+    const result = await compileDeck(S.definePresentation({
       title: "Notes",
       theme,
-      sections: [S.Section({ id: "s", slides: [S.Slide({ id: "p", notes: "Speaker note", children: [S.rect({ id: "r", frame: [0, 0, 50, 50], style: { fill: theme.colors.primary } })] })] })],
+      sections: [S.defineSection({ id: "s", slides: [S.defineSlide({ id: "p", notes: "Speaker note", children: [S.rect({ id: "r", frame: [0, 0, 50, 50], style: { fill: theme.colors.primary } })] })] })],
     }), { fonts });
     const { bytes } = await writePptx({ scene: result.scene, assets: result.assets, fonts }, { deterministic: true });
     const presentation = strFromU8(unzipSync(bytes)["ppt/presentation.xml"]!);

@@ -48,7 +48,7 @@ export function pixelWindow({
     id: `${id}-title`,
     frame: [x + 16, y + 10, width - (buttons ? 140 : 32), 32],
     text: title,
-    style: { base: theme.textStyles.ui, color: titleColor },
+    textStyle: { base: theme.textStyles.ui, color: titleColor },
     verticalAnchor: "middle",
   }));
 
@@ -75,7 +75,7 @@ export function pixelWindow({
         id: `${id}-menu-${index}`,
         frame: [x + border + 14 + index * 76, clientTop + 5, 72, 24],
         text: label,
-        style: theme.textStyles.uiSmall,
+        textStyle: theme.textStyles.uiSmall,
       }));
     });
     clientTop += menuHeight;
@@ -113,7 +113,7 @@ export function pixelButton({
       id: `${id}-label`,
       frame: [x + border + 4, y + border + 2, width - (border + 4) * 2, height - (border + 2) * 2],
       text: label,
-      style: { base: theme.textStyles.button, color },
+      textStyle: { base: theme.textStyles.button, color },
       textAlign: "center",
       verticalAnchor: "middle",
     }),
@@ -125,13 +125,13 @@ export function taskbar({ id, open, pressed = false }: { id: string; open?: stri
     rect({ id: `${id}-bar`, frame: [0, 720, 1024, 48], style: { fill: theme.colors.ink, stroke: "none" } }),
     rect({ id: `${id}-start`, frame: [8, 726, 108, 36], style: { fill: pressed ? theme.colors.coral : theme.colors.paper, stroke: "none" } }),
     ...pixelArt({ id: `${id}-flag`, rows: startFlagRows(), palette: PIXEL_PALETTE, x: 16, y: 734, cell: 2 }),
-    text({ id: `${id}-start-label`, frame: [40, 731, 72, 24], text: "START", style: { base: theme.textStyles.uiSmall, color: pressed ? theme.colors.white! : theme.colors.ink! } }),
+    text({ id: `${id}-start-label`, frame: [40, 731, 72, 24], text: "START", textStyle: { base: theme.textStyles.uiSmall, color: pressed ? theme.colors.white! : theme.colors.ink! } }),
   ];
   if (open) {
     nodes.push(rect({ id: `${id}-open`, frame: [124, 726, 196, 36], style: { fill: theme.colors.teal, stroke: "none" } }));
-    nodes.push(text({ id: `${id}-open-label`, frame: [136, 733, 176, 24], text: open, style: { base: theme.textStyles.uiSmall, color: theme.colors.white } }));
+    nodes.push(text({ id: `${id}-open-label`, frame: [136, 733, 176, 24], text: open, textStyle: { base: theme.textStyles.uiSmall, color: theme.colors.white } }));
   }
-  nodes.push(text({ id: `${id}-clock`, frame: [880, 733, 128, 24], text: "09:41", style: { base: theme.textStyles.uiSmall, color: theme.colors.white }, textAlign: "end" }));
+  nodes.push(text({ id: `${id}-clock`, frame: [880, 733, 128, 24], text: "09:41", textStyle: { base: theme.textStyles.uiSmall, color: theme.colors.white }, textAlign: "right" }));
   return nodes;
 }
 
@@ -150,8 +150,8 @@ export function pageMark({
     id,
     frame: [884, 16, 120, 24],
     text: `${index} / ${String(total).padStart(2, "0")}`,
-    style: { base: theme.textStyles.uiSmall, color },
-    textAlign: "end",
+    textStyle: { base: theme.textStyles.uiSmall, color },
+    textAlign: "right",
   });
 }
 
@@ -181,14 +181,14 @@ export function desktopIcon({
     id: `${id}-label-shadow`,
     frame: [x - 15, y + 50, 76, 24],
     text: label,
-    style: { base: theme.textStyles.small, color: theme.colors.ink! },
+    textStyle: { base: theme.textStyles.small, color: theme.colors.ink! },
     textAlign: "center",
   }));
   nodes.push(text({
     id: `${id}-label`,
     frame: [x - 17, y + 48, 76, 24],
     text: label,
-    style: { base: theme.textStyles.small, color: labelColor },
+    textStyle: { base: theme.textStyles.small, color: labelColor },
     textAlign: "center",
   }));
   return nodes;

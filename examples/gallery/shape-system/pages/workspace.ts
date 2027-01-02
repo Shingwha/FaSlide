@@ -49,7 +49,7 @@ export function workspaceSlide() {
 
     // floating task card
     box("workspace-task", 110, 296, 250, 148, { fill: theme.colors.surface!, stroke: theme.colors.line!, width: 1.5, radius: 26 }),
-    text({ id: "workspace-task-label", frame: [134, 316, 160, 18], text: "TODAY", style: { base: theme.textStyles.label, fontSize: 11, letterSpacing: 1.6 } }),
+    text({ id: "workspace-task-label", frame: [134, 316, 160, 18], text: "TODAY", textStyle: { base: theme.textStyles.label, fontSize: 11, letterSpacing: 1.6 } }),
     ...renderIcon("check", { id: "workspace-task-icon", x: 304, y: 310, size: 28, line: theme.colors.blue!, fill: theme.colors.surface!, accent: theme.colors.blue!, accent2: theme.colors.surface! }),
     dot("workspace-check-a", 142, 364, 11, 11, theme.colors.blue!),
     path({ id: "workspace-tick-a", frame: [135, 357, 14, 12], viewBox: { width: 14, height: 12 }, commands: [{ type: "M", x: 2, y: 6 }, { type: "L", x: 5.5, y: 9.5 }, { type: "L", x: 12, y: 2 }], style: { fill: "none", stroke: { color: "#FFFFFF", width: 2.5, linecap: "round", linejoin: "round" } } }),
@@ -231,8 +231,8 @@ export function workspaceSlide() {
     box("workspace-mouse", 700, 816, 54, 76, { fill: theme.colors.surface!, stroke: "#C3D3EC", width: 2.5, radius: 27 }),
     box("workspace-mouse-scroll", 722, 828, 8, 20, { fill: theme.colors.blue!, radius: 4 }),
 
-    text({ id: "workspace-caption", frame: [96, 940, 620, 18], text: "WORKSPACE / 70+ NATIVE SHAPES · 0 IMAGES", style: { base: theme.textStyles.label, fontSize: 11, letterSpacing: 1.4 } }),
-    text({ id: "workspace-caption-right", frame: [780, 940, 200, 18], text: "ILLUSTRATION 01", style: { base: theme.textStyles.label, fontSize: 11, letterSpacing: 1.4 }, textAlign: "end" }),
+    text({ id: "workspace-caption", frame: [96, 940, 620, 18], text: "WORKSPACE / 70+ NATIVE SHAPES · 0 IMAGES", textStyle: { base: theme.textStyles.label, fontSize: 11, letterSpacing: 1.4 } }),
+    text({ id: "workspace-caption-right", frame: [780, 940, 200, 18], text: "ILLUSTRATION 01", textStyle: { base: theme.textStyles.label, fontSize: 11, letterSpacing: 1.4 }, textAlign: "right" }),
   ];
 
   return shotSlide({

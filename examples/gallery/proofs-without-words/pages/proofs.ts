@@ -1,4 +1,4 @@
-import { Slide } from "@faslide/sdk";
+import { type Slide } from "@faslide/sdk";
 import {
   arithmeticDiagram,
   circleAreaDiagram,

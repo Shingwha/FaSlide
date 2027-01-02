@@ -1,3 +1,4 @@
+import type { StyleLocation } from "../context";
 import {
   MOTION_EFFECTS,
   MOTION_EFFECT_IDS,
@@ -20,7 +21,7 @@ import { isFiniteNumber, isRecord } from "./common";
 
 const TIMING_KEYS = ["start", "delay", "duration", "repeat", "autoReverse", "rewind", "easing"] as const;
 
-type Location = { pageId?: string; nodeId?: string };
+type Location = StyleLocation;
 
 function isMotionEffectId(value: unknown): value is MotionEffectId {
   return typeof value === "string" && Object.prototype.hasOwnProperty.call(MOTION_EFFECTS, value);
@@ -67,7 +68,7 @@ export function normalizeMotionSpec(
   at: Location,
   slideSize: Size,
 ): MotionSpec | undefined {
-  const diag = (code: string, message: string) => ctx.diag(code, `${where}: ${message}`, at);
+  const diag = (code: string, message: string) => ctx.diag(code, `${where}: ${message}`, at, where);
   if (!isRecord(raw)) {
     diag("MOTION_INVALID", "animation must be an object.");
     return undefined;

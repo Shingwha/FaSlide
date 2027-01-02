@@ -1,6 +1,6 @@
-import { Theme } from "@faslide/sdk";
+import { defineTheme } from "@faslide/sdk";
 
-export const theme = Theme({
+export const theme = defineTheme({
   id: "meridian-night-train",
   name: "MERIDIAN — The Night Train Issue",
   colors: {
@@ -58,10 +58,10 @@ export const theme = Theme({
   },
   tableStyles: {
     timetable: {
-      header: { fill: "ink", text: { fontFamily: "heading", fontSize: 12, color: "surface", letterSpacing: 1.5 } },
+      header: { fill: "ink", textStyle: { fontFamily: "heading", fontSize: 12, color: "surface", letterSpacing: 1.5 } },
       body: {
         fill: "surface",
-        text: { fontFamily: "body", fontSize: 12.5, color: "inkSoft" },
+        textStyle: { fontFamily: "body", fontSize: 12.5, color: "inkSoft" },
         stripeFill: "paperDeep",
         stripeRows: true,
       },

@@ -78,8 +78,8 @@ export function mullerLyerNodes(id: string, cx: number, cy: number): AuthorChild
     ...finNodes("top", yTop),
     line({ id: `${id}-shaft-b`, from: [x0, yBottom], to: [x1, yBottom], style: { stroke } }),
     ...finNodes("bottom", yBottom),
-    text({ id: `${id}-label-a`, frame: [x0 - 146, yTop - 26, 76, 52], text: "A", style: { base: theme.textStyles.plateLatin, fontSize: 36 }, textAlign: "end" }),
-    text({ id: `${id}-label-b`, frame: [x0 - 146, yBottom - 26, 76, 52], text: "B", style: { base: theme.textStyles.plateLatin, fontSize: 36 }, textAlign: "end" }),
+    text({ id: `${id}-label-a`, frame: [x0 - 146, yTop - 26, 76, 52], text: "A", textStyle: { base: theme.textStyles.plateLatin, fontSize: 36 }, textAlign: "right" }),
+    text({ id: `${id}-label-b`, frame: [x0 - 146, yBottom - 26, 76, 52], text: "B", textStyle: { base: theme.textStyles.plateLatin, fontSize: 36 }, textAlign: "right" }),
   ];
 }
 
@@ -239,7 +239,7 @@ export function checkerShadowNodes(id: string, cx: number, cy: number): AuthorCh
       id: `${id}-mark-${key}`,
       frame: [left + col * cell, top + row * cell, cell, cell],
       text: key,
-      style: { fontFamily: theme.fonts.display, fontSize: 46, fontWeight: "bold", color: theme.colors.paper! },
+      textStyle: { fontFamily: theme.fonts.display, fontSize: 46, fontWeight: "bold", color: theme.colors.paper! },
       textAlign: "center",
       verticalAnchor: "middle",
     }),
@@ -262,8 +262,8 @@ export function contrastNodes(id: string, cx: number, cy: number): AuthorChild[]
     rect({ id: `${id}-ground-dark`, frame: [cx - w, top, w, h], style: { fill: "#141414", stroke: { color: theme.colors.ink!, width: 2.5 } } }),
     rect({ id: `${id}-ground-light`, frame: [cx, top, w, h], style: { fill: "#F6FAF9", stroke: { color: theme.colors.ink!, width: 2.5 } } }),
     rect({ id: `${id}-bar`, frame: [cx - w, cy - 48, w * 2, 96], style: { fill: CONTRAST_GREY, stroke: "none" } }),
-    text({ id: `${id}-label-dark`, frame: [cx - w, top + h + 20, w, 20], text: "DARK GROUND / 深底", style: theme.textStyles.labelMutedCjk }),
-    text({ id: `${id}-label-light`, frame: [cx, top + h + 20, w, 20], text: "LIGHT GROUND / 浅底", style: theme.textStyles.labelMutedCjk, textAlign: "end" }),
+    text({ id: `${id}-label-dark`, frame: [cx - w, top + h + 20, w, 20], text: "DARK GROUND / 深底", textStyle: theme.textStyles.labelMutedCjk }),
+    text({ id: `${id}-label-light`, frame: [cx, top + h + 20, w, 20], text: "LIGHT GROUND / 浅底", textStyle: theme.textStyles.labelMutedCjk, textAlign: "right" }),
   ];
 }
 

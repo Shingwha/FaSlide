@@ -47,7 +47,7 @@ export function superformulaSlide() {
         id: `superformula-label-${index}`,
         frame: [PLATE.x + CELL_W * col, PLATE.y + CELL_H * row + 162, CELL_W, 16],
         text: `m ${m} · n₁ ${n1}`,
-        style: { base: theme.textStyles.tiny, fontSize: 10, color: theme.colors.muted, letterSpacing: 0.6 },
+        textStyle: { base: theme.textStyles.tiny, fontSize: 10, color: theme.colors.muted, letterSpacing: 0.6 },
         textAlign: "center",
       }));
     }

@@ -16,7 +16,7 @@ beforeAll(async () => {
   fonts = await createTestFonts();
 });
 
-const theme = SDK.Theme({
+const theme = SDK.defineTheme({
   id: "contract",
   colors: { ...COLORS, text: "#223344", primary: "#1F3A93", accent: "#AA2200", ink: "#142B2C" },
   fonts: { heading: "Source Han Serif CN", body: "MiSans" },
@@ -30,14 +30,14 @@ const theme = SDK.Theme({
   strokeWidths: { strong: 2.5 },
   shadows: { soft: { color: "#000000", blur: 16, offsetY: 4, opacity: 0.1 } },
   shapeStyles: {
-    card: { fill: "surface", stroke: { color: "border", width: "hairline" }, boxShadow: "soft", borderRadius: "card", padding: "md" },
+    card: { fill: "surface", stroke: { color: "border", width: "hairline" }, boxShadow: "soft", borderRadius: "card" },
     accent: { fill: { color: "primary", opacity: 0.15 }, stroke: { color: "border", width: "strong", dasharray: "2 2", opacity: 0.5 }, boxShadow: "soft", borderRadius: "card" },
     inkCard: { fill: "ink" },
   },
   tableStyles: {
     report: {
-      header: { fill: { color: "#102A43" }, text: { fontFamily: "heading", fontSize: 16, lineHeight: 1.3, color: "#FFFFFF" } },
-      body: { fill: "surface", text: { fontFamily: "body", fontSize: 15, lineHeight: 1.4, color: "text" }, stripeFill: "#F0F4F8", stripeRows: true },
+      header: { fill: { color: "#102A43" }, textStyle: { fontFamily: "heading", fontSize: 16, lineHeight: 1.3, color: "#FFFFFF" } },
+      body: { fill: "surface", textStyle: { fontFamily: "body", fontSize: 15, lineHeight: 1.4, color: "text" }, stripeFill: "#F0F4F8", stripeRows: true },
       border: { color: "border", width: 1 },
       padding: { top: 10, right: 16, bottom: 10, left: 16 },
     },
@@ -54,11 +54,11 @@ const theme = SDK.Theme({
   chartPalettes: { categorical: ["#ABCDEF", "#123456"] },
 });
 
-async function run(children: SDK.AuthorChildren, selectedTheme = theme, assets?: Map<string, LoadedAsset>) {
+async function run(children: SDK.AuthorChild, selectedTheme = theme, assets?: Map<string, LoadedAsset>) {
   return compileDeck(deckOf(selectedTheme, children), { fonts, ...(assets ? { assets } : {}) });
 }
 
-async function ok(children: SDK.AuthorChildren, selectedTheme = theme) {
+async function ok(children: SDK.AuthorChild, selectedTheme = theme) {
   const result = await run(children, selectedTheme);
   expect(result.diagnostics).toEqual([]);
   return result;
@@ -69,8 +69,8 @@ describe("v3 authoring schema and compilation", () => {
     const assetId = "assets/pixel.png";
     const image: LoadedAsset = { id: assetId, kind: "image", bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47]), mime: "image/png", width: 100, height: 50, hash: "pixel" };
     const deck = deckOf(theme, [
-      SDK.roundRect({ id: "themed", frame: [20, 20, 240, 100], style: theme.shapeStyles.card, textFrame: { text: "Card" } }),
-      SDK.roundRect({ id: "local", frame: [20, 140, 240, 100], style: { fill: theme.colors.surface, stroke: { color: theme.colors.border, width: theme.strokeWidths.hairline }, boxShadow: theme.shadows.soft, borderRadius: theme.radii.card, padding: theme.spacing.md }, textFrame: { text: "Card" } }),
+      SDK.roundRect({ id: "themed", frame: [20, 20, 240, 100], style: theme.shapeStyles.card, textFrame: { text: "Card", padding: theme.spacing.md } }),
+      SDK.roundRect({ id: "local", frame: [20, 140, 240, 100], style: { fill: theme.colors.surface, stroke: { color: theme.colors.border, width: theme.strokeWidths.hairline }, boxShadow: theme.shadows.soft, borderRadius: theme.radii.card }, textFrame: { text: "Card", padding: theme.spacing.md } }),
       SDK.roundRect({ id: "direct", frame: [20, 260, 240, 100], style: { base: theme.shapeStyles.card, fill: theme.colors.surface }, textFrame: { text: "Card" } }),
       SDK.roundRect({ id: "clear", frame: [300, 20, 240, 100], style: { base: theme.shapeStyles.card, fill: "none", boxShadow: "none", stroke: { color: theme.colors.primary, width: 2, dasharray: "2 2" } }, textFrame: { text: "Card" } }),
       SDK.roundRect({ id: "custom-color", frame: [300, 260, 240, 100], style: theme.shapeStyles.inkCard }),
@@ -100,19 +100,19 @@ describe("v3 authoring schema and compilation", () => {
 
   it("applies base and patch styles property by property across nodes, paragraphs, spans, and cells", async () => {
     const result = await ok([
-      SDK.text({ id: "override", frame: [10, 10, 900, 100], text: "Direct override", style: { base: theme.textStyles.title, fontSize: 40, fontStyle: "normal" } }),
-      SDK.text({ id: "partial", frame: [10, 110, 900, 100], text: "Partial", style: { fontStyle: "italic" } }),
-      SDK.text({ id: "paragraphs", frame: [10, 210, 1000, 380], style: theme.textStyles.title, text: [
+      SDK.text({ id: "override", frame: [10, 10, 900, 100], text: "Direct override", textStyle: { base: theme.textStyles.title, fontSize: 40, fontStyle: "normal" } }),
+      SDK.text({ id: "partial", frame: [10, 110, 900, 100], text: "Partial", textStyle: { fontStyle: "italic" } }),
+      SDK.text({ id: "paragraphs", frame: [10, 210, 1000, 380], textStyle: theme.textStyles.title, text: [
         SDK.paragraph({ parts: ["inherit"] }),
-        SDK.paragraph({ parts: ["plain patch"], style: { textDecoration: "underline" } }),
-        SDK.paragraph({ parts: ["complete replacement"], style: theme.textStyles.body }),
-        SDK.paragraph({ parts: [SDK.span("span overrides", { fontStyle: "normal", textDecoration: "none", color: theme.colors.accent }), " tail"], style: theme.textStyles.title }),
+        SDK.paragraph({ parts: ["plain patch"], textStyle: { textDecoration: "underline" } }),
+        SDK.paragraph({ parts: ["complete replacement"], textStyle: theme.textStyles.body }),
+        SDK.paragraph({ parts: [SDK.span("span overrides", { fontStyle: "normal", textDecoration: "none", color: theme.colors.accent }), " tail"], textStyle: theme.textStyles.title }),
       ] }),
       SDK.table({
         id: "cells", frame: [480, 20, 500, 120], columns: [250, 250], style: theme.tableStyles.report, border: "none",
         rows: [
-          [SDK.cell({ text: "H", style: { fontStyle: "italic" }, fill: { color: "#102A43" } }), SDK.cell({ text: "H2", style: theme.textStyles.title })],
-          [SDK.cell({ text: "B", style: { fontStyle: "italic" }, borders: { top: "none" }, padding: { left: 3 } }), SDK.cell({ text: "plain", borders: "none" })],
+          [SDK.cell({ text: "H", textStyle: { fontStyle: "italic" }, fill: { color: "#102A43" } }), SDK.cell({ text: "H2", textStyle: theme.textStyles.title })],
+          [SDK.cell({ text: "B", textStyle: { fontStyle: "italic" }, borders: { top: "none" }, padding: { left: 3 } }), SDK.cell({ text: "plain", borders: "none" })],
         ],
       }),
     ]);
@@ -134,7 +134,7 @@ describe("v3 authoring schema and compilation", () => {
     function StatCard({ label, id }: { label: string; id?: string }): SDK.AuthorNode {
       return SDK.roundRect({ id, frame: [50, 200, 160, 60], style: { fill: theme.colors.surface, stroke: theme.colors.border, borderRadius: theme.radii.card }, textFrame: { text: label } });
     }
-    const slide = SDK.Slide({
+    const slide = SDK.defineSlide({
       id: "p",
       children: [
         StatCard({ label: "A" }),
@@ -144,7 +144,7 @@ describe("v3 authoring schema and compilation", () => {
         SDK.container({ id: "grid", frame: [50, 420, 300, 100], display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, children: [SDK.rect({ size: { width: 40, height: 40 }, style: { fill: theme.colors.accent } }), SDK.rect({ size: { width: 40, height: 40 }, style: { fill: theme.colors.primary } })] }),
       ],
     });
-    const deck = SDK.Presentation({ title: "Authoring functions", theme, sections: [SDK.Section({ slides: [slide] })] });
+    const deck = SDK.definePresentation({ title: "Authoring functions", theme, sections: [SDK.defineSection({ slides: [slide] })] });
     const first = await compileDeck(deck, { fonts });
     const second = await compileDeck(JSON.parse(JSON.stringify(deck)), { fonts });
     expect(first.diagnostics).toEqual([]);
@@ -152,7 +152,7 @@ describe("v3 authoring schema and compilation", () => {
     expect(first.scene.pages[0]!.nodes.map((node) => node.id)).toEqual(["p:n0", "p:n1", "g", "p:n3", "p:n4", "p:n5", "p:n6"]);
     expect(first.scene.pages[0]!.motion?.groups[0]!.beats[0]!.effects.map((item) => [item.motion.target, item.motion.effect])).toEqual([["g", "fade"]]);
 
-    const duplicate = await compileDeck(SDK.Presentation({ title: "Duplicate", theme, sections: [SDK.Section({ slides: [SDK.Slide({ id: "p", children: [StatCard({ id: "same", label: "A" }), StatCard({ id: "same", label: "B" })] })] })] }), { fonts });
+    const duplicate = await compileDeck(SDK.definePresentation({ title: "Duplicate", theme, sections: [SDK.defineSection({ slides: [SDK.defineSlide({ id: "p", children: [StatCard({ id: "same", label: "A" }), StatCard({ id: "same", label: "B" })] })] })] }), { fonts });
     expect(duplicate.diagnostics.map((item) => item.code)).toContain("DOC_DUPLICATE_ID");
   });
 
@@ -205,8 +205,8 @@ describe("v3 authoring schema and compilation", () => {
   });
 
   it("rejects unknown options, foreign references, invalid ranges, and unsupported modifiers with structured diagnostics", async () => {
-    const foreign = SDK.Theme({ id: "foreign", colors: { ...COLORS } });
-    const cases: Array<[string, () => SDK.AuthorChildren, string]> = [
+    const foreign = SDK.defineTheme({ id: "foreign", colors: { ...COLORS } });
+    const cases: Array<[string, () => SDK.AuthorChild, string]> = [
       ["bare fill token", () => [SDK.rect({ frame: [0, 0, 10, 10], style: { fill: "primary" as any } })], "VALUE_INVALID"],
       ["foreign handle", () => [SDK.rect({ frame: [0, 0, 10, 10], style: { fill: foreign.colors.primary } })], "THEME_REFERENCE_FOREIGN"],
       ["unknown fill key", () => [SDK.rect({ frame: [0, 0, 10, 10], style: { fill: { color: "#000000", border: 1 } as any } })], "UNKNOWN_OPTION"],

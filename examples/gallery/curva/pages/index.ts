@@ -54,8 +54,8 @@ function footerStrip(): AuthorChild[] {
       style: { fill: color, stroke: { color: theme.colors.line!, width: 0.9 } },
     }));
   });
-  nodes.push(text({ id: "index-palette", frame: [206, 678, 520, 14], text: "PALETTE — GROUND · INK · ULTRA · VERMILION · NIGHT", style: { base: theme.textStyles.label, fontSize: 9, letterSpacing: 1.4 } }));
-  nodes.push(text({ id: "index-type", frame: [744, 678, 400, 14], text: "HEDVIG LETTERS SANS + MISANS · 1200 × 800", style: { base: theme.textStyles.label, fontSize: 9, letterSpacing: 1.4 }, textAlign: "end" }));
+  nodes.push(text({ id: "index-palette", frame: [206, 678, 520, 14], text: "PALETTE — GROUND · INK · ULTRA · VERMILION · NIGHT", textStyle: { base: theme.textStyles.label, fontSize: 9, letterSpacing: 1.4 } }));
+  nodes.push(text({ id: "index-type", frame: [744, 678, 400, 14], text: "HEDVIG LETTERS SANS + MISANS · 1200 × 800", textStyle: { base: theme.textStyles.label, fontSize: 9, letterSpacing: 1.4 }, textAlign: "right" }));
   return nodes;
 }
 
@@ -64,9 +64,9 @@ export function indexSlide() {
   ROWS.forEach((row, index) => {
     const x0 = GRID.colX[index % 2]!;
     const y = GRID.startY + Math.floor(index / 2) * GRID.rowHeight;
-    items.push(text({ id: `index-no-${row.number}`, frame: [x0, y + 8, 34, 16], text: row.number, style: theme.textStyles.figLabel }));
-    items.push(text({ id: `index-title-${row.number}`, frame: [x0 + 38, y + 3, 214, 26], text: row.title, style: { base: theme.textStyles.caption, fontSize: 18, color: theme.colors.ink, letterSpacing: 0.5 } }));
-    items.push(text({ id: `index-cn-${row.number}`, frame: [x0 + 38, y + 31, 214, 16], text: row.cn, style: { base: theme.textStyles.tiny, fontSize: 11, color: theme.colors.muted, letterSpacing: 1.2 } }));
+    items.push(text({ id: `index-no-${row.number}`, frame: [x0, y + 8, 34, 16], text: row.number, textStyle: theme.textStyles.figLabel }));
+    items.push(text({ id: `index-title-${row.number}`, frame: [x0 + 38, y + 3, 214, 26], text: row.title, textStyle: { base: theme.textStyles.caption, fontSize: 18, color: theme.colors.ink, letterSpacing: 0.5 } }));
+    items.push(text({ id: `index-cn-${row.number}`, frame: [x0 + 38, y + 31, 214, 16], text: row.cn, textStyle: { base: theme.textStyles.tiny, fontSize: 11, color: theme.colors.muted, letterSpacing: 1.2 } }));
     items.push(...row.glyph(x0 + 252, y + 14, `index-glyph-${row.number}`));
     items.push(line({ id: `index-rule-${row.number}`, from: [x0, y + GRID.rowHeight], to: [x0 + GRID.colWidth, y + GRID.rowHeight], style: { stroke: { color: theme.colors.line!, width: 1 } } }));
   });
@@ -77,8 +77,8 @@ export function indexSlide() {
     footerRight: "FASLIDE — CURVA / INDEX",
     notes: "Index of the ten curve systems with a miniature code-drawn glyph for each plate, plus a single palette and type strip.",
     children: [
-      text({ id: "index-heading", frame: [54, 66, 420, 64], text: "INDEX", style: theme.textStyles.display }),
-      text({ id: "index-subtitle", frame: [56, 134, 600, 22], text: "十个系统 · 曲线图鉴", style: { base: theme.textStyles.subtitle, fontSize: 14, color: theme.colors.muted, letterSpacing: 1.2 } }),
+      text({ id: "index-heading", frame: [54, 66, 420, 64], text: "INDEX", textStyle: theme.textStyles.display }),
+      text({ id: "index-subtitle", frame: [56, 134, 600, 22], text: "十个系统 · 曲线图鉴", textStyle: { base: theme.textStyles.subtitle, fontSize: 14, color: theme.colors.muted, letterSpacing: 1.2 } }),
       ...items,
       ...footerStrip(),
     ],

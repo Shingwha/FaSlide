@@ -12,7 +12,8 @@ beforeAll(async () => {
   fonts = await createTestFonts();
 });
 
-const theme = SDK.Theme({
+const theme = SDK.defineTheme({
+  id: "paint-geometry-test",
   colors: { ...COLORS },
   textStyles: { body: { fontFamily: "body", fontSize: 16, lineHeight: 1.4, color: "text" } },
 });
@@ -42,15 +43,15 @@ describe("PowerPoint paint / geometry parity (compiler + pptx)", () => {
   it("resolves background image cover/contain once and writes background opacity without squaring it", async () => {
     const assetId = "bg";
     const assets: AssetTable = new Map([[assetId, { id: assetId, kind: "image", bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47]), mime: "image/png", width: 2000, height: 1000, hash: "bg" }]]);
-    const deck = SDK.Presentation({
+    const deck = SDK.definePresentation({
       title: "bg",
       theme,
-      sections: [SDK.Section({
+      sections: [SDK.defineSection({
         id: "main",
         slides: [
-          SDK.Slide({ id: "cover", background: { image: assetId, objectFit: "cover" }, children: [SDK.rect({ frame: [0, 0, 10, 10], style: { fill: COLORS.primary } })] }),
-          SDK.Slide({ id: "contain", background: { image: assetId, objectFit: "contain" }, children: [SDK.rect({ frame: [0, 0, 10, 10], style: { fill: COLORS.primary } })] }),
-          SDK.Slide({ id: "opacity", background: { color: "#000000", opacity: 0.5 }, children: [SDK.rect({ frame: [0, 0, 10, 10], style: { fill: COLORS.primary } })] }),
+          SDK.defineSlide({ id: "cover", background: { src: assetId, objectFit: "cover" }, children: [SDK.rect({ frame: [0, 0, 10, 10], style: { fill: COLORS.primary } })] }),
+          SDK.defineSlide({ id: "contain", background: { src: assetId, objectFit: "contain" }, children: [SDK.rect({ frame: [0, 0, 10, 10], style: { fill: COLORS.primary } })] }),
+          SDK.defineSlide({ id: "opacity", background: { color: "#000000", opacity: 0.5 }, children: [SDK.rect({ frame: [0, 0, 10, 10], style: { fill: COLORS.primary } })] }),
         ],
       })],
     });

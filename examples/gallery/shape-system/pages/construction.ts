@@ -38,7 +38,7 @@ export function constructionSlide() {
     ].join("\n"),
     children: [
       box("anatomy-panel", 64, 218, 616, 764, { fill: theme.colors.surface, stroke: theme.colors.line, width: 1.5, radius: 36 }),
-      text({ id: "anatomy-grid-label", frame: [84, 250, 360, 18], text: "48 × 48 GRID / 12 PX PER CELL", style: { base: theme.textStyles.label, fontSize: 11, letterSpacing: 1.4 } }),
+      text({ id: "anatomy-grid-label", frame: [84, 250, 360, 18], text: "48 × 48 GRID / 12 PX PER CELL", textStyle: { base: theme.textStyles.label, fontSize: 11, letterSpacing: 1.4 } }),
       ...grid,
       box("anatomy-grid-frame", gridX, gridY, size, size, { stroke: theme.colors.ink, width: 2, radius: 4 }),
       // keylines
@@ -56,27 +56,27 @@ export function constructionSlide() {
         accent: theme.colors.blue!,
         accent2: theme.colors.coral!,
       }),
-      text({ id: "anatomy-caption-a", frame: [84, 882, 576, 24], text: "CAMERA / 11 NATIVE SHAPES", style: { base: theme.textStyles.label, fontSize: 12, color: theme.colors.ink, letterSpacing: 1.6 }, textAlign: "center" }),
-      text({ id: "anatomy-caption-b", frame: [84, 912, 576, 26], text: "同一个 48 网格，可以放大到任意尺寸而保持清晰。", style: { base: theme.textStyles.small, color: theme.colors.muted }, textAlign: "center" }),
+      text({ id: "anatomy-caption-a", frame: [84, 882, 576, 24], text: "CAMERA / 11 NATIVE SHAPES", textStyle: { base: theme.textStyles.label, fontSize: 12, color: theme.colors.ink, letterSpacing: 1.6 }, textAlign: "center" }),
+      text({ id: "anatomy-caption-b", frame: [84, 912, 576, 26], text: "同一个 48 网格，可以放大到任意尺寸而保持清晰。", textStyle: { base: theme.textStyles.small, color: theme.colors.muted }, textAlign: "center" }),
 
       // right column cards
       box("spec-grid", 724, 218, 292, 132, { fill: theme.colors.surface, stroke: theme.colors.line, width: 1.5, radius: 28 }),
-      text({ id: "spec-grid-label", frame: [748, 238, 240, 18], text: "GRID", style: theme.textStyles.label }),
-      text({ id: "spec-grid-value", frame: [748, 258, 244, 52], text: "48 × 48", style: { base: theme.textStyles.metric, fontSize: 46 } }),
-      text({ id: "spec-grid-note", frame: [748, 314, 244, 20], text: "24 × 24 pt base · scales cleanly", style: { base: theme.textStyles.tiny } }),
+      text({ id: "spec-grid-label", frame: [748, 238, 240, 18], text: "GRID", textStyle: theme.textStyles.label }),
+      text({ id: "spec-grid-value", frame: [748, 258, 244, 52], text: "48 × 48", textStyle: { base: theme.textStyles.metric, fontSize: 46 } }),
+      text({ id: "spec-grid-note", frame: [748, 314, 244, 20], text: "24 × 24 pt base · scales cleanly", textStyle: { base: theme.textStyles.tiny } }),
 
       box("spec-list", 724, 366, 292, 252, { fill: theme.colors.surface, stroke: theme.colors.line, width: 1.5, radius: 28 }),
       ...specs.flatMap(([label, value], index) => {
         const y = 386 + index * 44;
         return [
           ...(index > 0 ? [box(`spec-rule-${index}`, 748, y - 10, 244, 1, { fill: theme.colors.line })] : []),
-          text({ id: `spec-label-${index}`, frame: [748, y, 244, 16], text: label, style: { base: theme.textStyles.label, fontSize: 10, letterSpacing: 1.4 } }),
-          text({ id: `spec-value-${index}`, frame: [748, y + 14, 244, 22], text: value, style: { base: theme.textStyles.body, fontSize: 14, lineHeight: 1.4 } }),
+          text({ id: `spec-label-${index}`, frame: [748, y, 244, 16], text: label, textStyle: { base: theme.textStyles.label, fontSize: 10, letterSpacing: 1.4 } }),
+          text({ id: `spec-value-${index}`, frame: [748, y + 14, 244, 22], text: value, textStyle: { base: theme.textStyles.body, fontSize: 14, lineHeight: 1.4 } }),
         ];
       }),
 
       box("reuse-card", 724, 634, 292, 250, { fill: theme.colors.surface, stroke: theme.colors.line, width: 1.5, radius: 28 }),
-      text({ id: "reuse-label", frame: [748, 654, 244, 18], text: "REUSED IN", style: theme.textStyles.label }),
+      text({ id: "reuse-label", frame: [748, 654, 244, 18], text: "REUSED IN", textStyle: theme.textStyles.label }),
       ...(["camera", "chat", "bell", "pin"] as const).flatMap((name, index) => {
         const x = 748 + index * 58;
         return [
@@ -93,10 +93,10 @@ export function constructionSlide() {
           }),
         ];
       }),
-      text({ id: "reuse-text", frame: [748, 760, 244, 96], text: "同一套图标库贯穿整本画册：网格、天气、面板与组件页都会再次用到它们。", style: theme.textStyles.small }),
+      text({ id: "reuse-text", frame: [748, 760, 244, 96], text: "同一套图标库贯穿整本画册：网格、天气、面板与组件页都会再次用到它们。", textStyle: theme.textStyles.small }),
 
       box("scale-card", 724, 900, 292, 82, { fill: theme.colors.tint, radius: 28 }),
-      text({ id: "scale-label", frame: [748, 916, 240, 16], text: "SCALES TO ANY SIZE", style: { base: theme.textStyles.label, fontSize: 10, letterSpacing: 1.4 } }),
+      text({ id: "scale-label", frame: [748, 916, 240, 16], text: "SCALES TO ANY SIZE", textStyle: { base: theme.textStyles.label, fontSize: 10, letterSpacing: 1.4 } }),
       ...renderIcon("camera", { id: "scale-24", x: 748, y: 940, size: 24, line: theme.colors.ink!, fill: theme.colors.tint!, accent: theme.colors.blue!, accent2: theme.colors.coral! }),
       ...renderIcon("camera", { id: "scale-32", x: 792, y: 936, size: 32, line: theme.colors.ink!, fill: theme.colors.tint!, accent: theme.colors.blue!, accent2: theme.colors.coral! }),
       ...renderIcon("camera", { id: "scale-44", x: 846, y: 930, size: 44, line: theme.colors.ink!, fill: theme.colors.tint!, accent: theme.colors.blue!, accent2: theme.colors.coral! }),

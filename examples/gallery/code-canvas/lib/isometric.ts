@@ -1,4 +1,4 @@
-import { path, type AuthorChild, type AuthorChildren, type ColorValue, type PathCommand } from "@faslide/sdk";
+import { path, type AuthorChild, type ColorValue, type PathCommand } from "@faslide/sdk";
 import { seeded } from "./math";
 
 interface IsoPoint {
@@ -18,7 +18,7 @@ interface VoxelCityOptions {
   seed?: number;
 }
 
-export function voxelCity({ id, originX, originY, grid, tileWidth, tileHeight, cubeHeight, palette, seed = 79 }: VoxelCityOptions): AuthorChildren {
+export function voxelCity({ id, originX, originY, grid, tileWidth, tileHeight, cubeHeight, palette, seed = 79 }: VoxelCityOptions): AuthorChild {
   const random = seeded(seed);
   const project = (x: number, y: number, z: number): IsoPoint => ({
     x: originX + (x - y) * tileWidth / 2,

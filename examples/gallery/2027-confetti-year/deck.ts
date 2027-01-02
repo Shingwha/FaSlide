@@ -1,10 +1,10 @@
-import { Presentation, Section } from "@faslide/sdk";
+import { definePresentation, defineSection } from "@faslide/sdk";
 import { firstYearSlide } from "./pages/first";
 import { secondYearSlide } from "./pages/second";
 import theme from "./theme";
 
 export function makeDeck() {
-  return Presentation({
+  return definePresentation({
     title: "2027 CONFETTI YEAR",
     author: "FaSlide",
     subject: "A two-card New Year diptych for 2027: 2026 is torn into confetti, and 2027 is assembled from the same confetti.",
@@ -12,7 +12,7 @@ export function makeDeck() {
     theme,
     size: { width: 1200, height: 1500 },
     fontEmbedding: "subset",
-    sections: [Section({
+    sections: [defineSection({
       id: "confetti-year",
       title: "2027 CONFETTI YEAR",
       slides: [

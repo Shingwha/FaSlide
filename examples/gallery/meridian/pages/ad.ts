@@ -1,4 +1,4 @@
-import { path, rect, Slide, text } from "@faslide/sdk";
+import { path, rect, defineSlide, type Slide, text } from "@faslide/sdk";
 import { round1, segment, semicircle } from "../lib/geometry";
 import { theme } from "../theme";
 import { adStars } from "../ui/art";
@@ -12,7 +12,7 @@ export function adSlide(): Slide {
     { width: 152, y: 564, opacity: 0.26 },
   ];
 
-  return Slide({
+  return defineSlide({
     id: "back-page",
     transition: { effect: "fade" },
     background: C.midnight!,
@@ -23,8 +23,8 @@ export function adSlide(): Slide {
 
       rect({ id: "ad-frame-outer", frame: [24, 24, 1232, 672], style: { fill: "none", stroke: { color: C.goldLight!, width: 1, opacity: 0.6 } } }),
       rect({ id: "ad-frame-inner", frame: [32, 32, 1216, 656], style: { fill: "none", stroke: { color: C.goldLight!, width: 0.75, opacity: 0.3 } } }),
-      text({ id: "ad-label", frame: [56, 48, 300, 12], text: "ADVERTISEMENT", style: theme.textStyles.labelDark }),
-      text({ id: "ad-label-right", frame: [924, 48, 300, 12], text: "NOCTURNE — WINTER 2026/27", style: theme.textStyles.labelDark, textAlign: "end" }),
+      text({ id: "ad-label", frame: [56, 48, 300, 12], text: "ADVERTISEMENT", textStyle: theme.textStyles.labelDark }),
+      text({ id: "ad-label-right", frame: [924, 48, 300, 12], text: "NOCTURNE — WINTER 2026/27", textStyle: theme.textStyles.labelDark, textAlign: "right" }),
 
       path({
         id: "ad-ring",
@@ -53,21 +53,21 @@ export function adSlide(): Slide {
         id: "ad-wordmark",
         frame: [140, 92, 1000, 118],
         text: "NOCTURNE",
-        style: { base: theme.textStyles.displayDark, fontSize: 100, letterSpacing: 6 },
+        textStyle: { base: theme.textStyles.displayDark, fontSize: 100, letterSpacing: 6 },
         textAlign: "center",
       }),
       text({
         id: "ad-tagline",
         frame: [140, 218, 1000, 40],
         text: "Depart at dusk. Arrive at dawn.",
-        style: { base: theme.textStyles.subheadDark, fontSize: 32, color: C.goldLight! },
+        textStyle: { base: theme.textStyles.subheadDark, fontSize: 32, color: C.goldLight! },
         textAlign: "center",
       }),
       text({
         id: "ad-sub",
         frame: [240, 266, 800, 22],
         text: "35 sleeper routes across 28 cities. Berths from €89.",
-        style: { base: theme.textStyles.bodyDark, fontSize: 13.5 },
+        textStyle: { base: theme.textStyles.bodyDark, fontSize: 13.5 },
         textAlign: "center",
       }),
 
@@ -83,17 +83,17 @@ export function adSlide(): Slide {
         commands: segment(748, 590, 748, 648),
         style: { fill: "none", stroke: { color: C.goldLight!, width: 1, dasharray: "3 3", opacity: 0.7 } },
       }),
-      text({ id: "ad-ticket-label", frame: [418, 590, 300, 12], text: "NOCTURNE — BOARDING PASS", style: { base: theme.textStyles.labelDark, fontSize: 8.5 } }),
-      text({ id: "ad-ticket-route", frame: [416, 604, 310, 28], text: "Vienna – Venice", style: { base: theme.textStyles.subheadDark, fontSize: 22 } }),
-      text({ id: "ad-ticket-time", frame: [418, 634, 310, 14], text: "21:25 · PLATFORM 4 · CAR 7", style: { base: theme.textStyles.captionDark, fontSize: 9.5, letterSpacing: 1 } }),
-      text({ id: "ad-ticket-berth", frame: [762, 604, 108, 28], text: "BERTH 12", style: { base: theme.textStyles.subheadDark, fontSize: 22, color: C.goldLight! } }),
-      text({ id: "ad-ticket-berth-note", frame: [762, 634, 108, 14], text: "LOWER · CAR 7", style: { base: theme.textStyles.captionDark, fontSize: 9, letterSpacing: 1 } }),
+      text({ id: "ad-ticket-label", frame: [418, 590, 300, 12], text: "NOCTURNE — BOARDING PASS", textStyle: { base: theme.textStyles.labelDark, fontSize: 8.5 } }),
+      text({ id: "ad-ticket-route", frame: [416, 604, 310, 28], text: "Vienna – Venice", textStyle: { base: theme.textStyles.subheadDark, fontSize: 22 } }),
+      text({ id: "ad-ticket-time", frame: [418, 634, 310, 14], text: "21:25 · PLATFORM 4 · CAR 7", textStyle: { base: theme.textStyles.captionDark, fontSize: 9.5, letterSpacing: 1 } }),
+      text({ id: "ad-ticket-berth", frame: [762, 604, 108, 28], text: "BERTH 12", textStyle: { base: theme.textStyles.subheadDark, fontSize: 22, color: C.goldLight! } }),
+      text({ id: "ad-ticket-berth-note", frame: [762, 634, 108, 14], text: "LOWER · CAR 7", textStyle: { base: theme.textStyles.captionDark, fontSize: 9, letterSpacing: 1 } }),
 
       text({
         id: "ad-url",
         frame: [240, 666, 800, 12],
         text: "NOCTURNE.EU — SLEEPER BERTHS FROM €89 — WINTER TIMETABLE 2026/27",
-        style: { base: theme.textStyles.labelDark, fontSize: 8.5 },
+        textStyle: { base: theme.textStyles.labelDark, fontSize: 8.5 },
         textAlign: "center",
       }),
     ],

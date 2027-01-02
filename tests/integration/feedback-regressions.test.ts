@@ -12,7 +12,7 @@ beforeAll(async () => {
   fonts = await createTestFonts();
 });
 
-const theme = SDK.Theme({
+const theme = SDK.defineTheme({
   id: "feedback",
   colors: { ...COLORS },
   textStyles: {
@@ -20,7 +20,7 @@ const theme = SDK.Theme({
     heading: { fontFamily: "heading", fontSize: 36, color: "text" },
   },
   shapeStyles: {
-    panel: { fill: "surface", stroke: { color: "border", width: 1 }, borderRadius: 18, padding: 18 },
+    panel: { fill: "surface", stroke: { color: "border", width: 1 }, borderRadius: 18 },
   },
 });
 
@@ -30,7 +30,7 @@ describe("upstream feedback regressions", () => {
       size: { width: 360, height: 180 },
       children: [
         SDK.roundRect({ frame: [0, 0, 360, 180], style: theme.shapeStyles.panel }),
-        SDK.text({ frame: [24, 24, 312, 60], text: label, style: theme.textStyles.body }),
+        SDK.text({ frame: [24, 24, 312, 60], text: label, textStyle: theme.textStyles.body }),
       ],
     });
     const result = await compileOk(theme, [SDK.container({
@@ -52,7 +52,7 @@ describe("upstream feedback regressions", () => {
   });
 
   it("exports fontWeight as native bold", async () => {
-    const boldTheme = SDK.Theme({
+    const boldTheme = SDK.defineTheme({
       id: "bold",
       colors: { ...COLORS },
       textStyles: {
@@ -62,7 +62,7 @@ describe("upstream feedback regressions", () => {
     const result = await compileOk(boldTheme, [SDK.text({
       frame: [40, 40, 600, 80],
       text: "Bold heading",
-      style: boldTheme.textStyles.heading,
+      textStyle: boldTheme.textStyles.heading,
     })], { fonts });
     const span = (result.scene.pages[0]!.nodes[0] as any).text.paragraphs[0].lines[0].spans[0];
     expect(span.fontWeight).toBe(700);
@@ -85,7 +85,7 @@ describe("upstream feedback regressions", () => {
       stroke: { color: theme.colors.primary, width: 2 },
     } as any)]), { fonts });
     expect(invalid.diagnostics.map((item) => item.code)).toContain("UNKNOWN_OPTION");
-    expect(invalid.diagnostics.find((item) => item.code === "UNKNOWN_OPTION")?.message).toContain("style.stroke");
+    expect(invalid.diagnostics.find((item) => item.code === "UNKNOWN_OPTION")?.hint).toContain("style.stroke");
   });
 
   it("exports inline line-through as native strike", async () => {
@@ -93,7 +93,7 @@ describe("upstream feedback regressions", () => {
       frame: [40, 40, 600, 100],
       text: [SDK.paragraph({
         parts: ["plain text ", SDK.span("strike", { textDecoration: "line-through" })],
-        style: theme.textStyles.body,
+        textStyle: theme.textStyles.body,
       })],
     })], { fonts });
     const spans = (result.scene.pages[0]!.nodes[0] as any).text.paragraphs[0].logicalRuns;
@@ -127,7 +127,7 @@ describe("upstream feedback regressions", () => {
       frame: [40, 40, 700, 120],
       text: [SDK.paragraph({
         parts: ["plain ", SDK.span("emphasis", { fontSize: 30, fontWeight: "bold", letterSpacing: 1 })],
-        style: theme.textStyles.body,
+        textStyle: theme.textStyles.body,
       })],
     })], { fonts });
     const spans = (result.scene.pages[0]!.nodes[0] as any).text.paragraphs[0].logicalRuns;
@@ -168,8 +168,10 @@ describe("upstream feedback regressions", () => {
     expect(partial.diagnostics.map((item) => item.code)).toContain("VALUE_INVALID");
   });
 
-  it("rejects conflicting geometry in builders", () => {
-    expect(() => SDK.text({ frame: [0, 0, 100, 40], size: { width: 100, height: 40 }, text: "x" } as any)).toThrow(/either frame or size/);
+  it("reports conflicting frame and size as a diagnostics", async () => {
+    const result = await compileDeck(deckOf(theme, [SDK.text({ frame: [0, 0, 100, 40], size: { width: 100, height: 40 }, text: "x" } as any)]), { fonts });
+    expect(result.diagnostics.map((item) => item.code)).toContain("VALUE_INVALID");
+    expect(result.diagnostics.find((item) => item.code === "VALUE_INVALID")?.message).toContain("either frame or size");
   });
 
   it("reports overflow as a warning and still produces a Scene", async () => {
@@ -223,5 +225,116 @@ describe("upstream feedback regressions", () => {
 
     const point = await compileDeck(deckOf(theme, [SDK.line({ from: [10, 10], to: [10, 10] })]), { fonts });
     expect(point.diagnostics.map((item) => item.code)).toContain("VALUE_INVALID");
+  });
+});
+
+describe("v0.3 authoring diagnostics and theme semantics", () => {
+  it("points misplaced text options at authoring paths with ownership hints", async () => {
+    const result = await compileDeck(deckOf(theme, [
+      SDK.text({ frame: [0, 0, 300, 80], text: "x", style: { fontSize: 18 } as any }),
+      SDK.text({ frame: [0, 0, 300, 80], text: "y", textStyle: { verticalAnchor: "middle" } as any }),
+      SDK.text({ frame: [0, 0, 300, 80], text: "z", textFrame: { text: "w" } } as any),
+    ]), { fonts });
+    const find = (suffix: string) => result.diagnostics.find((item) => item.locator?.path?.endsWith(suffix));
+    const style = find(".children[0].style");
+    expect(style?.code).toBe("UNKNOWN_OPTION");
+    expect(style?.hint).toContain("textStyle");
+    const frame = find(".children[1].textStyle");
+    expect(frame?.code).toBe("UNKNOWN_OPTION");
+    expect(frame?.hint).toContain("verticalAnchor");
+    const dropped = find(".children[2]");
+    expect(dropped?.code).toBe("UNKNOWN_OPTION");
+    expect(dropped?.hint).toContain("textFrame");
+    expect(result.diagnostics.every((item) => item.phase === "authoring")).toBe(true);
+  });
+
+  it("echoes received values and expected forms for color errors and theme tokens", async () => {
+    const color = await compileDeck(deckOf(theme, [
+      SDK.roundRect({ frame: [0, 0, 100, 100], style: { stroke: { color: undefined as any, width: 1 } } }),
+    ]), { fonts });
+    const colorError = color.diagnostics.find((item) => item.code === "VALUE_INVALID")!;
+    expect(colorError.locator?.path).toBe("presentation.sections[main].slides[0].children[0].style.stroke.color");
+    expect(colorError.received).toEqual({ type: "undefined" });
+    expect(colorError.expected).toBe("#RRGGBB or theme.colors.*");
+    expect(colorError.hint).toContain("Received undefined");
+
+    const badTheme = SDK.defineTheme({
+      id: "bad-token",
+      colors: { ...COLORS },
+      tableStyles: { report: { body: { stripeFill: "tint" as any } } },
+    });
+    const token = await compileDeck(deckOf(badTheme, []), { fonts });
+    const tokenError = token.diagnostics.find((item) => item.locator?.path === "theme.tableStyles.report.body.stripeFill")!;
+    expect(tokenError.code).toBe("THEME_UNKNOWN_ROLE");
+    expect(tokenError.received).toEqual({ type: "string", value: "tint" });
+    expect(tokenError.hint).toContain("Known color tokens");
+  });
+
+  it("locates layout warnings by authored path/name and reports each node once", async () => {
+    const table = (id: string, placement: Record<string, unknown>) => SDK.table({
+      id,
+      ...placement,
+      columns: [300, 300],
+      rows: [[SDK.cell({ text: "A" }), SDK.cell({ text: "B" })]],
+    });
+    const result = await compileDeck(deckOf(theme, [
+      SDK.text({ id: "summary", name: "Summary", frame: [40, 40, 120, 20], text: "A long sentence that cannot fit in the available frame height." }),
+      table("top", { frame: [0, 0, 200, 120] }),
+      SDK.container({
+        frame: [0, 200, 400, 300],
+        display: "flex",
+        flexDirection: "column",
+        children: [table("inner", { size: { width: 200, height: 120 } })],
+      }),
+    ]), { fonts });
+    const overflows = result.diagnostics.filter((item) => item.code === "LAYOUT_OVERFLOW");
+    expect(overflows.map((item) => item.locator?.nodeId).sort()).toEqual(["inner", "summary", "top"]);
+    const summary = overflows.find((item) => item.locator?.nodeId === "summary")!;
+    expect(summary.locator).toMatchObject({
+      slideId: "page",
+      slideNumber: 1,
+      sectionId: "main",
+      sectionSlideIndex: 0,
+      name: "Summary",
+      path: "presentation.sections[main].slides[0].children[0]",
+    });
+    expect(summary.details).toMatchObject({ kind: "text", axis: "y" });
+    const inner = overflows.find((item) => item.locator?.nodeId === "inner")!;
+    expect(inner.locator?.path).toContain("children[2].children[0]");
+  });
+
+  it("reports missing glyphs by character with a formula hint", async () => {
+    const result = await compileDeck(deckOf(theme, [
+      SDK.text({ frame: [40, 40, 400, 80], text: "sigmoid(u_tᵀ", textStyle: theme.textStyles.body }),
+    ]), { fonts });
+    const glyph = result.diagnostics.find((item) => item.code === "FONT_MISSING_GLYPH")!;
+    expect(glyph.message).toContain('"ᵀ" (U+1D40)');
+    expect(glyph.hint).toContain("inlineMath");
+    expect(glyph.details?.missing).toEqual([{ char: "ᵀ", codepoint: "U+1D40" }]);
+  });
+
+  it("merges same-name theme styles, resolves base order independently, and derives colors", async () => {
+    const semantic = SDK.defineTheme({
+      id: "semantic",
+      colors: { background: "#0b1220", surface: "#111827", text: "#F5F4EC", muted: "#94a3b8", primary: "#ff5500", onPrimary: "#ffffff", border: "#334155" },
+      textStyles: {
+        child: { base: "parent", fontSize: 22 },
+        parent: { fontFamily: "body", color: "text", fontSize: 18 },
+        body: { fontSize: 30 },
+      },
+    });
+    const result = await compileDeck(deckOf(semantic, [
+      SDK.text({ frame: [0, 0, 300, 80], text: "A", textStyle: semantic.textStyles.child }),
+      SDK.text({ frame: [0, 0, 300, 80], text: "B", textStyle: semantic.textStyles.body }),
+      SDK.text({ frame: [0, 0, 300, 80], text: "C", textStyle: { color: semantic.colors.accent } }),
+      SDK.rect({ frame: [0, 0, 10, 10], style: { fill: semantic.colors.positive } }),
+    ]), { fonts });
+    expect(result.diagnostics).toEqual([]);
+    const nodes = result.scene.pages[0]!.nodes as any[];
+    expect(nodes[0].text.paragraphs[0].lines[0].spans[0].fontSize).toBe(22);
+    expect(nodes[1].text.paragraphs[0].lines[0].spans[0].fontSize).toBe(30);
+    expect(nodes[1].text.paragraphs[0].lines[0].height).toBeGreaterThan(45);
+    expect(nodes[2].text.paragraphs[0].lines[0].spans[0].color).toBe("#ff5500");
+    expect(nodes[3].fill).toEqual({ kind: "solid", color: "#4ade80" });
   });
 });

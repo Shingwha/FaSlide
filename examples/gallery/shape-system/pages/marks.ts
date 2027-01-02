@@ -208,9 +208,9 @@ export function marksSlide() {
     nodes.push(box(`mark-card-${mark.id}`, x, y, 226, 360, { fill: theme.colors.surface!, stroke: theme.colors.line!, width: 1.5, radius: 30 }));
     nodes.push(box(`mark-stage-${mark.id}`, x + 29, y + 28, 168, 168, { fill: theme.colors.tint!, radius: 44 }));
     nodes.push(...mark.build(x, y));
-    nodes.push(text({ id: `mark-index-${mark.id}`, frame: [x + 170, y + 22, 32, 16], text: `0${index + 1}`, style: { base: theme.textStyles.label, fontSize: 9, letterSpacing: 1.2 }, textAlign: "end" }));
-    nodes.push(text({ id: `mark-name-${mark.id}`, frame: [x + 24, y + 216, 178, 30], text: mark.name, style: { fontFamily: theme.fonts.display, fontSize: 20, lineHeight: 1.2, color: theme.colors.ink! } }));
-    nodes.push(text({ id: `mark-caption-${mark.id}`, frame: [x + 24, y + 250, 178, 44], text: mark.caption, style: { base: theme.textStyles.small, fontSize: 13, color: theme.colors.muted! } }));
+    nodes.push(text({ id: `mark-index-${mark.id}`, frame: [x + 170, y + 22, 32, 16], text: `0${index + 1}`, textStyle: { base: theme.textStyles.label, fontSize: 9, letterSpacing: 1.2 }, textAlign: "right" }));
+    nodes.push(text({ id: `mark-name-${mark.id}`, frame: [x + 24, y + 216, 178, 30], text: mark.name, textStyle: { fontFamily: theme.fonts.display, fontSize: 20, lineHeight: 1.2, color: theme.colors.ink! } }));
+    nodes.push(text({ id: `mark-caption-${mark.id}`, frame: [x + 24, y + 250, 178, 44], text: mark.caption, textStyle: { base: theme.textStyles.small, fontSize: 13, color: theme.colors.muted! } }));
   });
 
   return shotSlide({

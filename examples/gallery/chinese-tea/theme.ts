@@ -1,7 +1,7 @@
-import { Theme } from "@faslide/sdk";
+import { defineTheme } from "@faslide/sdk";
 
 /** 「一盏中国茶」——月白纸感、墨绿主调、汤金与朱砂点睛。 */
-export const theme = Theme({
+export const theme = defineTheme({
   id: "cup-of-chinese-tea",
   name: "一盏中国茶 · 月白墨绿",
   colors: {

@@ -12,7 +12,7 @@ const M_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math";
 const MATH_FONT = '<a:latin typeface="Cambria Math"/><a:ea typeface="Cambria Math"/>';
 
 function alignValue(align: ResolvedParagraph["align"]): string {
-  return align === "center" ? "ctr" : align === "end" ? "r" : "l";
+  return align === "center" ? "ctr" : align === "right" ? "r" : "l";
 }
 
 function anchorValue(anchor: ResolvedTextBody["verticalAlign"]): string {
@@ -124,7 +124,7 @@ function inlineMathXml(span: ResolvedTextSpan, opacityMultiplier: number): strin
 /** 独占一行的单个公式：a14:m > m:oMathPara > m:oMath（PowerPoint 原生 display 公式存储）。 */
 function displayFormulaXml(span: ResolvedTextSpan, paragraph: ResolvedParagraph, opacityMultiplier: number): string {
   const formula = span.formula!;
-  const jc = paragraph.align === "center" ? "center" : paragraph.align === "end" ? "right" : "left";
+  const jc = paragraph.align === "center" ? "center" : paragraph.align === "right" ? "right" : "left";
   let omml: string;
   try {
     omml = styleOmml(mathmlToOmml(formula.mathml), { color: span.color, fontSize: span.fontSize, opacityMultiplier });
@@ -145,7 +145,7 @@ function logicalSpansOf(paragraph: ResolvedParagraph): ResolvedTextSpan[] {
 function paragraphPropertiesXml(paragraph: ResolvedParagraph, fallbackHeight: number): string {
   const list = paragraph.list;
   const attrs = list
-    ? `marL="${Math.round(emuFromPx(list.indent))}" indent="${-Math.round(emuFromPx(list.hanging))}" lvl="${list.nativeLevel ?? list.level}" algn="l"`
+    ? `marL="${Math.round(emuFromPx(list.indent))}" indent="${-Math.round(emuFromPx(list.hanging))}" lvl="${list.nativeLevel ?? list.level}" algn="${alignValue(paragraph.align)}"`
     : `algn="${alignValue(paragraph.align)}" marL="0" indent="0"`;
   const lineHeight = paragraph.lines[0]?.height ?? fallbackHeight;
   const spacing =
