@@ -69,7 +69,8 @@ PowerPoint's own layout and paint rules live once in `contracts`, are resolved i
 
 | Module | Owns |
 |---|---|
-| `text.ts` | whole-point quantization of `lnSpc`/`spcBef`/`spcAft`, exact-spacing baseline (0.75 × line height, narrow-band rule), block height (last baseline + 0.25 × last line font size), vertical anchors without clamping, first/last paragraph spacing rules, bullet glyphs |
+| `text.ts` | whole-point quantization of `lnSpc`/`spcBef`/`spcAft`, exact-spacing baseline (0.75 × line height, narrow-band rule `fs < L ≤ 1.2·fs`), block height (last baseline + 0.25 × last line font size), vertical anchors without clamping, optical vertical/horizontal anchor shifts, PowerPoint kerning threshold, inset/margin projection, first/last paragraph spacing rules, bullet glyphs |
+| `linebreak.ts` | PowerPoint line wrapping: exact available width, leading/trailing space rules, CJK kinsoku, one-character hanging closing punctuation |
 | `paint.ts` | preset/custom dash resolution, cap/join defaults, linear/radial gradient geometry, gradient resampling, preset shade colours |
 | `geometry.ts` | `rect`/`ellipse`/`roundRect`/`preset` → native preset mapping and native text rectangles |
 | `table.ts` | table borders centred on grid lines |
@@ -78,7 +79,7 @@ PowerPoint's own layout and paint rules live once in `contracts`, are resolved i
 
 Consequences:
 
-- `compiler` resolves text lines (tops, baselines, list markers, preset text rectangles), paragraph spacing, group opacity, background image fit/crop, and table borders through these modules. Scene coordinates are final.
+- `compiler` resolves text lines (tops, baselines, list markers, preset text rectangles), paragraph spacing, group opacity, background image fit/crop, and table borders through these modules. Middle/bottom anchors and trailing letter-spacing on center/right lines are optically compensated: the compiler bakes the shifts into line geometry and `pptx` mirrors them through `bodyPr` insets and table-cell margins while keeping native anchors. Text shaping follows PowerPoint (no ligatures; kerning only for legacy-`kern` fonts at 12 pt and above) and `scene-web` disables browser kerning/ligatures and CJK punctuation trimming. Scene coordinates are final.
 - `scene-web` is a pure projection: it consumes compiled line geometry and the shared stroke/dash/gradient helpers, using browser-measured font metrics only to translate a compiled baseline into a CSS position.
 - `pptx` serializes the same resolved values and relies on PowerPoint's native text/gradient engines.
 - `scripts/ppt-parity.mjs` (optional, Windows + desktop PowerPoint) builds a deck, renders it, exports the PPTX through `scripts/verify-pptx.ps1`, and reports per-page pixel diffs.

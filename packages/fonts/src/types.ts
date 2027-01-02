@@ -16,6 +16,13 @@ export interface FontFaceRuntime {
   /** Font units, negative. */
   descent: number;
   lineGap: number;
+  /**
+   * Distance from the baseline to the font's optical vertical centre, in em units (positive up).
+   * Derived from common CJK probe glyph bounding boxes when present, otherwise the hhea midpoint.
+   */
+  opticalCenterRatio: number;
+  /** Whether the face carries a legacy `kern` table, which is what PowerPoint kerns from. */
+  legacyKern: boolean;
   /** Whether `fsType` permits outline embedding (see checkEmbeddable). */
   embeddable: boolean;
   /** Raw OS/2 fsType bit field. */

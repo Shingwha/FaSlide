@@ -1,4 +1,4 @@
-import { emuFromPx } from "@faslide/contracts";
+import { anchorInsets, emuFromPx } from "@faslide/contracts";
 import { type ResolvedTableCellBorder, type SceneTableNode } from "@faslide/ir";
 
 import { PptxUnsupportedError } from "./errors";
@@ -21,7 +21,14 @@ function lnXml(side: "L" | "R" | "T" | "B", border: ResolvedTableCellBorder | nu
 }
 
 function tcPrXml(defaults: { borderColor: string; borderWidth: number }, cell: SceneTableNode["cells"][number]): string {
-  const inset = cell.padding ?? cell.text?.inset ?? { top: 0, right: 0, bottom: 0, left: 0 };
+  const baseInset = cell.padding ?? cell.text?.inset ?? { top: 0, right: 0, bottom: 0, left: 0 };
+  const inset = cell.text
+    ? anchorInsets(baseInset, {
+        verticalAlign: cell.text.verticalAlign,
+        verticalShift: cell.text.verticalShift ?? 0,
+        horizontalShift: cell.text.horizontalShift ?? 0,
+      })
+    : baseInset;
   const anchor = cell.text ? cellAnchor(cell.text) : "t";
   const margins = `marL="${emuFromPx(inset.left)}" marR="${emuFromPx(inset.right)}" marT="${emuFromPx(inset.top)}" marB="${emuFromPx(inset.bottom)}" anchor="${anchor}"`;
   const defaultBorder: ResolvedTableCellBorder | null =

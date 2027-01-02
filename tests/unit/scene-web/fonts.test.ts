@@ -91,6 +91,7 @@ function fontScene(hash = "a".repeat(64)): Scene {
                 strike: false,
                 color: "#111111",
                 tracking: 0,
+                kerning: false,
                 x: 0,
                 width: 80,
                 glyphs: [],

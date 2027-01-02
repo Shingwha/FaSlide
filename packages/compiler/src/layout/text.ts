@@ -1,4 +1,4 @@
-import { diagnostic, layoutTextBlock, LIST_BULLET_CHARS, normalizeInsets, originLocator, powerPointBaseline, quantizePoints, type Diagnostic, type Insets, type NodeOrigin, type Rect } from "@faslide/contracts";
+import { diagnostic, layoutTextBlock, LIST_BULLET_CHARS, normalizeInsets, opticalHorizontalShift, originLocator, powerPointBaseline, powerPointKerningEnabled, quantizePoints, wrapPowerPointLines, type Diagnostic, type Insets, type NodeOrigin, type PowerPointBreakKind, type Rect, type TextBlockLineOpticalBounds } from "@faslide/contracts";
 import { type FontStackDef, type HexColor, type MarkStyleDef, type ParagraphDef, type ResolvedGlyph, type ResolvedLine, type ResolvedParagraph, type ResolvedTextBody, type ResolvedTextSpan, type RunDef, type TextAlign, type TextBodyDef, type Theme, type TypeStyleDef } from "@faslide/ir";
 
 import { getColorRole } from "@faslide/ir";
@@ -48,6 +48,8 @@ interface TextToken {
   kind: TextTokenKind;
   style: ResolvedStyle;
   width: number;
+  /** Whether PowerPoint would apply kerning to this run (legacy kern table and ≥12pt). */
+  kerning: boolean;
   shaped: ShapedRun;
   glyphs: Array<{ glyphId: number; x: number; y: number; advance: number }>;
 }
@@ -101,6 +103,48 @@ function failStyle(
     ...(details ? { details } : {}),
     ...(hint ? { hint } : {}),
   }));
+}
+
+/** Distance from the baseline to the font's visual centre in em units. */
+function opticalCenterOf(ctx: TextLayoutContext, fontFaceId: string): number {
+  if (ctx.fonts.has(fontFaceId)) {
+    const font = ctx.fonts.get(fontFaceId);
+    if (typeof font.opticalCenterRatio === "number" && Number.isFinite(font.opticalCenterRatio)) return font.opticalCenterRatio;
+    const fallback = (font.ascent + font.descent) / 2 / font.unitsPerEm;
+    if (Number.isFinite(fallback)) return fallback;
+  }
+  return 0.35;
+}
+
+/** Visual extent of a line around its baseline, used for optical vertical anchoring. */
+function lineOpticalBounds(
+  ctx: TextLayoutContext,
+  tokens: Token[],
+  lineFontSize: number,
+  fallbackCenter: number,
+): TextBlockLineOpticalBounds {
+  let ascent = 0;
+  let descent = 0;
+  let hasBounds = false;
+  for (const token of tokens) {
+    if (token.kind === "break") continue;
+    if (token.kind === "formula") {
+      ascent = Math.max(ascent, token.ascent);
+      descent = Math.max(descent, token.descent);
+      hasBounds = true;
+      continue;
+    }
+    const center = opticalCenterOf(ctx, token.style.fontFaceId);
+    const size = token.style.fontSize;
+    ascent = Math.max(ascent, (center + 0.5) * size);
+    descent = Math.max(descent, (0.5 - center) * size);
+    hasBounds = true;
+  }
+  if (!hasBounds) {
+    ascent = (fallbackCenter + 0.5) * lineFontSize;
+    descent = (0.5 - fallbackCenter) * lineFontSize;
+  }
+  return { ascent, descent };
 }
 
 function resolveRoleStyle(
@@ -264,7 +308,8 @@ type RawToken = RawTextToken | RawFormulaToken | RawBreakToken;
 function shapeTextToken(ctx: TextLayoutContext, raw: RawTextToken): TextToken | null {
   const font: FontFaceRuntime | undefined = ctx.fonts.has(raw.style.fontFaceId) ? ctx.fonts.get(raw.style.fontFaceId) : undefined;
   if (!font) return null;
-  const shaped = shapeText(font, raw.text, raw.style.fontSize, 0);
+  const kerning = powerPointKerningEnabled(raw.style.fontSize, font.legacyKern);
+  const shaped = shapeText(font, raw.text, raw.style.fontSize, 0, { kerning, ligatures: false });
   const glyphs: TextToken["glyphs"] = [];
   let advance = 0;
   const missing = new Map<string, string>();
@@ -272,7 +317,7 @@ function shapeTextToken(ctx: TextLayoutContext, raw: RawTextToken): TextToken | 
     const g = shaped.glyphs[i]!;
     glyphs.push({
       glyphId: g.glyphId,
-      x: advance + g.xOffset + i * raw.style.tracking,
+      x: advance + g.xOffset,
       y: g.yOffset,
       advance: g.xAdvance,
     });
@@ -298,7 +343,7 @@ function shapeTextToken(ctx: TextLayoutContext, raw: RawTextToken): TextToken | 
       "Use inlineMath()/equation() for mathematical symbols, choose a font that covers these characters, or remove the unsupported character.",
     );
   }
-  return { text: raw.text, kind: raw.tokenKind, style: raw.style, width: advance, shaped, glyphs };
+  return { text: raw.text, kind: raw.tokenKind, style: raw.style, width: advance, kerning, shaped, glyphs };
 }
 
 /**
@@ -375,6 +420,7 @@ function lineFromTokens(tokens: Token[], lineWidth: number, includeBreaks = fals
             strike: token.style.strike,
             color: token.style.color,
             tracking: token.style.tracking,
+            kerning: false,
             x,
             width: 0,
             glyphs: [],
@@ -397,6 +443,7 @@ function lineFromTokens(tokens: Token[], lineWidth: number, includeBreaks = fals
         strike: false,
         color: token.style.color,
         tracking: 0,
+        kerning: false,
         x,
         width: token.width,
         glyphs: [],
@@ -430,6 +477,7 @@ function lineFromTokens(tokens: Token[], lineWidth: number, includeBreaks = fals
           strike: token.style.strike,
           color: token.style.color,
           tracking: token.style.tracking,
+          kerning: token.kerning,
           x: x,
           width: 0,
           glyphs: [],
@@ -474,97 +522,18 @@ function splitIntoRawTokens(paragraph: ParagraphDef, bodyColor: string | undefin
   return out;
 }
 
+function breakKindOf(token: Token): PowerPointBreakKind {
+  if (token.kind === "break") return "break";
+  if (token.kind === "formula") return "atom";
+  return token.kind;
+}
+
 function wrapTokens(tokens: Token[], maxWidth: number): Token[][] {
-  const lines: Token[][] = [];
-  let current: Token[] = [];
-  let width = 0;
-  const realWidth = (tokensLine: Token[]) => {
-    let w = 0;
-    for (const t of tokensLine) w += t.width;
-    return w;
-  };
-  let i = 0;
-  while (i < tokens.length) {
-    const token = tokens[i]!;
-    if (token.kind === "break") {
-      while (current.length && current[current.length - 1]!.kind === "space") current.pop();
-      lines.push(current);
-      current = [];
-      width = 0;
-      i++;
-      continue;
-    }
-    if (token.kind === "space") {
-      if (!current.length) {
-        i++;
-        continue;
-      }
-      // Hold spaces until we know the next visible token fits.
-      let j = i;
-      let spacesW = 0;
-      const spaces: Token[] = [];
-      while (j < tokens.length && tokens[j]!.kind === "space") {
-        spaces.push(tokens[j]!);
-        spacesW += tokens[j]!.width;
-        j++;
-      }
-      const next = tokens[j];
-      if (!next || next.kind === "break") {
-        i = j;
-        continue;
-      }
-      if (width + spacesW + next.width <= maxWidth + 0.01) {
-        current.push(...spaces);
-        width += spacesW;
-        i = j;
-        continue;
-      }
-      // Break at whitespace; do not carry trailing spaces to the next line.
-      lines.push(current);
-      current = [];
-      width = 0;
-      i = j;
-      continue;
-    }
-    if (current.length && width + token.width > maxWidth + 0.01) {
-      // Kinsoku: closing punctuation must not start a line; pull the previous token down with it.
-      const nonSpaceIdx: number[] = [];
-      for (let k = 0; k < current.length; k++) if (current[k]!.kind !== "space") nonSpaceIdx.push(k);
-      if (token.kind === "punctClose" && nonSpaceIdx.length > 1) {
-        const lastVisible = nonSpaceIdx[nonSpaceIdx.length - 1]!;
-        let carryFrom = lastVisible;
-        while (carryFrom > 0 && current[carryFrom - 1]!.kind === "space") carryFrom--;
-        const carry = current.splice(carryFrom);
-        while (current.length && current[current.length - 1]!.kind === "space") current.pop();
-        lines.push(current);
-        current = carry;
-        width = realWidth(current);
-        continue;
-      }
-      // Opening punctuation must not end a line; carry it to the next line.
-      const lastVisible = current[nonSpaceIdx[nonSpaceIdx.length - 1]!];
-      if (lastVisible?.kind === "punctOpen") {
-        const carry = current.pop()!;
-        while (current.length && current[current.length - 1]!.kind === "space") current.pop();
-        lines.push(current);
-        current = [carry];
-        width = carry.width;
-        continue;
-      }
-      lines.push(current);
-      current = [];
-      width = 0;
-      continue;
-    }
-    // A single visible token wider than the line: keep it, overflow will be diagnosed.
-    current.push(token);
-    width += token.width;
-    i++;
-  }
-  // A trailing hard break leaves an empty final line (and an empty paragraph yields one line).
-  while (current.length && current[current.length - 1]!.kind === "space") current.pop();
-  lines.push(current);
-  return lines;
+  const wrapped = wrapPowerPointLines(
+    tokens.map((token) => ({ token, width: token.width, kind: breakKindOf(token) })),
+    maxWidth,
+  );
+  return wrapped.map((line) => line.map((item) => item.token));
 }
 
 /**
@@ -588,6 +557,7 @@ export function layoutTextBody(
   const verticalAlign = body.verticalAlign ?? "top";
   const fit = body.fit ?? "fixed";
   const resolvedParagraphs: ResolvedParagraph[] = [];
+  const paragraphOptics: TextBlockLineOpticalBounds[][] = [];
   let maxLineWidth = 0;
   let previousList: { kind: "bullet" | "number"; level: number } | undefined;
   let activeNumberStart = 1;
@@ -669,10 +639,9 @@ export function layoutTextBody(
     }
 
     const listIndent = resolvedList ? resolvedList.indent : 0;
-    // Break slightly before the hard edge: Office's native text layout and CJK punctuation
-    // spacing need a little breathing room. Lines authored at 100% width otherwise wrap one
-    // orphan character in PowerPoint even when the measured advance fits exactly.
-    const wrapWidth = Math.max(1, Math.max(1, innerWidth - listIndent) * 0.97);
+    // PowerPoint wraps at the exact available width; kinsoku and hanging punctuation live in
+    // the shared wrap model.
+    const wrapWidth = Math.max(1, innerWidth - listIndent);
     const wrapped = wrapTokens(tokens, wrapWidth);
     // Logical content keeps every authored run and whitespace character. PowerPoint performs the
     // native wrapping; measured lines below are only used for overflow diagnostics and geometry.
@@ -680,11 +649,22 @@ export function layoutTextBody(
     const logicalRuns = tokens.length ? lineFromTokens(tokens, logicalWidth, true).spans : [];
     const paragraphMaxFontSize = tokens.reduce((max, token) => Math.max(max, token.style.fontSize), fontSize);
     const paragraphLineHeight = quantizePoints(Math.max(1, paragraphMaxFontSize * style.lineHeight));
+    const roleStack = ctx.theme.fontStacks[style.font];
+    const fallbackFaceId = roleStack?.cjk ?? roleStack?.latin;
+    const fallbackOpticalCenter = fallbackFaceId ? opticalCenterOf(ctx, fallbackFaceId) : 0.35;
     const lines: ResolvedLine[] = [];
+    const lineOptics: TextBlockLineOpticalBounds[] = [];
     for (let lineIndex = 0; lineIndex < wrapped.length; lineIndex++) {
       const lineTokens = wrapped[lineIndex]!;
       const lineWidth = lineTokens.reduce((sum, token) => sum + token.width, 0);
-      maxLineWidth = Math.max(maxLineWidth, lineWidth);
+      const available = innerWidth - listIndent;
+      const lastToken = lineTokens[lineTokens.length - 1];
+      // A single trailing closing punctuation may hang past the right margin by design.
+      const hangsPunctuation =
+        lastToken?.kind === "punctClose" &&
+        lineWidth > available + 0.5 &&
+        lineWidth - lastToken.width <= available + 0.5;
+      maxLineWidth = Math.max(maxLineWidth, hangsPunctuation ? lineWidth - lastToken!.width : lineWidth);
       const { spans } = lineFromTokens(lineTokens, lineWidth);
       const lineFontSize = lineTokens.length ? lineTokens.reduce((max, token) => Math.max(max, token.style.fontSize), 0) : fontSize;
       // 含分式/根号/矩阵/大型运算符的行内公式比正文基线上下更高：按公式估算的 ascent/descent
@@ -698,8 +678,7 @@ export function layoutTextBody(
         const needed = Math.max(paragraphLineHeight, (formulaAscent + pad) / 0.75, (formulaDescent + pad) / 0.25);
         if (needed > paragraphLineHeight) lineHeightPx = Math.round(needed * 100) / 100;
       }
-      const available = innerWidth - listIndent;
-      const offset = align === "center" ? (available - lineWidth) / 2 : align === "right" ? available - lineWidth : 0;
+      const offset = align === "center" ? (available - lineWidth) / 2 : align === "right" ? Math.max(0, available - lineWidth) : 0;
       lines.push({
         x: inset.left + listIndent + offset,
         top: 0,
@@ -709,6 +688,7 @@ export function layoutTextBody(
         fontSize: lineFontSize,
         spans,
       });
+      lineOptics.push(lineOpticalBounds(ctx, lineTokens, lineFontSize, fallbackOpticalCenter));
     }
 
     let marker: ResolvedParagraph["marker"];
@@ -723,7 +703,7 @@ export function layoutTextBody(
       }
       marker = {
         text: markerText,
-        x: inset.left + origin.x + resolvedList.hanging * resolvedList.level,
+        x: lines[0]!.x - resolvedList.hanging + origin.x,
         baseline: 0,
         fontFamily,
         fontSize: firstSpan?.fontSize ?? fontSize,
@@ -743,18 +723,42 @@ export function layoutTextBody(
       ...(resolvedList ? { list: resolvedList } : {}),
       ...(marker ? { marker } : {}),
     });
+    paragraphOptics.push(lineOptics);
   }
 
   const layout = layoutTextBlock(
-    resolvedParagraphs.map((paragraph) => ({
+    resolvedParagraphs.map((paragraph, index) => ({
       lineHeights: paragraph.lines.map((line) => line.height),
       lineFontSizes: paragraph.lines.map((line) => line.fontSize),
       spaceBefore: paragraph.spaceBefore,
       spaceAfter: paragraph.spaceAfter,
+      lineOpticalBounds: paragraphOptics[index] ?? [],
     })),
     innerHeight,
     verticalAlign,
   );
+  const verticalShift = Math.abs(layout.verticalShift) < 1e-9 ? 0 : layout.verticalShift;
+  let horizontalShift = 0;
+  if (resolvedParagraphs.length > 0) {
+    let expected: number | undefined;
+    let eligible = true;
+    for (const paragraph of resolvedParagraphs) {
+      if (paragraph.align !== "center" && paragraph.align !== "right") {
+        eligible = false;
+        break;
+      }
+      const lastLine = paragraph.lines[paragraph.lines.length - 1];
+      const lastSpan = lastLine?.spans[lastLine.spans.length - 1];
+      const trailingTracking = lastSpan && !lastSpan.formula ? lastSpan.tracking : 0;
+      const shift = opticalHorizontalShift(paragraph.align, trailingTracking);
+      if (expected === undefined) expected = shift;
+      else if (Math.abs(shift - expected) > 1e-9) {
+        eligible = false;
+        break;
+      }
+    }
+    if (eligible && expected && Math.abs(expected) > 1e-9) horizontalShift = expected;
+  }
   for (let paragraphIndex = 0; paragraphIndex < resolvedParagraphs.length; paragraphIndex++) {
     const paragraph = resolvedParagraphs[paragraphIndex]!;
     paragraph.spaceBefore = layout.spaceBefore[paragraphIndex] ?? 0;
@@ -762,13 +766,15 @@ export function layoutTextBody(
     const tops = layout.paragraphLineTops[paragraphIndex] ?? [];
     for (let lineIndex = 0; lineIndex < paragraph.lines.length; lineIndex++) {
       const line = paragraph.lines[lineIndex]!;
-      line.top = inset.top + (tops[lineIndex] ?? 0) + origin.y;
-      line.x += origin.x;
+      line.top = inset.top + (tops[lineIndex] ?? 0) + verticalShift + origin.y;
+      line.x += horizontalShift + origin.x;
     }
     if (paragraph.marker) {
       const firstLine = paragraph.lines[0];
-      if (firstLine) paragraph.marker.baseline = firstLine.top + firstLine.baseline;
-      else delete paragraph.marker;
+      if (firstLine) {
+        paragraph.marker.x += horizontalShift;
+        paragraph.marker.baseline = firstLine.top + firstLine.baseline;
+      } else delete paragraph.marker;
     }
   }
   const resolvedBody: ResolvedTextBody = {
@@ -778,6 +784,8 @@ export function layoutTextBody(
     inset,
     fit,
     contentHeight: layout.blockHeight,
+    ...(verticalShift !== 0 ? { verticalShift } : {}),
+    ...(horizontalShift !== 0 ? { horizontalShift } : {}),
     paragraphs: resolvedParagraphs,
   };
   return {

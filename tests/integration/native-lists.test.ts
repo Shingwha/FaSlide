@@ -76,7 +76,7 @@ describe("native list and logical paragraph contract", () => {
     expect(firstP).toContain("continuation</a:t>");
     expect(item("Second")).toContain('<a:buAutoNum type="arabicPeriod"/>');
     const sub = item("Sub bullet");
-    expect(sub).toContain('<a:buFont typeface="Arial"/><a:buChar char="◦"/>');
+    expect(sub).toContain('<a:buFont typeface="Tiny Sans"/><a:buChar char="◦"/>');
     expect(sub).toContain('marL="571500" indent="-285750" lvl="1"');
     expect(item("Deep bullet")).toContain('<a:buChar char="▪"/>');
     expect(item("Restart at three")).toContain('<a:buAutoNum type="arabicPeriod" startAt="3"/>');

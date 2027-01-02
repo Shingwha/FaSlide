@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   applyPresetShade,
+  anchorInsets,
   arrowHeadSize,
   arrowShaftTrim,
   customDashToOoxml,
   dashArrayPx,
   linearGradientLine,
   niceChartDomain,
+  opticalHorizontalShift,
   powerPointBaseline,
+  powerPointKerningEnabled,
   presetGeometryOf,
   presetTextRect,
   quantizePoints,
@@ -17,6 +20,7 @@ import {
   sampleGradient,
   tableBorderRect,
   layoutTextBlock,
+  wrapPowerPointLines,
 } from "@faslide/contracts";
 
 describe("PowerPoint text model", () => {
@@ -37,6 +41,9 @@ describe("PowerPoint text model", () => {
     // fs < L < 1.2 fs: baseline ≈ L - 0.25 fs
     expect(powerPointBaseline(35.333, 32)).toBeCloseTo(27.333, 3);
     expect(powerPointBaseline(49.333, 44)).toBeCloseTo(38.333, 3);
+    // L = 1.2 fs is inside the narrow band; above it the 0.75 * L rule returns.
+    expect(powerPointBaseline(72, 60)).toBe(57);
+    expect(powerPointBaseline(72.72, 60)).toBeCloseTo(0.75 * 72.72, 6);
   });
 
   it("computes the PowerPoint block height and anchor offsets without clamping", () => {
@@ -76,6 +83,57 @@ describe("PowerPoint text model", () => {
     expect(two.blockHeight).toBeCloseTo(48 + 4 / 3 * 4 + 44, 6);
     expect(two.paragraphLineTops[0]).toEqual([0]);
     expect(two.paragraphLineTops[1]![0]).toBeCloseTo(48 + 4 / 3 * 4, 6);
+  });
+
+  it("computes the optical anchor shift for middle and bottom without moving block tops", () => {
+    const metrics = [{ lineHeights: [48], lineFontSizes: [32], spaceBefore: 0, spaceAfter: 0, lineOpticalBounds: [{ ascent: 25.6, descent: 6.4 }] }];
+    const middle = layoutTextBlock(metrics, 220, "middle");
+    expect(middle.paragraphLineTops).toEqual([[88]]);
+    expect(middle.verticalShift).toBeCloseTo(-4.4, 6);
+    const bottom = layoutTextBlock(metrics, 220, "bottom");
+    expect(bottom.verticalShift).toBeCloseTo(1.6, 6);
+    const top = layoutTextBlock(metrics, 220, "top");
+    expect(top.verticalShift).toBe(0);
+  });
+
+  it("applies PowerPoint kerning thresholds, optical horizontal shift and anchor insets", () => {
+    expect(powerPointKerningEnabled(16, true)).toBe(true);
+    expect(powerPointKerningEnabled(15.9, true)).toBe(false);
+    expect(powerPointKerningEnabled(40, false)).toBe(false);
+    expect(opticalHorizontalShift("center", 8)).toBe(4);
+    expect(opticalHorizontalShift("right", 8)).toBe(8);
+    expect(opticalHorizontalShift("left", 8)).toBe(0);
+    const insets = anchorInsets(
+      { top: 8, right: 8, bottom: 8, left: 8 },
+      { verticalAlign: "middle", verticalShift: 3.2, horizontalShift: 4 },
+    );
+    expect(insets.top).toBeCloseTo(11.2, 6);
+    expect(insets.bottom).toBeCloseTo(4.8, 6);
+    expect(insets.left).toBeCloseTo(12, 6);
+    expect(insets.right).toBeCloseTo(4, 6);
+  });
+
+  it("wraps at the exact PowerPoint width with kinsoku and hanging punctuation", () => {
+    type Item = { width: number; kind: "word" | "cjk" | "space" | "punctOpen" | "punctClose" | "break" | "atom" };
+    const cjk = (count: number): Item[] => Array.from({ length: count }, () => ({ width: 24, kind: "cjk" }));
+    const close: Item = { width: 24, kind: "punctClose" };
+    const open: Item = { width: 24, kind: "punctOpen" };
+    const space: Item = { width: 8, kind: "space" };
+    const word: Item = { width: 16, kind: "word" };
+    const brk: Item = { width: 0, kind: "break" };
+    const shape = (lines: Item[][]): string[] =>
+      lines.map((line) => line.map((item) => ({ cjk: "x", punctClose: "]", punctOpen: "[", space: "_", word: "w", break: "|", atom: "a" })[item.kind]).join(""));
+    // Exact fit at 240 lets one closing punctuation hang; 230 moves the last character down.
+    expect(shape(wrapPowerPointLines([...cjk(10), close], 240))).toEqual(["xxxxxxxxxx]"]);
+    expect(shape(wrapPowerPointLines([...cjk(10), close], 230))).toEqual(["xxxxxxxxx", "x]"]);
+    // Two closing punctuation cannot both hang; the preceding character moves down with them.
+    expect(shape(wrapPowerPointLines([...cjk(9), close, close, ...cjk(2)], 230))).toEqual(["xxxxxxxx", "x]]xx"]);
+    // Opening punctuation moves to the next line instead of ending a line.
+    expect(shape(wrapPowerPointLines([...cjk(9), open, ...cjk(2)], 250))).toEqual(["xxxxxxxxx", "[xx"]);
+    // Leading spaces stay on paragraph start / after a hard break; trailing spaces never count.
+    expect(wrapPowerPointLines([space, space, word], 100)[0]).toHaveLength(3);
+    expect(wrapPowerPointLines([word, brk, space, word], 100).map((line) => line.length)).toEqual([1, 2]);
+    expect(wrapPowerPointLines([word, space, word], 20).map((line) => line.length)).toEqual([1, 1]);
   });
 });
 

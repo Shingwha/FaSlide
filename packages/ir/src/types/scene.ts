@@ -46,6 +46,8 @@ export interface ResolvedTextSpan {
   strike: boolean;
   color: HexColor;
   tracking: number;
+  /** Whether PowerPoint applies kerning to this run (legacy kern table and ≥12pt). */
+  kerning: boolean;
   /** Left edge relative to the line's left edge. */
   x: number;
   width: number;
@@ -145,6 +147,18 @@ export interface ResolvedTextBody {
   fit: "fixed" | "growShape";
   /** PowerPoint text block height (first line top → last baseline + 0.25 × last line font size), excluding inset. */
   contentHeight: number;
+  /**
+   * Optical vertical shift already baked into line tops for middle/bottom anchors, in px
+   * (positive moves text down). The PPTX writer mirrors it through bodyPr insets or table-cell
+   * margins so PowerPoint's native anchor lands on the same visual centre.
+   */
+  verticalShift?: number;
+  /**
+   * Optical horizontal shift already baked into line lefts for center/right paragraphs with
+   * trailing letter-spacing, in px (positive moves text right). The PPTX writer mirrors it
+   * through bodyPr insets or table-cell margins.
+   */
+  horizontalShift?: number;
   paragraphs: ResolvedParagraph[];
 }
 

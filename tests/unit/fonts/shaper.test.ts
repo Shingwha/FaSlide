@@ -31,6 +31,15 @@ describe("text shaping and glyph outlines", () => {
     expect(tracked.advance).toBeCloseTo(49, 10);
   });
 
+  it("can disable PowerPoint-incompatible kerning and ligatures", () => {
+    const font = registry.get("display");
+    const plain = shapeText(font, "AV ffi", 40, 0, { kerning: false, ligatures: false });
+    expect(plain.glyphs.map((glyph) => glyph.glyphId)).toEqual([
+      TINY_GLYPHS.A, TINY_GLYPHS.V, TINY_GLYPHS.space, TINY_GLYPHS.f, TINY_GLYPHS.f, TINY_GLYPHS.i,
+    ]);
+    expect(plain.advance).toBeCloseTo(102, 10);
+  });
+
   it("keeps missing glyphs as .notdef with UTF-16 cluster offsets", () => {
     const run = shapeText(registry.get("display"), "A\u{1F600}V", 1000);
     expect(run.glyphs.map((glyph) => [glyph.glyphId, glyph.cluster, glyph.xAdvance])).toEqual([

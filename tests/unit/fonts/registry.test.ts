@@ -23,6 +23,8 @@ describe("font registry loading", () => {
       ascent: 800,
       descent: -200,
       lineGap: 100,
+      opticalCenterRatio: 0.35,
+      legacyKern: false,
       fsType: 8,
       embeddable: true,
     });

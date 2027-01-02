@@ -59,8 +59,8 @@ const textBody: ResolvedTextBody = {
       baseline: 18,
       fontSize: 16,
       spans: [
-        { text: "plain ", fontFaceId: "body", fontFamily: "Test Sans", fontSize: 16, fontWeight: 400, italic: false, underline: false, strike: false, color: "#111111", tracking: 0, x: 0, width: 50, glyphs: [] },
-        { text: "strike", fontFaceId: "body", fontFamily: "Test Sans", fontSize: 16, fontWeight: 400, italic: false, underline: false, strike: true, color: "#111111", tracking: 0, x: 50, width: 70, glyphs: [] },
+        { text: "plain ", fontFaceId: "body", fontFamily: "Test Sans", fontSize: 16, fontWeight: 400, italic: false, underline: false, strike: false, color: "#111111", tracking: 0, kerning: false, x: 0, width: 50, glyphs: [] },
+        { text: "strike", fontFaceId: "body", fontFamily: "Test Sans", fontSize: 16, fontWeight: 400, italic: false, underline: false, strike: true, color: "#111111", tracking: 0, kerning: false, x: 50, width: 70, glyphs: [] },
       ],
     }],
   }],

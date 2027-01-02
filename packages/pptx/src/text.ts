@@ -1,4 +1,4 @@
-import { centipointsFromPx, emuFromPx, LIST_BULLET_CHARS } from "@faslide/contracts";
+import { anchorInsets, centipointsFromPx, emuFromPx, LIST_BULLET_CHARS } from "@faslide/contracts";
 import { type ResolvedParagraph, type ResolvedTextBody, type ResolvedTextSpan } from "@faslide/ir";
 
 import { mathmlToOmml } from "./formula/index";
@@ -86,6 +86,7 @@ function runXml(span: ResolvedTextSpan, lang: string, opacityMultiplier: number)
     `lang="${esc(lang)}"`,
     `altLang="en-US"`,
     `sz="${centipointsFromPx(span.fontSize)}"`,
+    `kern="${span.kerning ? 1200 : 0}"`,
     span.fontWeight >= 600 ? 'b="1"' : 'b="0"',
     span.italic ? 'i="1"' : 'i="0"',
     `u="${span.underline ? "sng" : "none"}"`,
@@ -153,10 +154,11 @@ function paragraphPropertiesXml(paragraph: ResolvedParagraph, fallbackHeight: nu
     `<a:spcBef><a:spcPts val="${Math.max(0, Math.round(paragraph.spaceBefore * 75))}"/></a:spcBef>` +
     `<a:spcAft><a:spcPts val="${Math.max(0, Math.round(paragraph.spaceAfter * 75))}"/></a:spcAft>`;
   let bullet = "<a:buNone/>";
+  const bulletFont = esc(paragraph.marker?.fontFamily ?? "Arial");
   if (list?.kind === "bullet") {
-    bullet = `<a:buFont typeface="Arial"/><a:buChar char="${LIST_BULLET_CHARS[list.level % LIST_BULLET_CHARS.length]}"/>`;
+    bullet = `<a:buFont typeface="${bulletFont}"/><a:buChar char="${LIST_BULLET_CHARS[list.level % LIST_BULLET_CHARS.length]}"/>`;
   } else if (list?.kind === "number") {
-    bullet = `<a:buFont typeface="Arial"/><a:buAutoNum type="arabicPeriod"${list.startAt !== undefined ? ` startAt="${list.startAt}"` : ""}/>`;
+    bullet = `<a:buFont typeface="${bulletFont}"/><a:buAutoNum type="arabicPeriod"${list.startAt !== undefined ? ` startAt="${list.startAt}"` : ""}/>`;
   }
   return `<a:pPr ${attrs}>${spacing}${bullet}</a:pPr>`;
 }
@@ -216,7 +218,11 @@ export function paragraphsXml(body: ResolvedTextBody, options: TextXmlOptions = 
 
 /** Native Shape text body (p:txBody): editable text living inside its Shape's p:sp. */
 export function shapeTxBodyXml(body: ResolvedTextBody, options: TextXmlOptions = {}): string {
-  const inset = body.inset;
+  const inset = anchorInsets(body.inset, {
+    verticalAlign: body.verticalAlign,
+    verticalShift: body.verticalShift ?? 0,
+    horizontalShift: body.horizontalShift ?? 0,
+  });
   const bodyPr =
     `<a:bodyPr wrap="square" lIns="${emuFromPx(inset.left)}" tIns="${emuFromPx(inset.top)}" rIns="${emuFromPx(inset.right)}" bIns="${emuFromPx(inset.bottom)}" ` +
     `anchor="${anchorValue(body.verticalAlign)}" rtlCol="0"><a:noAutofit/></a:bodyPr>`;

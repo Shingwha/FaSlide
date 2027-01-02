@@ -214,7 +214,7 @@ text({
 });
 ```
 
-`style` is optional box appearance. `textStyle` is typography. With a fixed frame, `verticalAnchor` positions the whole text block; `"middle"` is what vertically centers a quote against a side rule. Defaults are `textAlign: "left"`, `verticalAnchor: "top"`, `autoSize: "none"`.
+`style` is optional box appearance. `textStyle` is typography. With a fixed frame, `verticalAnchor` positions the whole text block; `"middle"` is what vertically centers a quote against a side rule. `"middle"` and `"bottom"` align to the glyphs' visual box so descenders hang naturally, while `"top"` keeps line-box alignment. Defaults are `textAlign: "left"`, `verticalAnchor: "top"`, `autoSize: "none"`.
 
 `autoSize: "none"` measures text and warns on overflow. `autoSize: "shapeToFitText"` grows the box height to fit content. `"textToFitShape"` is not supported and is no longer part of the type. `padding` is content inset; it is not a shape-style field.
 
@@ -263,7 +263,7 @@ type InlinePart = string | InlineSpan | InlineMath;
 function paragraph(input: ParagraphInput): Paragraph;
 ```
 
-`parts` accepts strings, `span(text, props)`, and `inlineMath(latex)`. `align` is not a paragraph option: use `textAlign`. Lists are native DrawingML lists; `list.level` is `0..8`, numbered `start` is a positive integer. Paragraph spacing (`spaceBefore`, `spaceAfter`) belongs to `paragraph()`. A newline inside a part (`\n`; CRLF is normalized) is a hard line break within the same paragraph and counts toward line measurement and height. Use separate paragraphs for paragraph spacing, lists, or paragraph-level alignment. Leading whitespace at the start of each measured line (including non-breaking spaces) is ignored by layout measurement and the web preview; native PPTX keeps the authored whitespace in its logical runs. Do not rely on leading spaces for code-style indentation: position separate text nodes instead.
+`parts` accepts strings, `span(text, props)`, and `inlineMath(latex)`. `align` is not a paragraph option: use `textAlign`. Lists are native DrawingML lists; `list.level` is `0..8`, numbered `start` is a positive integer. Paragraph spacing (`spaceBefore`, `spaceAfter`) belongs to `paragraph()`. A newline inside a part (`\n`; CRLF is normalized) is a hard line break within the same paragraph and counts toward line measurement and height. Use separate paragraphs for paragraph spacing, lists, or paragraph-level alignment. Leading whitespace at a paragraph start or after a hard break counts toward line width and alignment, matching PowerPoint; spaces at soft wrap points and trailing spaces do not. Kerning follows PowerPoint (legacy-`kern` fonts at 12 pt and above only) and standard ligatures are not applied; `letterSpacing` on centered/right-aligned text is optically compensated so the visible line stays centered or flush right.
 
 ```ts
 text({

@@ -58,10 +58,25 @@ function assertFontSize(fontSize: number): void {
  * - `tracking` (logical px, may be negative) is added to `xAdvance` of every glyph except the
  *   final one, i.e. once between each pair of shaped glyphs. Ligature glyphs count as one
  *   glyph. `advance` is the exact left-to-right sum of the returned `xAdvance` values.
+ * - `options.kerning` / `options.ligatures` disable GPOS/legacy kerning and GSUB ligatures
+ *   for renderers (PowerPoint) that do not apply them.
  * - Coordinates are y-up and already scaled to px at `fontSize`. Missing characters stay in
  *   the run as glyphId 0 (.notdef); nothing is dropped or substituted here.
  */
-export function shapeText(font: FontFaceRuntime, text: string, fontSize: number, tracking = 0): ShapedRun {
+export interface ShapeTextOptions {
+  kerning?: boolean;
+  ligatures?: boolean;
+}
+
+const LIGATURE_FEATURES = ["liga", "clig", "dlig", "hlig"] as const;
+
+export function shapeText(
+  font: FontFaceRuntime,
+  text: string,
+  fontSize: number,
+  tracking = 0,
+  options: ShapeTextOptions = {},
+): ShapedRun {
   if (typeof text !== "string") throw new TypeError("@faslide/fonts: text 必须是 string");
   assertFontSize(fontSize);
   if (typeof tracking !== "number" || !Number.isFinite(tracking)) {
@@ -72,7 +87,12 @@ export function shapeText(font: FontFaceRuntime, text: string, fontSize: number,
   const buffer = new hb.Buffer();
   buffer.addText(text);
   buffer.guessSegmentProperties();
-  hb.shape(ctx.font, buffer);
+  const features: hb.Feature[] = [];
+  if (options.kerning === false) features.push(new hb.Feature("kern", 0));
+  if (options.ligatures === false) {
+    for (const tag of LIGATURE_FEATURES) features.push(new hb.Feature(tag, 0));
+  }
+  hb.shape(ctx.font, buffer, features);
   const infos = buffer.getGlyphInfos();
   const positions = buffer.getGlyphPositions();
   if (infos.length !== positions.length) {

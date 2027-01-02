@@ -49,6 +49,35 @@ function assertStaticSfnt(bytes: Uint8Array, format: FontFaceDef["format"]): "tr
   return "truetype";
 }
 
+const OPTICAL_CENTER_PROBES = ["中", "国", "字", "文", "你"] as const;
+const DEFAULT_OPTICAL_CENTER = 0.35;
+
+/**
+ * Estimate where the font's glyphs visually sit around the baseline. CJK faces use the average
+ * bounding-box centre of common probe glyphs (OS/2 typo metrics are unreliable across display
+ * fonts); Latin-only faces fall back to the hhea ascent/descent midpoint.
+ */
+function opticalCenterRatio(font: Font): number {
+  const upm = font.unitsPerEm;
+  let sum = 0;
+  let count = 0;
+  for (const ch of OPTICAL_CENTER_PROBES) {
+    try {
+      const glyph = font.layout(ch).glyphs[0];
+      if (!glyph || glyph.id === 0) continue;
+      const bbox = glyph.bbox;
+      if (!bbox || !Number.isFinite(bbox.minY) || !Number.isFinite(bbox.maxY)) continue;
+      sum += (bbox.minY + bbox.maxY) / 2 / upm;
+      count++;
+    } catch {
+      // Probe shaping is best-effort; missing or malformed glyphs fall back below.
+    }
+  }
+  const ratio = count > 0 ? sum / count : (font.ascent + font.descent) / 2 / upm;
+  if (!Number.isFinite(ratio)) return DEFAULT_OPTICAL_CENTER;
+  return Math.max(0.1, Math.min(0.6, ratio));
+}
+
 function validateDef(def: FontFaceDef, expectedId?: string): void {
   if (!def || typeof def !== "object") throw new TypeError("@faslide/fonts: FontFaceDef must be an object");
   if (typeof def.id !== "string" || def.id.length === 0) throw new Error("@faslide/fonts: FontFaceDef.id must be a non-empty string");
@@ -141,6 +170,8 @@ async function loadOne(
     ascent,
     descent,
     lineGap,
+    opticalCenterRatio: opticalCenterRatio(font),
+    legacyKern: Boolean(readSfntTables(bytes)["kern"]),
     embeddable: permission.ok,
     fsType: info.fsType,
   };

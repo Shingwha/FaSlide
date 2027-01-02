@@ -85,8 +85,8 @@ function styleSpan(span: ResolvedTextSpan, lineHeight: number, baseline: number)
   if (span.tracking) s.letterSpacing = px(span.tracking);
   const decorations = [span.underline ? "underline" : "", span.strike ? "line-through" : ""].filter(Boolean);
   if (decorations.length) s.textDecoration = decorations.join(" ");
-  s.fontKerning = "normal";
-  s.fontVariantLigatures = "normal";
+  s.fontKerning = span.kerning ? "normal" : "none";
+  s.fontVariantLigatures = "none";
   return el;
 }
 

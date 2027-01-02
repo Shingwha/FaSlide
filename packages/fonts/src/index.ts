@@ -21,7 +21,7 @@ export type {
   SystemFontEntry,
 } from "./types";
 export { loadFontRegistry } from "./registry";
-export { glyphSvgPath, shapeText } from "./shaper";
+export { glyphSvgPath, shapeText, type ShapeTextOptions } from "./shaper";
 export { checkEmbeddable } from "./eot";
 export { buildFntdata } from "./embed";
 export { subsetTrueType, type SubsetResult } from "./subset";

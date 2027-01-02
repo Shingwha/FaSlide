@@ -9,6 +9,10 @@
   text-rendering: geometricPrecision;
   -webkit-font-smoothing: antialiased;
   font-synthesis: weight style;
+  /* Match PowerPoint: no ligatures/kerning by default, no browser CJK punctuation trimming. */
+  font-kerning: none;
+  font-variant-ligatures: none;
+  text-spacing-trim: space-all;
   isolation: isolate;
   user-select: none;
 }
